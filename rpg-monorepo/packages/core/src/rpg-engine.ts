@@ -199,6 +199,17 @@ export class RpgEngine {
     return dirty;
   }
 
+  /** 调试钩子：直接切换到指定地图与出生点（自动化冒烟测试用） */
+  debugWarp(mapId: string, spawn: string): void {
+    if (!this.state) {
+      return;
+    }
+    this.state.currentMap = mapId;
+    this.mode = 'explore';
+    this.dialogue = null;
+    this.pushGameEvent({ type: 'enter-world', mapId, spawn });
+  }
+
   // ------------------------------------------------------------------
   // 世界交互
   // ------------------------------------------------------------------
@@ -269,6 +280,13 @@ export class RpgEngine {
     }
     this.dialogue = { def, nodeId: resolved.nodeId, node: resolved.node };
     this.mode = 'dialogue';
+  }
+
+  showMessage(speaker: string, text: string): void {
+    if (!this.state) {
+      return;
+    }
+    this.startMessage(speaker, text);
   }
 
   private startMessage(speaker: string, text: string): void {
@@ -354,7 +372,6 @@ export class RpgEngine {
   }
 
   private getDialogue(id: string): DialogueDef | undefined {
-    // 延迟 import 会破坏 tree-shaking，这里直接使用数据表
     return DIALOGUE_TABLE[id];
   }
 

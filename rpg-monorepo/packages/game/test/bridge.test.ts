@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+
+import { RpgBridge } from '../src/bridge';
+import type { SaveStorage } from '../src/save-storage';
+
+class MemoryStorage implements SaveStorage {
+  private readonly values = new Map<number, string>();
+
+  async read(slot: number): Promise<string | null> {
+    return this.values.get(slot) ?? null;
+  }
+
+  async write(slot: number, data: string): Promise<boolean> {
+    this.values.set(slot, data);
+    return true;
+  }
+
+  async remove(slot: number): Promise<boolean> {
+    this.values.delete(slot);
+    return true;
+  }
+}
+
+async function createBridge(): Promise<{ bridge: RpgBridge; storage: MemoryStorage }> {
+  const storage = new MemoryStorage();
+  const bridge = new RpgBridge({
+    storage,
+    now: () => 1_700_000_000_000,
+    playtimeIntervalMs: 0,
+  });
+  // 等待异步存档目录初始化完成
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  return { bridge, storage };
+}
+
+describe('RpgBridge', () => {
+  it('新游戏、存档、回标题与继续游戏', async () => {
+    const { bridge } = await createBridge();
+    bridge.newGame();
+    expect(bridge.getState().mode).toBe('explore');
+    expect(bridge.getState().party[0]?.id).toBe('hero');
+
+    const state = bridge.getGameState();
+    expect(state).not.toBeNull();
+    state!.gold = 321;
+
+    expect(await bridge.saveGame(1)).toBe(true);
+    expect(bridge.getState().saveSlots.find((slot) => slot.slot === 1)?.exists).toBe(true);
+
+    bridge.returnToTitle();
+    expect(bridge.getState().mode).toBe('title');
+    expect(bridge.getState().hasSaves).toBe(true);
+
+    expect(await bridge.continueGame(1)).toBe(true);
+    expect(bridge.getState().mode).toBe('explore');
+    expect(bridge.getState().gold).toBe(321);
+    bridge.dispose();
+  });
+
+  it('战斗指令会推进战斗并可结束回到探索', async () => {
+    const { bridge } = await createBridge();
+    bridge.newGame();
+    bridge.debugStartBattle('plains_slimes');
+    expect(bridge.getState().mode).toBe('battle');
+
+    for (let guard = 0; guard < 60; guard += 1) {
+      const battle = bridge.getState().battle;
+      if (!battle || battle.phase !== 'command') {
+        break;
+      }
+      bridge.battleAction({ type: 'attack', targetIndex: 0 });
+    }
+
+    const battle = bridge.getState().battle;
+    expect(battle?.phase).toBe('victory');
+    expect(battle?.rewards?.gold).toBeGreaterThan(0);
+
+    bridge.battleFinish();
+    expect(bridge.getState().mode).toBe('explore');
+    expect(bridge.getState().battle).toBeNull();
+    bridge.dispose();
+  });
+
+  it('商店购买会同步金币与背包', async () => {
+    const { bridge } = await createBridge();
+    bridge.newGame();
+    bridge.interact({
+      kind: 'npc',
+      objectId: 'npc_merchant',
+      name: '商人',
+      dialogueId: 'merchant',
+    });
+    bridge.advanceDialogue();
+    expect(bridge.getState().mode).toBe('shop');
+    const before = bridge.getState().gold;
+    bridge.shopBuy('herb', 1);
+    expect(bridge.getState().gold).toBe(before - 20);
+    bridge.closeShop();
+    expect(bridge.getState().mode).toBe('explore');
+    bridge.dispose();
+  });
+});
