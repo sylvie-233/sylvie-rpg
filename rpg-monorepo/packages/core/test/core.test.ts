@@ -1,0 +1,284 @@
+import { describe, expect, it } from 'vitest';
+
+import type { GameState, PartyMemberState } from '@sylvie/types';
+
+import {
+  BattleSystem,
+  ENCOUNTERS,
+  RpgEngine,
+  addExpToMember,
+  addItem,
+  countItem,
+  createPartyMember,
+  createSavePayload,
+  equip,
+  freeCount,
+  getLearnedSkills,
+  memberStats,
+  parseSavePayload,
+  serializeSavePayload,
+} from '../src';
+
+function runDialogue(engine: RpgEngine, dialogueId: string, choices: number[] = []): void {
+  engine.startDialogue(dialogueId);
+  let choiceIndex = 0;
+  for (let guard = 0; guard < 30 && engine.getMode() === 'dialogue'; guard += 1) {
+    const view = engine.buildSnapshot(true, [], false).dialogue;
+    if (!view) {
+      break;
+    }
+    if (view.choices.length > 0) {
+      const pick = choices[choiceIndex] ?? 0;
+      choiceIndex += 1;
+      engine.chooseDialogue(pick);
+    } else {
+      engine.advanceDialogue();
+    }
+  }
+}
+
+function makeBattleState(party: PartyMemberState[], gold = 0): GameState {
+  return {
+    version: 1,
+    party,
+    inventory: [],
+    gold,
+    flags: {},
+    kills: {},
+    quests: {},
+    currentMap: 'plains',
+    playerX: 1,
+    playerY: 1,
+    facing: 'down',
+    playtime: 0,
+    settings: { textSpeed: 'normal', battleSpeed: 'normal' },
+    createdAt: 1,
+    updatedAt: 1,
+  };
+}
+
+function strongHero(): PartyMemberState {
+  const hero = createPartyMember('hero', 20);
+  if (!hero) {
+    throw new Error('hero missing');
+  }
+  hero.equipment = {
+    weapon: 'flame-blade',
+    armor: 'knight-plate',
+    accessory: 'power-ring',
+  };
+  const stats = memberStats(hero);
+  hero.hp = stats.maxHp;
+  hero.mp = stats.maxMp;
+  return hero;
+}
+
+describe('养成与背包', () => {
+  it('按等级与装备计算属性', () => {
+    const hero = createPartyMember('hero', 5);
+    expect(hero).not.toBeNull();
+    const stats = memberStats(hero!);
+    expect(stats.attack).toBeGreaterThan(20);
+    expect(stats.maxHp).toBeGreaterThan(80);
+    expect(getLearnedSkills(hero!).map((skill) => skill.id)).toContain('power_slash');
+  });
+
+  it('升级时增加上限并回复差额，死亡成员不因升级复活', () => {
+    const alive = createPartyMember('hero', 1)!;
+    const before = memberStats(alive);
+    const result = addExpToMember(alive, 2000);
+    expect(result.levels.length).toBeGreaterThan(0);
+    expect(memberStats(alive).maxHp).toBeGreaterThan(before.maxHp);
+    expect(alive.hp).toBeGreaterThan(0);
+
+    const dead = createPartyMember('hero', 1)!;
+    dead.hp = 0;
+    addExpToMember(dead, 2000);
+    expect(dead.hp).toBe(0);
+  });
+
+  it('装备数量校验与已装备数量', () => {
+    const state = makeBattleState([createPartyMember('hero', 1)!]);
+    addItem(state, 'iron-sword', 1);
+    expect(equip(state, 'hero', 'weapon', 'iron-sword')).toBe(true);
+    expect(freeCount(state, 'iron-sword')).toBe(0);
+    addItem(state, 'iron-sword', 1);
+    expect(freeCount(state, 'iron-sword')).toBe(1);
+    expect(equip(state, 'hero', 'weapon', 'iron-sword')).toBe(true);
+  });
+});
+
+describe('对话、任务与商店', () => {
+  it('与村长对话开启主线并推进到寻找塞琳', () => {
+    const engine = new RpgEngine({ now: () => 1000 });
+    engine.newGame();
+    runDialogue(engine, 'elder');
+    const state = engine.getState()!;
+    expect(state.flags.met_elder).toBe(true);
+    expect(state.quests.main_moon?.stage).toBe(1);
+    expect(countItem(state, 'herb')).toBe(5);
+  });
+
+  it('塞琳与加雷斯按剧情入队', () => {
+    const engine = new RpgEngine({ now: () => 1000 });
+    engine.newGame();
+    runDialogue(engine, 'elder');
+    runDialogue(engine, 'selene');
+    expect(engine.getState()!.party.map((member) => member.id)).toEqual(['hero', 'selene']);
+    expect(engine.getState()!.quests.main_moon?.stage).toBe(2);
+
+    runDialogue(engine, 'gareth');
+    expect(engine.getState()!.party.map((member) => member.id)).toEqual([
+      'hero',
+      'selene',
+      'gareth',
+    ]);
+    expect(engine.getState()!.quests.main_moon?.stage).toBe(3);
+  });
+
+  it('草药支线可接取、交付并获得奖励', () => {
+    const engine = new RpgEngine({ now: () => 1000 });
+    engine.newGame();
+    runDialogue(engine, 'herbalist', [0]);
+    expect(engine.getState()!.quests.herb_quest?.status).toBe('active');
+    addItem(engine.getState()!, 'forest-herb', 3);
+    runDialogue(engine, 'herbalist', [0]);
+    const state = engine.getState()!;
+    expect(state.quests.herb_quest?.status).toBe('completed');
+    expect(countItem(state, 'forest-herb')).toBe(0);
+    expect(countItem(state, 'potion')).toBe(3);
+    expect(state.gold).toBe(180);
+  });
+
+  it('商店买卖与金币结算', () => {
+    const engine = new RpgEngine({ now: () => 1000 });
+    engine.newGame();
+    runDialogue(engine, 'merchant');
+    expect(engine.getMode()).toBe('shop');
+    engine.shopBuy('herb', 2);
+    expect(engine.getState()!.gold).toBe(20);
+    expect(countItem(engine.getState()!, 'herb')).toBe(5);
+    engine.shopSell('herb', 1);
+    expect(engine.getState()!.gold).toBe(30);
+    expect(countItem(engine.getState()!, 'herb')).toBe(4);
+  });
+
+  it('旅店休息恢复队伍并扣费', () => {
+    const engine = new RpgEngine({ now: () => 1000 });
+    engine.newGame();
+    const hero = engine.getState()!.party[0]!;
+    hero.hp = 1;
+    hero.mp = 0;
+    runDialogue(engine, 'innkeeper', [0]);
+    expect(hero.hp).toBe(memberStats(hero).maxHp);
+    expect(hero.mp).toBe(memberStats(hero).maxMp);
+    expect(engine.getState()!.gold).toBe(40);
+  });
+});
+
+describe('回合制战斗', () => {
+  it('攻击可击败史莱姆并获得经验、金币与击杀数', () => {
+    const hero = createPartyMember('hero', 5)!;
+    const state = makeBattleState([hero]);
+    const battle = new BattleSystem({
+      state,
+      encounter: ENCOUNTERS.plains_slimes!,
+      seed: 7,
+    });
+    for (let guard = 0; guard < 200 && battle.battle.phase === 'command'; guard += 1) {
+      if (!battle.battle.actorId) {
+        break;
+      }
+      battle.choose({ type: 'attack', targetIndex: 0 });
+    }
+    expect(battle.battle.phase).toBe('victory');
+    expect(battle.battle.rewards?.exp).toBeGreaterThan(0);
+    expect(battle.battle.rewards?.gold).toBeGreaterThan(0);
+    expect(state.gold).toBeGreaterThan(0);
+    expect(state.kills.slime).toBe(2);
+  });
+
+  it('BOSS 胜利会触发剧情效果与任务推进', () => {
+    const engine = new RpgEngine({ now: () => 1000 });
+    engine.newGame();
+    const state = engine.getState()!;
+    state.party = [strongHero()];
+    state.quests.main_moon = { status: 'active', stage: 3 };
+    engine.startBattle('boss_treant', 11);
+    for (let guard = 0; guard < 100 && engine.getBattlePhase() === 'command'; guard += 1) {
+      engine.battleAction({ type: 'skill', skillId: 'flame_slash', targetIndex: 0 });
+    }
+    expect(engine.getBattlePhase()).toBe('victory');
+    expect(state.flags.treant_defeated).toBe(true);
+    expect(countItem(state, 'ancient-key')).toBe(1);
+    expect(state.quests.main_moon?.stage).toBe(4);
+    engine.finishBattle();
+    expect(engine.getMode()).toBe('explore');
+  });
+
+  it('队伍全灭时进入败北', () => {
+    const hero = createPartyMember('hero', 1)!;
+    hero.hp = 1;
+    const state = makeBattleState([hero]);
+    const battle = new BattleSystem({
+      state,
+      encounter: ENCOUNTERS.boss_golem!,
+      seed: 21,
+    });
+    for (let guard = 0; guard < 20 && battle.battle.phase === 'command'; guard += 1) {
+      battle.choose({ type: 'defend' });
+    }
+    expect(battle.battle.phase).toBe('defeat');
+    expect(state.party[0]!.hp).toBe(0);
+  });
+
+  it('战斗中使用回复药会消耗背包物品', () => {
+    const hero = createPartyMember('hero', 5)!;
+    hero.hp = 10;
+    const state = makeBattleState([hero]);
+    addItem(state, 'potion', 2);
+    const battle = new BattleSystem({
+      state,
+      encounter: ENCOUNTERS.plains_goblin!,
+      seed: 31,
+    });
+    battle.choose({ type: 'item', itemId: 'potion', targetIndex: 0 });
+    expect(countItem(state, 'potion')).toBe(1);
+    for (let guard = 0; guard < 50 && battle.battle.phase === 'command'; guard += 1) {
+      battle.choose({ type: 'attack', targetIndex: 0 });
+    }
+    expect(battle.battle.phase).toBe('victory');
+    expect(state.party[0]!.hp).toBeGreaterThan(10);
+  });
+});
+
+describe('存档', () => {
+  it('序列化与解析保留队伍、地图与摘要', () => {
+    const engine = new RpgEngine({ now: () => 1000 });
+    engine.newGame();
+    const state = engine.getState()!;
+    state.gold = 321;
+    state.playtime = 120;
+    const payload = createSavePayload(state, 2, 5000);
+    const parsed = parseSavePayload(serializeSavePayload(payload));
+    expect(parsed).not.toBeNull();
+    expect(parsed!.state.gold).toBe(321);
+    expect(parsed!.state.currentMap).toBe('village');
+    expect(parsed!.summary.slot).toBe(2);
+    expect(parsed!.summary.locationName).toBe('风见村');
+    expect(parsed!.summary.leaderName).toBe('艾伦');
+  });
+
+  it('读档恢复状态并切换到探索模式', () => {
+    const engine = new RpgEngine({ now: () => 1000 });
+    engine.newGame();
+    const state = engine.getState()!;
+    state.gold = 999;
+    const payload = createSavePayload(state, 1, 2000);
+    const parsed = parseSavePayload(serializeSavePayload(payload))!;
+    engine.returnToTitle();
+    engine.loadState(parsed.state);
+    expect(engine.getMode()).toBe('explore');
+    expect(engine.getState()!.gold).toBe(999);
+  });
+});

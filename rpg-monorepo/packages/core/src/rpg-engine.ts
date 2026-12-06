@@ -1,0 +1,1143 @@
+import type {
+  BattleAction,
+  BattleEvent,
+  DialogueCondition,
+  DialogueDef,
+  DialogueNodeDef,
+  DialogueView,
+  EndingView,
+  EquipmentSlot,
+  GameEffect,
+  GameEvent,
+  GameState,
+  InteractionTarget,
+  MenuTab,
+  NotificationView,
+  PartyMemberView,
+  QuestView,
+  SaveSummary,
+  Settings,
+  ShopView,
+  UiMode,
+  UiState,
+} from '@sylvie/types';
+
+import { DEFAULT_SETTINGS, expToNext, MAX_PARTY } from './constants';
+import { getCharacter } from './data/characters';
+import { DIALOGUES as DIALOGUE_TABLE } from './data/dialogues';
+import { getEncounter } from './data/encounters';
+import { getItem } from './data/items';
+import { getMapMeta, getMapName } from './data/maps';
+import { QUESTS } from './data/quests';
+import { getShop } from './data/shops';
+import { createRng, pickWeighted } from './rng';
+import { BattleSystem } from './systems/battle';
+import {
+  addItem,
+  countItem,
+  equip,
+  freeCount,
+  hasItem,
+  inventoryEntries,
+  removeItem,
+} from './systems/inventory';
+import { addExpToMember, createPartyMember, fullHealMember, getLearnedSkills, memberStats } from './systems/stats';
+
+interface DialogueRuntime {
+  def: DialogueDef;
+  nodeId: string;
+  node: DialogueNodeDef;
+}
+
+interface ShopRuntime {
+  id: string;
+  name: string;
+}
+
+export interface RpgEngineOptions {
+  now?: () => number;
+  settings?: Settings;
+}
+
+function hashString(value: string): number {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+/**
+ * RPG 主状态机（与渲染框架无关）。
+ *
+ * 负责探索、对话、任务、商店、战斗与结局的状态流转；
+ * Phaser 场景通过桥接层调用本类的方法，React 通过快照渲染 UI。
+ */
+export class RpgEngine {
+  private state: GameState | null = null;
+  private mode: UiMode = 'title';
+  private menuTab: MenuTab = 'inventory';
+  private dialogue: DialogueRuntime | null = null;
+  private battleSystem: BattleSystem | null = null;
+  private shop: ShopRuntime | null = null;
+  private ending: EndingView | null = null;
+  private notification: NotificationView | null = null;
+  private notificationSeq = 1;
+  private gameEvents: GameEvent[] = [];
+  private battleEvents: BattleEvent[] = [];
+  private globalSettings: Settings;
+  private mapDirty = false;
+  private readonly now: () => number;
+
+  constructor(options: RpgEngineOptions = {}) {
+    this.now = options.now ?? Date.now;
+    this.globalSettings = { ...DEFAULT_SETTINGS, ...options.settings };
+  }
+
+  // ------------------------------------------------------------------
+  // 生命周期
+  // ------------------------------------------------------------------
+
+  newGame(): void {
+    const now = this.now();
+    const hero = createPartyMember('hero', 1);
+    if (!hero) {
+      return;
+    }
+    const state: GameState = {
+      version: 1,
+      party: [hero],
+      inventory: [],
+      gold: 60,
+      flags: {},
+      kills: {},
+      quests: { main_moon: { status: 'active', stage: 0 } },
+      currentMap: 'village',
+      playerX: 20,
+      playerY: 14,
+      facing: 'down',
+      playtime: 0,
+      settings: { ...this.globalSettings },
+      createdAt: now,
+      updatedAt: now,
+    };
+    addItem(state, 'herb', 3);
+    addItem(state, 'potion', 1);
+    this.addEquipmentToInventory(state, hero.id);
+
+    this.state = state;
+    this.globalSettings = { ...state.settings };
+    this.mode = 'explore';
+    this.dialogue = null;
+    this.battleSystem = null;
+    this.shop = null;
+    this.ending = null;
+    this.mapDirty = false;
+    this.pushGameEvent({ type: 'enter-world', mapId: 'village', spawn: 'start' });
+    this.notify('旅程开始了。先与村长交谈吧。', 'info');
+  }
+
+  loadState(state: GameState): void {
+    this.state = state;
+    this.globalSettings = { ...state.settings };
+    this.mode = 'explore';
+    this.dialogue = null;
+    this.battleSystem = null;
+    this.shop = null;
+    this.ending = null;
+    this.notification = null;
+    this.mapDirty = false;
+    this.pushGameEvent({ type: 'enter-world', mapId: state.currentMap });
+    this.notify('读取存档成功。', 'success');
+  }
+
+  returnToTitle(): void {
+    if (this.state) {
+      this.globalSettings = { ...this.state.settings };
+    }
+    this.state = null;
+    this.mode = 'title';
+    this.dialogue = null;
+    this.battleSystem = null;
+    this.shop = null;
+    this.ending = null;
+    this.notification = null;
+    this.pushGameEvent({ type: 'title' });
+  }
+
+  tickPlaytime(seconds: number): void {
+    if (!this.state || this.mode === 'title' || seconds <= 0) {
+      return;
+    }
+    this.state.playtime += seconds;
+  }
+
+  setPosition(x: number, y: number, facing: GameState['facing']): void {
+    if (!this.state) {
+      return;
+    }
+    this.state.playerX = x;
+    this.state.playerY = y;
+    this.state.facing = facing;
+  }
+
+  travel(mapId: string): void {
+    if (!this.state) {
+      return;
+    }
+    this.state.currentMap = mapId;
+    this.mode = 'explore';
+    this.dialogue = null;
+    this.shop = null;
+    this.mapDirty = true;
+  }
+
+  markMapEntered(): boolean {
+    const dirty = this.mapDirty;
+    this.mapDirty = false;
+    return dirty;
+  }
+
+  // ------------------------------------------------------------------
+  // 世界交互
+  // ------------------------------------------------------------------
+
+  interact(target: InteractionTarget): void {
+    if (this.mode !== 'explore' || !this.state) {
+      return;
+    }
+    switch (target.kind) {
+      case 'npc':
+        this.startDialogue(target.dialogueId);
+        return;
+      case 'chest':
+        this.openChest(target.objectId, target.itemId, target.count);
+        return;
+      case 'sign':
+        this.startMessage('告示牌', target.text);
+        return;
+      case 'savepoint':
+        for (const member of this.state.party) {
+          fullHealMember(member);
+        }
+        this.mode = 'menu';
+        this.menuTab = 'save';
+        this.notify('存档点：队伍恢复了体力。', 'success');
+        return;
+      case 'spring':
+        for (const member of this.state.party) {
+          fullHealMember(member);
+        }
+        this.startMessage('回复之泉', '清澈的泉水映着月光。\n队伍完全恢复了。');
+        return;
+    }
+  }
+
+  private openChest(objectId: string, itemId: string, count: number): void {
+    if (!this.state) {
+      return;
+    }
+    const flag = `chest:${objectId}`;
+    if (this.state.flags[flag]) {
+      this.startMessage('宝箱', '宝箱已经空了。');
+      return;
+    }
+    const item = getItem(itemId);
+    if (!item) {
+      this.startMessage('宝箱', '宝箱里似乎有什么东西，但已经损坏了。');
+      return;
+    }
+    addItem(this.state, itemId, count);
+    this.state.flags[flag] = true;
+    this.startMessage('宝箱', `获得了「${item.name}」×${count}！`);
+  }
+
+  // ------------------------------------------------------------------
+  // 对话
+  // ------------------------------------------------------------------
+
+  startDialogue(dialogueId: string): void {
+    const def = this.getDialogue(dialogueId);
+    if (!def) {
+      this.startMessage('……', '（对方没有回应。）');
+      return;
+    }
+    const resolved = this.resolveNode(def, def.entry);
+    if (!resolved) {
+      return;
+    }
+    this.dialogue = { def, nodeId: resolved.nodeId, node: resolved.node };
+    this.mode = 'dialogue';
+  }
+
+  private startMessage(speaker: string, text: string): void {
+    const node: DialogueNodeDef = { speaker, portrait: null, text };
+    const def: DialogueDef = {
+      id: '__message',
+      entry: 'line',
+      speaker,
+      portrait: null,
+      nodes: { line: node },
+    };
+    this.dialogue = { def, nodeId: 'line', node };
+    this.mode = 'dialogue';
+  }
+
+  advanceDialogue(): void {
+    if (this.mode !== 'dialogue' || !this.dialogue) {
+      return;
+    }
+    const current = this.dialogue;
+    const choices = this.visibleChoices(current.node);
+    if (choices.length > 0) {
+      return;
+    }
+    this.applyEffects(current.node.effects ?? []);
+    if (this.mode !== 'dialogue') {
+      this.dialogue = null;
+      return;
+    }
+    if (current.node.next) {
+      const resolved = this.resolveNode(current.def, current.node.next);
+      if (resolved) {
+        this.dialogue = {
+          def: current.def,
+          nodeId: resolved.nodeId,
+          node: resolved.node,
+        };
+        return;
+      }
+    }
+    this.endDialogue();
+  }
+
+  chooseDialogue(choiceIndex: number): void {
+    if (this.mode !== 'dialogue' || !this.dialogue) {
+      return;
+    }
+    const current = this.dialogue;
+    const choices = this.visibleChoices(current.node);
+    const choice = choices[choiceIndex];
+    if (!choice) {
+      return;
+    }
+    this.applyEffects(current.node.effects ?? []);
+    if (this.mode !== 'dialogue') {
+      this.dialogue = null;
+      return;
+    }
+    this.applyEffects(choice.effects ?? []);
+    if (this.mode !== 'dialogue') {
+      this.dialogue = null;
+      return;
+    }
+    if (choice.next) {
+      const resolved = this.resolveNode(current.def, choice.next);
+      if (resolved) {
+        this.dialogue = {
+          def: current.def,
+          nodeId: resolved.nodeId,
+          node: resolved.node,
+        };
+        return;
+      }
+    }
+    this.endDialogue();
+  }
+
+  private endDialogue(): void {
+    this.dialogue = null;
+    if (this.mode === 'dialogue') {
+      this.mode = 'explore';
+    }
+  }
+
+  private getDialogue(id: string): DialogueDef | undefined {
+    // 延迟 import 会破坏 tree-shaking，这里直接使用数据表
+    return DIALOGUE_TABLE[id];
+  }
+
+  private resolveNode(
+    def: DialogueDef,
+    nodeId: string,
+  ): { nodeId: string; node: DialogueNodeDef } | null {
+    let currentId: string | undefined = nodeId;
+    let guard = 0;
+    while (currentId && guard < 64) {
+      guard += 1;
+      const node: DialogueNodeDef | undefined = def.nodes[currentId];
+      if (!node) {
+        return null;
+      }
+      if (node.condition && !this.checkCondition(node.condition)) {
+        currentId = node.fallback ?? node.next;
+        continue;
+      }
+      if (node.text.trim() === '') {
+        currentId = node.next;
+        continue;
+      }
+      return { nodeId: currentId, node };
+    }
+    return null;
+  }
+
+  private visibleChoices(node: DialogueNodeDef) {
+    return (node.choices ?? []).filter(
+      (choice) => !choice.condition || this.checkCondition(choice.condition),
+    );
+  }
+
+  private checkCondition(condition: DialogueCondition): boolean {
+    if (!this.state) {
+      return false;
+    }
+    if (condition.flag && !this.state.flags[condition.flag]) {
+      return false;
+    }
+    if (condition.notFlag && this.state.flags[condition.notFlag]) {
+      return false;
+    }
+    if (condition.itemId) {
+      const need = condition.minItem ?? 1;
+      if (countItem(this.state, condition.itemId) < need) {
+        return false;
+      }
+    }
+    if (condition.questId) {
+      const progress = this.state.quests[condition.questId];
+      if (!progress) {
+        return false;
+      }
+      if (condition.questStatus && progress.status !== condition.questStatus) {
+        return false;
+      }
+      if (condition.questStage !== undefined && progress.stage !== condition.questStage) {
+        return false;
+      }
+    }
+    if (condition.minGold !== undefined && this.state.gold < condition.minGold) {
+      return false;
+    }
+    if (condition.killEnemyId) {
+      const kills = this.state.kills[condition.killEnemyId] ?? 0;
+      if (kills < (condition.minKills ?? 1)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // ------------------------------------------------------------------
+  // 剧情效果
+  // ------------------------------------------------------------------
+
+  private applyEffects(effects: GameEffect[]): void {
+    if (!this.state) {
+      return;
+    }
+    for (const effect of effects) {
+      switch (effect.type) {
+        case 'giveItem':
+          addItem(this.state, effect.itemId, effect.count);
+          break;
+        case 'takeItem':
+          if (!removeItem(this.state, effect.itemId, effect.count)) {
+            this.notify('所需道具不足。', 'warning');
+          }
+          break;
+        case 'giveGold':
+          this.state.gold += effect.amount;
+          break;
+        case 'takeGold':
+          if (this.state.gold < effect.amount) {
+            this.notify('金币不足。', 'warning');
+          } else {
+            this.state.gold -= effect.amount;
+          }
+          break;
+        case 'healParty':
+          for (const member of this.state.party) {
+            fullHealMember(member);
+          }
+          this.notify('队伍完全恢复了。', 'success');
+          break;
+        case 'joinParty':
+          this.joinParty(effect.memberId);
+          break;
+        case 'startQuest':
+          this.startQuest(effect.questId);
+          break;
+        case 'advanceQuest':
+          this.advanceQuest(effect.questId);
+          break;
+        case 'completeQuest':
+          this.completeQuest(effect.questId);
+          break;
+        case 'setFlag':
+          this.state.flags[effect.flag] = effect.value ?? true;
+          break;
+        case 'startBattle':
+          this.startBattle(effect.encounterId);
+          return;
+        case 'openShop':
+          this.openShopById(effect.shopId);
+          return;
+        case 'rest':
+          this.restAtInn(effect.cost);
+          break;
+        case 'warp':
+          this.state.currentMap = effect.mapId;
+          this.mode = 'explore';
+          this.dialogue = null;
+          this.pushGameEvent({ type: 'enter-world', mapId: effect.mapId, spawn: effect.spawn });
+          return;
+        case 'ending':
+          this.mode = 'ending';
+          this.ending = this.buildEnding();
+          this.dialogue = null;
+          return;
+        case 'notify':
+          this.notify(effect.text, 'info');
+          break;
+      }
+    }
+  }
+
+  private joinParty(memberId: string): void {
+    if (!this.state) {
+      return;
+    }
+    if (this.state.party.some((member) => member.id === memberId)) {
+      return;
+    }
+    if (this.state.party.length >= MAX_PARTY) {
+      return;
+    }
+    const leaderLevel = this.state.party[0]?.level ?? 1;
+    const member = createPartyMember(memberId, Math.max(1, leaderLevel - 1));
+    if (!member) {
+      return;
+    }
+    this.state.party.push(member);
+    this.addEquipmentToInventory(this.state, member.id);
+    this.state.flags[`joined_${memberId}`] = true;
+    const name = getCharacter(memberId)?.name ?? memberId;
+    this.notify(`${name} 加入了队伍！`, 'success');
+  }
+
+  private addEquipmentToInventory(state: GameState, memberId: string): void {
+    const character = getCharacter(memberId);
+    if (!character) {
+      return;
+    }
+    const ids = [
+      character.initialEquipment.weapon,
+      character.initialEquipment.armor,
+      character.initialEquipment.accessory,
+    ].filter((id): id is string => Boolean(id));
+    for (const itemId of ids) {
+      addItem(state, itemId, 1);
+    }
+  }
+
+  private startQuest(questId: string): void {
+    if (!this.state || !QUESTS[questId]) {
+      return;
+    }
+    const existing = this.state.quests[questId];
+    if (existing) {
+      return;
+    }
+    this.state.quests[questId] = { status: 'active', stage: 0 };
+    this.notify(`接受任务：「${QUESTS[questId]?.title ?? questId}」`, 'info');
+  }
+
+  private advanceQuest(questId: string): void {
+    if (!this.state) {
+      return;
+    }
+    const def = QUESTS[questId];
+    const progress = this.state.quests[questId];
+    if (!def || !progress || progress.status !== 'active') {
+      return;
+    }
+    progress.stage += 1;
+    if (progress.stage >= def.stages.length) {
+      this.completeQuest(questId);
+      return;
+    }
+    const objective = def.stages[progress.stage]?.objective ?? '';
+    this.notify(`任务更新：「${def.title}」${objective}`, 'info');
+  }
+
+  private completeQuest(questId: string): void {
+    if (!this.state) {
+      return;
+    }
+    const def = QUESTS[questId];
+    const progress = this.state.quests[questId];
+    if (!def || !progress || progress.status === 'completed') {
+      return;
+    }
+    progress.status = 'completed';
+    progress.stage = def.stages.length;
+    this.state.flags[`quest_completed:${questId}`] = true;
+    this.notify(`完成任务：「${def.title}」`, 'success');
+
+    const rewards = def.rewards;
+    if (!rewards) {
+      return;
+    }
+    if (rewards.gold) {
+      this.state.gold += rewards.gold;
+      this.notify(`获得 ${rewards.gold} 金币。`, 'success');
+    }
+    for (const reward of rewards.items ?? []) {
+      addItem(this.state, reward.itemId, reward.count);
+      const item = getItem(reward.itemId);
+      if (item) {
+        this.notify(`获得「${item.name}」×${reward.count}。`, 'success');
+      }
+    }
+    if (rewards.exp) {
+      for (const member of this.state.party) {
+        const result = addExpToMember(member, rewards.exp);
+        for (const level of result.levels) {
+          const name = getCharacter(member.id)?.name ?? member.id;
+          this.notify(`${name} 升到了 Lv.${level}！`, 'success');
+        }
+      }
+    }
+  }
+
+  private restAtInn(cost: number): void {
+    if (!this.state) {
+      return;
+    }
+    if (this.state.gold < cost) {
+      this.notify('金币不足，无法住宿。', 'warning');
+      return;
+    }
+    this.state.gold -= cost;
+    for (const member of this.state.party) {
+      fullHealMember(member);
+    }
+    this.notify('好好休息了一晚，队伍完全恢复了。', 'success');
+  }
+
+  // ------------------------------------------------------------------
+  // 菜单 / 道具 / 装备
+  // ------------------------------------------------------------------
+
+  openMenu(tab: MenuTab = 'inventory'): void {
+    if (this.mode !== 'explore') {
+      return;
+    }
+    this.mode = 'menu';
+    this.menuTab = tab;
+  }
+
+  closeMenu(): void {
+    if (this.mode === 'menu') {
+      this.mode = 'explore';
+    }
+  }
+
+  useFieldItem(itemId: string, memberId: string): void {
+    if (!this.state) {
+      return;
+    }
+    const item = getItem(itemId);
+    const member = this.state.party.find((entry) => entry.id === memberId);
+    if (!item || !member) {
+      return;
+    }
+    if (!item.usableInField) {
+      this.notify('这个道具无法在战斗外使用。', 'warning');
+      return;
+    }
+    const stats = memberStats(member);
+    const wasDead = member.hp <= 0;
+    if (wasDead && (item.reviveRatio === undefined || item.reviveRatio <= 0)) {
+      this.notify('需要能够复活的道具。', 'warning');
+      return;
+    }
+    if (
+      !wasDead &&
+      item.reviveRatio !== undefined &&
+      item.reviveRatio > 0 &&
+      item.healHp === undefined &&
+      item.healMp === undefined &&
+      !item.curePoison
+    ) {
+      this.notify('该角色没有倒下，不需要复活。', 'warning');
+      return;
+    }
+
+    let changed = false;
+    if (wasDead) {
+      member.hp = Math.max(1, Math.round(stats.maxHp * (item.reviveRatio ?? 0.5)));
+      changed = true;
+    }
+    if (item.healHp && member.hp < stats.maxHp) {
+      member.hp = Math.min(stats.maxHp, member.hp + item.healHp);
+      changed = true;
+    }
+    if (item.healMp && member.mp < stats.maxMp) {
+      member.mp = Math.min(stats.maxMp, member.mp + item.healMp);
+      changed = true;
+    }
+    if (item.curePoison) {
+      // 战斗外没有持续中毒状态，指定为已处理
+      changed = true;
+    }
+    if (!changed) {
+      this.notify('现在使用没有效果。', 'warning');
+      return;
+    }
+    removeItem(this.state, itemId, 1);
+    this.notify(`使用了「${item.name}」。`, 'success');
+  }
+
+  equipItem(memberId: string, slot: EquipmentSlot, itemId: string | null): void {
+    if (!this.state) {
+      return;
+    }
+    const member = this.state.party.find((entry) => entry.id === memberId);
+    if (!member) {
+      return;
+    }
+    if (!equip(this.state, memberId, slot, itemId)) {
+      this.notify('无法装备该物品。', 'warning');
+      return;
+    }
+    const stats = memberStats(member);
+    member.hp = Math.min(member.hp, stats.maxHp);
+    member.mp = Math.min(member.mp, stats.maxMp);
+    if (itemId) {
+      const item = getItem(itemId);
+      this.notify(`装备了「${item?.name ?? itemId}」。`, 'success');
+    } else {
+      this.notify('卸下了装备。', 'info');
+    }
+  }
+
+  setTextSpeed(speed: Settings['textSpeed']): void {
+    this.globalSettings.textSpeed = speed;
+    if (this.state) {
+      this.state.settings.textSpeed = speed;
+    }
+  }
+
+  setBattleSpeed(speed: Settings['battleSpeed']): void {
+    this.globalSettings.battleSpeed = speed;
+    if (this.state) {
+      this.state.settings.battleSpeed = speed;
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // 战斗
+  // ------------------------------------------------------------------
+
+  startRandomEncounter(mapId: string, seed?: number): boolean {
+    if (!this.state || this.mode !== 'explore') {
+      return false;
+    }
+    const meta = getMapMeta(mapId);
+    if (!meta || meta.safe || meta.encounters.length === 0) {
+      return false;
+    }
+    const battleSeed = seed ?? (this.now() ^ hashString(mapId)) >>> 0;
+    const rng = createRng(battleSeed);
+    const picked = pickWeighted(rng, meta.encounters, (entry) => entry.weight);
+    if (!picked) {
+      return false;
+    }
+    this.startBattle(picked.encounterId, battleSeed);
+    return true;
+  }
+
+  startBattle(encounterId: string, seed?: number): void {
+    if (!this.state) {
+      return;
+    }
+    const encounter = getEncounter(encounterId);
+    if (!encounter) {
+      return;
+    }
+    const battleSeed = seed ?? ((this.now() ^ hashString(encounterId)) >>> 0);
+    this.battleSystem = new BattleSystem({
+      state: this.state,
+      encounter,
+      seed: battleSeed,
+      applyEffects: (effects) => this.applyEffects(effects),
+      notify: (text, tone) => this.notify(text, tone),
+    });
+    this.mode = 'battle';
+    this.dialogue = null;
+    this.shop = null;
+    this.menuTab = 'inventory';
+    this.pushGameEvent({
+      type: 'battle-start',
+      encounterId,
+      background: encounter.background,
+      boss: Boolean(encounter.boss),
+    });
+    if (this.battleSystem.battle.phase === 'defeat') {
+      this.mode = 'gameover';
+    }
+  }
+
+  battleAction(action: BattleAction): void {
+    if (!this.battleSystem || this.mode !== 'battle') {
+      return;
+    }
+    const events = this.battleSystem.choose(action);
+    this.battleEvents.push(...events);
+    if (this.battleSystem.battle.phase === 'defeat') {
+      this.mode = 'gameover';
+      this.notify('队伍全灭……', 'warning');
+    }
+  }
+
+  finishBattle(): { outcome: 'victory' | 'fled' | 'defeat'; boss: boolean } | null {
+    if (!this.battleSystem) {
+      return null;
+    }
+    const boss = this.battleSystem.battle.boss;
+    const phase = this.battleSystem.battle.phase;
+    if (phase === 'victory' || phase === 'fled') {
+      this.battleSystem = null;
+      this.mode = 'explore';
+      this.pushGameEvent({ type: 'battle-end', outcome: phase });
+      return { outcome: phase, boss };
+    }
+    if (phase === 'defeat') {
+      this.mode = 'gameover';
+      return { outcome: 'defeat', boss };
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------------
+  // 商店
+  // ------------------------------------------------------------------
+
+  openShopById(shopId: string): void {
+    const shop = getShop(shopId);
+    if (!shop) {
+      return;
+    }
+    this.shop = { id: shop.id, name: shop.name };
+    this.mode = 'shop';
+    this.dialogue = null;
+  }
+
+  closeShop(): void {
+    if (this.mode !== 'shop') {
+      return;
+    }
+    this.shop = null;
+    this.mode = 'explore';
+  }
+
+  shopBuy(itemId: string, count = 1): void {
+    if (!this.state || !this.shop) {
+      return;
+    }
+    const shop = getShop(this.shop.id);
+    const item = getItem(itemId);
+    if (!shop || !item || !shop.itemIds.includes(itemId)) {
+      return;
+    }
+    const amount = Math.max(1, Math.min(99, Math.floor(count)));
+    const total = item.price * amount;
+    if (this.state.gold < total) {
+      this.notify('金币不足。', 'warning');
+      return;
+    }
+    this.state.gold -= total;
+    addItem(this.state, itemId, amount);
+    this.notify(`购买了「${item.name}」×${amount}。`, 'success');
+  }
+
+  shopSell(itemId: string, count = 1): void {
+    if (!this.state || !this.shop) {
+      return;
+    }
+    const item = getItem(itemId);
+    if (!item || item.sellable === false || item.price <= 0) {
+      this.notify('该物品无法出售。', 'warning');
+      return;
+    }
+    const amount = Math.max(1, Math.min(99, Math.floor(count)));
+    if (freeCount(this.state, itemId) < amount) {
+      this.notify('没有可出售的数量（装备中的物品不可出售）。', 'warning');
+      return;
+    }
+    if (!removeItem(this.state, itemId, amount)) {
+      return;
+    }
+    const income = Math.max(1, Math.floor(item.price / 2)) * amount;
+    this.state.gold += income;
+    this.notify(`出售了「${item.name}」×${amount}，获得 ${income} 金币。`, 'success');
+  }
+
+  // ------------------------------------------------------------------
+  // 通知与事件
+  // ------------------------------------------------------------------
+
+  notify(text: string, tone: NotificationView['tone'] = 'info'): void {
+    this.notification = { id: this.notificationSeq++, text, tone };
+  }
+
+  clearNotification(id?: number): void {
+    if (!this.notification) {
+      return;
+    }
+    if (id === undefined || this.notification.id === id) {
+      this.notification = null;
+    }
+  }
+
+  drainGameEvents(): GameEvent[] {
+    const events = this.gameEvents;
+    this.gameEvents = [];
+    return events;
+  }
+
+  drainBattleEvents(): BattleEvent[] {
+    const events = this.battleEvents;
+    this.battleEvents = [];
+    return events;
+  }
+
+  private pushGameEvent(event: GameEvent): void {
+    this.gameEvents.push(event);
+  }
+
+  // ------------------------------------------------------------------
+  // 快照
+  // ------------------------------------------------------------------
+
+  getMode(): UiMode {
+    return this.mode;
+  }
+
+  getState(): GameState | null {
+    return this.state;
+  }
+
+  getCurrentMap(): string | null {
+    return this.state?.currentMap ?? null;
+  }
+
+  hasFlag(flag: string): boolean {
+    return Boolean(this.state?.flags[flag]);
+  }
+
+  hasItem(itemId: string, count = 1): boolean {
+    return this.state ? hasItem(this.state, itemId, count) : false;
+  }
+
+  hasBattle(): boolean {
+    return Boolean(this.battleSystem);
+  }
+
+  getBattlePhase(): string | null {
+    return this.battleSystem?.battle.phase ?? null;
+  }
+
+  isBossBattle(): boolean {
+    return Boolean(this.battleSystem?.battle.boss);
+  }
+
+  getEnding(): EndingView | null {
+    return this.ending;
+  }
+
+  getSettings(): Settings {
+    return this.state?.settings ?? this.globalSettings;
+  }
+
+  buildSnapshot(ready: boolean, saveSlots: SaveSummary[], hasSaves: boolean): UiState {
+    const state = this.state;
+    return {
+      ready,
+      mode: this.mode,
+      party: state ? this.buildPartyViews() : [],
+      gold: state?.gold ?? 0,
+      inventory: state ? inventoryEntries(state) : [],
+      quests: state ? this.buildQuestViews() : [],
+      locationName: state ? getMapName(state.currentMap) : '',
+      playtime: state?.playtime ?? 0,
+      dialogue: this.buildDialogueView(),
+      battle: this.battleSystem?.getView() ?? null,
+      shop: state ? this.buildShopView() : null,
+      saveSlots,
+      settings: this.getSettings(),
+      notification: this.notification,
+      ending: this.ending,
+      hasSaves,
+      menuTab: this.menuTab,
+    };
+  }
+
+  private buildPartyViews(): PartyMemberView[] {
+    if (!this.state) {
+      return [];
+    }
+    return this.state.party.map((member) => {
+      const character = getCharacter(member.id);
+      const stats = memberStats(member);
+      return {
+        id: member.id,
+        name: character?.name ?? member.id,
+        title: character?.title ?? '',
+        level: member.level,
+        exp: member.exp,
+        expToNext: expToNext(member.level),
+        hp: Math.max(0, Math.min(member.hp, stats.maxHp)),
+        maxHp: stats.maxHp,
+        mp: Math.max(0, Math.min(member.mp, stats.maxMp)),
+        maxMp: stats.maxMp,
+        stats,
+        equipment: { ...member.equipment },
+        skills: getLearnedSkills(member),
+        portrait: character?.portrait ?? 'hero',
+        sprite: character?.sprite ?? 'hero',
+        alive: member.hp > 0,
+      };
+    });
+  }
+
+  private buildQuestViews(): QuestView[] {
+    if (!this.state) {
+      return [];
+    }
+    const views: QuestView[] = [];
+    for (const [questId, progress] of Object.entries(this.state.quests)) {
+      const def = QUESTS[questId];
+      if (!def) {
+        continue;
+      }
+      const stageIndex = Math.min(Math.max(0, progress.stage), def.stages.length - 1);
+      const stage = def.stages[stageIndex];
+      let requirement: QuestView['requirement'];
+      if (stage?.requirement) {
+        const req = stage.requirement;
+        let current = 0;
+        if (req.type === 'flag') {
+          current = this.state.flags[req.flag] ? 1 : 0;
+        } else if (req.type === 'item') {
+          current = countItem(this.state, req.itemId);
+        } else {
+          current = this.state.kills[req.enemyId] ?? 0;
+        }
+        requirement = {
+          label: req.label,
+          current,
+          target: req.type === 'flag' ? 1 : req.count,
+        };
+      }
+      views.push({
+        id: def.id,
+        title: def.title,
+        summary: def.summary,
+        kind: def.kind,
+        status: progress.status,
+        stage: progress.stage,
+        totalStages: def.stages.length,
+        objective: progress.status === 'completed' ? '已完成' : (stage?.objective ?? ''),
+        requirement,
+        rewards: def.rewards,
+      });
+    }
+    return views.sort((a, b) => {
+      if (a.kind !== b.kind) {
+        return a.kind === 'main' ? -1 : 1;
+      }
+      if (a.status !== b.status) {
+        return a.status === 'active' ? -1 : 1;
+      }
+      return a.title.localeCompare(b.title, 'zh-CN');
+    });
+  }
+
+  private buildDialogueView(): DialogueView | null {
+    if (this.mode !== 'dialogue' || !this.dialogue) {
+      return null;
+    }
+    const { def, node, nodeId } = this.dialogue;
+    const choices = this.visibleChoices(node);
+    return {
+      speaker: node.speaker ?? def.speaker ?? '',
+      portrait: node.portrait !== undefined ? node.portrait : (def.portrait ?? null),
+      text: node.text,
+      choices: choices.map((choice) => choice.label),
+      nodeId,
+    };
+  }
+
+  private buildShopView(): ShopView | null {
+    if (this.mode !== 'shop' || !this.shop || !this.state) {
+      return null;
+    }
+    const shop = getShop(this.shop.id);
+    if (!shop) {
+      return null;
+    }
+    const buy = shop.itemIds
+      .map((itemId) => getItem(itemId))
+      .filter((item): item is NonNullable<typeof item> => Boolean(item))
+      .map((item) => ({
+        item,
+        price: item.price,
+        owned: countItem(this.state!, item.id),
+      }));
+    const sell = inventoryEntries(this.state)
+      .filter((entry) => entry.item.sellable !== false && entry.item.price > 0)
+      .map((entry) => ({
+        item: entry.item,
+        price: Math.max(1, Math.floor(entry.item.price / 2)),
+        owned: freeCount(this.state!, entry.item.id),
+      }));
+    return {
+      id: shop.id,
+      name: shop.name,
+      buy,
+      sell,
+      gold: this.state.gold,
+    };
+  }
+
+  private buildEnding(): EndingView {
+    const state = this.state;
+    const leader = state?.party[0];
+    const leaderLevel = leader?.level ?? 1;
+    const questsCompleted = state
+      ? Object.values(state.quests).filter((quest) => quest.status === 'completed').length
+      : 0;
+    return {
+      title: '月之泪 · 完',
+      paragraphs: [
+        '月之泪重新亮起，柔和的光辉洒满风见村。',
+        '森林的结界恢复了平静，清风平原上的旅人又能安心赶路。',
+        '艾伦与同伴们站在广场的水井旁，望着夜空中明亮的月亮。',
+        '这段旅程会被村民们传唱很久，很久。',
+        '',
+        '感谢游玩《月影物语》。',
+      ],
+      stats: {
+        playtime: state?.playtime ?? 0,
+        leaderLevel,
+        gold: state?.gold ?? 0,
+        questsCompleted,
+      },
+    };
+  }
+}
+

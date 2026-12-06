@@ -1,0 +1,107 @@
+import type { EncounterDef } from '@sylvie/types';
+
+export const ENCOUNTERS: Record<string, EncounterDef> = {
+  plains_slimes: {
+    id: 'plains_slimes',
+    enemies: ['slime', 'slime'],
+    background: 'plains',
+  },
+  plains_bats: {
+    id: 'plains_bats',
+    enemies: ['bat'],
+    background: 'plains',
+  },
+  plains_wolves: {
+    id: 'plains_wolves',
+    enemies: ['wolf'],
+    background: 'plains',
+  },
+  plains_goblin: {
+    id: 'plains_goblin',
+    enemies: ['goblin'],
+    background: 'plains',
+  },
+  plains_mixed: {
+    id: 'plains_mixed',
+    enemies: ['slime', 'bat'],
+    background: 'plains',
+  },
+  forest_mushrooms: {
+    id: 'forest_mushrooms',
+    enemies: ['mushroom', 'mushroom'],
+    background: 'forest',
+  },
+  forest_spiders: {
+    id: 'forest_spiders',
+    enemies: ['spider'],
+    background: 'forest',
+  },
+  forest_wolves: {
+    id: 'forest_wolves',
+    enemies: ['wolf', 'wolf'],
+    background: 'forest',
+  },
+  forest_imps: {
+    id: 'forest_imps',
+    enemies: ['imp'],
+    background: 'forest',
+  },
+  forest_mixed: {
+    id: 'forest_mixed',
+    enemies: ['mushroom', 'spider'],
+    background: 'forest',
+  },
+  cave_skeletons: {
+    id: 'cave_skeletons',
+    enemies: ['skeleton'],
+    background: 'cave',
+  },
+  cave_golems: {
+    id: 'cave_golems',
+    enemies: ['golem'],
+    background: 'cave',
+  },
+  cave_wraiths: {
+    id: 'cave_wraiths',
+    enemies: ['wraith'],
+    background: 'cave',
+  },
+  cave_mixed: {
+    id: 'cave_mixed',
+    enemies: ['skeleton', 'wraith'],
+    background: 'cave',
+  },
+  boss_treant: {
+    id: 'boss_treant',
+    enemies: ['treant'],
+    background: 'forest',
+    boss: true,
+    noFlee: true,
+    victoryFlag: 'treant_defeated',
+    intro: '森林守护者挡住了去路！',
+    victoryEffects: [
+      { type: 'setFlag', flag: 'treant_defeated' },
+      { type: 'giveItem', itemId: 'ancient-key', count: 1 },
+      { type: 'advanceQuest', questId: 'main_moon' },
+      { type: 'notify', text: '获得了「古老钥匙」！通往幽晶洞窟的道路打开了。' },
+    ],
+  },
+  boss_golem: {
+    id: 'boss_golem',
+    enemies: ['crystal_golem'],
+    background: 'cave',
+    boss: true,
+    noFlee: true,
+    victoryFlag: 'golem_defeated',
+    intro: '晶石魔像苏醒了！',
+    victoryEffects: [
+      { type: 'setFlag', flag: 'golem_defeated' },
+      { type: 'advanceQuest', questId: 'main_moon' },
+      { type: 'notify', text: '月之泪恢复了光芒。回风见村向村长报告吧。' },
+    ],
+  },
+};
+
+export function getEncounter(id: string): EncounterDef | undefined {
+  return ENCOUNTERS[id];
+}
