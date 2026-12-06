@@ -32,6 +32,8 @@ const TABS: { id: MenuTab; label: string; icon: string }[] = [
   { id: 'equipment', label: '装备', icon: 'iron-sword' },
   { id: 'status', label: '状态', icon: 'life-amulet' },
   { id: 'quests', label: '任务', icon: 'quest' },
+  { id: 'achievements', label: '成就', icon: 'quest' },
+  { id: 'bestiary', label: '图鉴', icon: 'moon-crystal' },
   { id: 'save', label: '存档', icon: 'save' },
   { id: 'settings', label: '设置', icon: 'buff' },
 ];
@@ -129,6 +131,8 @@ export function MainMenu({
             {tab === 'equipment' ? <EquipmentTab state={state} controller={controller} /> : null}
             {tab === 'status' ? <StatusTab state={state} /> : null}
             {tab === 'quests' ? <QuestsTab state={state} /> : null}
+            {tab === 'achievements' ? <AchievementsTab state={state} /> : null}
+            {tab === 'bestiary' ? <BestiaryTab state={state} /> : null}
             {tab === 'save' ? (
               <SaveSlotsPanel state={state} controller={controller} mode="save" />
             ) : null}
@@ -535,6 +539,72 @@ function QuestsTab({ state }: { state: UiState }) {
           <p>{quest.summary}</p>
         </article>
       ))}
+    </div>
+  );
+}
+
+function AchievementsTab({ state }: { state: UiState }) {
+  const unlocked = state.achievements.filter((entry) => entry.unlocked).length;
+  return (
+    <div className="rpg-achievements">
+      <header className="rpg-collection-head">
+        <h3>成就</h3>
+        <span className="rpg-muted">
+          已解锁 {unlocked} / {state.achievements.length}
+        </span>
+      </header>
+      <div className="rpg-achievement-grid">
+        {state.achievements.map((achievement) => {
+          const hidden = achievement.hidden && !achievement.unlocked;
+          return (
+            <article
+              className={`rpg-achievement-card ${achievement.unlocked ? 'is-unlocked' : ''}`}
+              key={achievement.id}
+            >
+              <Icon name={achievement.unlocked ? 'quest' : 'moon-crystal'} size={38} />
+              <div>
+                <header>
+                  <h4>{hidden ? '？？？' : achievement.title}</h4>
+                  {achievement.unlocked ? <span className="rpg-tag">已解锁</span> : null}
+                </header>
+                <p>{hidden ? '隐藏成就' : achievement.description}</p>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function BestiaryTab({ state }: { state: UiState }) {
+  const discovered = state.bestiary.filter((entry) => entry.discovered).length;
+  return (
+    <div className="rpg-bestiary">
+      <header className="rpg-collection-head">
+        <h3>魔物图鉴</h3>
+        <span className="rpg-muted">
+          已发现 {discovered} / {state.bestiary.length}
+        </span>
+      </header>
+      <div className="rpg-bestiary-grid">
+        {state.bestiary.map((entry) => (
+          <article
+            className={`rpg-bestiary-card ${entry.discovered ? '' : 'is-locked'}`}
+            key={entry.enemyId}
+          >
+            <Icon name={entry.discovered ? 'moon-crystal' : 'dark'} size={36} />
+            <div>
+              <strong>{entry.discovered ? entry.name : '？？？'}</strong>
+              <small>
+                {entry.discovered
+                  ? `遭遇 ${entry.seen} 次 · 击败 ${entry.defeated} 次`
+                  : '尚未遭遇'}
+              </small>
+            </div>
+          </article>
+        ))}
+      </div>
     </div>
   );
 }

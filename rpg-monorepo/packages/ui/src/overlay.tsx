@@ -1,5 +1,8 @@
+import { RpgAssetProvider, Toast } from '@sylvie/rpg-react';
+import type { RpgAssetResolver } from '@sylvie/rpg-react';
 import type { GameController } from '@sylvie/types';
 
+import { iconUrl, portraitUrl } from './assets';
 import { BattleScreen } from './battle-screen';
 import { DialogueBox } from './dialogue-box';
 import { EndingScreen } from './ending-screen';
@@ -9,27 +12,30 @@ import { MainMenu } from './main-menu';
 import { ShopScreen } from './shop-screen';
 import { TitleScreen } from './title-screen';
 import { useGameController } from './use-game-controller';
-import { Toast } from './ui-kit';
+
+const ASSET_RESOLVER: RpgAssetResolver = { iconUrl, portraitUrl };
 
 /**
  * React 覆盖层根组件：按模式切换标题 / HUD / 对话 / 菜单 / 商店 / 战斗 / 结局。
- * 画布本身由 Phaser 渲染，覆盖层只负责信息与交互。
+ * 资源解析器与具体游戏绑定，其余 UI 组件来自 @sylvie/rpg-react。
  */
 export function RpgOverlay({ controller }: { controller: GameController }) {
   const state = useGameController(controller);
 
   return (
-    <div className={`rpg-overlay rpg-overlay-${state.mode}`} data-mode={state.mode}>
-      {state.mode === 'title' ? <TitleScreen state={state} controller={controller} /> : null}
-      {state.mode === 'explore' ? <ExploreHud state={state} controller={controller} /> : null}
-      {state.mode === 'dialogue' ? <DialogueBox state={state} controller={controller} /> : null}
-      {state.mode === 'menu' ? <MainMenu state={state} controller={controller} /> : null}
-      {state.mode === 'shop' ? <ShopScreen state={state} controller={controller} /> : null}
-      {state.mode === 'battle' ? <BattleScreen state={state} controller={controller} /> : null}
-      {state.mode === 'gameover' ? <GameOverScreen state={state} controller={controller} /> : null}
-      {state.mode === 'ending' ? <EndingScreen state={state} controller={controller} /> : null}
+    <RpgAssetProvider value={ASSET_RESOLVER}>
+      <div className={`rpg-overlay rpg-overlay-${state.mode}`} data-mode={state.mode}>
+        {state.mode === 'title' ? <TitleScreen state={state} controller={controller} /> : null}
+        {state.mode === 'explore' ? <ExploreHud state={state} controller={controller} /> : null}
+        {state.mode === 'dialogue' ? <DialogueBox state={state} controller={controller} /> : null}
+        {state.mode === 'menu' ? <MainMenu state={state} controller={controller} /> : null}
+        {state.mode === 'shop' ? <ShopScreen state={state} controller={controller} /> : null}
+        {state.mode === 'battle' ? <BattleScreen state={state} controller={controller} /> : null}
+        {state.mode === 'gameover' ? <GameOverScreen state={state} controller={controller} /> : null}
+        {state.mode === 'ending' ? <EndingScreen state={state} controller={controller} /> : null}
 
-      {state.notification ? <Toast notification={state.notification} /> : null}
-    </div>
+        {state.notification ? <Toast notification={state.notification} /> : null}
+      </div>
+    </RpgAssetProvider>
   );
 }
