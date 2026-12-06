@@ -13,10 +13,10 @@
   - `apps/desktop`：Electron Forge 8 + Vite 8 + React 19 桌面端；
   - `packages/types`：共享类型、UI 快照、`GameController` 契约；
   - `packages/rpg-core`：**可复用**、与渲染无关的 RPG 运行时（成长/背包/任务/对话/战斗/存档/事件/掉落/成就/图鉴）；
+  - `packages/rpg-session`：**可复用**会话引擎（以 `RpgContentPack` 驱动探索/对话/任务/战斗/商店/存档/结局）；
   - `packages/rpg-phaser`：**可复用** Phaser 层（资源清单、场景路由、网格世界控制器、战斗舞台、Tiled 属性工具）；
   - `packages/rpg-react`：**可复用** React UI（资源注入、UI 原语、对话框、存档/设置面板、战斗指令面板）；
-- 本作已接入 `rpg-core` 的成就/图鉴模块：成就页、图鉴页、存档字段、战斗遭遇/击败记录；
-  - `packages/core`：**本作内容 + 会话适配**（数据表、RPG 适配器、`RpgEngine`、Game save codec）；
+  - `packages/content-moonlit`：**本作内容包**（角色/技能/物品/敌人/遭遇/任务/对话/商店/地图/成就/初始状态/规则/结局）；
   - `packages/game`：**本作 Phaser 组合层**（世界对象解析、场景桥接、流程路由、存档存储）；
   - `packages/ui`：**本作 React 组合层**（标题、HUD、菜单、商店、战斗 HUD、结局布局）；
   - `packages/tsconfig` / `packages/eslint-config`：共享配置。
@@ -43,21 +43,22 @@ python scripts/generate-icons.py
 
 ## 分层与数据流
 
-**权威状态**：`@sylvie/core` 的 `RpgEngine` 持有唯一游戏状态（队伍、背包、金币、旗帜、任务、地图坐标、战斗、对话、商店）。
+**权威状态**：`@sylvie/rpg-session` 的 `RpgSession` 持有唯一游戏状态（队伍、背包、金币、旗帜、任务、地图坐标、战斗、对话、商店），并通过构造参数注入 `RpgContentPack`。
 
 **框架边界**（详见 `docs/架构与复用.md`）：
-- `rpg-core` / `rpg-phaser` / `rpg-react` 不得 import `core` / `game` / `ui`，也不得绑定本作数据或贴图；
+- `rpg-core` / `rpg-session` / `rpg-phaser` / `rpg-react` 不得 import `content-moonlit` / `game` / `ui`，也不得绑定本作数据或贴图；
 - 框架依赖通过接口、hooks、回调、内容表、资产解析器注入；
-- 内容数据只放在 `packages/core/src/data`；
+- 内容数据只放在 `packages/content-moonlit/src/data`；
+- `rpg-session` 只接受 `RpgContentPack`，不得直接 import 任何具体内容包（集成测试除外）；
 - UI 禁止 import Phaser；
 - 新增跨层交互时优先扩展 `@sylvie/types` 契约，而不是直接 import 实现。
 
 **命令流**：
-- React UI → `RpgBridge`（实现 `GameController`）→ `RpgEngine`；
-- Phaser 世界场景 → `RpgBridge` 的 world API（`interact` / `travel` / `updatePosition` / `tryRandomEncounter`）→ `RpgEngine`。
+- React UI → `RpgBridge`（实现 `GameController`）→ `RpgSession`；
+- Phaser 世界场景 → `RpgBridge` 的 world API（`interact` / `travel` / `updatePosition` / `tryRandomEncounter`）→ `RpgSession`。
 
 **状态流**：
-- `RpgEngine.buildSnapshot()` 生成不可变 `UiState`；
+- `RpgSession.buildSnapshot()` 生成不可变 `UiState`；
 - `RpgBridge` 缓存快照并通知 React（`useSyncExternalStore`）；
 - 场景通过 `RpgBridge.getState()` / `getBattleView()` / `hasFlag()` 读取所需信息。
 
@@ -70,7 +71,7 @@ python scripts/generate-icons.py
 
 ## 核心模块
 
-### 数据（`packages/core/src/data/`）
+### 内容包（`packages/content-moonlit/src/`）
 
 - `characters.ts`：角色基础/成长属性、初始装备、等级技能；
 - `skills.ts`：玩家/敌方技能；
@@ -80,14 +81,15 @@ python scripts/generate-icons.py
 - `quests.ts`：主线与支线阶段、奖励；
 - `dialogues.ts`：条件路由节点、选项、剧情效果；
 - `shops.ts`：商店货单；
-- `maps.ts` + `maps.json`：地图名、尺寸、安全区与遭遇表（由脚本生成）。
+- `maps.ts` + `maps.json`：地图名、尺寸、安全区与遭遇表（由脚本生成）；
+- `content.ts`：`MOONLIT_CONTENT`（`RpgContentPack` 实例），包含初始队伍/物品/金币/地图/任务、规则、结局文本。
 
-### 系统（`packages/core/src/systems/`）
+### 会话适配（`packages/rpg-session/src/adapters/`）
 
-- `stats.ts`：本作角色/装备数据 → `rpg-core` 的通用属性成长；
-- `inventory.ts`：本作背包/装备数量 → `rpg-core` 的通用背包；
+- `stats.ts`：内容包角色/装备 → `rpg-core` 的通用属性成长（函数接收 `RpgContentPack`）；
+- `inventory.ts`：内容包物品校验 + 通用背包；
 - `battle.ts`：`BattlePartyMember` / `BattleContent` / `BattleHooks` 适配器，核心规则在 `rpg-core` 的 `TurnBattle`；
-- `saving.ts`：`gameSaveCodec` + 通用 `SaveService`，包含本作摘要与旧存档兼容。
+- `saving.ts`：`createSaveCodec(content)` + 通用 `SaveService`；摘要、旧存档默认字段与内容包绑定。
 
 ### 复用运行时（`packages/rpg-core/src/`）
 
@@ -95,13 +97,14 @@ python scripts/generate-icons.py
 - 不依赖 Phaser / DOM / 本作数据，全部可单测；
 - 对外只暴露接口与纯函数/类。
 
-### 引擎（`rpg-engine.ts`）
+### 会话引擎（`packages/rpg-session/src/session.ts`）
 
 - 新游戏 / 读档 / 回标题；
 - 地图交互、宝箱、告示牌、存档点、回复之泉；
-- 对话运行时：使用 `DialogueRunner`（条件路由/选项/效果由本作注入）；
+- 对话运行时：使用 `DialogueRunner`（条件路由/选项/效果由内容包/会话注入）；
 - 任务推进与奖励：使用 `rpg-core` 的任务状态机；
-- 入队、商店、旅馆；
+- 入队等级规则、初始状态、主任务、结局文本全部来自 `RpgContentPack`；
+- 商店、旅馆；
 - 战斗开始/指令/结束、失败进入 Game Over、胜利后回到探索；
 - UI 快照构建、通知、结局。
 
@@ -110,10 +113,10 @@ python scripts/generate-icons.py
 - 3 个手动槽（1–3）+ 自动槽（0）。
 - 桌面端：`apps/desktop/src/main.ts` 的 `save:read/write/delete` IPC，写入 `app.getPath('userData')/saves/slot-N.json`；
 - 浏览器回退：`packages/game/src/save-storage.ts` 使用 `localStorage` 的 `sylvie.save.N`；
-- 序列化/校验/摘要：`packages/core/src/systems/saving.ts` 的 `gameSaveCodec` + `rpg-core` 的 `SaveService`；
+- 序列化/校验/摘要：`packages/rpg-session/src/adapters/saving.ts` 的 `createSaveCodec(content)` + `rpg-core` 的 `SaveService`；
 - 设置：`sylvie.settings`；
 - 自动存档：地图切换（`WorldScene` 的 `markMapEntered`）与 BOSS 战胜利后（`RpgBridge.battleFinish`）。
-- 存档结构版本号在 `packages/core/src/constants.ts` 的 `SAVE_VERSION`，修改结构时需做兼容。
+- 存档结构版本号在内容包 `rules.saveVersion`；修改结构时需做兼容与旧档默认字段补全。
 
 ## 素材与地图
 
@@ -122,7 +125,7 @@ python scripts/generate-icons.py
 - `scripts/generate-assets.py`：统一输出到
   - `rpg-monorepo/packages/game/assets/`
   - `rpg-monorepo/packages/ui/assets/`
-  - `rpg-monorepo/packages/core/src/data/maps.json`
+  - `rpg-monorepo/packages/content-moonlit/src/data/maps.json`
   - `docs/screenshots/maps/`
 - 通用世界控制：`@sylvie/rpg-phaser` 的 `GridWorldController`；
 - 本作对象解析：`packages/game/src/world-adapter.ts`（`parseGameWorldObjects` / `createGameEntitySprite`）；
@@ -167,7 +170,8 @@ python scripts/generate-icons.py
 ## 测试
 
 - `@sylvie/rpg-core`：9 项 vitest（属性、经验、背包、任务、对话、事件、成就/图鉴、通用战斗）；
-- `@sylvie/core`：15 项 vitest（本作养成、装备、对话/任务、商店、旅馆、战斗胜负、BOSS 效果、成就/图鉴、存档）；
+- `@sylvie/content-moonlit`：6 项内容引用完整性测试；
+- `@sylvie/rpg-session`：18 项 vitest（通用会话 + 月影物语集成）；
 - `@sylvie/game`：3 项 vitest（桥接存档/继续、战斗指令、商店）；
 - 渲染层建议用真实构建产物做 Playwright 冒烟：标题 → 新游戏 → 移动/传送 → 对话 → 商店 → 战斗 → 存档 → 继续；
 - 打包后的 Electron 已通过 Playwright `_electron` 验证窗口、资源与 IPC 存档文件。
@@ -187,10 +191,11 @@ python scripts/generate-icons.py
 
 - 音频暂未接入，`SilentAudioService` 为占位；
 - 无手柄、多语言、云存档；
-- 成就/图鉴已接入菜单与存档；
+- 成就/图鉴已接入菜单与存档；内容包与通用会话已拆分；
 - 单章节完整通关约 20–40 分钟，后续可扩展地图、状态效果、装备强化等。
 
 ## 重要文档
 
 - `docs/架构与复用.md`：分层、依赖方向、新 RPG 项目接入步骤与代码示例；
-- 各框架包内 `README.md`：模块列表与最小用法。
+- `docs/通用RPG框架路线图.md`：分阶段扩展/优化/编辑器/质量计划；
+- 各框架包与内容包内 `README.md`：模块列表与最小用法。

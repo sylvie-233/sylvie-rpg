@@ -92,13 +92,14 @@ pnpm lint
 ```
 rpg-monorepo/
   apps/desktop         Electron Forge 桌面端（主进程 / preload / React 外壳）
-  packages/rpg-core    可复用 RPG 运行时：成长/背包/任务/对话/战斗/存档/成就/图鉴
-  packages/rpg-phaser  可复用 Phaser 层：资源清单/场景路由/网格世界/战斗舞台
-  packages/rpg-react   可复用 React UI：面板原语/对话/存档/设置/战斗指令
-  packages/types       共享类型与 GameController 契约
-  packages/core        本作内容 + 会话适配：数据表、桥接旧 API、RpgEngine
-  packages/game        本作 Phaser 场景：世界适配、战斗场景、桥接、场景流程
-  packages/ui          本作 React 界面：标题、HUD、菜单、商店、结局布局
+  packages/rpg-core          可复用 RPG 运行时：成长/背包/任务/对话/战斗/存档/成就/图鉴
+  packages/rpg-session       可复用会话引擎：以 RpgContentPack 驱动探索/对话/任务/战斗/商店/存档/结局
+  packages/rpg-phaser        可复用 Phaser 层：资源清单/场景路由/网格世界/战斗舞台
+  packages/rpg-react         可复用 React UI：面板原语/对话/存档/设置/战斗指令
+  packages/types             共享类型、RpgContentPack 与 GameController 契约
+  packages/content-moonlit   本作内容包：角色/技能/物品/敌人/任务/对话/商店/地图/成就
+  packages/game              本作 Phaser 场景：世界适配、战斗场景、桥接、场景流程
+  packages/ui                本作 React 界面：标题、HUD、菜单、商店、结局布局
 scripts                素材 / 地图 / 图标生成脚本
 docs                   功能清单、截图、架构与复用指南
 ```
@@ -110,12 +111,13 @@ docs                   功能清单、截图、架构与复用指南
 | 层 | 包 | 说明 |
 | --- | --- | --- |
 | 运行时 | `@sylvie/rpg-core` | 属性、背包、任务、对话、回合制战斗、存档、事件、掉落、成就、图鉴 |
+| 会话 | `@sylvie/rpg-session` | 以内容包驱动探索/对话/任务/战斗/商店/存档/结局 |
 | Phaser | `@sylvie/rpg-phaser` | 资源清单、场景路由、网格世界控制器、战斗舞台 |
 | React | `@sylvie/rpg-react` | UI 原语、对话框、存档面板、设置、战斗指令面板 |
-| 本作内容 | `@sylvie/core` | 角色/技能/物品/敌人/任务/对话/地图数据与会话适配 |
+| 本作内容 | `@sylvie/content-moonlit` | 角色/技能/物品/敌人/任务/对话/商店/地图/成就 + 初始状态/规则 |
 | 本作表现 | `@sylvie/game` / `@sylvie/ui` | 具体贴图、对象解析、剧情界面布局 |
 
-框架包不 import 本作内容；新 RPG 只需要提供内容表、适配 hooks 与贴图即可复用。详见 [docs/架构与复用.md](docs/架构与复用.md)。
+框架包不 import 本作内容；新 RPG 只需要提供一份 `RpgContentPack`、贴图与场景适配即可复用。详见 [docs/架构与复用.md](docs/架构与复用.md) 与 [docs/通用RPG框架路线图.md](docs/通用RPG框架路线图.md)。
 
 ## 素材与地图
 
@@ -129,11 +131,11 @@ python scripts/generate-icons.py    # 生成桌面应用图标
 
 ## 技术架构
 
-- `@sylvie/core` 不依赖 DOM / Phaser，战斗、养成、任务、对话与存档逻辑均可单测。
+- `@sylvie/rpg-core` / `@sylvie/rpg-session` 不依赖 DOM / Phaser，战斗、养成、任务、对话与存档逻辑均可单测。
 - Phaser 负责地图、移动、碰撞、NPC 摆放与战斗演出；React 负责全部信息面板与操作。
-- 二者通过 `RpgBridge` 通信：UI 只依赖 `@sylvie/types` 的 `GameController` 契约。
+- 新会话由 `RpgSession(MOONLIT_CONTENT)` 驱动，世界场景与 UI 通过 `RpgBridge` 通信：UI 只依赖 `@sylvie/types` 的 `GameController` 契约。
 - `FlowDirector` 消费桥接层的流程事件，统一切换 title / world / battle 场景。
-- 数据驱动内容：角色、技能、物品、敌人、遭遇、商店、任务与对话均集中在 `packages/core/src/data/`。
+- 数据驱动内容：角色、技能、物品、敌人、遭遇、商店、任务与对话均集中在 `packages/content-moonlit/src/data/`，由 `MOONLIT_CONTENT` 组装为 `RpgContentPack`。
 - 桌面端通过安全 preload + IPC 读写存档；渲染进程无 Node 权限。
 
 更详细的开发说明见 [CLAUDE.md](CLAUDE.md)，模块边界与复用方式见 [docs/架构与复用.md](docs/架构与复用.md)。
