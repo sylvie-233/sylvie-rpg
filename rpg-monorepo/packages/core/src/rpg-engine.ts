@@ -533,7 +533,13 @@ export class RpgEngine {
       return;
     }
     const leaderLevel = this.state.party[0]?.level ?? 1;
-    const member = createPartyMember(memberId, Math.max(1, leaderLevel - 1));
+    const joinLevel =
+      memberId === 'selene'
+        ? Math.max(2, leaderLevel)
+        : memberId === 'gareth'
+          ? Math.max(4, leaderLevel)
+          : Math.max(1, leaderLevel - 1);
+    const member = createPartyMember(memberId, joinLevel);
     if (!member) {
       return;
     }

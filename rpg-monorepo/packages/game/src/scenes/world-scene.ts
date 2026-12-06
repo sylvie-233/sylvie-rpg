@@ -20,6 +20,13 @@ interface TiledObjectLike {
   properties?: TiledProperty[];
 }
 
+interface NpcBinding {
+  sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
+  hideFlag: string;
+  tileKey: string;
+  removed: boolean;
+}
+
 interface TransitionZone {
   x: number;
   y: number;
@@ -106,6 +113,7 @@ export class WorldScene extends Phaser.Scene {
   private readonly interactables = new Map<string, InteractionTarget>();
   private readonly transitions: TransitionZone[] = [];
   private readonly spawns = new Map<string, { x: number; y: number }>();
+  private readonly npcBindings: NpcBinding[] = [];
 
   constructor() {
     super('world');
@@ -118,6 +126,7 @@ export class WorldScene extends Phaser.Scene {
     this.interactables.clear();
     this.transitions.length = 0;
     this.spawns.clear();
+    this.npcBindings.length = 0;
     this.moving = false;
     this.transitioning = false;
     this.steps = 0;
@@ -206,6 +215,9 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     const mode = this.bridge.getMode();
+    if (mode === 'explore') {
+      this.refreshDynamicNpcs();
+    }
     if (mode !== 'explore') {
       this.lastMode = mode;
       this.prompt?.setVisible(false);
@@ -340,15 +352,14 @@ export class WorldScene extends Phaser.Scene {
     const x = this.offsetX + tileX * TILE_SIZE + TILE_SIZE / 2;
     const y = this.offsetY + tileY * TILE_SIZE + TILE_SIZE / 2;
 
+    let sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite | null = null;
     if (spriteName.startsWith('enemy:')) {
       const texture = spriteName.slice('enemy:'.length);
       if (this.textures.exists(texture)) {
-        const sprite = this.add
-          .image(x, y, texture)
-          .setDisplaySize(52, 52)
-          .setDepth(100 + y);
+        const image = this.add.image(x, y, texture).setDisplaySize(52, 52).setDepth(100 + y);
+        sprite = image;
         this.tweens.add({
-          targets: sprite,
+          targets: image,
           y: y - 3,
           duration: 1200,
           yoyo: true,
@@ -357,15 +368,19 @@ export class WorldScene extends Phaser.Scene {
         });
       }
     } else if (this.textures.exists(spriteName)) {
-      this.add.sprite(x, y, spriteName, DIRECTION_ROWS.down * 4).setDepth(100 + y);
+      sprite = this.add.sprite(x, y, spriteName, DIRECTION_ROWS.down * 4).setDepth(100 + y);
     } else {
-      this.add.sprite(x, y, 'villager', 0).setDepth(100 + y);
+      sprite = this.add.sprite(x, y, 'villager', 0).setDepth(100 + y);
     }
 
+    const key = tileKey(tileX, tileY);
     if (solid) {
-      this.blocked.add(tileKey(tileX, tileY));
+      this.blocked.add(key);
     }
-    this.interactables.set(tileKey(tileX, tileY), {
+    if (hideFlag && sprite) {
+      this.npcBindings.push({ sprite, hideFlag, tileKey: key, removed: false });
+    }
+    this.interactables.set(key, {
       kind: 'npc',
       objectId: object.name,
       name: stringProperty(object, 'name', object.name),
@@ -440,6 +455,18 @@ export class WorldScene extends Phaser.Scene {
 
   private idleFrame(direction: Direction): number {
     return DIRECTION_ROWS[direction] * 4;
+  }
+
+  private refreshDynamicNpcs(): void {
+    for (const binding of this.npcBindings) {
+      if (binding.removed || !this.bridge.hasFlag(binding.hideFlag)) {
+        continue;
+      }
+      binding.sprite.destroy();
+      binding.removed = true;
+      this.blocked.delete(binding.tileKey);
+      this.interactables.delete(binding.tileKey);
+    }
   }
 
   private consumeActionKeys(): void {

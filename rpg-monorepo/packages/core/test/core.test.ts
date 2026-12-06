@@ -125,6 +125,7 @@ describe('对话、任务与商店', () => {
     runDialogue(engine, 'elder');
     runDialogue(engine, 'selene');
     expect(engine.getState()!.party.map((member) => member.id)).toEqual(['hero', 'selene']);
+    expect(engine.getState()!.party[1]!.level).toBeGreaterThanOrEqual(2);
     expect(engine.getState()!.quests.main_moon?.stage).toBe(2);
 
     runDialogue(engine, 'gareth');
@@ -133,6 +134,7 @@ describe('对话、任务与商店', () => {
       'selene',
       'gareth',
     ]);
+    expect(engine.getState()!.party[2]!.level).toBeGreaterThanOrEqual(4);
     expect(engine.getState()!.quests.main_moon?.stage).toBe(3);
   });
 
