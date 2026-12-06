@@ -1,0 +1,8 @@
+{
+  "extends": "@sylvie/tsconfig/base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "types": ["vite/client"]
+  },
+  "include": ["src"]
+}

@@ -1,0 +1,28 @@
+{
+  "name": "@sylvie/types",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "月影物语共享类型：状态、指令、UI 快照与控制器契约",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    }
+  },
+  "files": ["src"],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "clean": "rimraf .turbo",
+    "lint": "eslint . --max-warnings 0"
+  },
+  "devDependencies": {
+    "@sylvie/eslint-config": "workspace:*",
+    "@sylvie/tsconfig": "workspace:*",
+    "eslint": "^9.18.0",
+    "rimraf": "^6.0.1",
+    "typescript": "^5.7.3"
+  }
+}

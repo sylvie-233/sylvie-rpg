@@ -1,0 +1,28 @@
+{
+  "name": "sylvie-rpg",
+  "version": "0.1.0",
+  "private": true,
+  "description": "月影物语 · 日系回合制 RPG 桌面游戏（Electron + React + Phaser）",
+  "license": "MIT",
+  "packageManager": "pnpm@10.17.1",
+  "engines": {
+    "node": ">=20.11.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev:desktop": "pnpm --filter @sylvie/desktop start",
+    "build": "turbo run build",
+    "build:desktop": "pnpm --filter @sylvie/desktop package",
+    "make": "pnpm --filter @sylvie/desktop make",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "assets": "python scripts/generate-assets.py",
+    "icons": "python scripts/generate-icons.py",
+    "clean": "turbo run clean"
+  },
+  "devDependencies": {
+    "prettier": "^3.4.2",
+    "turbo": "^2.5.0"
+  }
+}

@@ -1,0 +1,580 @@
+/** 四方向朝向 */
+export type Direction = 'down' | 'up' | 'left' | 'right';
+
+/** 战斗属性：物理、火、冰、雷、光、暗 */
+export type Element = 'physical' | 'fire' | 'ice' | 'thunder' | 'holy' | 'dark';
+
+/** 八项基础属性键 */
+export type StatKey =
+  | 'maxHp'
+  | 'maxMp'
+  | 'attack'
+  | 'defense'
+  | 'magic'
+  | 'spirit'
+  | 'speed'
+  | 'luck';
+
+export type Stats = Record<StatKey, number>;
+
+export type EquipmentSlot = 'weapon' | 'armor' | 'accessory';
+
+export interface EquipmentSet {
+  weapon: string | null;
+  armor: string | null;
+  accessory: string | null;
+}
+
+export type ItemKind = 'consumable' | 'weapon' | 'armor' | 'accessory' | 'key' | 'material';
+
+/** 物品定义（同时用于背包展示、商店与战斗道具） */
+export interface ItemDef {
+  id: string;
+  name: string;
+  description: string;
+  kind: ItemKind;
+  /** 图标资源名（不含扩展名） */
+  icon: string;
+  price: number;
+  /** 缺省 true；关键道具不可出售 */
+  sellable?: boolean;
+  /** 缺省 true */
+  stackable?: boolean;
+  usableInBattle?: boolean;
+  usableInField?: boolean;
+  /** 装备属性加成 */
+  stats?: Partial<Stats>;
+  healHp?: number;
+  healMp?: number;
+  curePoison?: boolean;
+  /** 复活比例（0-1），0 表示不能复活 */
+  reviveRatio?: number;
+  /** 道具伤害（战斗中使用） */
+  damage?: number;
+  damageElement?: Element;
+  damageAll?: boolean;
+}
+
+export type SkillTarget = 'enemy' | 'all-enemies' | 'ally' | 'all-allies' | 'self';
+
+export type SkillKind = 'physical' | 'magic' | 'heal' | 'revive' | 'guard';
+
+export interface SkillDef {
+  id: string;
+  name: string;
+  description: string;
+  mpCost: number;
+  target: SkillTarget;
+  kind: SkillKind;
+  element: Element;
+  /** 物理为攻击倍率，魔法为魔力倍率，治疗为治疗倍率 */
+  power: number;
+  /** 命中率 0-1，缺省按 0.95 */
+  accuracy?: number;
+  /** 暴击率加成 0-1 */
+  critBonus?: number;
+  /** 中毒概率 0-1 */
+  poisonChance?: number;
+  /** 图标资源名 */
+  icon: string;
+}
+
+export interface EnemyActionDef {
+  skillId: string;
+  weight: number;
+}
+
+export interface DropDef {
+  itemId: string;
+  chance: number;
+}
+
+export interface EnemyDef {
+  id: string;
+  name: string;
+  description: string;
+  /** 敌人图片资源名 */
+  sprite: string;
+  stats: Stats;
+  element: Element;
+  weakness?: Element;
+  resist?: Element;
+  exp: number;
+  gold: number;
+  actions: EnemyActionDef[];
+  drops?: DropDef[];
+  boss?: boolean;
+}
+
+export interface CharacterDef {
+  id: string;
+  name: string;
+  title: string;
+  /** 头像资源名 */
+  portrait: string;
+  /** 行走图资源名 */
+  sprite: string;
+  baseStats: Stats;
+  growth: Stats;
+  initialEquipment: Partial<EquipmentSet>;
+  /** 等级解锁技能 */
+  skills: { level: number; skillId: string }[];
+}
+
+/** 任务进度显示所需的额外条件 */
+export type QuestRequirement =
+  | { type: 'flag'; flag: string; label: string }
+  | { type: 'item'; itemId: string; count: number; label: string }
+  | { type: 'kill'; enemyId: string; count: number; label: string };
+
+export interface QuestStageDef {
+  objective: string;
+  requirement?: QuestRequirement;
+}
+
+export interface QuestRewardDef {
+  gold?: number;
+  exp?: number;
+  items?: { itemId: string; count: number }[];
+}
+
+export interface QuestDef {
+  id: string;
+  title: string;
+  summary: string;
+  kind: 'main' | 'side';
+  stages: QuestStageDef[];
+  rewards?: QuestRewardDef;
+}
+
+export interface QuestProgress {
+  status: 'active' | 'completed';
+  stage: number;
+}
+
+/* ------------------------------------------------------------------ */
+/* 对话与剧情                                                          */
+/* ------------------------------------------------------------------ */
+
+export interface DialogueCondition {
+  flag?: string;
+  notFlag?: string;
+  itemId?: string;
+  minItem?: number;
+  questId?: string;
+  questStage?: number;
+  questStatus?: 'active' | 'completed';
+  killEnemyId?: string;
+  minKills?: number;
+  minGold?: number;
+}
+
+export type GameEffect =
+  | { type: 'giveItem'; itemId: string; count: number }
+  | { type: 'takeItem'; itemId: string; count: number }
+  | { type: 'giveGold'; amount: number }
+  | { type: 'takeGold'; amount: number }
+  | { type: 'healParty' }
+  | { type: 'joinParty'; memberId: string }
+  | { type: 'startQuest'; questId: string }
+  | { type: 'advanceQuest'; questId: string }
+  | { type: 'completeQuest'; questId: string }
+  | { type: 'setFlag'; flag: string; value?: boolean }
+  | { type: 'startBattle'; encounterId: string }
+  | { type: 'openShop'; shopId: string }
+  | { type: 'rest'; cost: number }
+  | { type: 'warp'; mapId: string; spawn: string }
+  | { type: 'ending' }
+  | { type: 'notify'; text: string };
+
+export interface DialogueChoiceDef {
+  label: string;
+  condition?: DialogueCondition;
+  effects?: GameEffect[];
+  next?: string;
+}
+
+export interface DialogueNodeDef {
+  speaker?: string;
+  portrait?: string | null;
+  text: string;
+  condition?: DialogueCondition;
+  /** 离开本节点时执行 */
+  effects?: GameEffect[];
+  choices?: DialogueChoiceDef[];
+  /** 无选项时的下一节点；缺省结束对话 */
+  next?: string;
+  /** 条件不满足时的跳转目标（用于分支路由节点） */
+  fallback?: string;
+}
+
+export interface DialogueDef {
+  id: string;
+  entry: string;
+  speaker?: string;
+  portrait?: string | null;
+  nodes: Record<string, DialogueNodeDef>;
+}
+
+export interface ShopDef {
+  id: string;
+  name: string;
+  itemIds: string[];
+}
+
+/* ------------------------------------------------------------------ */
+/* 地图与遭遇                                                          */
+/* ------------------------------------------------------------------ */
+
+export interface EncounterDef {
+  id: string;
+  enemies: string[];
+  background: 'plains' | 'forest' | 'cave';
+  boss?: boolean;
+  noFlee?: boolean;
+  victoryFlag?: string;
+  intro?: string;
+  victoryEffects?: GameEffect[];
+}
+
+export interface MapEncounterWeight {
+  encounterId: string;
+  weight: number;
+}
+
+export interface MapMeta {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  safe: boolean;
+  encounterRate: number;
+  encounters: MapEncounterWeight[];
+}
+
+/* ------------------------------------------------------------------ */
+/* 状态与存档                                                          */
+/* ------------------------------------------------------------------ */
+
+export type TextSpeed = 'slow' | 'normal' | 'fast';
+export type BattleSpeed = 'slow' | 'normal' | 'fast';
+
+export interface Settings {
+  textSpeed: TextSpeed;
+  battleSpeed: BattleSpeed;
+}
+
+export interface PartyMemberState {
+  id: string;
+  level: number;
+  exp: number;
+  hp: number;
+  mp: number;
+  equipment: EquipmentSet;
+}
+
+export interface InventoryStack {
+  itemId: string;
+  count: number;
+}
+
+export type PlayerFacing = Direction;
+
+export interface GameState {
+  version: number;
+  party: PartyMemberState[];
+  inventory: InventoryStack[];
+  gold: number;
+  flags: Record<string, boolean>;
+  /** 击杀计数：enemyId -> count */
+  kills: Record<string, number>;
+  quests: Record<string, QuestProgress>;
+  currentMap: string;
+  playerX: number;
+  playerY: number;
+  facing: PlayerFacing;
+  playtime: number;
+  settings: Settings;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface SaveSummary {
+  slot: number;
+  exists: boolean;
+  leaderName: string;
+  leaderLevel: number;
+  locationName: string;
+  partyNames: string[];
+  playtime: number;
+  savedAt: number;
+  mainQuestTitle: string;
+}
+
+export interface SavePayload {
+  version: number;
+  savedAt: number;
+  state: GameState;
+  summary: SaveSummary;
+}
+
+/* ------------------------------------------------------------------ */
+/* UI 快照                                                             */
+/* ------------------------------------------------------------------ */
+
+export type UiMode =
+  | 'title'
+  | 'explore'
+  | 'dialogue'
+  | 'menu'
+  | 'battle'
+  | 'shop'
+  | 'gameover'
+  | 'ending';
+
+export type MenuTab = 'inventory' | 'skills' | 'equipment' | 'status' | 'quests' | 'save' | 'settings';
+
+export interface PartyMemberView {
+  id: string;
+  name: string;
+  title: string;
+  level: number;
+  exp: number;
+  expToNext: number;
+  hp: number;
+  maxHp: number;
+  mp: number;
+  maxMp: number;
+  stats: Stats;
+  equipment: EquipmentSet;
+  skills: SkillDef[];
+  portrait: string;
+  sprite: string;
+  alive: boolean;
+}
+
+export interface InventoryEntryView {
+  item: ItemDef;
+  count: number;
+  equippedCount: number;
+}
+
+export interface QuestView {
+  id: string;
+  title: string;
+  summary: string;
+  kind: 'main' | 'side';
+  status: 'active' | 'completed';
+  stage: number;
+  totalStages: number;
+  objective: string;
+  requirement?: {
+    label: string;
+    current: number;
+    target: number;
+  };
+  rewards?: QuestRewardDef;
+}
+
+export interface DialogueView {
+  speaker: string;
+  portrait: string | null;
+  text: string;
+  choices: string[];
+  nodeId: string;
+}
+
+export type BattlePhase = 'command' | 'victory' | 'defeat' | 'fled';
+
+export interface BattlePartyView {
+  id: string;
+  name: string;
+  portrait: string;
+  level: number;
+  hp: number;
+  maxHp: number;
+  mp: number;
+  maxMp: number;
+  alive: boolean;
+  defending: boolean;
+  poison: boolean;
+  skills: SkillDef[];
+}
+
+export interface BattleEnemyView {
+  instanceId: string;
+  enemyId: string;
+  name: string;
+  sprite: string;
+  hp: number;
+  maxHp: number;
+  alive: boolean;
+  weakness?: Element;
+}
+
+export type BattleLogTone = 'info' | 'damage' | 'heal' | 'system' | 'reward';
+
+export interface BattleLogEntry {
+  id: number;
+  text: string;
+  tone: BattleLogTone;
+}
+
+export interface BattleRewardView {
+  exp: number;
+  gold: number;
+  items: { itemId: string; name: string; count: number; icon: string }[];
+  levelUps: { name: string; level: number }[];
+}
+
+export interface BattleView {
+  phase: BattlePhase;
+  round: number;
+  actorId: string | null;
+  actorName: string | null;
+  enemies: BattleEnemyView[];
+  party: BattlePartyView[];
+  log: BattleLogEntry[];
+  background: 'plains' | 'forest' | 'cave';
+  canFlee: boolean;
+  boss: boolean;
+  rewards: BattleRewardView | null;
+}
+
+export interface ShopItemView {
+  item: ItemDef;
+  price: number;
+  owned: number;
+}
+
+export interface ShopView {
+  id: string;
+  name: string;
+  buy: ShopItemView[];
+  sell: ShopItemView[];
+  gold: number;
+}
+
+export interface NotificationView {
+  id: number;
+  text: string;
+  tone: 'info' | 'success' | 'warning';
+}
+
+export interface EndingView {
+  title: string;
+  paragraphs: string[];
+  stats: {
+    playtime: number;
+    leaderLevel: number;
+    gold: number;
+    questsCompleted: number;
+  };
+}
+
+export interface SettingsView {
+  textSpeed: TextSpeed;
+  battleSpeed: BattleSpeed;
+}
+
+export interface UiState {
+  ready: boolean;
+  mode: UiMode;
+  party: PartyMemberView[];
+  gold: number;
+  inventory: InventoryEntryView[];
+  quests: QuestView[];
+  locationName: string;
+  playtime: number;
+  dialogue: DialogueView | null;
+  battle: BattleView | null;
+  shop: ShopView | null;
+  saveSlots: SaveSummary[];
+  settings: SettingsView;
+  notification: NotificationView | null;
+  ending: EndingView | null;
+  hasSaves: boolean;
+  menuTab: MenuTab;
+}
+
+/* ------------------------------------------------------------------ */
+/* 战斗指令与事件                                                      */
+/* ------------------------------------------------------------------ */
+
+export type BattleAction =
+  | { type: 'attack'; targetIndex: number }
+  | { type: 'skill'; skillId: string; targetIndex?: number }
+  | { type: 'item'; itemId: string; targetIndex?: number }
+  | { type: 'defend' }
+  | { type: 'flee' };
+
+export type BattleEvent =
+  | {
+      type: 'attack';
+      actorId: string;
+      targetId: string;
+      amount: number;
+      crit: boolean;
+      missed: boolean;
+      element: Element;
+    }
+  | { type: 'heal'; actorId: string; targetId: string; amount: number; revived: boolean }
+  | { type: 'status'; actorId: string; targetId: string; status: 'poison' | 'defend' }
+  | { type: 'defeat'; targetId: string }
+  | { type: 'escape'; success: boolean }
+  | { type: 'levelup'; memberId: string; level: number }
+  | { type: 'status-damage'; targetId: string; amount: number; status: 'poison' }
+  | { type: 'message'; text: string };
+
+/** Phaser 场景需要感知的流程事件 */
+export type GameEvent =
+  | { type: 'enter-world'; mapId: string; spawn?: string }
+  | { type: 'battle-start'; encounterId: string; background: string; boss: boolean }
+  | { type: 'battle-end'; outcome: 'victory' | 'fled' }
+  | { type: 'title' };
+
+export type GameEventListener = (event: GameEvent) => void;
+export type BattleEventListener = (event: BattleEvent) => void;
+
+/* ------------------------------------------------------------------ */
+/* 世界交互                                                            */
+/* ------------------------------------------------------------------ */
+
+export type InteractionTarget =
+  | { kind: 'npc'; objectId: string; name: string; dialogueId: string }
+  | { kind: 'chest'; objectId: string; itemId: string; count: number }
+  | { kind: 'sign'; objectId: string; text: string }
+  | { kind: 'savepoint'; objectId: string }
+  | { kind: 'spring'; objectId: string };
+
+/** React UI 依赖的唯一控制器契约；由 @sylvie/game 的 RpgBridge 实现 */
+export interface GameController {
+  getState(): UiState;
+  subscribe(listener: () => void): () => void;
+
+  newGame(): void;
+  continueGame(slot?: number): Promise<boolean>;
+  loadGame(slot: number): Promise<boolean>;
+  saveGame(slot: number): Promise<boolean>;
+  deleteSave(slot: number): Promise<void>;
+  refreshSaves(): Promise<void>;
+  returnToTitle(): void;
+
+  advanceDialogue(): void;
+  chooseDialogue(choiceIndex: number): void;
+
+  openMenu(tab?: MenuTab): void;
+  closeMenu(): void;
+  useFieldItem(itemId: string, memberId: string): void;
+  equipItem(memberId: string, slot: EquipmentSlot, itemId: string | null): void;
+
+  battleAction(action: BattleAction): void;
+  battleFinish(): void;
+
+  shopBuy(itemId: string, count?: number): void;
+  shopSell(itemId: string, count?: number): void;
+  closeShop(): void;
+
+  setTextSpeed(speed: TextSpeed): void;
+  setBattleSpeed(speed: BattleSpeed): void;
+}
