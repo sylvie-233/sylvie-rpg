@@ -1,19 +1,11 @@
 import Phaser from 'phaser';
 
-import {
-  BACKGROUND_ASSETS,
-  BATTLE_CHARACTER_ASSETS,
-  CHARACTER_ASSETS,
-  ENEMY_ASSETS,
-  MAP_ASSETS,
-  PROMPT_URL,
-  TILESET_URL,
-} from '../assets';
+import { loadAssetManifest, registerManifestAnimations } from '@sylvie/rpg-phaser';
 
-const DIRECTION_ROWS = ['down', 'right', 'up', 'left'] as const;
+import { ASSET_MANIFEST } from '../assets';
 
 /**
- * 启动场景：加载全部 PNG 素材、地图 JSON，并注册角色行走动画。
+ * 启动场景：把纯数据资源清单交给通用加载器，注册动画后进入标题。
  */
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -34,44 +26,11 @@ export class BootScene extends Phaser.Scene {
     this.load.on('complete', () => {
       label.destroy();
     });
-
-    this.load.image('tileset', TILESET_URL);
-    this.load.image('prompt', PROMPT_URL);
-    for (const [key, url] of Object.entries(BACKGROUND_ASSETS)) {
-      this.load.image(`bg-${key}`, url);
-    }
-    for (const [key, url] of Object.entries(CHARACTER_ASSETS)) {
-      this.load.spritesheet(key, url, { frameWidth: 32, frameHeight: 32 });
-    }
-    for (const [key, url] of Object.entries(BATTLE_CHARACTER_ASSETS)) {
-      this.load.image(`battle-${key}`, url);
-    }
-    for (const [key, url] of Object.entries(ENEMY_ASSETS)) {
-      this.load.image(key, url);
-    }
-    for (const [key, url] of Object.entries(MAP_ASSETS)) {
-      this.load.tilemapTiledJSON(key, url);
-    }
+    loadAssetManifest(this, ASSET_MANIFEST);
   }
 
   create(): void {
-    for (const characterId of Object.keys(CHARACTER_ASSETS)) {
-      DIRECTION_ROWS.forEach((direction, row) => {
-        const key = `${characterId}-walk-${direction}`;
-        if (this.anims.exists(key)) {
-          return;
-        }
-        this.anims.create({
-          key,
-          frames: this.anims.generateFrameNumbers(characterId, {
-            start: row * 4,
-            end: row * 4 + 3,
-          }),
-          frameRate: 8,
-          repeat: -1,
-        });
-      });
-    }
+    registerManifestAnimations(this, ASSET_MANIFEST.animations);
     this.scene.start('title');
   }
 }

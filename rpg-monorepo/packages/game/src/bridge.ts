@@ -22,11 +22,10 @@ import {
   AUTO_SAVE_SLOT,
   MAPS,
   RpgEngine,
-  createSavePayload,
+  createGameSaveService,
   emptySummary,
-  parseSavePayload,
-  serializeSavePayload,
 } from '@sylvie/core';
+import type { SaveService } from '@sylvie/rpg-core';
 
 import { createSaveStorage, SAVE_SLOTS, type SaveStorage } from './save-storage';
 
@@ -71,6 +70,7 @@ function readStoredSettings(): Partial<Settings> {
 export class RpgBridge implements GameController {
   private readonly engine: RpgEngine;
   private readonly storage: SaveStorage;
+  private readonly saveService: SaveService<GameState>;
   private readonly listeners = new Set<() => void>();
   private readonly gameListeners = new Set<GameEventListener>();
   private readonly battleListeners = new Set<BattleEventListener>();
@@ -86,6 +86,7 @@ export class RpgBridge implements GameController {
   constructor(options: RpgBridgeOptions = {}) {
     this.now = options.now ?? Date.now;
     this.storage = options.storage ?? createSaveStorage();
+    this.saveService = createGameSaveService(this.storage, this.now);
     this.engine = new RpgEngine({
       now: this.now,
       settings: { textSpeed: 'normal', battleSpeed: 'normal', ...readStoredSettings() },
@@ -152,19 +153,13 @@ export class RpgBridge implements GameController {
   }
 
   async loadGame(slot: number): Promise<boolean> {
-    const raw = await this.storage.read(slot);
-    if (!raw) {
+    const file = await this.saveService.read(slot);
+    if (!file) {
       this.engine.notify('没有找到该存档。', 'warning');
       this.rebuild();
       return false;
     }
-    const payload = parseSavePayload(raw);
-    if (!payload) {
-      this.engine.notify('存档已损坏，无法读取。', 'warning');
-      this.rebuild();
-      return false;
-    }
-    this.engine.loadState(payload.state);
+    this.engine.loadState(file.state);
     this.lastTick = this.now();
     this.rebuild();
     return true;
@@ -178,8 +173,7 @@ export class RpgBridge implements GameController {
     if (!state) {
       return false;
     }
-    const payload = createSavePayload(state, slot, this.now());
-    const ok = await this.storage.write(slot, serializeSavePayload(payload));
+    const ok = await this.saveService.write(slot, state);
     if (!ok) {
       this.engine.notify('存档写入失败。', 'warning');
       this.rebuild();
@@ -192,20 +186,14 @@ export class RpgBridge implements GameController {
   }
 
   async deleteSave(slot: number): Promise<void> {
-    await this.storage.remove(slot);
+    await this.saveService.remove(slot);
     await this.refreshSaves(false);
     this.engine.notify('存档已删除。', 'info');
     this.rebuild();
   }
 
   async refreshSaves(rebuild = true): Promise<void> {
-    const slots: SaveSummary[] = [];
-    for (const slot of SAVE_SLOTS) {
-      const raw = await this.storage.read(slot).catch(() => null);
-      const payload = raw ? parseSavePayload(raw) : null;
-      slots.push(payload ? { ...payload.summary, slot } : emptySummary(slot));
-    }
-    this.saveSlots = slots;
+    this.saveSlots = await this.saveService.list();
     if (rebuild) {
       this.rebuild();
     }
@@ -394,6 +382,7 @@ export class RpgBridge implements GameController {
   // ------------------------------------------------------------------
 
   private rebuild(): void {
+    this.engine.checkAchievements();
     const snapshot = this.engine.buildSnapshot(
       this.ready,
       this.saveSlots,
@@ -460,8 +449,7 @@ export class RpgBridge implements GameController {
     if (!state) {
       return;
     }
-    const payload = createSavePayload(state, AUTO_SAVE_SLOT, this.now());
-    const ok = await this.storage.write(AUTO_SAVE_SLOT, serializeSavePayload(payload));
+    const ok = await this.saveService.write(AUTO_SAVE_SLOT, state);
     if (!ok) {
       return;
     }

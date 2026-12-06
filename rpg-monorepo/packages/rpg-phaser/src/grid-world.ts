@@ -1,0 +1,623 @@
+import Phaser from 'phaser';
+
+import type { Direction } from '@sylvie/types';
+
+export interface RawWorldProperty {
+  name: string;
+  value: unknown;
+}
+
+export interface RawWorldObject {
+  name: string;
+  type: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  properties?: RawWorldProperty[];
+}
+
+export interface WorldSpawn {
+  name: string;
+  x: number;
+  y: number;
+}
+
+export interface WorldTransition {
+  targetMap: string;
+  targetSpawn: string;
+  requiresFlag?: string;
+  blockedText?: string;
+}
+
+/** 地图实体：传送门带 transition，其余实体通过 payload 交给游戏解释 */
+export interface WorldEntity {
+  id: string;
+  tileX: number;
+  tileY: number;
+  width?: number;
+  height?: number;
+  solid?: boolean;
+  hideFlag?: string;
+  payload?: unknown;
+  transition?: WorldTransition;
+}
+
+export interface ParsedWorld {
+  spawns: WorldSpawn[];
+  entities: WorldEntity[];
+}
+
+export interface GridWorldEntry {
+  mapKey: string;
+  spawn?: string;
+  position: { x: number; y: number; facing: Direction };
+}
+
+export interface GridWorldHooks {
+  getMode(): string;
+  hasFlag(flag: string): boolean;
+  onPosition(x: number, y: number, facing: Direction): void;
+  onInteract(entity: WorldEntity): void;
+  onMenu(): void;
+  onTravel(targetMap: string, targetSpawn: string): void;
+  onBlocked(text: string): void;
+  tryEncounter(mapKey: string): void;
+  onMapEntered(): void;
+}
+
+export interface GridWorldConfig {
+  tilesetKey: string;
+  tilesetName?: string;
+  playerTexture: string;
+  playerAnimationPrefix: string;
+  promptTexture: string;
+  tileSize?: number;
+  directionRows?: Record<Direction, number>;
+  framesPerDirection?: number;
+  walkDuration?: number;
+  encounterGraceSteps?: number;
+  fadeDuration?: number;
+  backgroundColor?: number;
+  layers?: {
+    ground?: string;
+    decor?: string;
+    collision?: string;
+    objects?: string;
+  };
+  parseObjects: (objects: RawWorldObject[]) => ParsedWorld;
+  createEntitySprite?: (
+    scene: Phaser.Scene,
+    entity: WorldEntity,
+    x: number,
+    y: number,
+  ) => Phaser.GameObjects.GameObject | null;
+}
+
+interface NpcBinding {
+  sprite: Phaser.GameObjects.GameObject;
+  hideFlag: string;
+  tileKey: string;
+  removed: boolean;
+}
+
+interface ActiveTransition {
+  entity: WorldEntity;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  transition: WorldTransition;
+}
+
+const DEFAULT_DIRECTION_ROWS: Record<Direction, number> = {
+  down: 0,
+  right: 1,
+  up: 2,
+  left: 3,
+};
+
+const DELTAS: Record<Direction, { x: number; y: number }> = {
+  down: { x: 0, y: 1 },
+  up: { x: 0, y: -1 },
+  left: { x: -1, y: 0 },
+  right: { x: 1, y: 0 },
+};
+
+function tileKey(x: number, y: number): string {
+  return `${x},${y}`;
+}
+
+/**
+ * 通用网格世界控制器。
+ *
+ * 负责：Tiled 图层、碰撞、出生点、传送门、实体放置、四方向补间移动、
+ * 面向交互、交互提示、条件门、随机遇敌与相机跟随。
+ * 具体实体如何解析、长什么贴图、交互后做什么，全部通过配置与 hooks 注入。
+ */
+export class GridWorldController {
+  private readonly tileSize: number;
+  private readonly directionRows: Record<Direction, number>;
+  private readonly framesPerDirection: number;
+  private readonly walkDuration: number;
+  private readonly encounterGraceSteps: number;
+  private readonly fadeDuration: number;
+  private readonly layers: Required<NonNullable<GridWorldConfig['layers']>>;
+
+  private map!: Phaser.Tilemaps.Tilemap;
+  private collisionLayer!: Phaser.Tilemaps.TilemapLayer;
+  private player!: Phaser.GameObjects.Sprite;
+  private prompt!: Phaser.GameObjects.Image;
+  private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
+  private keys!: Record<string, Phaser.Input.Keyboard.Key>;
+
+  private offsetX = 0;
+  private offsetY = 0;
+  private playerTileX = 0;
+  private playerTileY = 0;
+  private facing: Direction = 'down';
+  private moving = false;
+  private transitioning = false;
+  private steps = 0;
+  private lastMode = 'explore';
+  private inputLockUntil = 0;
+  private mapKey = '';
+
+  private readonly blocked = new Set<string>();
+  private readonly interactables = new Map<string, WorldEntity>();
+  private readonly transitions: ActiveTransition[] = [];
+  private readonly spawns = new Map<string, WorldSpawn>();
+  private readonly bindings: NpcBinding[] = [];
+  private pointerHandler: ((pointer: Phaser.Input.Pointer) => void) | null = null;
+
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly hooks: GridWorldHooks,
+    private readonly config: GridWorldConfig,
+  ) {
+    this.tileSize = config.tileSize ?? 32;
+    this.directionRows = config.directionRows ?? DEFAULT_DIRECTION_ROWS;
+    this.framesPerDirection = config.framesPerDirection ?? 4;
+    this.walkDuration = config.walkDuration ?? 150;
+    this.encounterGraceSteps = config.encounterGraceSteps ?? 2;
+    this.fadeDuration = config.fadeDuration ?? 180;
+    this.layers = {
+      ground: config.layers?.ground ?? 'ground',
+      decor: config.layers?.decor ?? 'decor',
+      collision: config.layers?.collision ?? 'collision',
+      objects: config.layers?.objects ?? 'objects',
+    };
+  }
+
+  create(entry: GridWorldEntry): void {
+    this.blocked.clear();
+    this.interactables.clear();
+    this.transitions.length = 0;
+    this.spawns.clear();
+    this.bindings.length = 0;
+    this.moving = false;
+    this.transitioning = false;
+    this.steps = 0;
+    this.mapKey = entry.mapKey;
+
+    this.map = this.scene.make.tilemap({ key: entry.mapKey });
+    const tileset = this.map.addTilesetImage(
+      this.config.tilesetName ?? 'main',
+      this.config.tilesetKey,
+      this.tileSize,
+      this.tileSize,
+      0,
+      0,
+    );
+    if (!tileset) {
+      throw new Error(`无法加载 tileset：${entry.mapKey}`);
+    }
+
+    const mapWidth = this.map.widthInPixels;
+    const mapHeight = this.map.heightInPixels;
+    const viewWidth = this.scene.scale.width;
+    const viewHeight = this.scene.scale.height;
+    const centered = mapWidth < viewWidth || mapHeight < viewHeight;
+    this.offsetX = centered ? Math.floor((viewWidth - mapWidth) / 2) : 0;
+    this.offsetY = centered ? Math.floor((viewHeight - mapHeight) / 2) : 0;
+
+    this.scene.add
+      .rectangle(0, 0, viewWidth, viewHeight, this.config.backgroundColor ?? 0x0d0f18)
+      .setOrigin(0, 0)
+      .setDepth(-10);
+
+    const ground = this.map.createLayer(this.layers.ground, tileset, this.offsetX, this.offsetY);
+    const decor = this.map.createLayer(this.layers.decor, tileset, this.offsetX, this.offsetY);
+    const collision = this.map.createLayer(
+      this.layers.collision,
+      tileset,
+      this.offsetX,
+      this.offsetY,
+    );
+    if (!ground || !decor || !collision) {
+      throw new Error(`地图图层缺失：${entry.mapKey}`);
+    }
+    ground.setDepth(0);
+    decor.setDepth(1);
+    collision.setDepth(0);
+    collision.setVisible(false);
+    collision.setCollisionByProperty({ collides: true });
+    this.collisionLayer = collision as Phaser.Tilemaps.TilemapLayer;
+
+    this.parseWorldObjects();
+    this.placePlayer(entry);
+    this.setupCamera(mapWidth, mapHeight, centered);
+    this.setupInput();
+
+    this.hooks.onPosition(this.playerTileX, this.playerTileY, this.facing);
+    this.hooks.onMapEntered();
+    this.scene.cameras.main.fadeIn(220, 0, 0, 0);
+    this.lastMode = this.hooks.getMode();
+    this.inputLockUntil = this.scene.time.now + 260;
+  }
+
+  update(): void {
+    const mode = this.hooks.getMode();
+    if (mode === 'explore') {
+      this.refreshHiddenEntities();
+    }
+    if (mode !== 'explore') {
+      this.lastMode = mode;
+      this.prompt?.setVisible(false);
+      this.consumeActionKeys();
+      return;
+    }
+    if (this.lastMode !== 'explore') {
+      this.lastMode = 'explore';
+      this.inputLockUntil = this.scene.time.now + 220;
+      this.consumeActionKeys();
+    }
+    if (this.scene.time.now < this.inputLockUntil) {
+      this.prompt?.setVisible(false);
+      this.consumeActionKeys();
+      return;
+    }
+    if (this.transitioning) {
+      return;
+    }
+    if (this.moving) {
+      this.prompt?.setVisible(false);
+      return;
+    }
+
+    if (Phaser.Input.Keyboard.JustDown(this.keys.esc!)) {
+      this.hooks.onMenu();
+      return;
+    }
+    if (
+      Phaser.Input.Keyboard.JustDown(this.keys.space!) ||
+      Phaser.Input.Keyboard.JustDown(this.keys.enter!)
+    ) {
+      this.interact();
+      return;
+    }
+
+    const direction = this.readDirection();
+    if (direction) {
+      this.attemptMove(direction);
+    } else {
+      this.player.anims.stop();
+      this.player.setFrame(this.idleFrame(this.facing));
+    }
+    this.updatePrompt();
+  }
+
+  get debugState(): {
+    x: number;
+    y: number;
+    facing: Direction;
+    moving: boolean;
+    mapKey: string;
+  } {
+    return {
+      x: this.playerTileX,
+      y: this.playerTileY,
+      facing: this.facing,
+      moving: this.moving,
+      mapKey: this.mapKey,
+    };
+  }
+
+  destroy(): void {
+    if (this.pointerHandler) {
+      this.scene.input.off(Phaser.Input.Events.POINTER_DOWN, this.pointerHandler);
+      this.pointerHandler = null;
+    }
+    this.bindings.length = 0;
+    this.blocked.clear();
+    this.interactables.clear();
+    this.transitions.length = 0;
+  }
+
+  // ------------------------------------------------------------------
+  // 构建
+  // ------------------------------------------------------------------
+
+  private parseWorldObjects(): void {
+    const objectLayer = this.map.getObjectLayer(this.layers.objects);
+    if (!objectLayer) {
+      return;
+    }
+    const objects = (objectLayer.objects ?? []) as unknown as RawWorldObject[];
+    const parsed = this.config.parseObjects(objects);
+    for (const spawn of parsed.spawns) {
+      this.spawns.set(spawn.name, spawn);
+    }
+
+    for (const entity of parsed.entities) {
+      if (entity.hideFlag && this.hooks.hasFlag(entity.hideFlag)) {
+        continue;
+      }
+      const width = entity.width ?? 1;
+      const height = entity.height ?? 1;
+      if (entity.transition) {
+        this.transitions.push({
+          entity,
+          x: entity.tileX,
+          y: entity.tileY,
+          width,
+          height,
+          transition: entity.transition,
+        });
+        continue;
+      }
+
+      const key = tileKey(entity.tileX, entity.tileY);
+      if (entity.solid) {
+        this.blocked.add(key);
+      }
+      this.interactables.set(key, entity);
+
+      if (this.config.createEntitySprite) {
+        const sprite = this.config.createEntitySprite(
+          this.scene,
+          entity,
+          this.offsetX + entity.tileX * this.tileSize + this.tileSize / 2,
+          this.offsetY + entity.tileY * this.tileSize + this.tileSize / 2,
+        );
+        if (sprite && entity.hideFlag) {
+          this.bindings.push({
+            sprite,
+            hideFlag: entity.hideFlag,
+            tileKey: key,
+            removed: false,
+          });
+        }
+      }
+    }
+  }
+
+  private placePlayer(entry: GridWorldEntry): void {
+    const spawn = entry.spawn ? this.spawns.get(entry.spawn) : undefined;
+    this.playerTileX = spawn?.x ?? entry.position.x;
+    this.playerTileY = spawn?.y ?? entry.position.y;
+    this.facing = spawn ? 'down' : entry.position.facing;
+
+    const x = this.offsetX + this.playerTileX * this.tileSize + this.tileSize / 2;
+    const y = this.offsetY + this.playerTileY * this.tileSize + this.tileSize / 2;
+    this.player = this.scene.add
+      .sprite(x, y, this.config.playerTexture, this.idleFrame(this.facing))
+      .setDepth(100 + y);
+    this.prompt = this.scene.add
+      .image(0, 0, this.config.promptTexture)
+      .setDepth(9000)
+      .setScale(0.78)
+      .setVisible(false);
+  }
+
+  private setupCamera(mapWidth: number, mapHeight: number, centered: boolean): void {
+    if (centered) {
+      this.scene.cameras.main.setBounds(
+        0,
+        0,
+        this.scene.scale.width,
+        this.scene.scale.height,
+      );
+      this.scene.cameras.main.setScroll(0, 0);
+      return;
+    }
+    this.scene.cameras.main.setBounds(0, 0, mapWidth, mapHeight);
+    this.scene.cameras.main.centerOn(this.player.x, this.player.y);
+    this.scene.cameras.main.startFollow(this.player, true, 0.14, 0.14);
+  }
+
+  private setupInput(): void {
+    const keyboard = this.scene.input.keyboard;
+    if (!keyboard) {
+      throw new Error('键盘输入不可用');
+    }
+    this.cursors = keyboard.createCursorKeys();
+    this.keys = keyboard.addKeys({
+      w: Phaser.Input.Keyboard.KeyCodes.W,
+      a: Phaser.Input.Keyboard.KeyCodes.A,
+      s: Phaser.Input.Keyboard.KeyCodes.S,
+      d: Phaser.Input.Keyboard.KeyCodes.D,
+      space: Phaser.Input.Keyboard.KeyCodes.SPACE,
+      enter: Phaser.Input.Keyboard.KeyCodes.ENTER,
+      esc: Phaser.Input.Keyboard.KeyCodes.ESC,
+    }) as Record<string, Phaser.Input.Keyboard.Key>;
+    keyboard.addCapture([
+      Phaser.Input.Keyboard.KeyCodes.UP,
+      Phaser.Input.Keyboard.KeyCodes.DOWN,
+      Phaser.Input.Keyboard.KeyCodes.LEFT,
+      Phaser.Input.Keyboard.KeyCodes.RIGHT,
+      Phaser.Input.Keyboard.KeyCodes.SPACE,
+    ]);
+
+    this.pointerHandler = (pointer: Phaser.Input.Pointer) => {
+      if (pointer.button !== 0) {
+        return;
+      }
+      if (this.hooks.getMode() !== 'explore' || this.moving || this.transitioning) {
+        return;
+      }
+      this.interact();
+    };
+    this.scene.input.on(Phaser.Input.Events.POINTER_DOWN, this.pointerHandler);
+  }
+
+  // ------------------------------------------------------------------
+  // 移动 / 交互 / 传送
+  // ------------------------------------------------------------------
+
+  private readDirection(): Direction | null {
+    if (this.cursors.up.isDown || this.keys.w!.isDown) {
+      return 'up';
+    }
+    if (this.cursors.down.isDown || this.keys.s!.isDown) {
+      return 'down';
+    }
+    if (this.cursors.left.isDown || this.keys.a!.isDown) {
+      return 'left';
+    }
+    if (this.cursors.right.isDown || this.keys.d!.isDown) {
+      return 'right';
+    }
+    return null;
+  }
+
+  private idleFrame(direction: Direction): number {
+    return this.directionRows[direction] * this.framesPerDirection;
+  }
+
+  private attemptMove(direction: Direction): void {
+    this.facing = direction;
+    this.player.setFrame(this.idleFrame(direction));
+    const delta = DELTAS[direction];
+    const targetX = this.playerTileX + delta.x;
+    const targetY = this.playerTileY + delta.y;
+    if (!this.canWalk(targetX, targetY)) {
+      return;
+    }
+
+    this.moving = true;
+    this.prompt.setVisible(false);
+    this.player.play(`${this.config.playerAnimationPrefix}-walk-${direction}`, true);
+    this.scene.tweens.add({
+      targets: this.player,
+      x: this.offsetX + targetX * this.tileSize + this.tileSize / 2,
+      y: this.offsetY + targetY * this.tileSize + this.tileSize / 2,
+      duration: this.walkDuration,
+      ease: 'Linear',
+      onComplete: () => {
+        this.moving = false;
+        this.playerTileX = targetX;
+        this.playerTileY = targetY;
+        this.player.anims.stop();
+        this.player.setFrame(this.idleFrame(direction));
+        this.player.setDepth(100 + this.player.y);
+        this.hooks.onPosition(targetX, targetY, direction);
+        this.steps += 1;
+        if (this.handleTransition()) {
+          return;
+        }
+        if (this.steps > this.encounterGraceSteps) {
+          this.hooks.tryEncounter(this.mapKey);
+        }
+      },
+    });
+  }
+
+  private canWalk(tileX: number, tileY: number): boolean {
+    if (tileX < 0 || tileY < 0 || tileX >= this.map.width || tileY >= this.map.height) {
+      return false;
+    }
+    if (this.blocked.has(tileKey(tileX, tileY))) {
+      return false;
+    }
+    const tile = this.collisionLayer.getTileAt(tileX, tileY);
+    return !tile?.properties?.collides;
+  }
+
+  private handleTransition(): boolean {
+    for (const zone of this.transitions) {
+      if (
+        this.playerTileX < zone.x ||
+        this.playerTileY < zone.y ||
+        this.playerTileX >= zone.x + zone.width ||
+        this.playerTileY >= zone.y + zone.height
+      ) {
+        continue;
+      }
+      const { transition } = zone;
+      if (transition.requiresFlag && !this.hooks.hasFlag(transition.requiresFlag)) {
+        this.hooks.onBlocked(transition.blockedText ?? '道路被封锁了。');
+        return true;
+      }
+      if (!transition.targetMap || !transition.targetSpawn) {
+        return false;
+      }
+      this.transitioning = true;
+      this.prompt.setVisible(false);
+      this.scene.cameras.main.fadeOut(this.fadeDuration, 0, 0, 0);
+      this.scene.cameras.main.once(
+        Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE,
+        () => {
+          this.hooks.onTravel(transition.targetMap, transition.targetSpawn);
+        },
+      );
+      return true;
+    }
+    return false;
+  }
+
+  private facingTile(): { x: number; y: number } {
+    const delta = DELTAS[this.facing];
+    return { x: this.playerTileX + delta.x, y: this.playerTileY + delta.y };
+  }
+
+  private interact(): void {
+    if (this.moving || this.transitioning || this.hooks.getMode() !== 'explore') {
+      return;
+    }
+    const front = this.facingTile();
+    const target = this.interactables.get(tileKey(front.x, front.y));
+    if (target) {
+      this.prompt.setVisible(false);
+      this.hooks.onInteract(target);
+    }
+  }
+
+  private updatePrompt(): void {
+    if (!this.prompt) {
+      return;
+    }
+    const front = this.facingTile();
+    if (!this.interactables.has(tileKey(front.x, front.y))) {
+      this.prompt.setVisible(false);
+      return;
+    }
+    this.prompt
+      .setPosition(
+        this.offsetX + front.x * this.tileSize + this.tileSize / 2,
+        this.offsetY + front.y * this.tileSize - 9,
+      )
+      .setVisible(true);
+  }
+
+  private refreshHiddenEntities(): void {
+    for (const binding of this.bindings) {
+      if (binding.removed || !this.hooks.hasFlag(binding.hideFlag)) {
+        continue;
+      }
+      binding.sprite.destroy();
+      binding.removed = true;
+      this.blocked.delete(binding.tileKey);
+      this.interactables.delete(binding.tileKey);
+    }
+  }
+
+  private consumeActionKeys(): void {
+    if (!this.keys) {
+      return;
+    }
+    Phaser.Input.Keyboard.JustDown(this.keys.space!);
+    Phaser.Input.Keyboard.JustDown(this.keys.enter!);
+    Phaser.Input.Keyboard.JustDown(this.keys.esc!);
+  }
+}

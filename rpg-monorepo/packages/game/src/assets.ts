@@ -45,6 +45,8 @@ import seleneHouseMapUrl from '../assets/maps/selene_house.json?url';
 import shopMapUrl from '../assets/maps/shop.json?url';
 import villageMapUrl from '../assets/maps/village.json?url';
 
+import type { AnimationAsset, AssetManifest } from '@sylvie/rpg-phaser';
+
 import tilesetUrl from '../assets/tilesets/main.png';
 import promptUrl from '../assets/ui/prompt.png';
 
@@ -107,3 +109,38 @@ export const MAP_ASSETS: Record<string, string> = {
 
 export const TILESET_URL = tilesetUrl;
 export const PROMPT_URL = promptUrl;
+
+const DIRECTION_ROWS = ['down', 'right', 'up', 'left'] as const;
+
+const characterAnimations: AnimationAsset[] = Object.keys(CHARACTER_ASSETS).flatMap((characterId) =>
+  DIRECTION_ROWS.map((direction, row) => ({
+    key: `${characterId}-walk-${direction}`,
+    texture: characterId,
+    startFrame: row * 4,
+    endFrame: row * 4 + 3,
+    frameRate: 8,
+  })),
+);
+
+/** 纯数据资源清单；BootScene 只负责交给通用加载器 */
+export const ASSET_MANIFEST: AssetManifest = {
+  images: {
+    tileset: TILESET_URL,
+    prompt: PROMPT_URL,
+    ...Object.fromEntries(
+      Object.entries(BACKGROUND_ASSETS).map(([key, url]) => [`bg-${key}`, url]),
+    ),
+    ...Object.fromEntries(
+      Object.entries(BATTLE_CHARACTER_ASSETS).map(([key, url]) => [`battle-${key}`, url]),
+    ),
+    ...ENEMY_ASSETS,
+  },
+  spritesheets: Object.fromEntries(
+    Object.entries(CHARACTER_ASSETS).map(([key, url]) => [
+      key,
+      { url, frameWidth: 32, frameHeight: 32 },
+    ]),
+  ),
+  tilemaps: MAP_ASSETS,
+  animations: characterAnimations,
+};

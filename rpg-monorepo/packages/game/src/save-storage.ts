@@ -1,11 +1,9 @@
+import type { SaveStorage } from '@sylvie/rpg-core';
+
 const SAVE_PREFIX = 'sylvie.save.';
 const SAVE_SLOTS = [0, 1, 2, 3];
 
-export interface SaveStorage {
-  read(slot: number): Promise<string | null>;
-  write(slot: number, data: string): Promise<boolean>;
-  remove(slot: number): Promise<boolean>;
-}
+export type { SaveStorage };
 
 interface DesktopSaveApi {
   readSave(slot: number): Promise<string | null>;
