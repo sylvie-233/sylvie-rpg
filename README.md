@@ -27,6 +27,10 @@
 | --- | --- |
 | ![洞窟](docs/screenshots/cave.png) | ![全灭](docs/screenshots/gameover.png) |
 
+| 成就 | 魔物图鉴 |
+| --- | --- |
+| ![成就](docs/screenshots/achievements.png) | ![图鉴](docs/screenshots/bestiary.png) |
+
 ## 游戏特色
 
 - **完整 JRPG 循环**：标题 → 探索 → 对话 → 任务 → 战斗 → 养成 → 商店 → 存档 → 结局。
@@ -35,9 +39,11 @@
 - **回合制战斗**：速度排序、元素弱点、暴击/命中、防御/中毒、敌方 AI、BOSS 战。
 - **4 个支线 + 1 条主线**：采集、寻猫、挖矿、讨伐与完整通关剧情。
 - **装备与道具**：武器/防具/饰品、消耗品、关键道具、商店买卖、宝箱掉落。
+- **成就与魔物图鉴**：11 项成就、14 种魔物的遭遇/击败记录。
 - **3 个手动存档 + 自动存档**：桌面端写入 Electron `userData`，浏览器回退 localStorage。
 - **像素风 UI**：标题、HUD、对话、菜单、商店、战斗、结局全部 React 覆盖层。
 - **素材即图片**：tileset、角色行走图、立绘、敌人、背景、图标均由 Python 脚本生成。
+- **可复用 RPG 框架**：战斗、背包、任务、对话、存档、网格世界、战斗舞台和 UI 组件已抽成独立包，可直接用于下一个 RPG。
 
 ## 快速开始
 
@@ -85,14 +91,31 @@ pnpm lint
 
 ```
 rpg-monorepo/
-  apps/desktop      Electron Forge 桌面端（主进程 / preload / React 外壳）
-  packages/types    共享类型与 GameController 契约
-  packages/core     RPG 内核：数据、养成、对话、任务、战斗、存档（无 Phaser）
-  packages/game     Phaser 表现层：Tilemap 探索、战斗场景、状态桥、场景流程
-  packages/ui       React 覆盖层：标题、HUD、菜单、对话、战斗、商店、结局
-scripts             素材 / 地图 / 图标生成脚本
-docs                功能清单、游戏截图、地图预览
+  apps/desktop         Electron Forge 桌面端（主进程 / preload / React 外壳）
+  packages/rpg-core    可复用 RPG 运行时：成长/背包/任务/对话/战斗/存档/成就/图鉴
+  packages/rpg-phaser  可复用 Phaser 层：资源清单/场景路由/网格世界/战斗舞台
+  packages/rpg-react   可复用 React UI：面板原语/对话/存档/设置/战斗指令
+  packages/types       共享类型与 GameController 契约
+  packages/core        本作内容 + 会话适配：数据表、桥接旧 API、RpgEngine
+  packages/game        本作 Phaser 场景：世界适配、战斗场景、桥接、场景流程
+  packages/ui          本作 React 界面：标题、HUD、菜单、商店、结局布局
+scripts                素材 / 地图 / 图标生成脚本
+docs                   功能清单、截图、架构与复用指南
 ```
+
+## 可复用 RPG 框架
+
+本作不是一次性代码，而是拆成“框架层”和“游戏层”：
+
+| 层 | 包 | 说明 |
+| --- | --- | --- |
+| 运行时 | `@sylvie/rpg-core` | 属性、背包、任务、对话、回合制战斗、存档、事件、掉落、成就、图鉴 |
+| Phaser | `@sylvie/rpg-phaser` | 资源清单、场景路由、网格世界控制器、战斗舞台 |
+| React | `@sylvie/rpg-react` | UI 原语、对话框、存档面板、设置、战斗指令面板 |
+| 本作内容 | `@sylvie/core` | 角色/技能/物品/敌人/任务/对话/地图数据与会话适配 |
+| 本作表现 | `@sylvie/game` / `@sylvie/ui` | 具体贴图、对象解析、剧情界面布局 |
+
+框架包不 import 本作内容；新 RPG 只需要提供内容表、适配 hooks 与贴图即可复用。详见 [docs/架构与复用.md](docs/架构与复用.md)。
 
 ## 素材与地图
 
@@ -113,7 +136,7 @@ python scripts/generate-icons.py    # 生成桌面应用图标
 - 数据驱动内容：角色、技能、物品、敌人、遭遇、商店、任务与对话均集中在 `packages/core/src/data/`。
 - 桌面端通过安全 preload + IPC 读写存档；渲染进程无 Node 权限。
 
-更详细的开发说明见 [CLAUDE.md](CLAUDE.md)。
+更详细的开发说明见 [CLAUDE.md](CLAUDE.md)，模块边界与复用方式见 [docs/架构与复用.md](docs/架构与复用.md)。
 
 ## 本期范围
 
