@@ -1,0 +1,540 @@
+import { useEffect, useMemo, useState } from 'react';
+
+import type {
+  EquipmentSlot,
+  GameController,
+  InventoryEntryView,
+  ItemDef,
+  MenuTab,
+  PartyMemberView,
+  UiState,
+} from '@sylvie/types';
+
+import { SaveSlotsPanel } from './save-slots';
+import { SettingsPanel } from './settings-panel';
+import {
+  Bar,
+  Button,
+  ConfirmDialog,
+  EmptyHint,
+  ELEMENT_LABEL,
+  formatPlaytime,
+  Icon,
+  KIND_LABEL,
+  Portrait,
+  StatRows,
+  statBonuses,
+} from './ui-kit';
+
+const TABS: { id: MenuTab; label: string; icon: string }[] = [
+  { id: 'inventory', label: '道具', icon: 'herb' },
+  { id: 'skills', label: '技能', icon: 'fire' },
+  { id: 'equipment', label: '装备', icon: 'iron-sword' },
+  { id: 'status', label: '状态', icon: 'life-amulet' },
+  { id: 'quests', label: '任务', icon: 'quest' },
+  { id: 'save', label: '存档', icon: 'save' },
+  { id: 'settings', label: '设置', icon: 'buff' },
+];
+
+function itemSlot(item: ItemDef): EquipmentSlot | null {
+  return item.kind === 'weapon' || item.kind === 'armor' || item.kind === 'accessory'
+    ? item.kind
+    : null;
+}
+
+function memberEquipmentName(member: PartyMemberView, slot: EquipmentSlot, state: UiState): string {
+  const id = member.equipment[slot];
+  if (!id) {
+    return '无';
+  }
+  return state.inventory.find((entry) => entry.item.id === id)?.item.name ?? id;
+}
+
+export function MainMenu({
+  state,
+  controller,
+}: {
+  state: UiState;
+  controller: GameController;
+}) {
+  const [tab, setTab] = useState<MenuTab>(state.menuTab);
+  const [confirmTitle, setConfirmTitle] = useState(false);
+
+  useEffect(() => {
+    setTab(state.menuTab);
+  }, [state.menuTab]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.repeat) {
+        return;
+      }
+      if (confirmTitle) {
+        setConfirmTitle(false);
+        return;
+      }
+      controller.closeMenu();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmTitle, controller]);
+
+  const leader = state.party[0];
+
+  return (
+    <div className="rpg-menu-layer">
+      <div className="rpg-menu">
+        <header className="rpg-menu-header">
+          <div>
+            <p className="rpg-menu-kicker">ADVENTURE LOG</p>
+            <h2>旅途手记</h2>
+          </div>
+          <div className="rpg-menu-meta">
+            {leader ? (
+              <span>
+                {leader.name} · Lv.{leader.level}
+              </span>
+            ) : null}
+            <span>
+              <Icon name="silver-coin" size={18} /> {state.gold} G
+            </span>
+            <span>{state.locationName}</span>
+            <span>{formatPlaytime(state.playtime)}</span>
+          </div>
+          <Button variant="ghost" onClick={() => controller.closeMenu()}>
+            关闭 <kbd>Esc</kbd>
+          </Button>
+        </header>
+
+        <div className="rpg-menu-body">
+          <nav className="rpg-menu-tabs">
+            {TABS.map((entry) => (
+              <button
+                type="button"
+                key={entry.id}
+                className={`rpg-menu-tab ${tab === entry.id ? 'is-active' : ''}`}
+                onClick={() => setTab(entry.id)}
+              >
+                <Icon name={entry.icon} size={24} />
+                <span>{entry.label}</span>
+              </button>
+            ))}
+            <div className="rpg-menu-tabs-spacer" />
+            <p className="rpg-menu-tip">按 Esc 可随时返回冒险</p>
+          </nav>
+
+          <div className="rpg-menu-content">
+            {tab === 'inventory' ? <InventoryTab state={state} controller={controller} /> : null}
+            {tab === 'skills' ? <SkillsTab state={state} /> : null}
+            {tab === 'equipment' ? <EquipmentTab state={state} controller={controller} /> : null}
+            {tab === 'status' ? <StatusTab state={state} /> : null}
+            {tab === 'quests' ? <QuestsTab state={state} /> : null}
+            {tab === 'save' ? (
+              <SaveSlotsPanel state={state} controller={controller} mode="save" />
+            ) : null}
+            {tab === 'settings' ? (
+              <div className="rpg-settings-tab">
+                <SettingsPanel state={state} controller={controller} />
+                <div className="rpg-setting-row">
+                  <div>
+                    <strong>回到标题</strong>
+                    <p>当前进度若未保存将会丢失。</p>
+                  </div>
+                  <Button variant="danger" onClick={() => setConfirmTitle(true)}>
+                    回到标题
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
+      {confirmTitle ? (
+        <ConfirmDialog
+          message="确定回到标题画面吗？未保存的进度将会丢失。"
+          onConfirm={() => {
+            setConfirmTitle(false);
+            controller.returnToTitle();
+          }}
+          onCancel={() => setConfirmTitle(false)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function InventoryTab({
+  state,
+  controller,
+}: {
+  state: UiState;
+  controller: GameController;
+}) {
+  const [selectedId, setSelectedId] = useState<string | null>(
+    state.inventory[0]?.item.id ?? null,
+  );
+
+  useEffect(() => {
+    if (selectedId && state.inventory.some((entry) => entry.item.id === selectedId)) {
+      return;
+    }
+    setSelectedId(state.inventory[0]?.item.id ?? null);
+  }, [selectedId, state.inventory]);
+
+  const selected =
+    state.inventory.find((entry) => entry.item.id === selectedId) ?? null;
+  const slot = selected ? itemSlot(selected.item) : null;
+
+  return (
+    <div className="rpg-inventory">
+      <div className="rpg-list-column">
+        {state.inventory.length === 0 ? (
+          <EmptyHint>背包空空如也。</EmptyHint>
+        ) : (
+          state.inventory.map((entry) => (
+            <button
+              type="button"
+              key={entry.item.id}
+              className={`rpg-item-row ${selectedId === entry.item.id ? 'is-active' : ''}`}
+              onClick={() => setSelectedId(entry.item.id)}
+            >
+              <Icon name={entry.item.icon} size={30} />
+              <span className="rpg-item-row-main">
+                <strong>{entry.item.name}</strong>
+                <small>{KIND_LABEL[entry.item.kind]}</small>
+              </span>
+              <span className="rpg-item-row-count">
+                ×{entry.count}
+                {entry.equippedCount > 0 ? (
+                  <small>装备中 {entry.equippedCount}</small>
+                ) : null}
+              </span>
+            </button>
+          ))
+        )}
+      </div>
+
+      <div className="rpg-detail-column">
+        {selected ? (
+          <ItemDetail entry={selected} slot={slot} state={state} controller={controller} />
+        ) : (
+          <EmptyHint>选择一件物品查看详情。</EmptyHint>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ItemDetail({
+  entry,
+  slot,
+  state,
+  controller,
+}: {
+  entry: InventoryEntryView;
+  slot: EquipmentSlot | null;
+  state: UiState;
+  controller: GameController;
+}) {
+  const { item } = entry;
+  const bonus = statBonuses(item.stats);
+  const free = entry.count - entry.equippedCount;
+
+  return (
+    <div className="rpg-item-detail">
+      <header>
+        <Icon name={item.icon} size={56} />
+        <div>
+          <h3>{item.name}</h3>
+          <p className="rpg-muted">
+            {KIND_LABEL[item.kind]} · 持有 {entry.count}
+            {entry.equippedCount > 0 ? ` · 装备中 ${entry.equippedCount}` : ''}
+          </p>
+        </div>
+      </header>
+      <p className="rpg-item-description">{item.description}</p>
+      {bonus ? <p className="rpg-item-stats">装备加成：{bonus}</p> : null}
+      {item.price > 0 ? (
+        <p className="rpg-muted">
+          参考价格 {item.price} G · 出售价 {Math.max(1, Math.floor(item.price / 2))} G
+        </p>
+      ) : null}
+
+      {item.usableInField ? (
+        <div className="rpg-item-actions">
+          <h4>对谁使用？</h4>
+          <div className="rpg-member-buttons">
+            {state.party.map((member) => (
+              <Button
+                key={member.id}
+                variant="ghost"
+                onClick={() => controller.useFieldItem(item.id, member.id)}
+              >
+                <Portrait name={member.portrait} size={26} />
+                {member.name}
+                <small>
+                  HP {member.hp}/{member.maxHp}
+                </small>
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {slot ? (
+        <div className="rpg-item-actions">
+          <h4>装备给谁？</h4>
+          <div className="rpg-member-buttons">
+            {state.party.map((member) => {
+              const current = member.equipment[slot] === item.id;
+              const disabled = !current && free <= 0;
+              return (
+                <Button
+                  key={member.id}
+                  variant={current ? 'primary' : 'ghost'}
+                  disabled={disabled}
+                  onClick={() => controller.equipItem(member.id, slot, item.id)}
+                >
+                  <Portrait name={member.portrait} size={26} />
+                  {member.name}
+                  <small>{current ? '已装备' : `当前：${member.equipment[slot] ? '有装备' : '无'}`}</small>
+                </Button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      {item.kind === 'key' || item.kind === 'material' ? (
+        <p className="rpg-muted">这是重要的冒险物资，无法直接使用。</p>
+      ) : null}
+    </div>
+  );
+}
+
+function SkillsTab({ state }: { state: UiState }) {
+  const [memberId, setMemberId] = useState(state.party[0]?.id ?? '');
+  const member = state.party.find((entry) => entry.id === memberId) ?? state.party[0];
+
+  return (
+    <div className="rpg-skills-tab">
+      <div className="rpg-member-tabs">
+        {state.party.map((entry) => (
+          <Button
+            key={entry.id}
+            variant={member?.id === entry.id ? 'primary' : 'ghost'}
+            onClick={() => setMemberId(entry.id)}
+          >
+            <Portrait name={entry.portrait} size={28} />
+            {entry.name} Lv.{entry.level}
+          </Button>
+        ))}
+      </div>
+      {!member ? (
+        <EmptyHint>队伍中还没有角色。</EmptyHint>
+      ) : (
+        <div className="rpg-skill-list">
+          {member.skills.length === 0 ? <EmptyHint>尚未学会技能。</EmptyHint> : null}
+          {member.skills.map((skill) => (
+            <article className="rpg-skill-card" key={skill.id}>
+              <Icon name={skill.icon} size={42} />
+              <div>
+                <header>
+                  <h3>{skill.name}</h3>
+                  <span className="rpg-tag">MP {skill.mpCost}</span>
+                  <span className="rpg-tag is-element">{ELEMENT_LABEL[skill.element]}</span>
+                </header>
+                <p>{skill.description}</p>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EquipmentTab({
+  state,
+  controller,
+}: {
+  state: UiState;
+  controller: GameController;
+}) {
+  const [memberId, setMemberId] = useState(state.party[0]?.id ?? '');
+  const [slotChoice, setSlotChoice] = useState<EquipmentSlot>('weapon');
+  const member = state.party.find((entry) => entry.id === memberId) ?? state.party[0];
+  const available = useMemo(
+    () =>
+      state.inventory.filter((entry) => {
+        const slot = itemSlot(entry.item);
+        return slot === slotChoice;
+      }),
+    [slotChoice, state.inventory],
+  );
+
+  if (!member) {
+    return <EmptyHint>队伍中还没有角色。</EmptyHint>;
+  }
+
+  return (
+    <div className="rpg-equipment-tab">
+      <div className="rpg-member-tabs">
+        {state.party.map((entry) => (
+          <Button
+            key={entry.id}
+            variant={member.id === entry.id ? 'primary' : 'ghost'}
+            onClick={() => setMemberId(entry.id)}
+          >
+            <Portrait name={entry.portrait} size={28} />
+            {entry.name}
+          </Button>
+        ))}
+      </div>
+
+      <div className="rpg-equip-layout">
+        <div className="rpg-equip-slots">
+          {(['weapon', 'armor', 'accessory'] as EquipmentSlot[]).map((slot) => (
+            <button
+              type="button"
+              key={slot}
+              className={`rpg-equip-slot ${slotChoice === slot ? 'is-active' : ''}`}
+              onClick={() => setSlotChoice(slot)}
+            >
+              <span className="rpg-equip-slot-label">
+                {slot === 'weapon' ? '武器' : slot === 'armor' ? '防具' : '饰品'}
+              </span>
+              <strong>{memberEquipmentName(member, slot, state)}</strong>
+              <span className="rpg-muted">点击更换</span>
+            </button>
+          ))}
+          <Button
+            variant="ghost"
+            onClick={() => controller.equipItem(member.id, slotChoice, null)}
+          >
+            卸下当前{slotChoice === 'weapon' ? '武器' : slotChoice === 'armor' ? '防具' : '饰品'}
+          </Button>
+        </div>
+
+        <div className="rpg-equip-list">
+          <h4>可更换的装备</h4>
+          {available.length === 0 ? <EmptyHint>背包里没有这类装备。</EmptyHint> : null}
+          {available.map((entry) => {
+            const current = member.equipment[slotChoice] === entry.item.id;
+            const free = entry.count - entry.equippedCount;
+            return (
+              <div className="rpg-equip-row" key={entry.item.id}>
+                <Icon name={entry.item.icon} size={34} />
+                <div>
+                  <strong>{entry.item.name}</strong>
+                  <small>{statBonuses(entry.item.stats) || '无属性加成'}</small>
+                  <small>持有 {entry.count} · 可用 {Math.max(0, free)}</small>
+                </div>
+                <Button
+                  variant={current ? 'primary' : 'default'}
+                  disabled={!current && free <= 0}
+                  onClick={() => controller.equipItem(member.id, slotChoice, entry.item.id)}
+                >
+                  {current ? '已装备' : '装备'}
+                </Button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StatusTab({ state }: { state: UiState }) {
+  return (
+    <div className="rpg-status-cards">
+      {state.party.map((member) => (
+        <article className="rpg-status-card" key={member.id}>
+          <header>
+            <Portrait name={member.portrait} size={64} />
+            <div>
+              <h3>{member.name}</h3>
+              <p>{member.title}</p>
+              <p className="rpg-muted">Lv.{member.level}</p>
+            </div>
+          </header>
+          <Bar value={member.hp} max={member.maxHp} tone="hp" label="HP" />
+          <Bar value={member.mp} max={member.maxMp} tone="mp" label="MP" />
+          <Bar value={member.exp} max={member.expToNext} tone="exp" label="EXP" compact />
+          <StatRows stats={member.stats} />
+          <div className="rpg-status-sub">
+            <h4>装备</h4>
+            <p>武器：{memberEquipmentName(member, 'weapon', state)}</p>
+            <p>防具：{memberEquipmentName(member, 'armor', state)}</p>
+            <p>饰品：{memberEquipmentName(member, 'accessory', state)}</p>
+          </div>
+          <div className="rpg-status-sub">
+            <h4>技能</h4>
+            <p>{member.skills.map((skill) => skill.name).join('、') || '无'}</p>
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+function QuestsTab({ state }: { state: UiState }) {
+  const active = state.quests.filter((quest) => quest.status === 'active');
+  const completed = state.quests.filter((quest) => quest.status === 'completed');
+
+  return (
+    <div className="rpg-quests-tab">
+      <h3 className="rpg-section-title">进行中</h3>
+      {active.length === 0 ? <EmptyHint>暂时没有进行中的任务。</EmptyHint> : null}
+      {active.map((quest) => (
+        <article className="rpg-quest-card" key={quest.id}>
+          <header>
+            <span className={`rpg-tag ${quest.kind === 'main' ? 'is-main' : ''}`}>
+              {quest.kind === 'main' ? '主线' : '支线'}
+            </span>
+            <h4>{quest.title}</h4>
+            <span className="rpg-muted">
+              阶段 {Math.min(quest.stage + 1, quest.totalStages)} / {quest.totalStages}
+            </span>
+          </header>
+          <p>{quest.summary}</p>
+          <p className="rpg-quest-objective">{quest.objective}</p>
+          {quest.requirement ? (
+            <div className="rpg-quest-progress">
+              <span>
+                {quest.requirement.label} {quest.requirement.current}/{quest.requirement.target}
+              </span>
+              <Bar
+                value={quest.requirement.current}
+                max={quest.requirement.target}
+                tone="quest"
+                compact
+              />
+            </div>
+          ) : null}
+          {quest.rewards ? (
+            <p className="rpg-muted">
+              奖励：{quest.rewards.gold ?? 0} G · {quest.rewards.exp ?? 0} EXP
+              {quest.rewards.items?.length ? ` · 道具 ${quest.rewards.items.length} 件` : ''}
+            </p>
+          ) : null}
+        </article>
+      ))}
+
+      <h3 className="rpg-section-title">已完成</h3>
+      {completed.length === 0 ? <EmptyHint>还没有完成任务。</EmptyHint> : null}
+      {completed.map((quest) => (
+        <article className="rpg-quest-card is-completed" key={quest.id}>
+          <header>
+            <span className="rpg-tag">完成</span>
+            <h4>{quest.title}</h4>
+            <span className="rpg-muted">{quest.kind === 'main' ? '主线' : '支线'}</span>
+          </header>
+          <p>{quest.summary}</p>
+        </article>
+      ))}
+    </div>
+  );
+}

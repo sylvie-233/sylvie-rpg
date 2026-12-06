@@ -1,0 +1,100 @@
+import type { GameController, UiState } from '@sylvie/types';
+
+import {
+  Bar,
+  Button,
+  formatPlaytime,
+  Icon,
+  Portrait,
+} from './ui-kit';
+
+export function ExploreHud({
+  state,
+  controller,
+}: {
+  state: UiState;
+  controller: GameController;
+}) {
+  const leader = state.party[0];
+  const mainQuest = state.quests.find(
+    (quest) => quest.kind === 'main' && quest.status === 'active',
+  );
+
+  return (
+    <div className="rpg-hud">
+      <div className="rpg-hud-top">
+        <div className="rpg-hud-location">
+          <Icon name="moon-crystal" size={22} />
+          <div>
+            <strong>{state.locationName || '旅途中'}</strong>
+            {leader ? (
+              <span>
+                {leader.name} · Lv.{leader.level}
+              </span>
+            ) : null}
+          </div>
+        </div>
+        <div className="rpg-hud-resources">
+          <span className="rpg-hud-gold">
+            <Icon name="silver-coin" size={20} />
+            {state.gold} G
+          </span>
+          <span className="rpg-hud-time">{formatPlaytime(state.playtime)}</span>
+          <Button
+            variant="ghost"
+            className="rpg-hud-menu"
+            onClick={() => controller.openMenu('inventory')}
+          >
+            菜单 <kbd>Esc</kbd>
+          </Button>
+        </div>
+      </div>
+
+      {leader ? (
+        <div className="rpg-hud-party">
+          {state.party.map((member) => (
+            <div className="rpg-hud-party-row" key={member.id}>
+              <Portrait name={member.portrait} size={24} />
+              <span className="rpg-hud-party-name">{member.name}</span>
+              <Bar value={member.hp} max={member.maxHp} tone="hp" compact />
+              <Bar value={member.mp} max={member.maxMp} tone="mp" compact />
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {mainQuest ? (
+        <div className="rpg-quest-tracker">
+          <div className="rpg-quest-tracker-head">
+            <Icon name="quest" size={20} />
+            <span>主线 · {mainQuest.title}</span>
+          </div>
+          <p>{mainQuest.objective}</p>
+          {mainQuest.requirement ? (
+            <div className="rpg-quest-progress">
+              <span>
+                {mainQuest.requirement.label} {mainQuest.requirement.current}/
+                {mainQuest.requirement.target}
+              </span>
+              <Bar
+                value={mainQuest.requirement.current}
+                max={mainQuest.requirement.target}
+                tone="quest"
+                compact
+              />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="rpg-hud-hint">
+        <span>
+          <kbd>WASD</kbd> / <kbd>方向键</kbd> 移动
+        </span>
+        <span>
+          <kbd>空格</kbd> 交互
+        </span>
+      </div>
+    </div>
+  );
+}

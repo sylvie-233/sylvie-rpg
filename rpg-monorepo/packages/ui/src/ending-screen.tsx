@@ -1,0 +1,56 @@
+import type { GameController, UiState } from '@sylvie/types';
+
+import { Button, formatPlaytime, Icon } from './ui-kit';
+
+export function EndingScreen({
+  state,
+  controller,
+}: {
+  state: UiState;
+  controller: GameController;
+}) {
+  const ending = state.ending;
+  if (!ending) {
+    return null;
+  }
+
+  return (
+    <div className="rpg-ending-layer">
+      <div className="rpg-ending-moon" />
+      <div className="rpg-ending">
+        <p className="rpg-menu-kicker">MOONLIT TALE · FIN</p>
+        <h1>{ending.title}</h1>
+        <div className="rpg-ending-text">
+          {ending.paragraphs.map((paragraph, index) =>
+            paragraph ? <p key={index}>{paragraph}</p> : <br key={index} />,
+          )}
+        </div>
+        <div className="rpg-ending-stats">
+          <div>
+            <Icon name="moon-crystal" size={30} />
+            <span>通关时间</span>
+            <strong>{formatPlaytime(ending.stats.playtime)}</strong>
+          </div>
+          <div>
+            <Icon name="quest" size={30} />
+            <span>完成任务</span>
+            <strong>{ending.stats.questsCompleted}</strong>
+          </div>
+          <div>
+            <Icon name="silver-coin" size={30} />
+            <span>最终金币</span>
+            <strong>{ending.stats.gold} G</strong>
+          </div>
+          <div>
+            <Icon name="life-amulet" size={30} />
+            <span>队长等级</span>
+            <strong>Lv.{ending.stats.leaderLevel}</strong>
+          </div>
+        </div>
+        <Button variant="primary" onClick={() => controller.returnToTitle()}>
+          回到标题
+        </Button>
+      </div>
+    </div>
+  );
+}
