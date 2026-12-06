@@ -1,0 +1,133 @@
+[
+  {
+    "id": "village",
+    "name": "风见村",
+    "width": 40,
+    "height": 30,
+    "safe": true,
+    "encounterRate": 0,
+    "encounters": []
+  },
+  {
+    "id": "elder_house",
+    "name": "村长家",
+    "width": 16,
+    "height": 12,
+    "safe": true,
+    "encounterRate": 0,
+    "encounters": []
+  },
+  {
+    "id": "selene_house",
+    "name": "塞琳的家",
+    "width": 14,
+    "height": 10,
+    "safe": true,
+    "encounterRate": 0,
+    "encounters": []
+  },
+  {
+    "id": "shop",
+    "name": "月见道具店",
+    "width": 16,
+    "height": 12,
+    "safe": true,
+    "encounterRate": 0,
+    "encounters": []
+  },
+  {
+    "id": "inn",
+    "name": "旅人旅店",
+    "width": 16,
+    "height": 12,
+    "safe": true,
+    "encounterRate": 0,
+    "encounters": []
+  },
+  {
+    "id": "plains",
+    "name": "清风平原",
+    "width": 50,
+    "height": 40,
+    "safe": false,
+    "encounterRate": 0.09,
+    "encounters": [
+      {
+        "encounterId": "plains_slimes",
+        "weight": 35
+      },
+      {
+        "encounterId": "plains_bats",
+        "weight": 20
+      },
+      {
+        "encounterId": "plains_wolves",
+        "weight": 20
+      },
+      {
+        "encounterId": "plains_goblin",
+        "weight": 15
+      },
+      {
+        "encounterId": "plains_mixed",
+        "weight": 10
+      }
+    ]
+  },
+  {
+    "id": "forest",
+    "name": "月影森林",
+    "width": 46,
+    "height": 36,
+    "safe": false,
+    "encounterRate": 0.11,
+    "encounters": [
+      {
+        "encounterId": "forest_mushrooms",
+        "weight": 30
+      },
+      {
+        "encounterId": "forest_spiders",
+        "weight": 25
+      },
+      {
+        "encounterId": "forest_wolves",
+        "weight": 20
+      },
+      {
+        "encounterId": "forest_imps",
+        "weight": 15
+      },
+      {
+        "encounterId": "forest_mixed",
+        "weight": 10
+      }
+    ]
+  },
+  {
+    "id": "cave",
+    "name": "幽晶洞窟",
+    "width": 42,
+    "height": 36,
+    "safe": false,
+    "encounterRate": 0.12,
+    "encounters": [
+      {
+        "encounterId": "cave_skeletons",
+        "weight": 35
+      },
+      {
+        "encounterId": "cave_golems",
+        "weight": 25
+      },
+      {
+        "encounterId": "cave_wraiths",
+        "weight": 25
+      },
+      {
+        "encounterId": "cave_mixed",
+        "weight": 15
+      }
+    ]
+  }
+]
