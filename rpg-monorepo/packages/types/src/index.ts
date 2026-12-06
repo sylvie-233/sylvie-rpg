@@ -289,6 +289,11 @@ export interface GameState {
   /** 击杀计数：enemyId -> count */
   kills: Record<string, number>;
   quests: Record<string, QuestProgress>;
+  achievements: Record<string, { unlockedAt: number }>;
+  bestiary: Record<
+    string,
+    { seen: number; defeated: number; firstSeenAt: number; firstDefeatedAt: number }
+  >;
   currentMap: string;
   playerX: number;
   playerY: number;
@@ -332,7 +337,16 @@ export type UiMode =
   | 'gameover'
   | 'ending';
 
-export type MenuTab = 'inventory' | 'skills' | 'equipment' | 'status' | 'quests' | 'save' | 'settings';
+export type MenuTab =
+  | 'inventory'
+  | 'skills'
+  | 'equipment'
+  | 'status'
+  | 'quests'
+  | 'achievements'
+  | 'bestiary'
+  | 'save'
+  | 'settings';
 
 export interface PartyMemberView {
   id: string;
@@ -374,6 +388,25 @@ export interface QuestView {
     target: number;
   };
   rewards?: QuestRewardDef;
+}
+
+export interface AchievementView {
+  id: string;
+  title: string;
+  description: string;
+  hidden: boolean;
+  unlocked: boolean;
+  unlockedAt: number;
+  met: boolean;
+}
+
+export interface BestiaryView {
+  enemyId: string;
+  name: string;
+  sprite: string;
+  seen: number;
+  defeated: number;
+  discovered: boolean;
 }
 
 export interface DialogueView {
@@ -484,6 +517,8 @@ export interface UiState {
   gold: number;
   inventory: InventoryEntryView[];
   quests: QuestView[];
+  achievements: AchievementView[];
+  bestiary: BestiaryView[];
   locationName: string;
   playtime: number;
   dialogue: DialogueView | null;

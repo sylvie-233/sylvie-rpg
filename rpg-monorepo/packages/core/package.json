@@ -12,7 +12,9 @@
       "import": "./src/index.ts"
     }
   },
-  "files": ["src"],
+  "files": [
+    "src"
+  ],
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
@@ -20,7 +22,8 @@
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
-    "@sylvie/types": "workspace:*"
+    "@sylvie/types": "workspace:*",
+    "@sylvie/rpg-core": "workspace:*"
   },
   "devDependencies": {
     "@sylvie/eslint-config": "workspace:*",

@@ -5,6 +5,14 @@ import type {
   ItemDef,
   PartyMemberState,
 } from '@sylvie/types';
+import {
+  addItem as addStack,
+  buildInventoryView,
+  countItem as countStack,
+  freeCount as freeStackCount,
+  hasItem as hasStack,
+  removeItem as removeStack,
+} from '@sylvie/rpg-core';
 
 import { getItem } from '../data/items';
 
@@ -18,39 +26,22 @@ const KIND_ORDER: Record<ItemDef['kind'], number> = {
 };
 
 export function countItem(state: GameState, itemId: string): number {
-  return state.inventory.find((stack) => stack.itemId === itemId)?.count ?? 0;
+  return countStack(state.inventory, itemId);
 }
 
 export function hasItem(state: GameState, itemId: string, count = 1): boolean {
-  return countItem(state, itemId) >= count;
+  return hasStack(state.inventory, itemId, count);
 }
 
 export function addItem(state: GameState, itemId: string, count: number): boolean {
   if (count <= 0 || !getItem(itemId)) {
     return false;
   }
-  const stack = state.inventory.find((entry) => entry.itemId === itemId);
-  if (stack) {
-    stack.count += count;
-  } else {
-    state.inventory.push({ itemId, count });
-  }
-  return true;
+  return addStack(state.inventory, itemId, count);
 }
 
 export function removeItem(state: GameState, itemId: string, count: number): boolean {
-  if (count <= 0) {
-    return true;
-  }
-  const stack = state.inventory.find((entry) => entry.itemId === itemId);
-  if (!stack || stack.count < count) {
-    return false;
-  }
-  stack.count -= count;
-  if (stack.count <= 0) {
-    state.inventory = state.inventory.filter((entry) => entry !== stack);
-  }
-  return true;
+  return removeStack(state.inventory, itemId, count);
 }
 
 export function equippedCount(state: GameState, itemId: string): number {
@@ -67,29 +58,20 @@ export function equippedCount(state: GameState, itemId: string): number {
   return count;
 }
 
-/** 可自由使用/出售的数量（扣除已装备） */
 export function freeCount(state: GameState, itemId: string): number {
-  return Math.max(0, countItem(state, itemId) - equippedCount(state, itemId));
+  return freeStackCount(countItem(state, itemId), equippedCount(state, itemId));
 }
 
 export function inventoryEntries(state: GameState): InventoryEntryView[] {
-  return state.inventory
-    .map((stack) => {
-      const item = getItem(stack.itemId);
-      if (!item) {
-        return null;
-      }
-      return {
-        item,
-        count: stack.count,
-        equippedCount: equippedCount(state, stack.itemId),
-      };
-    })
-    .filter((entry): entry is InventoryEntryView => entry !== null)
-    .sort((a, b) => {
+  return buildInventoryView(
+    state.inventory,
+    getItem,
+    (itemId) => equippedCount(state, itemId),
+    (a, b) => {
       const kindDiff = KIND_ORDER[a.item.kind] - KIND_ORDER[b.item.kind];
       return kindDiff !== 0 ? kindDiff : a.item.name.localeCompare(b.item.name, 'zh-CN');
-    });
+    },
+  );
 }
 
 export function findMember(state: GameState, memberId: string): PartyMemberState | undefined {
@@ -103,7 +85,12 @@ export function slotOfItem(item: ItemDef): EquipmentSlot | null {
   return null;
 }
 
-export function canEquip(state: GameState, memberId: string, slot: EquipmentSlot, itemId: string): boolean {
+export function canEquip(
+  state: GameState,
+  memberId: string,
+  slot: EquipmentSlot,
+  itemId: string,
+): boolean {
   const member = findMember(state, memberId);
   const item = getItem(itemId);
   if (!member || !item || slotOfItem(item) !== slot) {
@@ -115,7 +102,6 @@ export function canEquip(state: GameState, memberId: string, slot: EquipmentSlot
   return countItem(state, itemId) > equippedCount(state, itemId);
 }
 
-/** 装备 / 卸下；返回是否成功 */
 export function equip(
   state: GameState,
   memberId: string,

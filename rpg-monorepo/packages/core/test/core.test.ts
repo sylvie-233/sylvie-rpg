@@ -46,6 +46,8 @@ function makeBattleState(party: PartyMemberState[], gold = 0): GameState {
     flags: {},
     kills: {},
     quests: {},
+    achievements: {},
+    bestiary: {},
     currentMap: 'plains',
     playerX: 1,
     playerY: 1,
@@ -251,6 +253,26 @@ describe('回合制战斗', () => {
     }
     expect(battle.battle.phase).toBe('victory');
     expect(state.party[0]!.hp).toBeGreaterThan(10);
+  });
+});
+
+describe('成就与图鉴', () => {
+  it('旗帜触发成就，战斗记录图鉴发现与击败', () => {
+    const engine = new RpgEngine({ now: () => 1000 });
+    engine.newGame();
+    engine.getState()!.flags.joined_selene = true;
+    engine.checkAchievements();
+    expect(engine.getState()!.achievements.selene_joined?.unlockedAt).toBe(1000);
+
+    engine.startBattle('plains_slimes', 7);
+    expect(engine.getState()!.bestiary.slime?.seen).toBe(2);
+    for (let guard = 0; guard < 80 && engine.getBattlePhase() === 'command'; guard += 1) {
+      engine.battleAction({ type: 'attack', targetIndex: 0 });
+    }
+    expect(engine.getState()!.bestiary.slime?.defeated).toBeGreaterThan(0);
+    const snapshot = engine.buildSnapshot(true, [], false);
+    expect(snapshot.achievements.length).toBeGreaterThan(0);
+    expect(snapshot.bestiary.length).toBeGreaterThan(0);
   });
 });
 

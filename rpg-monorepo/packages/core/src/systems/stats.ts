@@ -1,46 +1,56 @@
-import type { PartyMemberState, Stats } from '@sylvie/types';
+import type { CharacterDef, EquipmentSet, PartyMemberState, Stats } from '@sylvie/types';
+import {
+  clamp,
+  computeStats,
+  DEFAULT_EXP_CURVE,
+  grantExperience,
+} from '@sylvie/rpg-core';
+import type { ExpCurve } from '@sylvie/rpg-core';
 
-import { clamp, expToNext, MAX_LEVEL, roundStats, ZERO_STATS } from '../constants';
+import { MAX_LEVEL, ZERO_STATS } from '../constants';
 import { getCharacter } from '../data/characters';
 import { getItem } from '../data/items';
 import { SKILLS } from '../data/skills';
+
+export const GAME_EXP_CURVE: ExpCurve = {
+  ...DEFAULT_EXP_CURVE,
+  maxLevel: MAX_LEVEL,
+};
+
+function equipmentBonuses(equipment: EquipmentSet): Partial<Stats>[] {
+  const bonuses: Partial<Stats>[] = [];
+  for (const itemId of [equipment.weapon, equipment.armor, equipment.accessory]) {
+    if (!itemId) {
+      continue;
+    }
+    const stats = getItem(itemId)?.stats;
+    if (stats) {
+      bonuses.push(stats);
+    }
+  }
+  return bonuses;
+}
+
+function statsForCharacter(
+  character: CharacterDef,
+  equipment: EquipmentSet,
+  level: number,
+): Stats {
+  return computeStats(
+    character.baseStats,
+    character.growth,
+    level,
+    equipmentBonuses(equipment),
+    MAX_LEVEL,
+  );
+}
 
 export function memberStats(member: PartyMemberState): Stats {
   const character = getCharacter(member.id);
   if (!character) {
     return { ...ZERO_STATS };
   }
-  const level = clamp(member.level, 1, MAX_LEVEL);
-  const total: Stats = {
-    maxHp: character.baseStats.maxHp + character.growth.maxHp * (level - 1),
-    maxMp: character.baseStats.maxMp + character.growth.maxMp * (level - 1),
-    attack: character.baseStats.attack + character.growth.attack * (level - 1),
-    defense: character.baseStats.defense + character.growth.defense * (level - 1),
-    magic: character.baseStats.magic + character.growth.magic * (level - 1),
-    spirit: character.baseStats.spirit + character.growth.spirit * (level - 1),
-    speed: character.baseStats.speed + character.growth.speed * (level - 1),
-    luck: character.baseStats.luck + character.growth.luck * (level - 1),
-  };
-  for (const itemId of [
-    member.equipment.weapon,
-    member.equipment.armor,
-    member.equipment.accessory,
-  ]) {
-    if (!itemId) {
-      continue;
-    }
-    const item = getItem(itemId);
-    if (!item?.stats) {
-      continue;
-    }
-    for (const [key, value] of Object.entries(item.stats) as [keyof Stats, number][]) {
-      total[key] += value;
-    }
-  }
-  const rounded = roundStats(total);
-  rounded.maxHp = Math.max(1, rounded.maxHp);
-  rounded.maxMp = Math.max(0, rounded.maxMp);
-  return rounded;
+  return statsForCharacter(character, member.equipment, member.level);
 }
 
 export function getLearnedSkillIds(member: PartyMemberState): string[] {
@@ -92,33 +102,16 @@ export interface ExpResult {
 
 /** 增加经验并处理连续升级；升级时补足新增的 HP / MP 上限差额 */
 export function addExpToMember(member: PartyMemberState, amount: number): ExpResult {
-  const result: ExpResult = { levels: [], hpGained: 0, mpGained: 0 };
-  if (amount <= 0 || member.level >= MAX_LEVEL) {
-    return result;
+  const character = getCharacter(member.id);
+  if (!character) {
+    return { levels: [], hpGained: 0, mpGained: 0 };
   }
-  member.exp += Math.floor(amount);
-  while (member.level < MAX_LEVEL) {
-    const need = expToNext(member.level);
-    if (member.exp < need) {
-      break;
-    }
-    member.exp -= need;
-    const before = memberStats(member);
-    const wasAlive = member.hp > 0;
-    member.level += 1;
-    const after = memberStats(member);
-    const hpGain = Math.max(0, after.maxHp - before.maxHp);
-    const mpGain = Math.max(0, after.maxMp - before.maxMp);
-    member.hp = wasAlive ? clamp(member.hp + hpGain, 1, after.maxHp) : 0;
-    member.mp = wasAlive ? clamp(member.mp + mpGain, 0, after.maxMp) : 0;
-    result.levels.push(member.level);
-    result.hpGained += hpGain;
-    result.mpGained += mpGain;
-  }
-  if (member.level >= MAX_LEVEL) {
-    member.exp = 0;
-  }
-  return result;
+  return grantExperience(
+    member,
+    amount,
+    (level) => statsForCharacter(character, member.equipment, level),
+    GAME_EXP_CURVE,
+  );
 }
 
 export function healMember(member: PartyMemberState, hp: number, mp: number): void {

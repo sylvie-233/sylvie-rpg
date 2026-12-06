@@ -1,6 +1,8 @@
 import type {
+  AchievementView,
   BattleAction,
   BattleEvent,
+  BestiaryView,
   DialogueCondition,
   DialogueDef,
   DialogueNodeDef,
@@ -22,10 +24,23 @@ import type {
   UiState,
 } from '@sylvie/types';
 
+import {
+  advanceQuest as advanceQuestProgress,
+  bestiaryProgress,
+  buildAchievementViews as buildAchievementViewsFrom,
+  completeQuest as completeQuestProgress,
+  DialogueRunner,
+  markEnemySeen,
+  startQuest as startQuestProgress,
+  unlockAchievements,
+} from '@sylvie/rpg-core';
+
 import { DEFAULT_SETTINGS, expToNext, MAX_PARTY } from './constants';
+import { ACHIEVEMENTS } from './data/achievements';
 import { getCharacter } from './data/characters';
 import { DIALOGUES as DIALOGUE_TABLE } from './data/dialogues';
 import { getEncounter } from './data/encounters';
+import { ENEMIES } from './data/enemies';
 import { getItem } from './data/items';
 import { getMapMeta, getMapName } from './data/maps';
 import { QUESTS } from './data/quests';
@@ -42,12 +57,6 @@ import {
   removeItem,
 } from './systems/inventory';
 import { addExpToMember, createPartyMember, fullHealMember, getLearnedSkills, memberStats } from './systems/stats';
-
-interface DialogueRuntime {
-  def: DialogueDef;
-  nodeId: string;
-  node: DialogueNodeDef;
-}
 
 interface ShopRuntime {
   id: string;
@@ -78,7 +87,7 @@ export class RpgEngine {
   private state: GameState | null = null;
   private mode: UiMode = 'title';
   private menuTab: MenuTab = 'inventory';
-  private dialogue: DialogueRuntime | null = null;
+  private readonly dialogueRunner: DialogueRunner;
   private battleSystem: BattleSystem | null = null;
   private shop: ShopRuntime | null = null;
   private ending: EndingView | null = null;
@@ -93,6 +102,11 @@ export class RpgEngine {
   constructor(options: RpgEngineOptions = {}) {
     this.now = options.now ?? Date.now;
     this.globalSettings = { ...DEFAULT_SETTINGS, ...options.settings };
+    this.dialogueRunner = new DialogueRunner({
+      checkCondition: (condition) => this.checkCondition(condition),
+      applyEffects: (effects) => this.applyEffects(effects),
+      canContinue: () => this.mode === 'dialogue',
+    });
   }
 
   // ------------------------------------------------------------------
@@ -113,6 +127,8 @@ export class RpgEngine {
       flags: {},
       kills: {},
       quests: { main_moon: { status: 'active', stage: 0 } },
+      achievements: {},
+      bestiary: {},
       currentMap: 'village',
       playerX: 20,
       playerY: 14,
@@ -129,7 +145,7 @@ export class RpgEngine {
     this.state = state;
     this.globalSettings = { ...state.settings };
     this.mode = 'explore';
-    this.dialogue = null;
+    this.dialogueRunner.end();
     this.battleSystem = null;
     this.shop = null;
     this.ending = null;
@@ -142,7 +158,7 @@ export class RpgEngine {
     this.state = state;
     this.globalSettings = { ...state.settings };
     this.mode = 'explore';
-    this.dialogue = null;
+    this.dialogueRunner.end();
     this.battleSystem = null;
     this.shop = null;
     this.ending = null;
@@ -158,7 +174,7 @@ export class RpgEngine {
     }
     this.state = null;
     this.mode = 'title';
-    this.dialogue = null;
+    this.dialogueRunner.end();
     this.battleSystem = null;
     this.shop = null;
     this.ending = null;
@@ -188,7 +204,7 @@ export class RpgEngine {
     }
     this.state.currentMap = mapId;
     this.mode = 'explore';
-    this.dialogue = null;
+    this.dialogueRunner.end();
     this.shop = null;
     this.mapDirty = true;
   }
@@ -206,7 +222,7 @@ export class RpgEngine {
     }
     this.state.currentMap = mapId;
     this.mode = 'explore';
-    this.dialogue = null;
+    this.dialogueRunner.end();
     this.pushGameEvent({ type: 'enter-world', mapId, spawn });
   }
 
@@ -274,11 +290,9 @@ export class RpgEngine {
       this.startMessage('……', '（对方没有回应。）');
       return;
     }
-    const resolved = this.resolveNode(def, def.entry);
-    if (!resolved) {
+    if (!this.dialogueRunner.start(def)) {
       return;
     }
-    this.dialogue = { def, nodeId: resolved.nodeId, node: resolved.node };
     this.mode = 'dialogue';
   }
 
@@ -298,112 +312,32 @@ export class RpgEngine {
       portrait: null,
       nodes: { line: node },
     };
-    this.dialogue = { def, nodeId: 'line', node };
+    this.dialogueRunner.start(def);
     this.mode = 'dialogue';
   }
 
   advanceDialogue(): void {
-    if (this.mode !== 'dialogue' || !this.dialogue) {
-      return;
-    }
-    const current = this.dialogue;
-    const choices = this.visibleChoices(current.node);
-    if (choices.length > 0) {
-      return;
-    }
-    this.applyEffects(current.node.effects ?? []);
     if (this.mode !== 'dialogue') {
-      this.dialogue = null;
       return;
     }
-    if (current.node.next) {
-      const resolved = this.resolveNode(current.def, current.node.next);
-      if (resolved) {
-        this.dialogue = {
-          def: current.def,
-          nodeId: resolved.nodeId,
-          node: resolved.node,
-        };
-        return;
-      }
+    this.dialogueRunner.advance();
+    if (!this.dialogueRunner.active && this.mode === 'dialogue') {
+      this.mode = 'explore';
     }
-    this.endDialogue();
   }
 
   chooseDialogue(choiceIndex: number): void {
-    if (this.mode !== 'dialogue' || !this.dialogue) {
-      return;
-    }
-    const current = this.dialogue;
-    const choices = this.visibleChoices(current.node);
-    const choice = choices[choiceIndex];
-    if (!choice) {
-      return;
-    }
-    this.applyEffects(current.node.effects ?? []);
     if (this.mode !== 'dialogue') {
-      this.dialogue = null;
       return;
     }
-    this.applyEffects(choice.effects ?? []);
-    if (this.mode !== 'dialogue') {
-      this.dialogue = null;
-      return;
-    }
-    if (choice.next) {
-      const resolved = this.resolveNode(current.def, choice.next);
-      if (resolved) {
-        this.dialogue = {
-          def: current.def,
-          nodeId: resolved.nodeId,
-          node: resolved.node,
-        };
-        return;
-      }
-    }
-    this.endDialogue();
-  }
-
-  private endDialogue(): void {
-    this.dialogue = null;
-    if (this.mode === 'dialogue') {
+    this.dialogueRunner.choose(choiceIndex);
+    if (!this.dialogueRunner.active && this.mode === 'dialogue') {
       this.mode = 'explore';
     }
   }
 
   private getDialogue(id: string): DialogueDef | undefined {
     return DIALOGUE_TABLE[id];
-  }
-
-  private resolveNode(
-    def: DialogueDef,
-    nodeId: string,
-  ): { nodeId: string; node: DialogueNodeDef } | null {
-    let currentId: string | undefined = nodeId;
-    let guard = 0;
-    while (currentId && guard < 64) {
-      guard += 1;
-      const node: DialogueNodeDef | undefined = def.nodes[currentId];
-      if (!node) {
-        return null;
-      }
-      if (node.condition && !this.checkCondition(node.condition)) {
-        currentId = node.fallback ?? node.next;
-        continue;
-      }
-      if (node.text.trim() === '') {
-        currentId = node.next;
-        continue;
-      }
-      return { nodeId: currentId, node };
-    }
-    return null;
-  }
-
-  private visibleChoices(node: DialogueNodeDef) {
-    return (node.choices ?? []).filter(
-      (choice) => !choice.condition || this.checkCondition(choice.condition),
-    );
   }
 
   private checkCondition(condition: DialogueCondition): boolean {
@@ -507,13 +441,13 @@ export class RpgEngine {
         case 'warp':
           this.state.currentMap = effect.mapId;
           this.mode = 'explore';
-          this.dialogue = null;
+          this.dialogueRunner.end();
           this.pushGameEvent({ type: 'enter-world', mapId: effect.mapId, spawn: effect.spawn });
           return;
         case 'ending':
           this.mode = 'ending';
           this.ending = this.buildEnding();
-          this.dialogue = null;
+          this.dialogueRunner.end();
           return;
         case 'notify':
           this.notify(effect.text, 'info');
@@ -569,11 +503,9 @@ export class RpgEngine {
     if (!this.state || !QUESTS[questId]) {
       return;
     }
-    const existing = this.state.quests[questId];
-    if (existing) {
+    if (!startQuestProgress(this.state.quests, questId)) {
       return;
     }
-    this.state.quests[questId] = { status: 'active', stage: 0 };
     this.notify(`接受任务：「${QUESTS[questId]?.title ?? questId}」`, 'info');
   }
 
@@ -582,17 +514,19 @@ export class RpgEngine {
       return;
     }
     const def = QUESTS[questId];
-    const progress = this.state.quests[questId];
-    if (!def || !progress || progress.status !== 'active') {
+    if (!def) {
       return;
     }
-    progress.stage += 1;
-    if (progress.stage >= def.stages.length) {
-      this.completeQuest(questId);
+    const change = advanceQuestProgress(this.state.quests, questId, def);
+    if (change === 'completed') {
+      this.rewardQuest(questId);
       return;
     }
-    const objective = def.stages[progress.stage]?.objective ?? '';
-    this.notify(`任务更新：「${def.title}」${objective}`, 'info');
+    if (change === 'advanced') {
+      const progress = this.state.quests[questId];
+      const objective = progress ? def.stages[progress.stage]?.objective ?? '' : '';
+      this.notify(`任务更新：「${def.title}」${objective}`, 'info');
+    }
   }
 
   private completeQuest(questId: string): void {
@@ -600,13 +534,29 @@ export class RpgEngine {
       return;
     }
     const def = QUESTS[questId];
-    const progress = this.state.quests[questId];
-    if (!def || !progress || progress.status === 'completed') {
+    if (!def) {
       return;
     }
-    progress.status = 'completed';
-    progress.stage = def.stages.length;
-    this.state.flags[`quest_completed:${questId}`] = true;
+    if (!completeQuestProgress(this.state.quests, questId, def)) {
+      return;
+    }
+    this.rewardQuest(questId);
+  }
+
+  private rewardQuest(questId: string): void {
+    if (!this.state) {
+      return;
+    }
+    const def = QUESTS[questId];
+    const progress = this.state.quests[questId];
+    if (!def || !progress || progress.status !== 'completed') {
+      return;
+    }
+    const flag = `quest_completed:${questId}`;
+    if (this.state.flags[flag]) {
+      return;
+    }
+    this.state.flags[flag] = true;
     this.notify(`完成任务：「${def.title}」`, 'success');
 
     const rewards = def.rewards;
@@ -791,6 +741,9 @@ export class RpgEngine {
     if (!encounter) {
       return;
     }
+    for (const enemyId of encounter.enemies) {
+      markEnemySeen(this.state.bestiary, enemyId, this.now());
+    }
     const battleSeed = seed ?? ((this.now() ^ hashString(encounterId)) >>> 0);
     this.battleSystem = new BattleSystem({
       state: this.state,
@@ -800,7 +753,7 @@ export class RpgEngine {
       notify: (text, tone) => this.notify(text, tone),
     });
     this.mode = 'battle';
-    this.dialogue = null;
+    this.dialogueRunner.end();
     this.shop = null;
     this.menuTab = 'inventory';
     this.pushGameEvent({
@@ -856,7 +809,7 @@ export class RpgEngine {
     }
     this.shop = { id: shop.id, name: shop.name };
     this.mode = 'shop';
-    this.dialogue = null;
+    this.dialogueRunner.end();
   }
 
   closeShop(): void {
@@ -995,6 +948,8 @@ export class RpgEngine {
       gold: state?.gold ?? 0,
       inventory: state ? inventoryEntries(state) : [],
       quests: state ? this.buildQuestViews() : [],
+      achievements: state ? this.buildAchievementViews() : [],
+      bestiary: state ? this.buildBestiaryViews() : [],
       locationName: state ? getMapName(state.currentMap) : '',
       playtime: state?.playtime ?? 0,
       dialogue: this.buildDialogueView(),
@@ -1007,6 +962,68 @@ export class RpgEngine {
       hasSaves,
       menuTab: this.menuTab,
     };
+  }
+
+  /** 由桥接层在每次状态变化后调用；只在新成就达成时产生通知 */
+  checkAchievements(): void {
+    if (!this.state) {
+      return;
+    }
+    const context = {
+      flags: this.state.flags,
+      kills: this.state.kills,
+      countItem: (itemId: string) => countItem(this.state!, itemId),
+      quests: this.state.quests,
+    };
+    const unlocked = unlockAchievements(
+      ACHIEVEMENTS,
+      this.state.achievements,
+      context,
+      this.now(),
+    );
+    for (const def of unlocked) {
+      this.notify(`成就解锁：「${def.title}」`, 'success');
+    }
+  }
+
+  private buildAchievementViews(): AchievementView[] {
+    if (!this.state) {
+      return [];
+    }
+    const context = {
+      flags: this.state.flags,
+      kills: this.state.kills,
+      countItem: (itemId: string) => countItem(this.state!, itemId),
+      quests: this.state.quests,
+    };
+    return buildAchievementViewsFrom(ACHIEVEMENTS, this.state.achievements, context).map(
+      (view) => ({
+        id: view.def.id,
+        title: view.def.title,
+        description: view.def.description,
+        hidden: Boolean(view.def.hidden),
+        unlocked: view.unlocked,
+        unlockedAt: view.unlockedAt,
+        met: view.met,
+      }),
+    );
+  }
+
+  private buildBestiaryViews(): BestiaryView[] {
+    if (!this.state) {
+      return [];
+    }
+    return Object.entries(ENEMIES).map(([enemyId, def]) => {
+      const progress = bestiaryProgress(this.state!.bestiary, enemyId);
+      return {
+        enemyId,
+        name: def.name,
+        sprite: def.sprite,
+        seen: progress.seen,
+        defeated: progress.defeated,
+        discovered: progress.discovered,
+      };
+    });
   }
 
   private buildPartyViews(): PartyMemberView[] {
@@ -1091,11 +1108,12 @@ export class RpgEngine {
   }
 
   private buildDialogueView(): DialogueView | null {
-    if (this.mode !== 'dialogue' || !this.dialogue) {
+    const current = this.dialogueRunner.current;
+    if (this.mode !== 'dialogue' || !current) {
       return null;
     }
-    const { def, node, nodeId } = this.dialogue;
-    const choices = this.visibleChoices(node);
+    const { def, node, nodeId } = current;
+    const choices = this.dialogueRunner.choices();
     return {
       speaker: node.speaker ?? def.speaker ?? '',
       portrait: node.portrait !== undefined ? node.portrait : (def.portrait ?? null),
