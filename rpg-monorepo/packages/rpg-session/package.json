@@ -1,9 +1,9 @@
 {
-  "name": "@sylvie/core",
+  "name": "@sylvie/rpg-session",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "月影物语 RPG 内核：数据、养成、任务、对话、回合制战斗与存档（无 Phaser）",
+  "description": "可复用 RPG 会话引擎：以 RpgContentPack 为输入，驱动探索/对话/任务/战斗/商店/存档/结局",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
@@ -12,9 +12,7 @@
       "import": "./src/index.ts"
     }
   },
-  "files": [
-    "src"
-  ],
+  "files": ["src"],
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
@@ -22,10 +20,11 @@
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
-    "@sylvie/types": "workspace:*",
-    "@sylvie/rpg-core": "workspace:*"
+    "@sylvie/rpg-core": "workspace:*",
+    "@sylvie/types": "workspace:*"
   },
   "devDependencies": {
+    "@sylvie/content-moonlit": "workspace:*",
     "@sylvie/eslint-config": "workspace:*",
     "@sylvie/tsconfig": "workspace:*",
     "eslint": "^9.18.0",

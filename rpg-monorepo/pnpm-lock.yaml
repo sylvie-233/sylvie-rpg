@@ -82,11 +82,8 @@ importers:
         specifier: ^8.3.8
         version: 8.4.1(@types/node@22.20.7)(jiti@2.7.0)
 
-  packages/core:
+  packages/content-moonlit:
     dependencies:
-      '@sylvie/rpg-core':
-        specifier: workspace:*
-        version: link:../rpg-core
       '@sylvie/types':
         specifier: workspace:*
         version: link:../types
@@ -137,15 +134,18 @@ importers:
 
   packages/game:
     dependencies:
-      '@sylvie/core':
+      '@sylvie/content-moonlit':
         specifier: workspace:*
-        version: link:../core
+        version: link:../content-moonlit
       '@sylvie/rpg-core':
         specifier: workspace:*
         version: link:../rpg-core
       '@sylvie/rpg-phaser':
         specifier: workspace:*
         version: link:../rpg-phaser
+      '@sylvie/rpg-session':
+        specifier: workspace:*
+        version: link:../rpg-session
       '@sylvie/types':
         specifier: workspace:*
         version: link:../types
@@ -255,6 +255,37 @@ importers:
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
+
+  packages/rpg-session:
+    dependencies:
+      '@sylvie/rpg-core':
+        specifier: workspace:*
+        version: link:../rpg-core
+      '@sylvie/types':
+        specifier: workspace:*
+        version: link:../types
+    devDependencies:
+      '@sylvie/content-moonlit':
+        specifier: workspace:*
+        version: link:../content-moonlit
+      '@sylvie/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@sylvie/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      eslint:
+        specifier: ^9.18.0
+        version: 9.39.5(jiti@2.7.0)
+      rimraf:
+        specifier: ^6.0.1
+        version: 6.1.4
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
   packages/tsconfig: {}
 

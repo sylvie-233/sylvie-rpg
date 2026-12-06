@@ -5,6 +5,7 @@ import type {
   EncounterDef,
   GameEffect,
   GameState,
+  RpgContentPack,
 } from '@sylvie/types';
 import { markEnemyDefeated, TurnBattle } from '@sylvie/rpg-core';
 import type {
@@ -14,40 +15,41 @@ import type {
   BattleRuntime,
 } from '@sylvie/rpg-core';
 
-import { getCharacter } from '../data/characters';
-import { getEnemy } from '../data/enemies';
-import { getItem } from '../data/items';
-import { getSkill } from '../data/skills';
 import { addItem, countItem, removeItem } from './inventory';
 import { addExpToMember, getLearnedSkills, memberStats } from './stats';
 
-/** 《月影物语》的战斗内容表；替换此对象即可复用通用战斗引擎 */
-export const BATTLE_CONTENT: BattleContent = {
-  getSkill,
-  getItem,
-  getEnemy,
-};
+/** 把内容包映射为通用战斗内容表 */
+export function createBattleContent(content: RpgContentPack): BattleContent {
+  return {
+    getSkill: (id: string) => content.skills[id],
+    getItem: (id: string) => content.items[id],
+    getEnemy: (id: string) => content.enemies[id],
+  };
+}
 
 /** 把存档中的队伍转换为通用战斗输入 */
-export function buildBattleParty(state: GameState): BattlePartyMember[] {
-  return state.party.map((member) => {
-    const character = getCharacter(member.id);
-    const stats = memberStats(member);
+export function buildBattleParty(
+  content: RpgContentPack,
+  state: GameState,
+): BattlePartyMember[] {
+  return state.party.map((member: GameState['party'][number]) => {
+    const character = content.characters[member.id];
     return {
       id: member.id,
       name: character?.name ?? member.id,
       portrait: character?.portrait ?? 'hero',
       sprite: character?.sprite ?? 'hero',
       level: member.level,
-      stats,
+      stats: memberStats(content, member),
       hp: member.hp,
       mp: member.mp,
-      skills: getLearnedSkills(member),
+      skills: getLearnedSkills(content, member),
     };
   });
 }
 
 export interface BattleSystemOptions {
+  content: RpgContentPack;
   state: GameState;
   encounter: EncounterDef;
   seed: number;
@@ -56,20 +58,19 @@ export interface BattleSystemOptions {
 }
 
 /**
- * 本作的战斗适配器。
- * 真正的回合制规则在 @sylvie/rpg-core 的 TurnBattle；
- * 这里只负责把 GameState 接上内容表与副作用钩子。
+ * 战斗适配器：把 GameState 与 RpgContentPack 接到通用 TurnBattle。
+ * 真正的回合制规则在 @sylvie/rpg-core，不依赖任何具体游戏内容。
  */
 export class BattleSystem {
   private readonly turnBattle: TurnBattle;
 
   constructor(private readonly options: BattleSystemOptions) {
-    const state = options.state;
+    const { content, state } = options;
     const hooks: BattleHooks = {
       countItem: (itemId) => countItem(state, itemId),
       consumeItem: (itemId) => removeItem(state, itemId, 1),
       refundItem: (itemId) => {
-        addItem(state, itemId, 1);
+        addItem(state, content, itemId, 1);
       },
       addGold: (amount) => {
         state.gold += amount;
@@ -79,21 +80,21 @@ export class BattleSystem {
         markEnemyDefeated(state.bestiary, enemyId);
       },
       grantDrop: (itemId, count) => {
-        addItem(state, itemId, count);
+        addItem(state, content, itemId, count);
       },
       grantExperience: (amount) => {
         const levelUps: { memberId: string; name: string; level: number }[] = [];
         for (const member of state.party) {
-          const result = addExpToMember(member, amount);
+          const result = addExpToMember(content, member, amount);
           for (const level of result.levels) {
             levelUps.push({
               memberId: member.id,
-              name: getCharacter(member.id)?.name ?? member.id,
+              name: content.characters[member.id]?.name ?? member.id,
               level,
             });
           }
         }
-        return { party: buildBattleParty(state), levelUps };
+        return { party: buildBattleParty(content, state), levelUps };
       },
       syncParty: (members) => {
         for (const update of members) {
@@ -117,9 +118,9 @@ export class BattleSystem {
 
     this.turnBattle = new TurnBattle({
       encounter: options.encounter,
-      party: buildBattleParty(state),
+      party: buildBattleParty(content, state),
       seed: options.seed,
-      content: BATTLE_CONTENT,
+      content: createBattleContent(content),
       hooks,
     });
   }

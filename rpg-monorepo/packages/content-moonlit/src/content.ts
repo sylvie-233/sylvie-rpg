@@ -1,0 +1,69 @@
+import type { RpgContentPack } from '@sylvie/types';
+
+import { ACHIEVEMENTS } from './data/achievements';
+import { CHARACTERS } from './data/characters';
+import { DIALOGUES } from './data/dialogues';
+import { ENCOUNTERS } from './data/encounters';
+import { ENEMIES } from './data/enemies';
+import { ITEMS } from './data/items';
+import { MAPS } from './data/maps';
+import { QUESTS } from './data/quests';
+import { SHOPS } from './data/shops';
+import { SKILLS } from './data/skills';
+
+/**
+ * 《月影物语》内容包。
+ * 这是新 RPG 项目唯一需要“换掉”的核心数据对象：
+ * 角色、技能、物品、敌人、遭遇、任务、对话、商店、地图、成就、初始状态与规则。
+ */
+export const MOONLIT_CONTENT: RpgContentPack = {
+  id: 'moonlit-tale',
+  name: '月影物语',
+  characters: CHARACTERS,
+  skills: SKILLS,
+  items: ITEMS,
+  enemies: ENEMIES,
+  encounters: ENCOUNTERS,
+  quests: QUESTS,
+  dialogues: DIALOGUES,
+  shops: SHOPS,
+  maps: MAPS,
+  achievements: ACHIEVEMENTS,
+  initial: {
+    party: [{ characterId: 'hero', level: 1 }],
+    inventory: [
+      { itemId: 'herb', count: 3 },
+      { itemId: 'potion', count: 1 },
+    ],
+    gold: 60,
+    mapId: 'village',
+    spawn: 'start',
+    quests: ['main_moon'],
+    intro: '旅程开始了。先与村长交谈吧。',
+  },
+  rules: {
+    maxParty: 3,
+    maxLevel: 30,
+    saveVersion: 1,
+    expCurve: { base: 24, exponent: 1.55, maxLevel: 30 },
+    mainQuestId: 'main_moon',
+    display: { width: 960, height: 540, tileSize: 32 },
+    joinRules: {
+      selene: { minLevel: 2, levelOffset: 0 },
+      gareth: { minLevel: 4, levelOffset: 0 },
+    },
+    ending: {
+      title: '月之泪 · 完',
+      paragraphs: [
+        '月之泪重新亮起，柔和的光辉洒满风见村。',
+        '森林的结界恢复了平静，清风平原上的旅人又能安心赶路。',
+        '艾伦与同伴们站在广场的水井旁，望着夜空中明亮的月亮。',
+        '这段旅程会被村民们传唱很久，很久。',
+        '',
+        '感谢游玩《月影物语》。',
+      ],
+    },
+  },
+};
+
+export const MOONLIT_DISPLAY = MOONLIT_CONTENT.rules.display;

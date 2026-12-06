@@ -4,6 +4,7 @@ import type {
   InventoryEntryView,
   ItemDef,
   PartyMemberState,
+  RpgContentPack,
 } from '@sylvie/types';
 import {
   addItem as addStack,
@@ -13,8 +14,6 @@ import {
   hasItem as hasStack,
   removeItem as removeStack,
 } from '@sylvie/rpg-core';
-
-import { getItem } from '../data/items';
 
 const KIND_ORDER: Record<ItemDef['kind'], number> = {
   consumable: 0,
@@ -33,8 +32,13 @@ export function hasItem(state: GameState, itemId: string, count = 1): boolean {
   return hasStack(state.inventory, itemId, count);
 }
 
-export function addItem(state: GameState, itemId: string, count: number): boolean {
-  if (count <= 0 || !getItem(itemId)) {
+export function addItem(
+  state: GameState,
+  content: RpgContentPack,
+  itemId: string,
+  count: number,
+): boolean {
+  if (count <= 0 || !content.items[itemId]) {
     return false;
   }
   return addStack(state.inventory, itemId, count);
@@ -62,10 +66,13 @@ export function freeCount(state: GameState, itemId: string): number {
   return freeStackCount(countItem(state, itemId), equippedCount(state, itemId));
 }
 
-export function inventoryEntries(state: GameState): InventoryEntryView[] {
+export function inventoryEntries(
+  state: GameState,
+  content: RpgContentPack,
+): InventoryEntryView[] {
   return buildInventoryView(
     state.inventory,
-    getItem,
+    (itemId) => content.items[itemId],
     (itemId) => equippedCount(state, itemId),
     (a, b) => {
       const kindDiff = KIND_ORDER[a.item.kind] - KIND_ORDER[b.item.kind];
@@ -87,12 +94,13 @@ export function slotOfItem(item: ItemDef): EquipmentSlot | null {
 
 export function canEquip(
   state: GameState,
+  content: RpgContentPack,
   memberId: string,
   slot: EquipmentSlot,
   itemId: string,
 ): boolean {
   const member = findMember(state, memberId);
-  const item = getItem(itemId);
+  const item = content.items[itemId];
   if (!member || !item || slotOfItem(item) !== slot) {
     return false;
   }
@@ -104,6 +112,7 @@ export function canEquip(
 
 export function equip(
   state: GameState,
+  content: RpgContentPack,
   memberId: string,
   slot: EquipmentSlot,
   itemId: string | null,
@@ -116,7 +125,7 @@ export function equip(
     member.equipment[slot] = null;
     return true;
   }
-  if (!canEquip(state, memberId, slot, itemId)) {
+  if (!canEquip(state, content, memberId, slot, itemId)) {
     return false;
   }
   member.equipment[slot] = itemId;

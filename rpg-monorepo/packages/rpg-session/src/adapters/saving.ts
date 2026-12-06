@@ -1,14 +1,14 @@
-import type { GameState, SavePayload, SaveSummary, Settings } from '@sylvie/types';
-import {
-  emptySaveSummary,
-  SaveService,
-} from '@sylvie/rpg-core';
+import type {
+  GameState,
+  RpgContentPack,
+  SavePayload,
+  SaveSummary,
+  Settings,
+} from '@sylvie/types';
+import { emptySaveSummary, SaveService } from '@sylvie/rpg-core';
 import type { SaveCodec, SaveStorage } from '@sylvie/rpg-core';
 
-import { DEFAULT_SETTINGS, SAVE_VERSION } from '../constants';
-import { getCharacter } from '../data/characters';
-import { getMapName } from '../data/maps';
-import { QUESTS } from '../data/quests';
+import { DEFAULT_SETTINGS, SAVE_SLOTS } from '../constants';
 
 export function emptySummary(slot: number): SaveSummary {
   return emptySaveSummary(slot);
@@ -18,21 +18,29 @@ export function cloneState(state: GameState): GameState {
   return JSON.parse(JSON.stringify(state)) as GameState;
 }
 
-export function createSaveSummary(state: GameState, slot: number, savedAt: number): SaveSummary {
+export function createSaveSummary(
+  content: RpgContentPack,
+  state: GameState,
+  slot: number,
+  savedAt: number,
+): SaveSummary {
   const leader = state.party[0];
-  const leaderDef = leader ? getCharacter(leader.id) : undefined;
+  const leaderDef = leader ? content.characters[leader.id] : undefined;
+  const mainQuest = content.rules.mainQuestId
+    ? content.quests[content.rules.mainQuestId]
+    : undefined;
   return {
     slot,
     exists: true,
     leaderName: leaderDef?.name ?? '旅行者',
     leaderLevel: leader?.level ?? 1,
-    locationName: getMapName(state.currentMap),
+    locationName: content.maps[state.currentMap]?.name ?? state.currentMap,
     partyNames: state.party
-      .map((member) => getCharacter(member.id)?.name)
+      .map((member) => content.characters[member.id]?.name)
       .filter((name): name is string => Boolean(name)),
     playtime: state.playtime,
     savedAt,
-    mainQuestTitle: QUESTS.main_moon?.title ?? '月之泪',
+    mainQuestTitle: mainQuest?.title ?? '',
   };
 }
 
@@ -53,8 +61,11 @@ function normalizeSettings(input: unknown): Settings {
   };
 }
 
-/** 读取存档时做最低限度的结构校验与缺省补全 */
-export function normalizeLoadedState(input: unknown): GameState | null {
+/** 读取存档时做结构校验与缺省补全（成就/图鉴等新字段兼容旧档） */
+export function normalizeLoadedState(
+  content: RpgContentPack,
+  input: unknown,
+): GameState | null {
   if (!input || typeof input !== 'object') {
     return null;
   }
@@ -76,7 +87,7 @@ export function normalizeLoadedState(input: unknown): GameState | null {
     }
   }
   return {
-    version: SAVE_VERSION,
+    version: content.rules.saveVersion,
     party: state.party,
     inventory: Array.isArray(state.inventory) ? state.inventory : [],
     gold: typeof state.gold === 'number' ? Math.max(0, Math.floor(state.gold)) : 0,
@@ -87,8 +98,8 @@ export function normalizeLoadedState(input: unknown): GameState | null {
       state.achievements && typeof state.achievements === 'object' ? state.achievements : {},
     bestiary: state.bestiary && typeof state.bestiary === 'object' ? state.bestiary : {},
     currentMap: state.currentMap,
-    playerX: typeof state.playerX === 'number' ? state.playerX : 20,
-    playerY: typeof state.playerY === 'number' ? state.playerY : 14,
+    playerX: typeof state.playerX === 'number' ? state.playerX : content.rules.display.tileSize,
+    playerY: typeof state.playerY === 'number' ? state.playerY : content.rules.display.tileSize,
     facing:
       state.facing === 'up' || state.facing === 'left' || state.facing === 'right'
         ? state.facing
@@ -100,27 +111,32 @@ export function normalizeLoadedState(input: unknown): GameState | null {
   };
 }
 
-/** 《月影物语》存档编解码器；可直接传给通用 SaveService */
-export const gameSaveCodec: SaveCodec<GameState> = {
-  version: SAVE_VERSION,
-  validate: normalizeLoadedState,
-  summarize: createSaveSummary,
-};
+/** 内容包 + 通用 SaveService 的编解码器 */
+export function createSaveCodec(content: RpgContentPack): SaveCodec<GameState> {
+  return {
+    version: content.rules.saveVersion,
+    validate: (input) => normalizeLoadedState(content, input),
+    summarize: (state, slot, savedAt) =>
+      createSaveSummary(content, state, slot, savedAt),
+  };
+}
 
 /** 给桥接层使用的通用存档服务（槽位 0 自动 + 1-3 手动） */
 export function createGameSaveService(
+  content: RpgContentPack,
   storage: SaveStorage,
   now?: () => number,
 ): SaveService<GameState> {
   return new SaveService<GameState>({
     storage,
-    slots: [0, 1, 2, 3],
-    codec: gameSaveCodec,
+    slots: SAVE_SLOTS,
+    codec: createSaveCodec(content),
     now,
   });
 }
 
 export function createSavePayload(
+  content: RpgContentPack,
   state: GameState,
   slot: number,
   savedAt: number,
@@ -128,33 +144,39 @@ export function createSavePayload(
   const snapshot = cloneState(state);
   snapshot.updatedAt = savedAt;
   return {
-    version: SAVE_VERSION,
+    version: content.rules.saveVersion,
     savedAt,
     state: snapshot,
-    summary: createSaveSummary(snapshot, slot, savedAt),
+    summary: createSaveSummary(content, snapshot, slot, savedAt),
   };
 }
 
-export function parseSavePayload(raw: string): SavePayload | null {
+export function parseSavePayload(
+  content: RpgContentPack,
+  raw: string,
+): SavePayload | null {
   try {
     const parsed = JSON.parse(raw) as Partial<SavePayload>;
     if (!parsed || typeof parsed !== 'object') {
       return null;
     }
-    if (typeof parsed.version !== 'number' || parsed.version > SAVE_VERSION) {
+    if (
+      typeof parsed.version !== 'number' ||
+      parsed.version > content.rules.saveVersion
+    ) {
       return null;
     }
-    const state = gameSaveCodec.validate(parsed.state);
+    const state = normalizeLoadedState(content, parsed.state);
     if (!state) {
       return null;
     }
     const savedAt = typeof parsed.savedAt === 'number' ? parsed.savedAt : Date.now();
     const slot = typeof parsed.summary?.slot === 'number' ? parsed.summary.slot : 0;
     return {
-      version: SAVE_VERSION,
+      version: content.rules.saveVersion,
       savedAt,
       state,
-      summary: gameSaveCodec.summarize(state, slot, savedAt),
+      summary: createSaveSummary(content, state, slot, savedAt),
     };
   } catch {
     return null;

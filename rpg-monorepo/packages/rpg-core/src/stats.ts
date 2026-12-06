@@ -1,12 +1,6 @@
-import type { Stats } from '@sylvie/types';
+import type { ExpCurve, Stats } from '@sylvie/types';
 
-export interface ExpCurve {
-  /** 1 级升 2 级所需经验 */
-  base: number;
-  /** 曲线指数，越大后期升级越慢 */
-  exponent: number;
-  maxLevel: number;
-}
+export type { ExpCurve } from '@sylvie/types';
 
 export const DEFAULT_EXP_CURVE: ExpCurve = {
   base: 24,

@@ -1,0 +1,223 @@
+import { describe, expect, it } from 'vitest';
+
+import type {
+  CharacterDef,
+  DialogueDef,
+  EnemyDef,
+  ItemDef,
+  MapMeta,
+  QuestDef,
+  RpgContentPack,
+  SkillDef,
+  Stats,
+} from '@sylvie/types';
+
+import { createGameSaveService, RpgSession } from '../src';
+import type { SaveStorage } from '@sylvie/rpg-core';
+
+const STATS: Stats = {
+  maxHp: 30,
+  maxMp: 10,
+  attack: 10,
+  defense: 5,
+  magic: 5,
+  spirit: 5,
+  speed: 6,
+  luck: 3,
+};
+
+const GROWTH: Stats = {
+  maxHp: 8,
+  maxMp: 2,
+  attack: 2,
+  defense: 1,
+  magic: 1,
+  spirit: 1,
+  speed: 1,
+  luck: 0,
+};
+
+const skill: SkillDef = {
+  id: 'slash',
+  name: '斩',
+  description: '',
+  mpCost: 0,
+  target: 'enemy',
+  kind: 'physical',
+  element: 'physical',
+  power: 1.6,
+  icon: 'physical',
+};
+
+const hero: CharacterDef = {
+  id: 'hero',
+  name: '测试勇者',
+  title: '勇者',
+  portrait: 'hero',
+  sprite: 'hero',
+  baseStats: STATS,
+  growth: GROWTH,
+  initialEquipment: {},
+  skills: [{ level: 1, skillId: 'slash' }],
+};
+
+const item: ItemDef = {
+  id: 'herb',
+  name: '药草',
+  description: '',
+  kind: 'consumable',
+  icon: 'herb',
+  price: 10,
+  healHp: 20,
+  usableInBattle: true,
+  usableInField: true,
+};
+
+const enemy: EnemyDef = {
+  id: 'slime',
+  name: '测试史莱姆',
+  description: '',
+  sprite: 'slime',
+  stats: { ...STATS, maxHp: 20, attack: 5, speed: 3 },
+  element: 'physical',
+  exp: 10,
+  gold: 5,
+  actions: [],
+};
+
+const quest: QuestDef = {
+  id: 'quest1',
+  title: '测试任务',
+  summary: '',
+  kind: 'main',
+  stages: [{ objective: '与 NPC 对话' }],
+};
+
+const dialogue: DialogueDef = {
+  id: 'intro',
+  entry: 'start',
+  speaker: 'NPC',
+  nodes: {
+    start: {
+      text: '欢迎来到测试村。',
+      effects: [
+        { type: 'setFlag', flag: 'met_npc' },
+        { type: 'giveItem', itemId: 'herb', count: 1 },
+      ],
+    },
+  },
+};
+
+const village: MapMeta = {
+  id: 'village',
+  name: '测试村',
+  width: 10,
+  height: 10,
+  safe: true,
+  encounterRate: 0,
+  encounters: [],
+};
+
+const CONTENT: RpgContentPack = {
+  id: 'test-pack',
+  name: '测试内容包',
+  characters: { hero },
+  skills: { slash: skill },
+  items: { herb: item },
+  enemies: { slime: enemy },
+  encounters: {
+    slime1: { id: 'slime1', enemies: ['slime'], background: 'plains' },
+  },
+  quests: { quest1: quest },
+  dialogues: { intro: dialogue },
+  shops: { shop1: { id: 'shop1', name: '测试商店', itemIds: ['herb'] } },
+  maps: { village },
+  achievements: [
+    {
+      id: 'first_talk',
+      title: '初次交谈',
+      description: '',
+      condition: { type: 'flag', flag: 'met_npc' },
+    },
+  ],
+  initial: {
+    party: [{ characterId: 'hero', level: 1 }],
+    inventory: [{ itemId: 'herb', count: 1 }],
+    gold: 10,
+    mapId: 'village',
+    spawn: 'start',
+    quests: ['quest1'],
+    intro: '测试开始。',
+  },
+  rules: {
+    maxParty: 2,
+    maxLevel: 10,
+    saveVersion: 2,
+    expCurve: { base: 10, exponent: 1.5, maxLevel: 10 },
+    mainQuestId: 'quest1',
+    display: { width: 320, height: 180, tileSize: 16 },
+    ending: { title: '测试结束', paragraphs: ['完'] },
+  },
+};
+
+class MemoryStorage implements SaveStorage {
+  private readonly values = new Map<number, string>();
+
+  async read(slot: number): Promise<string | null> {
+    return this.values.get(slot) ?? null;
+  }
+
+  async write(slot: number, data: string): Promise<boolean> {
+    this.values.set(slot, data);
+    return true;
+  }
+
+  async remove(slot: number): Promise<boolean> {
+    this.values.delete(slot);
+    return true;
+  }
+}
+
+describe('通用会话引擎（不依赖月影物语内容）', () => {
+  it('从内容包初始化世界、队伍与任务', () => {
+    const session = new RpgSession(CONTENT, { now: () => 1000 });
+    session.newGame();
+    const state = session.getState()!;
+    expect(state.version).toBe(2);
+    expect(state.party[0]?.id).toBe('hero');
+    expect(state.gold).toBe(10);
+    expect(state.currentMap).toBe('village');
+    expect(state.quests.quest1?.status).toBe('active');
+  });
+
+  it('对话效果、成就与图鉴都走通用模块', () => {
+    const session = new RpgSession(CONTENT, { now: () => 1000 });
+    session.newGame();
+    session.startDialogue('intro');
+    session.advanceDialogue();
+    const state = session.getState()!;
+    expect(state.flags.met_npc).toBe(true);
+    expect(state.inventory.find((entry) => entry.itemId === 'herb')?.count).toBe(2);
+    session.checkAchievements();
+    expect(state.achievements.first_talk?.unlockedAt).toBe(1000);
+
+    session.startBattle('slime1', 3);
+    expect(state.bestiary.slime?.seen).toBe(1);
+    for (let guard = 0; guard < 30 && session.getBattlePhase() === 'command'; guard += 1) {
+      session.battleAction({ type: 'attack', targetIndex: 0 });
+    }
+    expect(state.bestiary.slime?.defeated).toBe(1);
+  });
+
+  it('通用 SaveService 可写入/读取任意内容包状态', async () => {
+    const session = new RpgSession(CONTENT, { now: () => 1000 });
+    session.newGame();
+    const storage = new MemoryStorage();
+    const service = createGameSaveService(CONTENT, storage, () => 2000);
+    expect(await service.write(1, session.getState()!)).toBe(true);
+    const file = await service.read(1);
+    expect(file?.summary.leaderName).toBe('测试勇者');
+    expect(file?.summary.locationName).toBe('测试村');
+    expect(file?.state.version).toBe(2);
+  });
+});

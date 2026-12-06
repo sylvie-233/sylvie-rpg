@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 
-import { TILE_SIZE } from '@sylvie/core';
+import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
 import { GridWorldController } from '@sylvie/rpg-phaser';
 import type { GridWorldConfig, GridWorldHooks, WorldEntity } from '@sylvie/rpg-phaser';
 import type { Direction } from '@sylvie/types';
@@ -122,7 +122,7 @@ export class WorldScene extends Phaser.Scene {
       playerTexture: 'hero',
       playerAnimationPrefix: 'hero',
       promptTexture: 'prompt',
-      tileSize: TILE_SIZE,
+      tileSize: MOONLIT_CONTENT.rules.display.tileSize,
       walkDuration: 150,
       encounterGraceSteps: 2,
       fadeDuration: 180,

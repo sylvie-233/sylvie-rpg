@@ -1,4 +1,4 @@
-import type { AchievementDef } from '@sylvie/rpg-core';
+import type { AchievementDef } from '@sylvie/types';
 
 export const ACHIEVEMENTS: AchievementDef[] = [
   {

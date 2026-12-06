@@ -1,0 +1,35 @@
+{
+  "name": "@sylvie/content-moonlit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "《月影物语》内容包：角色/技能/物品/敌人/遭遇/任务/对话/商店/地图/成就 + 内容包契约实例",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    }
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "clean": "rimraf .turbo",
+    "lint": "eslint . --max-warnings 0"
+  },
+  "dependencies": {
+    "@sylvie/types": "workspace:*"
+  },
+  "devDependencies": {
+    "@sylvie/eslint-config": "workspace:*",
+    "@sylvie/tsconfig": "workspace:*",
+    "eslint": "^9.18.0",
+    "rimraf": "^6.0.1",
+    "typescript": "^5.7.3",
+    "vitest": "^5.1.2"
+  }
+}

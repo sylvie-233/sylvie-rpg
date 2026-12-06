@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 
-import { GAME_HEIGHT, GAME_WIDTH } from '@sylvie/core';
+import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
 
 import type { RpgBridge } from './bridge';
 import { FlowDirector } from './flow-director';
@@ -23,11 +23,12 @@ export function createRpgGame(
   bridge: RpgBridge,
   options: RpgGameOptions = {},
 ): Phaser.Game {
+  const display = MOONLIT_CONTENT.rules.display;
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent,
-    width: GAME_WIDTH,
-    height: GAME_HEIGHT,
+    width: display.width,
+    height: display.height,
     backgroundColor: '#0b0f1e',
     transparent: options.transparent ?? false,
     pixelArt: true,

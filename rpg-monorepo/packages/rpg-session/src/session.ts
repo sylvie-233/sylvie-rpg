@@ -15,7 +15,9 @@ import type {
   InteractionTarget,
   MenuTab,
   NotificationView,
+  PartyMemberState,
   PartyMemberView,
+  RpgContentPack,
   QuestView,
   SaveSummary,
   Settings,
@@ -29,24 +31,17 @@ import {
   bestiaryProgress,
   buildAchievementViews as buildAchievementViewsFrom,
   completeQuest as completeQuestProgress,
+  createRng,
   DialogueRunner,
+  expToNext,
   markEnemySeen,
+  pickWeighted,
   startQuest as startQuestProgress,
   unlockAchievements,
 } from '@sylvie/rpg-core';
 
-import { DEFAULT_SETTINGS, expToNext, MAX_PARTY } from './constants';
-import { ACHIEVEMENTS } from './data/achievements';
-import { getCharacter } from './data/characters';
-import { DIALOGUES as DIALOGUE_TABLE } from './data/dialogues';
-import { getEncounter } from './data/encounters';
-import { ENEMIES } from './data/enemies';
-import { getItem } from './data/items';
-import { getMapMeta, getMapName } from './data/maps';
-import { QUESTS } from './data/quests';
-import { getShop } from './data/shops';
-import { createRng, pickWeighted } from './rng';
-import { BattleSystem } from './systems/battle';
+import { DEFAULT_SETTINGS } from './constants';
+import { BattleSystem } from './adapters/battle';
 import {
   addItem,
   countItem,
@@ -55,15 +50,21 @@ import {
   hasItem,
   inventoryEntries,
   removeItem,
-} from './systems/inventory';
-import { addExpToMember, createPartyMember, fullHealMember, getLearnedSkills, memberStats } from './systems/stats';
+} from './adapters/inventory';
+import {
+  addExpToMember,
+  createPartyMember,
+  fullHealMember,
+  getLearnedSkills,
+  memberStats,
+} from './adapters/stats';
 
 interface ShopRuntime {
   id: string;
   name: string;
 }
 
-export interface RpgEngineOptions {
+export interface RpgSessionOptions {
   now?: () => number;
   settings?: Settings;
 }
@@ -83,10 +84,11 @@ function hashString(value: string): number {
  * 负责探索、对话、任务、商店、战斗与结局的状态流转；
  * Phaser 场景通过桥接层调用本类的方法，React 通过快照渲染 UI。
  */
-export class RpgEngine {
+export class RpgSession {
   private state: GameState | null = null;
   private mode: UiMode = 'title';
   private menuTab: MenuTab = 'inventory';
+  private readonly content: RpgContentPack;
   private readonly dialogueRunner: DialogueRunner;
   private battleSystem: BattleSystem | null = null;
   private shop: ShopRuntime | null = null;
@@ -99,7 +101,8 @@ export class RpgEngine {
   private mapDirty = false;
   private readonly now: () => number;
 
-  constructor(options: RpgEngineOptions = {}) {
+  constructor(content: RpgContentPack, options: RpgSessionOptions = {}) {
+    this.content = content;
     this.now = options.now ?? Date.now;
     this.globalSettings = { ...DEFAULT_SETTINGS, ...options.settings };
     this.dialogueRunner = new DialogueRunner({
@@ -115,32 +118,48 @@ export class RpgEngine {
 
   newGame(): void {
     const now = this.now();
-    const hero = createPartyMember('hero', 1);
-    if (!hero) {
+    const party: PartyMemberState[] = [];
+    for (const entry of this.content.initial.party) {
+      const member = createPartyMember(this.content, entry.characterId, entry.level);
+      if (member) {
+        party.push(member);
+      }
+    }
+    if (party.length === 0) {
       return;
     }
+    const tileSize = this.content.rules.display.tileSize;
+    const quests: GameState['quests'] = {};
+    for (const questId of this.content.initial.quests) {
+      if (this.content.quests[questId]) {
+        quests[questId] = { status: 'active', stage: 0 };
+      }
+    }
     const state: GameState = {
-      version: 1,
-      party: [hero],
+      version: this.content.rules.saveVersion,
+      party,
       inventory: [],
-      gold: 60,
-      flags: {},
+      gold: this.content.initial.gold,
+      flags: { ...this.content.initial.flags },
       kills: {},
-      quests: { main_moon: { status: 'active', stage: 0 } },
+      quests,
       achievements: {},
       bestiary: {},
-      currentMap: 'village',
-      playerX: 20,
-      playerY: 14,
+      currentMap: this.content.initial.mapId,
+      playerX: tileSize,
+      playerY: tileSize,
       facing: 'down',
       playtime: 0,
       settings: { ...this.globalSettings },
       createdAt: now,
       updatedAt: now,
     };
-    addItem(state, 'herb', 3);
-    addItem(state, 'potion', 1);
-    this.addEquipmentToInventory(state, hero.id);
+    for (const entry of this.content.initial.inventory) {
+      addItem(state, this.content, entry.itemId, entry.count);
+    }
+    for (const member of party) {
+      this.addEquipmentToInventory(state, member.id);
+    }
 
     this.state = state;
     this.globalSettings = { ...state.settings };
@@ -150,8 +169,12 @@ export class RpgEngine {
     this.shop = null;
     this.ending = null;
     this.mapDirty = false;
-    this.pushGameEvent({ type: 'enter-world', mapId: 'village', spawn: 'start' });
-    this.notify('旅程开始了。先与村长交谈吧。', 'info');
+    this.pushGameEvent({
+      type: 'enter-world',
+      mapId: this.content.initial.mapId,
+      spawn: this.content.initial.spawn,
+    });
+    this.notify(this.content.initial.intro ?? '旅程开始了。', 'info');
   }
 
   loadState(state: GameState): void {
@@ -246,7 +269,7 @@ export class RpgEngine {
         return;
       case 'savepoint':
         for (const member of this.state.party) {
-          fullHealMember(member);
+          fullHealMember(this.content, member);
         }
         this.mode = 'menu';
         this.menuTab = 'save';
@@ -254,7 +277,7 @@ export class RpgEngine {
         return;
       case 'spring':
         for (const member of this.state.party) {
-          fullHealMember(member);
+          fullHealMember(this.content, member);
         }
         this.startMessage('回复之泉', '清澈的泉水映着月光。\n队伍完全恢复了。');
         return;
@@ -270,12 +293,12 @@ export class RpgEngine {
       this.startMessage('宝箱', '宝箱已经空了。');
       return;
     }
-    const item = getItem(itemId);
+    const item = this.content.items[itemId];
     if (!item) {
       this.startMessage('宝箱', '宝箱里似乎有什么东西，但已经损坏了。');
       return;
     }
-    addItem(this.state, itemId, count);
+    addItem(this.state, this.content, itemId, count);
     this.state.flags[flag] = true;
     this.startMessage('宝箱', `获得了「${item.name}」×${count}！`);
   }
@@ -337,7 +360,7 @@ export class RpgEngine {
   }
 
   private getDialogue(id: string): DialogueDef | undefined {
-    return DIALOGUE_TABLE[id];
+    return this.content.dialogues[id];
   }
 
   private checkCondition(condition: DialogueCondition): boolean {
@@ -391,7 +414,7 @@ export class RpgEngine {
     for (const effect of effects) {
       switch (effect.type) {
         case 'giveItem':
-          addItem(this.state, effect.itemId, effect.count);
+          addItem(this.state, this.content, effect.itemId, effect.count);
           break;
         case 'takeItem':
           if (!removeItem(this.state, effect.itemId, effect.count)) {
@@ -410,7 +433,7 @@ export class RpgEngine {
           break;
         case 'healParty':
           for (const member of this.state.party) {
-            fullHealMember(member);
+            fullHealMember(this.content, member);
           }
           this.notify('队伍完全恢复了。', 'success');
           break;
@@ -463,29 +486,27 @@ export class RpgEngine {
     if (this.state.party.some((member) => member.id === memberId)) {
       return;
     }
-    if (this.state.party.length >= MAX_PARTY) {
+    if (this.state.party.length >= this.content.rules.maxParty) {
       return;
     }
     const leaderLevel = this.state.party[0]?.level ?? 1;
-    const joinLevel =
-      memberId === 'selene'
-        ? Math.max(2, leaderLevel)
-        : memberId === 'gareth'
-          ? Math.max(4, leaderLevel)
-          : Math.max(1, leaderLevel - 1);
-    const member = createPartyMember(memberId, joinLevel);
+    const rule = this.content.rules.joinRules?.[memberId];
+    const minLevel = rule?.minLevel ?? 1;
+    const levelOffset = rule?.levelOffset ?? -1;
+    const joinLevel = Math.max(minLevel, leaderLevel + levelOffset);
+    const member = createPartyMember(this.content, memberId, joinLevel);
     if (!member) {
       return;
     }
     this.state.party.push(member);
     this.addEquipmentToInventory(this.state, member.id);
     this.state.flags[`joined_${memberId}`] = true;
-    const name = getCharacter(memberId)?.name ?? memberId;
+    const name = this.content.characters[memberId]?.name ?? memberId;
     this.notify(`${name} 加入了队伍！`, 'success');
   }
 
   private addEquipmentToInventory(state: GameState, memberId: string): void {
-    const character = getCharacter(memberId);
+    const character = this.content.characters[memberId];
     if (!character) {
       return;
     }
@@ -495,25 +516,25 @@ export class RpgEngine {
       character.initialEquipment.accessory,
     ].filter((id): id is string => Boolean(id));
     for (const itemId of ids) {
-      addItem(state, itemId, 1);
+      addItem(state, this.content, itemId, 1);
     }
   }
 
   private startQuest(questId: string): void {
-    if (!this.state || !QUESTS[questId]) {
+    if (!this.state || !this.content.quests[questId]) {
       return;
     }
     if (!startQuestProgress(this.state.quests, questId)) {
       return;
     }
-    this.notify(`接受任务：「${QUESTS[questId]?.title ?? questId}」`, 'info');
+    this.notify(`接受任务：「${this.content.quests[questId]?.title ?? questId}」`, 'info');
   }
 
   private advanceQuest(questId: string): void {
     if (!this.state) {
       return;
     }
-    const def = QUESTS[questId];
+    const def = this.content.quests[questId];
     if (!def) {
       return;
     }
@@ -533,7 +554,7 @@ export class RpgEngine {
     if (!this.state) {
       return;
     }
-    const def = QUESTS[questId];
+    const def = this.content.quests[questId];
     if (!def) {
       return;
     }
@@ -547,7 +568,7 @@ export class RpgEngine {
     if (!this.state) {
       return;
     }
-    const def = QUESTS[questId];
+    const def = this.content.quests[questId];
     const progress = this.state.quests[questId];
     if (!def || !progress || progress.status !== 'completed') {
       return;
@@ -568,17 +589,17 @@ export class RpgEngine {
       this.notify(`获得 ${rewards.gold} 金币。`, 'success');
     }
     for (const reward of rewards.items ?? []) {
-      addItem(this.state, reward.itemId, reward.count);
-      const item = getItem(reward.itemId);
+      addItem(this.state, this.content, reward.itemId, reward.count);
+      const item = this.content.items[reward.itemId];
       if (item) {
         this.notify(`获得「${item.name}」×${reward.count}。`, 'success');
       }
     }
     if (rewards.exp) {
       for (const member of this.state.party) {
-        const result = addExpToMember(member, rewards.exp);
+        const result = addExpToMember(this.content, member, rewards.exp);
         for (const level of result.levels) {
-          const name = getCharacter(member.id)?.name ?? member.id;
+          const name = this.content.characters[member.id]?.name ?? member.id;
           this.notify(`${name} 升到了 Lv.${level}！`, 'success');
         }
       }
@@ -595,7 +616,7 @@ export class RpgEngine {
     }
     this.state.gold -= cost;
     for (const member of this.state.party) {
-      fullHealMember(member);
+      fullHealMember(this.content, member);
     }
     this.notify('好好休息了一晚，队伍完全恢复了。', 'success');
   }
@@ -622,7 +643,7 @@ export class RpgEngine {
     if (!this.state) {
       return;
     }
-    const item = getItem(itemId);
+    const item = this.content.items[itemId];
     const member = this.state.party.find((entry) => entry.id === memberId);
     if (!item || !member) {
       return;
@@ -631,7 +652,7 @@ export class RpgEngine {
       this.notify('这个道具无法在战斗外使用。', 'warning');
       return;
     }
-    const stats = memberStats(member);
+    const stats = memberStats(this.content, member);
     const wasDead = member.hp <= 0;
     if (wasDead && (item.reviveRatio === undefined || item.reviveRatio <= 0)) {
       this.notify('需要能够复活的道具。', 'warning');
@@ -682,15 +703,15 @@ export class RpgEngine {
     if (!member) {
       return;
     }
-    if (!equip(this.state, memberId, slot, itemId)) {
+    if (!equip(this.state, this.content, memberId, slot, itemId)) {
       this.notify('无法装备该物品。', 'warning');
       return;
     }
-    const stats = memberStats(member);
+    const stats = memberStats(this.content, member);
     member.hp = Math.min(member.hp, stats.maxHp);
     member.mp = Math.min(member.mp, stats.maxMp);
     if (itemId) {
-      const item = getItem(itemId);
+      const item = this.content.items[itemId];
       this.notify(`装备了「${item?.name ?? itemId}」。`, 'success');
     } else {
       this.notify('卸下了装备。', 'info');
@@ -719,7 +740,7 @@ export class RpgEngine {
     if (!this.state || this.mode !== 'explore') {
       return false;
     }
-    const meta = getMapMeta(mapId);
+    const meta = this.content.maps[mapId];
     if (!meta || meta.safe || meta.encounters.length === 0) {
       return false;
     }
@@ -737,7 +758,7 @@ export class RpgEngine {
     if (!this.state) {
       return;
     }
-    const encounter = getEncounter(encounterId);
+    const encounter = this.content.encounters[encounterId];
     if (!encounter) {
       return;
     }
@@ -746,6 +767,7 @@ export class RpgEngine {
     }
     const battleSeed = seed ?? ((this.now() ^ hashString(encounterId)) >>> 0);
     this.battleSystem = new BattleSystem({
+      content: this.content,
       state: this.state,
       encounter,
       seed: battleSeed,
@@ -803,7 +825,7 @@ export class RpgEngine {
   // ------------------------------------------------------------------
 
   openShopById(shopId: string): void {
-    const shop = getShop(shopId);
+    const shop = this.content.shops[shopId];
     if (!shop) {
       return;
     }
@@ -824,8 +846,8 @@ export class RpgEngine {
     if (!this.state || !this.shop) {
       return;
     }
-    const shop = getShop(this.shop.id);
-    const item = getItem(itemId);
+    const shop = this.content.shops[this.shop.id];
+    const item = this.content.items[itemId];
     if (!shop || !item || !shop.itemIds.includes(itemId)) {
       return;
     }
@@ -836,7 +858,7 @@ export class RpgEngine {
       return;
     }
     this.state.gold -= total;
-    addItem(this.state, itemId, amount);
+    addItem(this.state, this.content, itemId, amount);
     this.notify(`购买了「${item.name}」×${amount}。`, 'success');
   }
 
@@ -844,7 +866,7 @@ export class RpgEngine {
     if (!this.state || !this.shop) {
       return;
     }
-    const item = getItem(itemId);
+    const item = this.content.items[itemId];
     if (!item || item.sellable === false || item.price <= 0) {
       this.notify('该物品无法出售。', 'warning');
       return;
@@ -946,11 +968,11 @@ export class RpgEngine {
       mode: this.mode,
       party: state ? this.buildPartyViews() : [],
       gold: state?.gold ?? 0,
-      inventory: state ? inventoryEntries(state) : [],
+      inventory: state ? inventoryEntries(state, this.content) : [],
       quests: state ? this.buildQuestViews() : [],
       achievements: state ? this.buildAchievementViews() : [],
       bestiary: state ? this.buildBestiaryViews() : [],
-      locationName: state ? getMapName(state.currentMap) : '',
+      locationName: state ? this.content.maps[state.currentMap]?.name ?? state.currentMap : '',
       playtime: state?.playtime ?? 0,
       dialogue: this.buildDialogueView(),
       battle: this.battleSystem?.getView() ?? null,
@@ -976,7 +998,7 @@ export class RpgEngine {
       quests: this.state.quests,
     };
     const unlocked = unlockAchievements(
-      ACHIEVEMENTS,
+      this.content.achievements,
       this.state.achievements,
       context,
       this.now(),
@@ -996,7 +1018,7 @@ export class RpgEngine {
       countItem: (itemId: string) => countItem(this.state!, itemId),
       quests: this.state.quests,
     };
-    return buildAchievementViewsFrom(ACHIEVEMENTS, this.state.achievements, context).map(
+    return buildAchievementViewsFrom(this.content.achievements, this.state.achievements, context).map(
       (view) => ({
         id: view.def.id,
         title: view.def.title,
@@ -1013,7 +1035,7 @@ export class RpgEngine {
     if (!this.state) {
       return [];
     }
-    return Object.entries(ENEMIES).map(([enemyId, def]) => {
+    return Object.entries(this.content.enemies).map(([enemyId, def]) => {
       const progress = bestiaryProgress(this.state!.bestiary, enemyId);
       return {
         enemyId,
@@ -1031,22 +1053,22 @@ export class RpgEngine {
       return [];
     }
     return this.state.party.map((member) => {
-      const character = getCharacter(member.id);
-      const stats = memberStats(member);
+      const character = this.content.characters[member.id];
+      const stats = memberStats(this.content, member);
       return {
         id: member.id,
         name: character?.name ?? member.id,
         title: character?.title ?? '',
         level: member.level,
         exp: member.exp,
-        expToNext: expToNext(member.level),
+        expToNext: expToNext(member.level, this.content.rules.expCurve),
         hp: Math.max(0, Math.min(member.hp, stats.maxHp)),
         maxHp: stats.maxHp,
         mp: Math.max(0, Math.min(member.mp, stats.maxMp)),
         maxMp: stats.maxMp,
         stats,
         equipment: { ...member.equipment },
-        skills: getLearnedSkills(member),
+        skills: getLearnedSkills(this.content, member),
         portrait: character?.portrait ?? 'hero',
         sprite: character?.sprite ?? 'hero',
         alive: member.hp > 0,
@@ -1060,7 +1082,7 @@ export class RpgEngine {
     }
     const views: QuestView[] = [];
     for (const [questId, progress] of Object.entries(this.state.quests)) {
-      const def = QUESTS[questId];
+      const def = this.content.quests[questId];
       if (!def) {
         continue;
       }
@@ -1127,19 +1149,19 @@ export class RpgEngine {
     if (this.mode !== 'shop' || !this.shop || !this.state) {
       return null;
     }
-    const shop = getShop(this.shop.id);
+    const shop = this.content.shops[this.shop.id];
     if (!shop) {
       return null;
     }
     const buy = shop.itemIds
-      .map((itemId) => getItem(itemId))
+      .map((itemId) => this.content.items[itemId])
       .filter((item): item is NonNullable<typeof item> => Boolean(item))
       .map((item) => ({
         item,
         price: item.price,
         owned: countItem(this.state!, item.id),
       }));
-    const sell = inventoryEntries(this.state)
+    const sell = inventoryEntries(this.state, this.content)
       .filter((entry) => entry.item.sellable !== false && entry.item.price > 0)
       .map((entry) => ({
         item: entry.item,
@@ -1163,15 +1185,8 @@ export class RpgEngine {
       ? Object.values(state.quests).filter((quest) => quest.status === 'completed').length
       : 0;
     return {
-      title: '月之泪 · 完',
-      paragraphs: [
-        '月之泪重新亮起，柔和的光辉洒满风见村。',
-        '森林的结界恢复了平静，清风平原上的旅人又能安心赶路。',
-        '艾伦与同伴们站在广场的水井旁，望着夜空中明亮的月亮。',
-        '这段旅程会被村民们传唱很久，很久。',
-        '',
-        '感谢游玩《月影物语》。',
-      ],
+      title: this.content.rules.ending?.title ?? `${this.content.name} · 完`,
+      paragraphs: this.content.rules.ending?.paragraphs ?? [],
       stats: {
         playtime: state?.playtime ?? 0,
         leaderLevel,

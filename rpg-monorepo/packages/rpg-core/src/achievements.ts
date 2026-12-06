@@ -1,4 +1,16 @@
-import type { QuestProgress } from '@sylvie/types';
+import type {
+  AchievementCondition,
+  AchievementDef,
+  AchievementState,
+  QuestProgress,
+} from '@sylvie/types';
+
+export type {
+  AchievementCondition,
+  AchievementDef,
+  AchievementProgress,
+  AchievementState,
+} from '@sylvie/types';
 
 export interface AchievementContext {
   flags: Record<string, boolean>;
@@ -7,29 +19,6 @@ export interface AchievementContext {
   quests?: Record<string, QuestProgress>;
   custom?: Record<string, boolean>;
 }
-
-export type AchievementCondition =
-  | { type: 'flag'; flag: string; value?: boolean }
-  | { type: 'kill'; enemyId: string; count: number }
-  | { type: 'item'; itemId: string; count: number }
-  | { type: 'quest'; questId: string; status?: 'active' | 'completed' }
-  | { type: 'all'; conditions: AchievementCondition[] }
-  | { type: 'any'; conditions: AchievementCondition[] }
-  | { type: 'custom'; key: string };
-
-export interface AchievementDef {
-  id: string;
-  title: string;
-  description: string;
-  hidden?: boolean;
-  condition: AchievementCondition;
-}
-
-export interface AchievementProgress {
-  unlockedAt: number;
-}
-
-export type AchievementState = Record<string, AchievementProgress>;
 
 export function isAchievementMet(
   condition: AchievementCondition,

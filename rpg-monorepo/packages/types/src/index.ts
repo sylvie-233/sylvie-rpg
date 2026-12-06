@@ -323,6 +323,96 @@ export interface SavePayload {
   summary: SaveSummary;
 }
 
+
+/* ------------------------------------------------------------------ */
+/* 通用内容包契约                                                      */
+/* ------------------------------------------------------------------ */
+
+export interface ExpCurve {
+  base: number;
+  exponent: number;
+  maxLevel: number;
+}
+
+export type AchievementCondition =
+  | { type: 'flag'; flag: string; value?: boolean }
+  | { type: 'kill'; enemyId: string; count: number }
+  | { type: 'item'; itemId: string; count: number }
+  | { type: 'quest'; questId: string; status?: 'active' | 'completed' }
+  | { type: 'all'; conditions: AchievementCondition[] }
+  | { type: 'any'; conditions: AchievementCondition[] }
+  | { type: 'custom'; key: string };
+
+export interface AchievementDef {
+  id: string;
+  title: string;
+  description: string;
+  hidden?: boolean;
+  condition: AchievementCondition;
+}
+
+export interface AchievementProgress {
+  unlockedAt: number;
+}
+
+export type AchievementState = Record<string, AchievementProgress>;
+
+export interface RpgDisplayConfig {
+  width: number;
+  height: number;
+  tileSize: number;
+}
+
+export interface PartyJoinRule {
+  minLevel?: number;
+  levelOffset?: number;
+}
+
+export interface RpgEndingConfig {
+  title: string;
+  paragraphs: string[];
+}
+
+export interface RpgRules {
+  maxParty: number;
+  maxLevel: number;
+  saveVersion: number;
+  expCurve: ExpCurve;
+  mainQuestId?: string;
+  display: RpgDisplayConfig;
+  joinRules?: Record<string, PartyJoinRule>;
+  ending?: RpgEndingConfig;
+}
+
+export interface RpgInitialConfig {
+  party: { characterId: string; level: number }[];
+  inventory: { itemId: string; count: number }[];
+  gold: number;
+  mapId: string;
+  spawn: string;
+  quests: string[];
+  flags?: Record<string, boolean>;
+  intro?: string;
+}
+
+/** 新 RPG 项目只需要提供这一份内容包 */
+export interface RpgContentPack {
+  id: string;
+  name: string;
+  characters: Record<string, CharacterDef>;
+  skills: Record<string, SkillDef>;
+  items: Record<string, ItemDef>;
+  enemies: Record<string, EnemyDef>;
+  encounters: Record<string, EncounterDef>;
+  quests: Record<string, QuestDef>;
+  dialogues: Record<string, DialogueDef>;
+  shops: Record<string, ShopDef>;
+  maps: Record<string, MapMeta>;
+  achievements: AchievementDef[];
+  initial: RpgInitialConfig;
+  rules: RpgRules;
+}
+
 /* ------------------------------------------------------------------ */
 /* UI 快照                                                             */
 /* ------------------------------------------------------------------ */

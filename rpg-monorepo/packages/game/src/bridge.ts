@@ -18,14 +18,10 @@ import type {
   TextSpeed,
   UiState,
 } from '@sylvie/types';
-import {
-  AUTO_SAVE_SLOT,
-  MAPS,
-  RpgEngine,
-  createGameSaveService,
-  emptySummary,
-} from '@sylvie/core';
+import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
+import { emptySaveSummary } from '@sylvie/rpg-core';
 import type { SaveService } from '@sylvie/rpg-core';
+import { AUTO_SAVE_SLOT, RpgSession, createGameSaveService } from '@sylvie/rpg-session';
 
 import { createSaveStorage, SAVE_SLOTS, type SaveStorage } from './save-storage';
 
@@ -68,14 +64,14 @@ function readStoredSettings(): Partial<Settings> {
  * UI 只依赖 GameController；世界 / 战斗场景通过 world API 与事件通道交互。
  */
 export class RpgBridge implements GameController {
-  private readonly engine: RpgEngine;
+  private readonly engine: RpgSession;
   private readonly storage: SaveStorage;
   private readonly saveService: SaveService<GameState>;
   private readonly listeners = new Set<() => void>();
   private readonly gameListeners = new Set<GameEventListener>();
   private readonly battleListeners = new Set<BattleEventListener>();
   private readonly now: () => number;
-  private saveSlots: SaveSummary[] = SAVE_SLOTS.map((slot) => emptySummary(slot));
+  private saveSlots: SaveSummary[] = SAVE_SLOTS.map((slot) => emptySaveSummary(slot));
   private state: UiState;
   private ready = false;
   private lastTick: number;
@@ -86,8 +82,8 @@ export class RpgBridge implements GameController {
   constructor(options: RpgBridgeOptions = {}) {
     this.now = options.now ?? Date.now;
     this.storage = options.storage ?? createSaveStorage();
-    this.saveService = createGameSaveService(this.storage, this.now);
-    this.engine = new RpgEngine({
+    this.saveService = createGameSaveService(MOONLIT_CONTENT, this.storage, this.now);
+    this.engine = new RpgSession(MOONLIT_CONTENT, {
       now: this.now,
       settings: { textSpeed: 'normal', battleSpeed: 'normal', ...readStoredSettings() },
     });
@@ -333,7 +329,7 @@ export class RpgBridge implements GameController {
   }
 
   tryRandomEncounter(mapId: string): boolean {
-    const meta = MAPS[mapId];
+    const meta = MOONLIT_CONTENT.maps[mapId];
     if (!meta || meta.safe || this.engine.getMode() !== 'explore') {
       return false;
     }

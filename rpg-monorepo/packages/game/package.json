@@ -23,11 +23,12 @@
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
-    "@sylvie/core": "workspace:*",
     "@sylvie/types": "workspace:*",
     "phaser": "^4.2.1",
     "@sylvie/rpg-core": "workspace:*",
-    "@sylvie/rpg-phaser": "workspace:*"
+    "@sylvie/rpg-phaser": "workspace:*",
+    "@sylvie/content-moonlit": "workspace:*",
+    "@sylvie/rpg-session": "workspace:*"
   },
   "devDependencies": {
     "@sylvie/eslint-config": "workspace:*",
