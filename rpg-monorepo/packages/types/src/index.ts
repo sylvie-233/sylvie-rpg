@@ -214,6 +214,8 @@ export interface DialogueDef {
   speaker?: string;
   portrait?: string | null;
   nodes: Record<string, DialogueNodeDef>;
+  /** 编辑器节点坐标；运行时忽略 */
+  layout?: Record<string, { x: number; y: number }>;
 }
 
 export interface ShopDef {

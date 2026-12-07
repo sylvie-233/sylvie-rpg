@@ -14,6 +14,7 @@
 - 图块与角色素材：`game/assets/`
 - 图标与立绘：`ui/assets/`
 - 地图元数据：`content/src/data/maps.json`
+- 对话节点图：`content/src/data/dialogues.json`
 - 内容包入口：`content/src/content.ts`（`MOONLIT_CONTENT`）
 
 ## 常用命令
@@ -22,6 +23,7 @@
 cd rpg-monorepo
 pnpm dev:desktop
 pnpm dev:map-editor
+pnpm dev:dialogue-editor
 pnpm validate:content
 pnpm --filter @sylvie/content-moonlit test
 ```

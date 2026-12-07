@@ -5,7 +5,8 @@
 ## 内容
 
 - `src/content.ts`：`MOONLIT_CONTENT`（`RpgContentPack`）——角色、技能、物品、敌人、遭遇、任务、对话、商店、地图、成就、初始状态、规则、结局；
-- `src/data/`：具体数据表与 Tiled 地图元数据；
+- `src/data/`：具体数据表、`maps.json` 地图元数据与 `dialogues.json` 对话节点图；
+- `src/data/dialogues.ts`：导入 `dialogues.json` 并导出 `DIALOGUES`；
 - `test/content.test.ts`：内容引用完整性校验；
 - `test/session-integration.test.ts`：用本内容包驱动 `@sylvie/rpg-session` 的集成测试。
 

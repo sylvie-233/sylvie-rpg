@@ -1739,6 +1739,26 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "layout": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "编辑器节点坐标；运行时忽略"
               }
             },
             "required": [
@@ -1945,7 +1965,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--7990-8413--0-17300"
+                          "$ref": "#/definitions/alias--8180-8603--0-17822"
                         }
                       }
                     },
@@ -1965,7 +1985,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--7990-8413--0-17300"
+                          "$ref": "#/definitions/alias--8180-8603--0-17822"
                         }
                       }
                     },
@@ -2199,7 +2219,7 @@
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
     },
-    "alias--7990-8413--0-17300": {
+    "alias--8180-8603--0-17822": {
       "anyOf": [
         {
           "type": "object",
@@ -2297,7 +2317,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--7990-8413--0-17300"
+                "$ref": "#/definitions/alias--8180-8603--0-17822"
               }
             }
           },
@@ -2317,7 +2337,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--7990-8413--0-17300"
+                "$ref": "#/definitions/alias--8180-8603--0-17822"
               }
             }
           },

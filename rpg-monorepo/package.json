@@ -12,9 +12,11 @@
   "scripts": {
     "dev:desktop": "pnpm --filter @sylvie/desktop start",
     "dev:map-editor": "pnpm --filter @sylvie/map-editor dev",
+    "dev:dialogue-editor": "pnpm --filter @sylvie/dialogue-editor dev",
     "build": "turbo run build",
     "build:desktop": "pnpm --filter @sylvie/desktop package",
     "build:map-editor": "pnpm --filter @sylvie/map-editor build",
+    "build:dialogue-editor": "pnpm --filter @sylvie/dialogue-editor build",
     "make": "pnpm --filter @sylvie/desktop make",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..');
 const templateDir = path.join(repoRoot, 'rpg-monorepo', 'templates', 'content-pack');
-const packagesDir = path.join(repoRoot, 'rpg-monorepo', 'packages');
+const contentsDir = path.join(repoRoot, 'rpg-monorepo', 'contents');
 
 const [name, displayNameArg] = process.argv.slice(2);
 const displayName = displayNameArg ?? name ?? '';
@@ -17,7 +17,7 @@ if (!name || !/^[a-z][a-z0-9-]*$/.test(name)) {
   process.exit(1);
 }
 
-const targetDir = path.join(packagesDir, `content-${name}`);
+const targetDir = path.join(contentsDir, name, 'content');
 if (fs.existsSync(targetDir)) {
   console.error(`内容包已存在：${targetDir}`);
   process.exit(1);
@@ -28,7 +28,7 @@ if (!fs.existsSync(templateDir)) {
   process.exit(1);
 }
 
-fs.mkdirSync(packagesDir, { recursive: true });
+fs.mkdirSync(path.dirname(targetDir), { recursive: true });
 fs.cpSync(templateDir, targetDir, { recursive: true });
 
 const TEXT_EXTENSIONS = new Set([
@@ -70,7 +70,7 @@ function walk(dir) {
 
 walk(targetDir);
 
-console.log(`内容包已生成：packages/content-${name}`);
+console.log(`内容包已生成：contents/${name}/content`);
 console.log('');
 console.log('下一步：');
 console.log('  cd rpg-monorepo');

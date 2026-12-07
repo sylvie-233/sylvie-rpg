@@ -12,6 +12,7 @@
 - `rpg-monorepo/`（pnpm workspace + Turborepo）：
   - `apps/desktop`：Electron Forge 8 + Vite 8 + React 19 桌面端；
   - `apps/map-editor`：Next.js 16 Web 端地图编辑器（Tiled 风格，直接读写内容包地图与元数据；编辑器类应用统一使用 Next.js，不打包 Electron）；
+  - `apps/dialogue-editor`：Next.js 16 + React Flow Web 端对话编辑器（Yarn Spinner 风格节点图、条件/效果、校验、模拟预览，读写 `dialogues.json`）；
   - `packages/types`：共享类型、UI 快照、`GameController` 契约；
   - `packages/rpg-core`：**可复用**、与渲染无关的 RPG 运行时（成长/背包/任务/对话/战斗/存档/事件/掉落/成就/图鉴）；
   - `packages/rpg-input`：**可复用**输入模块（动作绑定、冲突检测、序列化、手柄解析）；
@@ -35,6 +36,7 @@ cd rpg-monorepo
 pnpm install
 pnpm dev:desktop                 # electron-forge start
 pnpm dev:map-editor              # Next.js 地图编辑器 http://localhost:5175
+pnpm dev:dialogue-editor         # Next.js 对话编辑器 http://localhost:5176
 pnpm typecheck                   # 全仓 tsc --noEmit
 pnpm test                        # 全仓 vitest
 pnpm validate:content            # 校验内容包引用与资源
@@ -44,7 +46,8 @@ python ../scripts/generate-map.py <layout.json> --check   # 校验地图 DSL
 python ../scripts/generate-map.py <layout.json> --force   # 生成 Tiled 地图与元数据
 pnpm lint                        # 全仓 ESLint（--max-warnings 0）
 pnpm build:desktop               # electron-forge package
-pnpm build:map-editor            # Next.js 生产构建
+pnpm build:map-editor            # 地图编辑器生产构建
+pnpm build:dialogue-editor       # 对话编辑器生产构建
 pnpm make                        # NSIS 安装包
 ```
 
@@ -103,7 +106,7 @@ python scripts/generate-icons.py
 - `enemies.ts`：敌人属性、技能权重、弱点/抗性、掉落；
 - `encounters.ts`：普通遭遇与 BOSS，含 `victoryEffects`；
 - `quests.ts`：主线与支线阶段、奖励；
-- `dialogues.ts`：条件路由节点、选项、剧情效果；
+- `dialogues.json`：对话节点图唯一数据源（条件路由、选项、效果、编辑器 layout 坐标）；`dialogues.ts` 只负责导入并导出 `DIALOGUES`；
 - `shops.ts`：商店货单；
 - `maps.ts` + `maps.json`：地图名、尺寸、安全区与遭遇表（由脚本生成）；
 - `content.ts`：`MOONLIT_CONTENT`（`RpgContentPack` 实例），包含初始队伍/物品/金币/地图/任务、规则、结局文本。
@@ -183,6 +186,8 @@ python scripts/generate-icons.py
 
 **地图编辑器**：`apps/map-editor` 读取 `contents/moonlit/game/assets/maps` 与 `contents/moonlit/content/src/data/maps.json`，通过 Next.js Route Handler 保存 Tiled JSON 与地图元数据；图块调色板/名称/阻挡来自 `tilesets/main.json`；纯地图逻辑在 `src/lib/map-utils.ts`，使用说明见 `docs/地图编辑器.md`。
 
+**对话编辑器**：`apps/dialogue-editor` 以 React Flow 编辑 `contents/moonlit/content/src/data/dialogues.json`；`dialogues.ts` 只负责导入 JSON；节点坐标写在 `DialogueDef.layout`，运行时忽略；条件/效果校验、自动布局、模拟预览在 `src/lib/dialogue-model.ts`，使用说明见 `docs/对话编辑器.md`。
+
 ## Phaser 4 注意事项
 
 - `Scene` 类型只声明 `update`，子类用 `override`；`create` / `preload` 不加 `override`；
@@ -224,6 +229,7 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-session`：3 项 vitest（通用会话，不依赖本作内容）；
 - `@sylvie/game`：4 项 vitest（桥接存档/继续、战斗指令、商店、音频设置）；
 - `@sylvie/map-editor`：7 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象、尺寸调整、序列化）；
+- `@sylvie/dialogue-editor`：8 项 vitest（节点改名/删除、端口连线、校验、自动布局、规范化、条件预览）；
 - 渲染层建议用真实构建产物做 Playwright 冒烟：标题 → 新游戏 → 移动/传送 → 对话 → 商店 → 战斗 → 存档 → 继续；
 - 打包后的 Electron 已通过 Playwright `_electron` 验证窗口、资源与 IPC 存档文件。
 
@@ -244,6 +250,7 @@ python scripts/generate-icons.py
 - 手柄映射纯逻辑已提供；UI 手柄导航/按键重映射界面待接入；无多语言、云存档；
 - 成就/图鉴已接入菜单与存档；内容包与通用会话已拆分；
 - 地图编辑器支持单 tileset、未压缩图块层与第一个对象层；不支持无限地图、自动图块与多对象层编辑；
+- 对话编辑器使用结构化条件（AND）与自由节点画布；暂不支持 Yarn 任意表达式、节点分组与本地化表；
 - 单章节完整通关约 20–40 分钟，后续可扩展地图、状态效果、装备强化等。
 
 ## 重要文档
@@ -252,4 +259,5 @@ python scripts/generate-icons.py
 - `docs/通用RPG框架路线图.md`：分阶段扩展/优化/编辑器/质量计划；
 - `docs/内容创作指南.md`：内容包、对话 DSL、校验 CLI 与脚手架使用说明；
 - `docs/地图编辑器.md`：Web 地图编辑器的功能、快捷键、保存 API 与代码结构；
+- `docs/对话编辑器.md`：Yarn Spinner 风格节点图、条件/效果、校验、模拟预览与数据格式；
 - 各框架包与内容包内 `README.md`：模块列表与最小用法。

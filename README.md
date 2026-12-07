@@ -35,6 +35,10 @@
 | --- | --- |
 | ![设置](docs/screenshots/settings.png) | ![地图编辑器](docs/screenshots/map-editor.png) |
 
+| 对话编辑器 |
+| --- |
+| ![对话编辑器](docs/screenshots/dialogue-editor.png) |
+
 ## 游戏特色
 
 - **完整 JRPG 循环**：标题 → 探索 → 对话 → 任务 → 战斗 → 养成 → 商店 → 存档 → 结局。
@@ -50,6 +54,7 @@
 - **素材即图片**：tileset、角色行走图、立绘、敌人、背景、图标均由 Python 脚本生成。
 - **可复用 RPG 框架**：战斗、背包、任务、对话、存档、网格世界、战斗舞台和 UI 组件已抽成独立包，可直接用于下一个 RPG。
 - **Tiled 风格地图编辑器**：Next.js Web 端，图块调色板、多图层、画笔/矩形/填充、对象放置与属性检查、碰撞自动同步、撤销重做，并直接保存到内容包。
+- **Yarn Spinner 风格对话编辑器**：Next.js + React Flow 节点图、端口连线、选项/条件/效果编辑、自动布局、实时校验与模拟运行预览，直接读写 `dialogues.json`。
 
 ## 快速开始
 
@@ -76,6 +81,16 @@ pnpm build:map-editor
 ```
 
 编辑器会直接读取/保存 `contents/moonlit/game/assets/maps` 与 `contents/moonlit/content/src/data/maps.json`，详细说明见 [docs/地图编辑器.md](docs/地图编辑器.md)。
+
+对话编辑器（Next.js Web 端）：
+
+```bash
+cd rpg-monorepo
+pnpm dev:dialogue-editor  # http://localhost:5176
+pnpm build:dialogue-editor
+```
+
+对话编辑器以节点图方式编辑 `contents/moonlit/content/src/data/dialogues.json`，支持条件分支、选项、效果、校验和运行预览，详细说明见 [docs/对话编辑器.md](docs/对话编辑器.md)。
 
 质量检查：
 
@@ -113,6 +128,7 @@ rpg-monorepo/
   apps/
     desktop                    Electron Forge 桌面端（主进程 / preload / React 外壳）
     map-editor                 Next.js Web 地图编辑器
+    dialogue-editor            Next.js + React Flow 对话编辑器
   packages/                    可复用 RPG 框架（不含本作剧情与贴图）
     types                      共享类型、RpgContentPack 与 GameController 契约
     rpg-core                   运行时：成长/背包/任务/对话/战斗/存档/成就/图鉴
@@ -125,7 +141,7 @@ rpg-monorepo/
     tsconfig / eslint-config   共享配置
   contents/                    游戏自定义层
     moonlit/
-      content                  @sylvie/content-moonlit：剧情、数值、对话、任务、地图元数据
+      content                  @sylvie/content-moonlit：剧情、对话 JSON、数值、任务、地图元数据
       game                     @sylvie/game：Phaser 场景、桥接、世界适配、游戏素材
       ui                       @sylvie/ui：标题、HUD、菜单、商店、战斗界面、界面素材
   templates/
