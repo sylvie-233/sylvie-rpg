@@ -2,6 +2,9 @@
 
 import type { EditorApi } from '@/lib/use-editor';
 
+const DIALOGUE_EDITOR_URL =
+  process.env.NEXT_PUBLIC_DIALOGUE_EDITOR_URL ?? 'http://localhost:5176';
+
 interface ToolbarProps {
   editor: EditorApi;
   saving: boolean;
@@ -24,6 +27,7 @@ export function Toolbar({
   const currentMapExists = editor.maps.some(
     (file) => file.fileName === editor.fileName,
   );
+  const errors = editor.issues.filter((issue) => issue.severity === 'error').length;
 
   return (
     <header className="editor-header">
@@ -36,6 +40,13 @@ export function Toolbar({
             {editor.dirty ? <i className="dirty-dot" title="有未保存修改" /> : null}
           </span>
         </div>
+      </div>
+
+      <div className="header-metrics">
+        <span>{editor.issues.length} 条检查</span>
+        <span className={errors > 0 ? 'danger-text' : ''}>
+          {errors > 0 ? `${errors} 错误` : '无错误'}
+        </span>
       </div>
 
       <div className="header-actions">
@@ -85,6 +96,15 @@ export function Toolbar({
         <button type="button" className="header-button" onClick={onDownload}>
           下载
         </button>
+        <a
+          className="header-button external-link"
+          href={DIALOGUE_EDITOR_URL}
+          target="_blank"
+          rel="noreferrer"
+          title="打开对话编辑器"
+        >
+          对话编辑器 ↗
+        </a>
       </div>
 
       <div className="header-right">

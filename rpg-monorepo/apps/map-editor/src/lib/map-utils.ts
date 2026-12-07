@@ -1,4 +1,5 @@
 import type {
+  MapMeta,
   ObjectFieldDef,
   ObjectTypeDef,
   TiledLayer,
@@ -8,6 +9,8 @@ import type {
   TiledProperty,
   TiledPropertyValue,
   TiledTileLayer,
+  MapEditorReferences,
+  MapValidationIssue,
   TiledTileset,
   TilesetMeta,
   ToolDef,
@@ -876,4 +879,132 @@ export function parseMapJson(text: string, meta: TilesetMeta): TiledMap {
 export function layerLocked(map: TiledMap, name: string): boolean {
   const layer = map.layers.find((entry) => entry.name === name);
   return Boolean(layer?.locked);
+}
+
+/** 校验地图对象对对话、物品、地图、出生点、旗帜与贴图的引用。 */
+export function validateMapContent(
+  map: TiledMap,
+  references: MapEditorReferences,
+  mapMeta?: MapMeta,
+): MapValidationIssue[] {
+  const issues: MapValidationIssue[] = [];
+  const layer = objectLayer(map);
+  const encounterIds = new Set(references.encounters.map((entry) => entry.id));
+  if (mapMeta) {
+    for (const encounter of mapMeta.encounters) {
+      if (!encounterIds.has(encounter.encounterId)) {
+        issues.push({
+          severity: 'error',
+          message: `遭遇表引用了不存在的遭遇：${encounter.encounterId}`,
+        });
+      }
+      if (encounter.weight <= 0) {
+        issues.push({
+          severity: 'warning',
+          message: `遭遇表权重必须大于 0：${encounter.encounterId}`,
+        });
+      }
+    }
+  }
+  if (!layer) {
+    issues.push({ severity: 'error', message: '缺少对象图层 objects' });
+    return issues;
+  }
+  const dialogueIds = new Set(references.dialogues.map((entry) => entry.id));
+  const itemIds = new Set(references.items.map((entry) => entry.id));
+  const flags = new Set(references.flags);
+  const sprites = new Set(references.sprites);
+  const maps = new Map(references.maps.map((entry) => [entry.id, entry]));
+  const names = new Map<string, number>();
+
+  for (const object of layer.objects) {
+    const objectName = object.name || '(未命名)';
+    names.set(object.name, (names.get(object.name) ?? 0) + 1);
+    if (!object.name.trim()) {
+      issues.push({
+        severity: 'error',
+        objectId: object.id,
+        objectName,
+        message: '对象名不能为空（游戏内以对象名作为 ID）',
+      });
+    }
+    const add = (severity: MapValidationIssue['severity'], message: string): void => {
+      issues.push({
+        severity,
+        objectId: object.id,
+        objectName,
+        message,
+      });
+    };
+
+    if (object.type === 'npc') {
+      const dialogue = getObjectString(object, 'dialogue');
+      if (!dialogue) {
+        add('warning', 'NPC 未设置 dialogue 对话 ID');
+      } else if (!dialogueIds.has(dialogue)) {
+        add('error', `对话不存在：${dialogue}`);
+      }
+      const hideFlag = getObjectString(object, 'hideFlag');
+      if (hideFlag && !flags.has(hideFlag)) {
+        add('warning', `hideFlag 未在内容包中出现：${hideFlag}`);
+      }
+      const sprite = getObjectString(object, 'sprite', 'villager');
+      if (sprite && !sprites.has(sprite)) {
+        add('warning', `NPC 贴图未在角色/敌人素材中登记：${sprite}`);
+      }
+    } else if (object.type === 'chest') {
+      const itemId = getObjectString(object, 'itemId');
+      if (!itemId) {
+        add('error', '宝箱未设置 itemId');
+      } else if (!itemIds.has(itemId)) {
+        add('error', `物品不存在：${itemId}`);
+      }
+      if (getObjectNumber(object, 'count', 1) < 1) {
+        add('warning', '宝箱数量应至少为 1');
+      }
+    } else if (object.type === 'sign') {
+      if (!getObjectString(object, 'text').trim()) {
+        add('warning', '告示牌文本为空');
+      }
+    } else if (object.type === 'transition') {
+      const targetMap = getObjectString(object, 'targetMap');
+      const targetSpawn = getObjectString(object, 'targetSpawn');
+      if (!targetMap) {
+        add('error', '传送区域未设置 targetMap');
+      } else {
+        const target = maps.get(targetMap);
+        if (!target) {
+          add('error', `目标地图不存在：${targetMap}`);
+        } else if (!targetSpawn) {
+          add('error', `未设置 ${targetMap} 的 targetSpawn`);
+        } else if (!target.spawns.includes(targetSpawn)) {
+          add('error', `目标地图 ${targetMap} 没有出生点：${targetSpawn}`);
+        }
+      }
+      const requiresFlag = getObjectString(object, 'requiresFlag');
+      if (requiresFlag && !flags.has(requiresFlag)) {
+        add('warning', `requiresFlag 未在内容包中出现：${requiresFlag}`);
+      }
+    } else if (object.type === 'spawn') {
+      if (!object.name.trim()) {
+        add('error', '出生点必须有名称');
+      }
+    } else if (
+      object.type !== 'savepoint' &&
+      object.type !== 'spring'
+    ) {
+      add('warning', `未知对象类型：${object.type || '(空)'}`);
+    }
+  }
+
+  for (const [name, count] of names) {
+    if (name && count > 1) {
+      issues.push({
+        severity: 'error',
+        objectName: name,
+        message: `对象名重复 ${count} 次：${name}`,
+      });
+    }
+  }
+  return issues;
 }

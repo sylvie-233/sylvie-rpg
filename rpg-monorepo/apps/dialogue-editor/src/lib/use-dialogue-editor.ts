@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { validateDialogueReferences } from '@sylvie/rpg-content-tools';
+import type { DialogueReferenceSets } from '@sylvie/rpg-content-tools';
 import type {
   DialogueChoiceDef,
   DialogueCondition,
@@ -20,6 +22,7 @@ import {
   createPreviewResources,
   deleteNode as deleteNodeFromDialogue,
   duplicateNode as duplicateNodeInDialogue,
+  mergeReferences,
   nextDialogueId,
   nextNodeId,
   normalizeDialogues,
@@ -31,11 +34,12 @@ import {
 } from './dialogue-model';
 import type {
   DialogueIssue,
+  DialogueReferences,
+  DialogueUsage,
   NodePosition,
   PreviewResources,
   PreviewResult,
 } from './dialogue-model';
-import type { DialogueReferences } from './dialogue-model';
 
 const HISTORY_LIMIT = 100;
 
@@ -49,15 +53,19 @@ interface InitialState {
   dialogues: Record<string, DialogueDef>;
   activeId: string;
   references: DialogueReferences;
+  contentSets: DialogueReferenceSets;
+  usages: Record<string, DialogueUsage[]>;
 }
 
 function buildInitial(
   dialogues: Record<string, DialogueDef>,
   references: DialogueReferences,
+  contentSets: DialogueReferenceSets,
+  usages: Record<string, DialogueUsage[]>,
 ): InitialState {
   const ids = Object.keys(dialogues).sort();
   const activeId = ids.includes('elder') ? 'elder' : (ids[0] ?? '');
-  return { dialogues, activeId, references };
+  return { dialogues, activeId, references, contentSets, usages };
 }
 
 export interface DialogueEditorApi {
@@ -71,6 +79,9 @@ export interface DialogueEditorApi {
   issues: DialogueIssue[];
   issuesByNode: Map<string, DialogueIssue[]>;
   references: DialogueReferences;
+  activeReferences: DialogueReferences;
+  usages: Record<string, DialogueUsage[]>;
+  activeUsages: DialogueUsage[];
   preview: PreviewResult | null;
   previewActive: boolean;
   previewResources: PreviewResources;
@@ -124,8 +135,12 @@ export interface DialogueEditorApi {
 export function useDialogueEditor(
   initialDialogues: Record<string, DialogueDef>,
   initialReferences: DialogueReferences,
+  contentSets: DialogueReferenceSets,
+  initialUsages: Record<string, DialogueUsage[]>,
 ): DialogueEditorApi {
-  const [initial] = useState(() => buildInitial(initialDialogues, initialReferences));
+  const [initial] = useState(() =>
+    buildInitial(initialDialogues, initialReferences, contentSets, initialUsages),
+  );
   const [dialogues, setDialoguesState] = useState<Record<string, DialogueDef>>(
     initial.dialogues,
   );
@@ -309,9 +324,14 @@ export function useDialogueEditor(
       dialogue.id = newId;
       next[newId] = dialogue;
       adopt(next, newId, selectedNodeIdRef.current, true);
-      notify(`对话 ID 已改为 ${newId}，请同步地图 NPC 引用`);
+      const usageCount = initial.usages[currentId]?.length ?? 0;
+      notify(
+        `对话 ID 已改为 ${newId}${
+          usageCount > 0 ? `；${usageCount} 个地图对象仍引用旧 ID` : ''
+        }`,
+      );
     },
-    [adopt, notify],
+    [adopt, initial.usages, notify],
   );
 
   const setEntry = useCallback(
@@ -760,7 +780,13 @@ export function useDialogueEditor(
       ? activeDialogue.nodes[selectedNodeId] ?? null
       : null;
 
-  const issues = useMemo(() => validateDialogues(dialogues), [dialogues]);
+  const issues = useMemo(() => {
+    const internal = validateDialogues(dialogues);
+    const content = validateDialogueReferences(dialogues, initial.contentSets).map(
+      (issue) => ({ ...issue }) as DialogueIssue,
+    );
+    return [...internal, ...content];
+  }, [dialogues, initial.contentSets]);
   const issuesByNode = useMemo(() => {
     const result = new Map<string, DialogueIssue[]>();
     for (const issue of issues) {
@@ -775,9 +801,23 @@ export function useDialogueEditor(
   }, [issues]);
 
   const references = useMemo(
-    () => collectReferences(dialogues, initial.references.maps),
-    [dialogues, initial.references.maps],
+    () =>
+      mergeReferences(
+        collectReferences(dialogues, initial.references.maps),
+        initial.references,
+      ),
+    [dialogues, initial.references],
   );
+  const activeReferences = useMemo(
+    () =>
+      collectReferences(
+        activeDialogue ? { [activeId]: activeDialogue } : {},
+        initial.references.maps,
+      ),
+    [activeDialogue, activeId, initial.references.maps],
+  );
+  const usages = initial.usages;
+  const activeUsages = usages[activeId] ?? [];
 
   const dialoguesForSave = useMemo(() => {
     const result = cloneDialogues(dialogues);
@@ -859,6 +899,9 @@ export function useDialogueEditor(
     issues,
     issuesByNode,
     references,
+    activeReferences,
+    usages,
+    activeUsages,
     preview,
     previewActive,
     previewResources,

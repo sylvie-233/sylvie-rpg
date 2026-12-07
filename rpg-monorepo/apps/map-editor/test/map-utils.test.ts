@@ -14,8 +14,10 @@ import {
   parseMapJson,
   resizeMap,
   serializeMap,
+  setObjectProperty,
+  validateMapContent,
 } from '../src/lib/map-utils';
-import type { TilesetMeta } from '../src/lib/types';
+import type { MapEditorReferences, TilesetMeta } from '../src/lib/types';
 
 const META: TilesetMeta = {
   name: 'main',
@@ -164,5 +166,42 @@ describe('地图数据工具', () => {
 
   it('拒绝无效 JSON', () => {
     expect(() => parseMapJson('{oops', META)).toThrow('文件不是有效的 JSON');
+  });
+
+  it('校验地图对象对对话/物品/地图出生点的引用', () => {
+    const references: MapEditorReferences = {
+      dialogues: [{ id: 'elder', name: 'elder' }],
+      items: [{ id: 'herb', name: '药草' }],
+      encounters: [{ id: 'slime1', name: 'slime1' }],
+      maps: [{ id: 'forest', name: '森林', spawns: ['entry'] }],
+      flags: ['met_elder'],
+      enemies: [],
+      characters: [],
+      sprites: ['villager'],
+    };
+    const map = createTestMap();
+    const npc = createObject(map, 'npc', 1, 1)!;
+    setObjectProperty(npc, 'dialogue', 'elder');
+    const chest = createObject(map, 'chest', 2, 1)!;
+    setObjectProperty(chest, 'itemId', 'herb');
+    const transition = createObject(map, 'transition', 3, 1)!;
+    setObjectProperty(transition, 'targetMap', 'forest');
+    setObjectProperty(transition, 'targetSpawn', 'entry');
+    setObjectProperty(transition, 'requiresFlag', 'met_elder');
+
+    expect(
+      validateMapContent(map, references).filter((issue) => issue.severity === 'error'),
+    ).toEqual([]);
+
+    setObjectProperty(npc, 'dialogue', 'missing_dialogue');
+    setObjectProperty(chest, 'itemId', 'missing_item');
+    setObjectProperty(transition, 'targetSpawn', 'missing_spawn');
+    const errors = validateMapContent(map, references).filter(
+      (issue) => issue.severity === 'error',
+    );
+    expect(errors).toHaveLength(3);
+    expect(errors.map((issue) => issue.message).join(' ')).toContain(
+      'missing_dialogue',
+    );
   });
 });

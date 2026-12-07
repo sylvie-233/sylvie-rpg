@@ -33,11 +33,14 @@ import {
   tileIndexFromGid,
   tileSize,
   transitionTiles,
+  validateMapContent,
   type CreateMapOptions,
 } from './map-utils';
 import type {
   EditorTool,
+  MapEditorReferences,
   MapFile,
+  MapValidationIssue,
   ObjectTypeDef,
   TiledLayer,
   TiledMap,
@@ -159,6 +162,8 @@ export interface EditorApi {
   message: string;
   cursor: { x: number; y: number } | null;
   tilesetMeta: TilesetMeta;
+  references: MapEditorReferences;
+  issues: MapValidationIssue[];
   setTool: (tool: EditorTool) => void;
   setActiveLayer: (name: string) => void;
   setSelectedTile: (index: number) => void;
@@ -206,6 +211,7 @@ export function useEditor(
   initialMaps: MapFile[],
   initialMetaList: MapMeta[],
   tilesetMeta: TilesetMeta,
+  references: MapEditorReferences,
 ): EditorApi {
   const [initial] = useState(() =>
     buildInitialState(initialMaps, initialMetaList, tilesetMeta),
@@ -887,6 +893,43 @@ export function useEditor(
     [notify],
   );
 
+  const effectiveReferences = useMemo(() => {
+    const spawnsById = new Map<string, string[]>();
+    for (const file of maps) {
+      const id = baseId(file.fileName);
+      const spawns = (objectLayer(file.map)?.objects ?? [])
+        .filter((object) => object.type === 'spawn' && object.name)
+        .map((object) => object.name)
+        .sort();
+      spawnsById.set(id, spawns);
+    }
+    const currentId = baseId(fileName);
+    spawnsById.set(
+      currentId,
+      (objectLayer(map)?.objects ?? [])
+        .filter((object) => object.type === 'spawn' && object.name)
+        .map((object) => object.name)
+        .sort(),
+    );
+    const mapsWithSpawns = references.maps.map((entry) => ({
+      ...entry,
+      spawns: spawnsById.get(entry.id) ?? entry.spawns,
+    }));
+    if (!mapsWithSpawns.some((entry) => entry.id === currentId)) {
+      mapsWithSpawns.push({
+        id: currentId,
+        name: mapMeta.name || currentId,
+        spawns: spawnsById.get(currentId) ?? [],
+      });
+    }
+    return { ...references, maps: mapsWithSpawns };
+  }, [fileName, map, mapMeta.name, maps, references]);
+
+  const issues = useMemo(
+    () => validateMapContent(map, effectiveReferences, mapMeta),
+    [map, mapMeta, effectiveReferences],
+  );
+
   const selectedObject = useMemo(
     () => (selectedObjectId === null ? null : findObject(map, selectedObjectId)),
     [map, selectedObjectId],
@@ -937,6 +980,8 @@ export function useEditor(
     message,
     cursor,
     tilesetMeta,
+    references: effectiveReferences,
+    issues,
     setTool,
     setActiveLayer,
     setSelectedTile: setSelectedTileSafe,

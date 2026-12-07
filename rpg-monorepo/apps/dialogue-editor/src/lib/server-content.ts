@@ -2,10 +2,18 @@ import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
+import {
+  buildContentReferences,
+  referenceSetsFromIndex,
+} from '@sylvie/rpg-content-tools';
+import type { DialogueReferenceSets } from '@sylvie/rpg-content-tools';
 import type { DialogueDef } from '@sylvie/types';
 
-import { collectReferences, normalizeDialogues } from './dialogue-model';
-import type { DialogueReferences } from './dialogue-model';
+import {
+  normalizeDialogues,
+} from './dialogue-model';
+import type { DialogueReferences, DialogueUsage } from './dialogue-model';
 
 function findRepoRoot(): string {
   const candidates = [
@@ -32,34 +40,139 @@ function findRepoRoot(): string {
 }
 
 const REPO_ROOT = findRepoRoot();
-export const DIALOGUES_PATH = path.join(
+const CONTENT_DATA = path.join(
   REPO_ROOT,
-  'contents/moonlit/content/src/data/dialogues.json',
+  'contents/moonlit/content/src/data',
 );
-const MAPS_META_PATH = path.join(
-  REPO_ROOT,
-  'contents/moonlit/content/src/data/maps.json',
-);
+const MAPS_DIR = path.join(REPO_ROOT, 'contents/moonlit/game/assets/maps');
+export const DIALOGUES_PATH = path.join(CONTENT_DATA, 'dialogues.json');
+const MAPS_META_PATH = path.join(CONTENT_DATA, 'maps.json');
 
 export interface DialogueBootstrap {
   dialogues: Record<string, DialogueDef>;
-  references: DialogueReferences;
+  contentReferences: DialogueReferences;
+  contentSets: DialogueReferenceSets;
+  usages: Record<string, DialogueUsage[]>;
 }
 
-async function loadMapIds(): Promise<string[]> {
+interface MapScan {
+  usages: Record<string, DialogueUsage[]>;
+  flags: Set<string>;
+  mapIds: Set<string>;
+  mapNames: Map<string, string>;
+}
+
+async function loadMapScan(): Promise<MapScan> {
+  const usages: Record<string, DialogueUsage[]> = {};
+  const flags = new Set<string>();
+  const mapIds = new Set<string>();
+  const mapNames = new Map<string, string>();
+
   try {
-    const raw = JSON.parse(await fs.readFile(MAPS_META_PATH, 'utf8')) as unknown;
-    if (!Array.isArray(raw)) {
-      return [];
+    const metaRaw = JSON.parse(await fs.readFile(MAPS_META_PATH, 'utf8')) as unknown;
+    if (Array.isArray(metaRaw)) {
+      for (const entry of metaRaw) {
+        if (!entry || typeof entry !== 'object') {
+          continue;
+        }
+        const record = entry as Record<string, unknown>;
+        const id = typeof record.id === 'string' ? record.id : '';
+        if (!id) {
+          continue;
+        }
+        mapIds.add(id);
+        if (typeof record.name === 'string') {
+          mapNames.set(id, record.name);
+        }
+      }
     }
-    return raw.flatMap((entry) =>
-      entry && typeof entry === 'object' && typeof (entry as { id?: unknown }).id === 'string'
-        ? [(entry as { id: string }).id]
-        : [],
-    );
   } catch {
-    return [];
+    // maps.json 缺失时仍可从地图文件收集
   }
+
+  let files: string[] = [];
+  try {
+    files = (await fs.readdir(MAPS_DIR))
+      .filter((fileName) => fileName.endsWith('.json'))
+      .sort();
+  } catch {
+    return { usages, flags, mapIds, mapNames };
+  }
+
+  for (const fileName of files) {
+    const mapId = fileName.replace(/\.json$/i, '');
+    mapIds.add(mapId);
+    let raw: unknown;
+    try {
+      raw = JSON.parse(await fs.readFile(path.join(MAPS_DIR, fileName), 'utf8'));
+    } catch {
+      continue;
+    }
+    if (!raw || typeof raw !== 'object') {
+      continue;
+    }
+    const layers = (raw as { layers?: unknown }).layers;
+    if (!Array.isArray(layers)) {
+      continue;
+    }
+    for (const layer of layers) {
+      if (!layer || typeof layer !== 'object') {
+        continue;
+      }
+      const record = layer as Record<string, unknown>;
+      if (record.type !== 'objectgroup' || !Array.isArray(record.objects)) {
+        continue;
+      }
+      for (const object of record.objects) {
+        if (!object || typeof object !== 'object') {
+          continue;
+        }
+        const item = object as Record<string, unknown>;
+        const objectName = typeof item.name === 'string' ? item.name : '';
+        if (item.type === 'npc' && Array.isArray(item.properties)) {
+          const dialogueProp = item.properties.find(
+            (prop) =>
+              prop &&
+              typeof prop === 'object' &&
+              (prop as { name?: unknown }).name === 'dialogue',
+          ) as { value?: unknown } | undefined;
+          const dialogueId =
+            typeof dialogueProp?.value === 'string' ? dialogueProp.value : '';
+          if (dialogueId) {
+            const bucket = usages[dialogueId] ?? [];
+            bucket.push({
+              mapId,
+              mapName: mapNames.get(mapId) ?? mapId,
+              fileName,
+              objectName,
+            });
+            usages[dialogueId] = bucket;
+          }
+        }
+        if (Array.isArray(item.properties)) {
+          for (const flagName of ['hideFlag', 'requiresFlag']) {
+            const prop = item.properties.find(
+              (entry) =>
+                entry &&
+                typeof entry === 'object' &&
+                (entry as { name?: unknown }).name === flagName,
+            ) as { value?: unknown } | undefined;
+            if (typeof prop?.value === 'string' && prop.value) {
+              flags.add(prop.value);
+            }
+          }
+        }
+      }
+    }
+  }
+  for (const list of Object.values(usages)) {
+    list.sort((left, right) =>
+      `${left.mapId}:${left.objectName}`.localeCompare(
+        `${right.mapId}:${right.objectName}`,
+      ),
+    );
+  }
+  return { usages, flags, mapIds, mapNames };
 }
 
 export async function loadDialogues(): Promise<Record<string, DialogueDef>> {
@@ -68,10 +181,30 @@ export async function loadDialogues(): Promise<Record<string, DialogueDef>> {
 }
 
 export async function loadDialogueBootstrap(): Promise<DialogueBootstrap> {
-  const [dialogues, mapIds] = await Promise.all([loadDialogues(), loadMapIds()]);
+  const [dialogues, mapScan] = await Promise.all([loadDialogues(), loadMapScan()]);
+  const index = buildContentReferences({
+    ...MOONLIT_CONTENT,
+    dialogues,
+  });
+  const contentSets = referenceSetsFromIndex(index);
+  const contentReferences: DialogueReferences = {
+    flags: [...new Set([...index.flags, ...mapScan.flags])].sort(),
+    items: index.items.map((entry) => entry.id),
+    quests: index.quests.map((entry) => entry.id),
+    kills: index.enemies.map((entry) => entry.id),
+    encounters: index.encounters.map((entry) => entry.id),
+    shops: index.shops.map((entry) => entry.id),
+    maps: [...new Set([...contentSets.maps, ...mapScan.mapIds])].sort(),
+    members: index.characters.map((entry) => entry.id),
+    speakers: index.speakers,
+    portraits: index.portraits,
+  };
+
   return {
     dialogues,
-    references: collectReferences(dialogues, mapIds),
+    contentReferences,
+    contentSets,
+    usages: mapScan.usages,
   };
 }
 

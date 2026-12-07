@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
 
+import type { DialogueReferenceSets } from '@sylvie/rpg-content-tools';
 import type { DialogueDef } from '@sylvie/types';
 
-import type { DialogueReferences } from '@/lib/dialogue-model';
+import type { DialogueReferences, DialogueUsage } from '@/lib/dialogue-model';
 import { useDialogueEditor } from '@/lib/use-dialogue-editor';
 
 import { DialogueGraph } from './DialogueGraph';
@@ -19,6 +20,8 @@ import { Toolbar } from './Toolbar';
 interface EditorAppProps {
   initialDialogues: Record<string, DialogueDef>;
   initialReferences: DialogueReferences;
+  contentSets: DialogueReferenceSets;
+  usages: Record<string, DialogueUsage[]>;
 }
 
 interface SaveResponse {
@@ -39,11 +42,44 @@ function isEditableTarget(target: EventTarget | null): boolean {
   );
 }
 
-export function EditorApp({ initialDialogues, initialReferences }: EditorAppProps) {
-  const editor = useDialogueEditor(initialDialogues, initialReferences);
+export function EditorApp({
+  initialDialogues,
+  initialReferences,
+  contentSets,
+  usages,
+}: EditorAppProps) {
+  const editor = useDialogueEditor(
+    initialDialogues,
+    initialReferences,
+    contentSets,
+    usages,
+  );
   const [saving, setSaving] = useState(false);
   const [rightTab, setRightTab] = useState<InspectorTab>('node');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const queryHandled = useRef(false);
+
+  // 支持从地图编辑器跳转：?dialogue=elder&node=first_1
+  useEffect(() => {
+    if (queryHandled.current) {
+      return;
+    }
+    queryHandled.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const dialogueId = params.get('dialogue');
+    if (!dialogueId) {
+      return;
+    }
+    if (!editor.dialogues[dialogueId]) {
+      editor.notify(`未找到对话：${dialogueId}`);
+      return;
+    }
+    editor.selectDialogue(dialogueId);
+    const nodeId = params.get('node');
+    if (nodeId) {
+      editor.selectNode(nodeId);
+    }
+  }, [editor]);
 
   const save = useCallback(async (): Promise<boolean> => {
     setSaving(true);

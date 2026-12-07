@@ -19,6 +19,9 @@ interface InspectorProps {
   editor: EditorApi;
 }
 
+const DIALOGUE_EDITOR_URL =
+  process.env.NEXT_PUBLIC_DIALOGUE_EDITOR_URL ?? 'http://localhost:5176';
+
 function ObjectField({
   editor,
   object,
@@ -29,6 +32,153 @@ function ObjectField({
   field: ObjectFieldDef;
 }) {
   const commonClass = 'editor-input';
+  const references = editor.references;
+
+  if (field.key === 'dialogue') {
+    const value = getObjectString(object, 'dialogue');
+    const missing = value && !references.dialogues.some((entry) => entry.id === value);
+    return (
+      <label className="field">
+        <span>对话 ID</span>
+        <div className="inline-action">
+          <select
+            className={commonClass}
+            value={value}
+            onChange={(event) =>
+              editor.setObjectField(object.id, 'dialogue', event.target.value)
+            }
+          >
+            <option value="">（未绑定对话）</option>
+            {missing ? <option value={value}>{value}（不存在）</option> : null}
+            {references.dialogues.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.id}
+                {entry.detail ? ` · ${entry.detail}` : ''}
+              </option>
+            ))}
+          </select>
+          <a
+            className="mini-button link-button"
+            href={
+              value
+                ? `${DIALOGUE_EDITOR_URL}/?dialogue=${encodeURIComponent(value)}`
+                : DIALOGUE_EDITOR_URL
+            }
+            target="_blank"
+            rel="noreferrer"
+            title="在对话编辑器中打开"
+          >
+            编辑
+          </a>
+        </div>
+      </label>
+    );
+  }
+
+  if (field.key === 'itemId') {
+    return (
+      <label className="field">
+        <span>{field.label}</span>
+        <input
+          className={commonClass}
+          list="map-ref-items"
+          placeholder={field.placeholder}
+          value={getObjectString(object, field.key, '')}
+          onChange={(event) =>
+            editor.setObjectField(object.id, field.key, event.target.value)
+          }
+        />
+      </label>
+    );
+  }
+
+  if (field.key === 'sprite') {
+    return (
+      <label className="field">
+        <span>{field.label}</span>
+        <input
+          className={commonClass}
+          list="map-ref-sprites"
+          placeholder={field.placeholder}
+          value={getObjectString(object, field.key, '')}
+          onChange={(event) =>
+            editor.setObjectField(object.id, field.key, event.target.value)
+          }
+        />
+      </label>
+    );
+  }
+
+  if (field.key === 'hideFlag' || field.key === 'requiresFlag') {
+    return (
+      <label className="field">
+        <span>{field.label}</span>
+        <input
+          className={commonClass}
+          list="map-ref-flags"
+          placeholder={field.placeholder}
+          value={getObjectString(object, field.key, '')}
+          onChange={(event) =>
+            editor.setObjectField(object.id, field.key, event.target.value)
+          }
+        />
+      </label>
+    );
+  }
+
+  if (field.key === 'targetMap') {
+    const value = getObjectString(object, 'targetMap');
+    const missing = value && !references.maps.some((entry) => entry.id === value);
+    return (
+      <label className="field">
+        <span>{field.label}</span>
+        <select
+          className={commonClass}
+          value={value}
+          onChange={(event) =>
+            editor.setObjectField(object.id, 'targetMap', event.target.value)
+          }
+        >
+          <option value="">（未选择）</option>
+          {missing ? <option value={value}>{value}（不存在）</option> : null}
+          {references.maps.map((entry) => (
+            <option key={entry.id} value={entry.id}>
+              {entry.name} · {entry.id}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+
+  if (field.key === 'targetSpawn') {
+    const targetMap = getObjectString(object, 'targetMap');
+    const spawns =
+      references.maps.find((entry) => entry.id === targetMap)?.spawns ?? [];
+    const value = getObjectString(object, 'targetSpawn');
+    const missing = value && !spawns.includes(value);
+    return (
+      <label className="field">
+        <span>{field.label}</span>
+        <select
+          className={commonClass}
+          value={value}
+          onChange={(event) =>
+            editor.setObjectField(object.id, 'targetSpawn', event.target.value)
+          }
+        >
+          <option value="">（未选择）</option>
+          {missing ? <option value={value}>{value}（不存在）</option> : null}
+          {spawns.map((spawn) => (
+            <option key={spawn} value={spawn}>
+              {spawn}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+
   if (field.kind === 'bool') {
     return (
       <label className="inspector-check">
@@ -132,6 +282,9 @@ export function Inspector({ editor }: InspectorProps) {
   const objectDef = object ? objectTypeDef(object.type) : null;
   const mapMeta = editor.mapMeta;
   const size = tileSize(editor.map);
+  const objectIssues = object
+    ? editor.issues.filter((issue) => issue.objectId === object.id)
+    : [];
 
   const setEncounters = (encounters: MapEncounterWeight[]): void => {
     editor.updateMapMeta({ encounters });
@@ -166,6 +319,15 @@ export function Inspector({ editor }: InspectorProps) {
             </span>
             {object.point ? <span>点对象</span> : null}
           </div>
+          {objectIssues.length > 0 ? (
+            <div className="map-object-issues">
+              {objectIssues.map((issue, index) => (
+                <div key={index} className={`map-object-issue ${issue.severity}`}>
+                  {issue.message}
+                </div>
+              ))}
+            </div>
+          ) : null}
           {objectDef.fields.length === 0 ? (
             <p className="panel-hint">该类型没有额外属性。</p>
           ) : (
@@ -329,6 +491,7 @@ export function Inspector({ editor }: InspectorProps) {
               <div className="encounter-row" key={index}>
                 <input
                   className="editor-input"
+                  list="map-ref-encounters"
                   type="text"
                   placeholder="encounterId"
                   value={entry.encounterId}

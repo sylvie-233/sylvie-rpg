@@ -11,7 +11,15 @@ import type {
   Stats,
 } from '@sylvie/types';
 
-import { defineDialogue, defineQuest, questStage, validateContentPack } from '../src';
+import {
+  buildContentReferences,
+  defineDialogue,
+  defineQuest,
+  questStage,
+  referenceSetsFromIndex,
+  validateContentPack,
+  validateDialogueReferences,
+} from '../src';
 import { parseContentPack, validateContentPackShape } from '../src/schema';
 
 const STATS: Stats = {
@@ -243,6 +251,45 @@ describe('任务 DSL', () => {
     });
     expect(quest.stages[0]).toEqual({ objective: '与 NPC 对话' });
     expect(quest.stages[1]?.requirement).toMatchObject({ itemId: 'herb', count: 3 });
+  });
+});
+
+describe('编辑器共享内容引用', () => {
+  it('从内容包构建引用选项与旗帜集合', () => {
+    const content = makeContent();
+    content.dialogues.hello!.nodes.start?.effects?.push({
+      type: 'setFlag',
+      flag: 'met_npc',
+    });
+    content.achievements.push({
+      id: 'flag_achievement',
+      title: '旗帜',
+      description: '',
+      condition: { type: 'flag', flag: 'achievement_flag' },
+    });
+    const references = buildContentReferences(content);
+    expect(references.items).toEqual([{ id: 'herb', name: '药草' }]);
+    expect(references.quests[0]).toMatchObject({ id: 'quest1', name: '测试任务' });
+    expect(references.dialogues[0]).toMatchObject({ id: 'hello', detail: 'NPC' });
+    expect(references.flags).toContain('met_npc');
+    expect(references.flags).toContain('achievement_flag');
+  });
+
+  it('对话引用校验能发现不存在的物品/任务/地图', () => {
+    const content = makeContent();
+    const sets = referenceSetsFromIndex(buildContentReferences(content));
+    const valid = validateDialogueReferences(content.dialogues, sets);
+    expect(valid).toEqual([]);
+
+    const broken = structuredClone(content.dialogues);
+    broken.hello!.nodes.start!.effects = [
+      { type: 'giveItem', itemId: 'missing-item', count: 1 },
+      { type: 'startQuest', questId: 'missing-quest' },
+      { type: 'warp', mapId: 'missing-map', spawn: 'x' },
+    ];
+    const issues = validateDialogueReferences(broken, sets);
+    expect(issues.filter((issue) => issue.severity === 'error')).toHaveLength(3);
+    expect(issues.map((issue) => issue.message).join(' ')).toContain('missing-item');
   });
 });
 

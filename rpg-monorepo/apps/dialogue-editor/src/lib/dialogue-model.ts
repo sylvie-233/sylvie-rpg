@@ -19,6 +19,13 @@ export interface DialogueReferences {
   portraits: string[];
 }
 
+export interface DialogueUsage {
+  mapId: string;
+  mapName: string;
+  fileName: string;
+  objectName: string;
+}
+
 export type IssueSeverity = 'error' | 'warning';
 
 export interface DialogueIssue {
@@ -689,6 +696,42 @@ export function collectReferences(
     members: [...members].sort(),
     speakers: [...speakers].sort(),
     portraits: [...portraits].sort(),
+  };
+}
+
+export function mergeReferences(
+  ...sources: DialogueReferences[]
+): DialogueReferences {
+  const result = {
+    flags: new Set<string>(),
+    items: new Set<string>(),
+    quests: new Set<string>(),
+    kills: new Set<string>(),
+    encounters: new Set<string>(),
+    shops: new Set<string>(),
+    maps: new Set<string>(),
+    members: new Set<string>(),
+    speakers: new Set<string>(),
+    portraits: new Set<string>(),
+  };
+  for (const source of sources) {
+    for (const key of Object.keys(result) as (keyof DialogueReferences)[]) {
+      for (const value of source[key]) {
+        result[key].add(value);
+      }
+    }
+  }
+  return {
+    flags: [...result.flags].sort(),
+    items: [...result.items].sort(),
+    quests: [...result.quests].sort(),
+    kills: [...result.kills].sort(),
+    encounters: [...result.encounters].sort(),
+    shops: [...result.shops].sort(),
+    maps: [...result.maps].sort(),
+    members: [...result.members].sort(),
+    speakers: [...result.speakers].sort(),
+    portraits: [...result.portraits].sort(),
   };
 }
 

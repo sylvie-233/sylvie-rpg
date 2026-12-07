@@ -5,13 +5,21 @@ import type { DragEvent } from 'react';
 
 import type { MapMeta } from '@sylvie/types';
 
-import { serializeMap } from '@/lib/map-utils';
-import type { EditorTool, MapFile, TiledMap, TilesetMeta } from '@/lib/types';
+import { objectLayer, serializeMap } from '@/lib/map-utils';
+import type {
+  EditorTool,
+  MapEditorReferences,
+  MapFile,
+  TiledMap,
+  TilesetMeta,
+} from '@/lib/types';
 import { useEditor } from '@/lib/use-editor';
 
 import { Inspector } from './Inspector';
 import { LayersPanel } from './LayersPanel';
 import { MapCanvas } from './MapCanvas';
+import { MapIssuesPanel } from './MapIssuesPanel';
+import { MapReferenceDatalists } from './MapReferenceDatalists';
 import { NewMapDialog, SaveAsDialog } from './MapDialogs';
 import { StatusBar } from './StatusBar';
 import { TilePalette } from './TilePalette';
@@ -21,6 +29,7 @@ interface EditorAppProps {
   initialMaps: MapFile[];
   initialMetaList: MapMeta[];
   tilesetMeta: TilesetMeta;
+  initialReferences: MapEditorReferences;
   tilesetImageUrl: string;
 }
 
@@ -65,13 +74,47 @@ export function EditorApp({
   initialMaps,
   initialMetaList,
   tilesetMeta,
+  initialReferences,
   tilesetImageUrl,
 }: EditorAppProps) {
-  const editor = useEditor(initialMaps, initialMetaList, tilesetMeta);
+  const editor = useEditor(
+    initialMaps,
+    initialMetaList,
+    tilesetMeta,
+    initialReferences,
+  );
   const [saving, setSaving] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
   const [saveAsOpen, setSaveAsOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const queryHandled = useRef(false);
+
+  // 支持从对话编辑器跳转：?map=village&object=npc_guard
+  useEffect(() => {
+    if (queryHandled.current) {
+      return;
+    }
+    queryHandled.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const mapId = params.get('map');
+    const objectName = params.get('object');
+    if (!mapId) {
+      return;
+    }
+    const fileName = mapId.endsWith('.json') ? mapId : `${mapId}.json`;
+    const file = editor.maps.find((entry) => entry.fileName === fileName);
+    if (!file) {
+      editor.notify(`未找到地图：${mapId}`);
+      return;
+    }
+    const object = objectName
+      ? objectLayer(file.map)?.objects.find((entry) => entry.name === objectName)
+      : null;
+    editor.loadFile(file);
+    if (object) {
+      editor.selectObject(object.id);
+    }
+  }, [editor]);
 
   const saveToRepo = useCallback(
     async (targetFileName: string): Promise<boolean> => {
@@ -256,10 +299,12 @@ export function EditorApp({
         </div>
         <aside className="editor-panel right-panel">
           <LayersPanel editor={editor} />
+          <MapIssuesPanel editor={editor} />
           <Inspector editor={editor} />
         </aside>
       </main>
       <StatusBar editor={editor} />
+      <MapReferenceDatalists references={editor.references} />
 
       <input
         ref={fileInputRef}

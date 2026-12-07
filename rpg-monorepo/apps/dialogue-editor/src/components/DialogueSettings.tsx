@@ -5,6 +5,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { reachableNodes } from '@/lib/dialogue-model';
 import type { DialogueEditorApi } from '@/lib/use-dialogue-editor';
 
+const MAP_EDITOR_URL =
+  process.env.NEXT_PUBLIC_MAP_EDITOR_URL ?? 'http://localhost:5175';
+
 export function DialogueSettings({ editor }: { editor: DialogueEditorApi }) {
   const dialogue = editor.activeDialogue;
   const [idDraft, setIdDraft] = useState(editor.activeId);
@@ -161,6 +164,40 @@ export function DialogueSettings({ editor }: { editor: DialogueEditorApi }) {
             </button>
           ))}
         </div>
+      </div>
+
+      <div className="inspector-block">
+        <div className="section-heading small">
+          <h3>地图引用</h3>
+          <span className="muted">{editor.activeUsages.length}</span>
+        </div>
+        {editor.activeUsages.length === 0 ? (
+          <p className="panel-hint">
+            当前没有地图 NPC 引用此对话。可以在左侧新建对话，或在地图编辑器中绑定。
+          </p>
+        ) : (
+          <div className="usage-list">
+            {editor.activeUsages.map((usage) => (
+              <a
+                key={`${usage.mapId}-${usage.objectName}`}
+                className="usage-row"
+                href={`${MAP_EDITOR_URL}/?map=${encodeURIComponent(
+                  usage.mapId,
+                )}&object=${encodeURIComponent(usage.objectName)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <span>
+                  <strong>{usage.mapName}</strong>
+                  <small>
+                    {usage.fileName} · {usage.objectName}
+                  </small>
+                </span>
+                <em>地图编辑 ↗</em>
+              </a>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

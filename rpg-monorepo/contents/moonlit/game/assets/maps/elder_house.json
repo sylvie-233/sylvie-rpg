@@ -648,19 +648,6 @@
     },
     {
      "id": 2,
-     "name": "entry",
-     "type": "spawn",
-     "x": 272,
-     "y": 336,
-     "width": 0,
-     "height": 0,
-     "point": true,
-     "rotation": 0,
-     "visible": true,
-     "properties": []
-    },
-    {
-     "id": 3,
      "name": "chest_elder_1",
      "type": "chest",
      "x": 432,
@@ -684,7 +671,7 @@
      ]
     },
     {
-     "id": 4,
+     "id": 3,
      "name": "npc_elder",
      "type": "npc",
      "x": 272,
@@ -718,7 +705,7 @@
      ]
     },
     {
-     "id": 5,
+     "id": 4,
      "name": "entry",
      "type": "spawn",
      "x": 272,
@@ -739,7 +726,7 @@
   }
  ],
  "nextlayerid": 5,
- "nextobjectid": 6,
+ "nextobjectid": 5,
  "orientation": "orthogonal",
  "renderorder": "right-down",
  "tiledversion": "1.10.2",

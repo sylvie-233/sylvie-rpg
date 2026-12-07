@@ -648,19 +648,6 @@
     },
     {
      "id": 2,
-     "name": "entry",
-     "type": "spawn",
-     "x": 272,
-     "y": 336,
-     "width": 0,
-     "height": 0,
-     "point": true,
-     "rotation": 0,
-     "visible": true,
-     "properties": []
-    },
-    {
-     "id": 3,
      "name": "npc_innkeeper",
      "type": "npc",
      "x": 272,
@@ -694,7 +681,7 @@
      ]
     },
     {
-     "id": 4,
+     "id": 3,
      "name": "entry",
      "type": "spawn",
      "x": 272,
@@ -715,7 +702,7 @@
   }
  ],
  "nextlayerid": 5,
- "nextobjectid": 5,
+ "nextobjectid": 4,
  "orientation": "orthogonal",
  "renderorder": "right-down",
  "tiledversion": "1.10.2",

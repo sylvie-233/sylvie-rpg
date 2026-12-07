@@ -84,6 +84,12 @@ importers:
 
   apps/dialogue-editor:
     dependencies:
+      '@sylvie/content-moonlit':
+        specifier: workspace:*
+        version: link:../../contents/moonlit/content
+      '@sylvie/rpg-content-tools':
+        specifier: workspace:*
+        version: link:../../packages/rpg-content-tools
       '@sylvie/types':
         specifier: workspace:*
         version: link:../../packages/types
@@ -130,6 +136,12 @@ importers:
 
   apps/map-editor:
     dependencies:
+      '@sylvie/content-moonlit':
+        specifier: workspace:*
+        version: link:../../contents/moonlit/content
+      '@sylvie/rpg-content-tools':
+        specifier: workspace:*
+        version: link:../../packages/rpg-content-tools
       '@sylvie/types':
         specifier: workspace:*
         version: link:../../packages/types

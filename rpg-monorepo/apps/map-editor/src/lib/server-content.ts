@@ -2,10 +2,18 @@ import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import type { MapEncounterWeight, MapMeta } from '@sylvie/types';
+import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
+import { buildContentReferences } from '@sylvie/rpg-content-tools';
+import type { DialogueDef, MapEncounterWeight, MapMeta } from '@sylvie/types';
 
-import { normalizeMap, serializeMap } from './map-utils';
-import type { EditorBootstrap, MapFile, TiledMap, TilesetMeta } from './types';
+import { normalizeMap, objectLayer, serializeMap } from './map-utils';
+import type {
+  EditorBootstrap,
+  MapEditorReferences,
+  MapFile,
+  TiledMap,
+  TilesetMeta,
+} from './types';
 
 // 内容工具直接读写仓库内的内容包素材，不复制第二份地图数据。
 function findRepoRoot(): string {
@@ -25,10 +33,12 @@ function findRepoRoot(): string {
 
 const REPO_ROOT = findRepoRoot();
 export const MAPS_DIR = path.join(REPO_ROOT, 'contents/moonlit/game/assets/maps');
-const CONTENT_MAPS_PATH = path.join(
+const CONTENT_DATA_DIR = path.join(
   REPO_ROOT,
-  'contents/moonlit/content/src/data/maps.json',
+  'contents/moonlit/content/src/data',
 );
+const CONTENT_MAPS_PATH = path.join(CONTENT_DATA_DIR, 'maps.json');
+const DIALOGUES_PATH = path.join(CONTENT_DATA_DIR, 'dialogues.json');
 const TILESET_META_PATH = path.join(
   REPO_ROOT,
   'contents/moonlit/game/assets/tilesets/main.json',
@@ -146,13 +156,102 @@ export async function loadMaps(): Promise<MapFile[]> {
   return maps;
 }
 
+async function loadCurrentDialogues(): Promise<Record<string, DialogueDef>> {
+  try {
+    const raw = JSON.parse(await fs.readFile(DIALOGUES_PATH, 'utf8')) as unknown;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return MOONLIT_CONTENT.dialogues;
+    }
+    return raw as Record<string, DialogueDef>;
+  } catch {
+    return MOONLIT_CONTENT.dialogues;
+  }
+}
+
+function buildMapReferences(
+  maps: MapFile[],
+  metaList: MapMeta[],
+  dialogues: Record<string, DialogueDef>,
+): MapEditorReferences {
+  const content = buildContentReferences({
+    ...MOONLIT_CONTENT,
+    dialogues,
+  });
+  const metaById = new Map(metaList.map((meta) => [meta.id, meta]));
+  const fileMaps = new Map<string, MapFile>();
+  for (const file of maps) {
+    fileMaps.set(file.fileName.replace(/\.json$/i, ''), file);
+  }
+  const mapById = new Map(
+    content.maps.map((entry) => [
+      entry.id,
+      {
+        id: entry.id,
+        name: metaById.get(entry.id)?.name ?? entry.name,
+        spawns: [] as string[],
+      },
+    ]),
+  );
+  const flags = new Set(content.flags);
+  const sprites = new Set<string>([
+    ...content.characters.map((entry) => entry.id),
+    ...content.enemies.map((entry) => `enemy:${entry.id}`),
+  ]);
+
+  for (const [mapId, file] of fileMaps) {
+    const existing = mapById.get(mapId);
+    const mapRef = existing ?? {
+      id: mapId,
+      name: metaById.get(mapId)?.name ?? mapId,
+      spawns: [],
+    };
+    const objects = objectLayer(file.map)?.objects ?? [];
+    mapRef.spawns = objects
+      .filter((object) => object.type === 'spawn' && object.name)
+      .map((object) => object.name)
+      .sort();
+    mapById.set(mapId, mapRef);
+    for (const object of objects) {
+      if (object.type === 'npc') {
+        const sprite = object.properties?.find((entry) => entry.name === 'sprite')?.value;
+        if (typeof sprite === 'string' && sprite) {
+          sprites.add(sprite);
+        }
+      }
+    }
+  }
+
+  return {
+    dialogues: Object.entries(dialogues)
+      .map(([id, dialogue]) => ({
+        id,
+        name: id,
+        detail: dialogue.speaker,
+      }))
+      .sort((left, right) => left.id.localeCompare(right.id)),
+    items: content.items,
+    encounters: content.encounters,
+    maps: [...mapById.values()].sort((left, right) => left.id.localeCompare(right.id)),
+    flags: [...flags].sort(),
+    enemies: content.enemies,
+    characters: content.characters,
+    sprites: [...sprites].sort(),
+  };
+}
+
 export async function loadEditorBootstrap(): Promise<EditorBootstrap> {
-  const [maps, metaList, tilesetMeta] = await Promise.all([
+  const [maps, metaList, tilesetMeta, dialogues] = await Promise.all([
     loadMaps(),
     loadMapMetaList(),
     loadTilesetMeta(),
+    loadCurrentDialogues(),
   ]);
-  return { maps, metaList, tilesetMeta };
+  return {
+    maps,
+    metaList,
+    tilesetMeta,
+    references: buildMapReferences(maps, metaList, dialogues),
+  };
 }
 
 export interface SaveMapResult {

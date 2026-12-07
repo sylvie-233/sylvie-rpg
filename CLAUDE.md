@@ -11,8 +11,8 @@
   - `README.md`、`CLAUDE.md`。
 - `rpg-monorepo/`（pnpm workspace + Turborepo）：
   - `apps/desktop`：Electron Forge 8 + Vite 8 + React 19 桌面端；
-  - `apps/map-editor`：Next.js 16 Web 端地图编辑器（Tiled 风格，直接读写内容包地图与元数据；编辑器类应用统一使用 Next.js，不打包 Electron）；
-  - `apps/dialogue-editor`：Next.js 16 + React Flow Web 端对话编辑器（Yarn Spinner 风格节点图、条件/效果、校验、模拟预览，读写 `dialogues.json`）；
+  - `apps/map-editor`：Next.js 16 Web 端地图编辑器（Tiled 风格，直接读写内容包地图与元数据，引用内容包对话/物品/地图/遭遇；编辑器类应用统一使用 Next.js，不打包 Electron）；
+  - `apps/dialogue-editor`：Next.js 16 + React Flow Web 端对话编辑器（Yarn Spinner 风格节点图、条件/效果、内容包引用校验、模拟预览，读写 `dialogues.json`）；
   - `packages/types`：共享类型、UI 快照、`GameController` 契约；
   - `packages/rpg-core`：**可复用**、与渲染无关的 RPG 运行时（成长/背包/任务/对话/战斗/存档/事件/掉落/成就/图鉴）；
   - `packages/rpg-input`：**可复用**输入模块（动作绑定、冲突检测、序列化、手柄解析）；
@@ -184,9 +184,11 @@ python scripts/generate-icons.py
 
 **地图 DSL**：`templates/map/` 提供示例；`scripts/generate-map.py` 支持 JSON 布局、ASCII 图例、对象列表与元数据合并。
 
-**地图编辑器**：`apps/map-editor` 读取 `contents/moonlit/game/assets/maps` 与 `contents/moonlit/content/src/data/maps.json`，通过 Next.js Route Handler 保存 Tiled JSON 与地图元数据；图块调色板/名称/阻挡来自 `tilesets/main.json`；纯地图逻辑在 `src/lib/map-utils.ts`，使用说明见 `docs/地图编辑器.md`。
+**地图编辑器**：`apps/map-editor` 读取 `contents/moonlit/game/assets/maps` 与 `contents/moonlit/content/src/data/maps.json`，通过 Next.js Route Handler 保存 Tiled JSON 与地图元数据；图块调色板/名称/阻挡来自 `tilesets/main.json`；对象引用校验在 `validateMapContent`，NPC 对话、宝箱物品、传送目标/出生点、旗帜、遭遇来自 `buildContentReferences`；使用说明见 `docs/地图编辑器.md`。
 
-**对话编辑器**：`apps/dialogue-editor` 以 React Flow 编辑 `contents/moonlit/content/src/data/dialogues.json`；`dialogues.ts` 只负责导入 JSON；节点坐标写在 `DialogueDef.layout`，运行时忽略；条件/效果校验、自动布局、模拟预览在 `src/lib/dialogue-model.ts`，使用说明见 `docs/对话编辑器.md`。
+**对话编辑器**：`apps/dialogue-editor` 以 React Flow 编辑 `contents/moonlit/content/src/data/dialogues.json`；`dialogues.ts` 只负责导入 JSON；节点坐标写在 `DialogueDef.layout`，运行时忽略；内容包引用校验、自动布局、模拟预览在 `src/lib/dialogue-model.ts` / `@sylvie/rpg-content-tools`，使用说明见 `docs/对话编辑器.md`。
+
+**编辑器闭环**：两个编辑器共享 `@sylvie/rpg-content-tools` 的 `buildContentReferences`，地图 NPC ↔ 对话可双向跳转（查询参数 `?dialogue=` / `?map=&object=`），`pnpm validate:content` 同时校验内容包、地图对象与资源；详见 `docs/内容开发闭环.md`。
 
 ## Phaser 4 注意事项
 
@@ -225,10 +227,10 @@ python scripts/generate-icons.py
 - `@sylvie/content-moonlit`：21 项 vitest（6 项内容引用完整性 + 15 项月影会话集成）；
 - `@sylvie/rpg-input`：5 项绑定/手柄测试；
 - `@sylvie/rpg-audio`：6 项混音/SFX/BGM/后端回退测试；
-- `@sylvie/rpg-content-tools`：7 项校验/Schema/DSL 测试；
+- `@sylvie/rpg-content-tools`：9 项校验/Schema/DSL/内容引用测试；
 - `@sylvie/rpg-session`：3 项 vitest（通用会话，不依赖本作内容）；
 - `@sylvie/game`：4 项 vitest（桥接存档/继续、战斗指令、商店、音频设置）；
-- `@sylvie/map-editor`：7 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象、尺寸调整、序列化）；
+- `@sylvie/map-editor`：8 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象、尺寸调整、序列化、对象引用校验）；
 - `@sylvie/dialogue-editor`：8 项 vitest（节点改名/删除、端口连线、校验、自动布局、规范化、条件预览）；
 - 渲染层建议用真实构建产物做 Playwright 冒烟：标题 → 新游戏 → 移动/传送 → 对话 → 商店 → 战斗 → 存档 → 继续；
 - 打包后的 Electron 已通过 Playwright `_electron` 验证窗口、资源与 IPC 存档文件。
@@ -251,6 +253,7 @@ python scripts/generate-icons.py
 - 成就/图鉴已接入菜单与存档；内容包与通用会话已拆分；
 - 地图编辑器支持单 tileset、未压缩图块层与第一个对象层；不支持无限地图、自动图块与多对象层编辑；
 - 对话编辑器使用结构化条件（AND）与自由节点画布；暂不支持 Yarn 任意表达式、节点分组与本地化表；
+- 编辑器之间的新增/改名引用需要刷新页面同步；物品/任务/技能仍由 TypeScript 数据表维护；
 - 单章节完整通关约 20–40 分钟，后续可扩展地图、状态效果、装备强化等。
 
 ## 重要文档
@@ -260,4 +263,5 @@ python scripts/generate-icons.py
 - `docs/内容创作指南.md`：内容包、对话 DSL、校验 CLI 与脚手架使用说明；
 - `docs/地图编辑器.md`：Web 地图编辑器的功能、快捷键、保存 API 与代码结构；
 - `docs/对话编辑器.md`：Yarn Spinner 风格节点图、条件/效果、校验、模拟预览与数据格式；
+- `docs/内容开发闭环.md`：内容引用、双向跳转、地图/对话/对象校验与游戏联调流程；
 - 各框架包与内容包内 `README.md`：模块列表与最小用法。

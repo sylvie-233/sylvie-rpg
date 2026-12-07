@@ -10,7 +10,9 @@ export default async function Page() {
     return (
       <EditorApp
         initialDialogues={bootstrap.dialogues}
-        initialReferences={bootstrap.references}
+        initialReferences={bootstrap.contentReferences}
+        contentSets={bootstrap.contentSets}
+        usages={bootstrap.usages}
       />
     );
   } catch (error) {

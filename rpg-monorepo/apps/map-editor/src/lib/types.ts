@@ -166,8 +166,41 @@ export interface MapFile {
   map: TiledMap;
 }
 
+export interface MapReferenceOption {
+  id: string;
+  name: string;
+  detail?: string;
+}
+
+export interface MapReferenceMap {
+  id: string;
+  name: string;
+  spawns: string[];
+}
+
+export interface MapEditorReferences {
+  dialogues: MapReferenceOption[];
+  items: MapReferenceOption[];
+  encounters: MapReferenceOption[];
+  maps: MapReferenceMap[];
+  flags: string[];
+  enemies: MapReferenceOption[];
+  characters: MapReferenceOption[];
+  sprites: string[];
+}
+
+export type MapIssueSeverity = 'error' | 'warning';
+
+export interface MapValidationIssue {
+  severity: MapIssueSeverity;
+  objectId?: number;
+  objectName?: string;
+  message: string;
+}
+
 export interface EditorBootstrap {
   maps: MapFile[];
   metaList: MapMeta[];
   tilesetMeta: TilesetMeta;
+  references: MapEditorReferences;
 }

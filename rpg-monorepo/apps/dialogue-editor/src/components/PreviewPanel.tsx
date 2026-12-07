@@ -147,7 +147,7 @@ export function PreviewPanel({ editor }: { editor: DialogueEditorApi }) {
 
         <div className="subsection-label">旗帜</div>
         <div className="preview-flag-list">
-          {editor.references.flags.map((flag) => (
+          {editor.activeReferences.flags.map((flag) => (
             <label className="preview-check" key={flag}>
               <input
                 type="checkbox"
@@ -162,7 +162,7 @@ export function PreviewPanel({ editor }: { editor: DialogueEditorApi }) {
               <span>{flag}</span>
             </label>
           ))}
-          {editor.references.flags.length === 0 ? (
+          {editor.activeReferences.flags.length === 0 ? (
             <span className="muted">当前对话没有引用旗帜。</span>
           ) : null}
         </div>
@@ -194,7 +194,7 @@ export function PreviewPanel({ editor }: { editor: DialogueEditorApi }) {
 
         <div className="subsection-label">物品</div>
         <div className="preview-number-list">
-          {editor.references.items.map((itemId) => (
+          {editor.activeReferences.items.map((itemId) => (
             <label key={itemId} className="preview-number-row">
               <span>{itemId}</span>
               <input
@@ -214,14 +214,14 @@ export function PreviewPanel({ editor }: { editor: DialogueEditorApi }) {
               />
             </label>
           ))}
-          {editor.references.items.length === 0 ? (
+          {editor.activeReferences.items.length === 0 ? (
             <span className="muted">当前对话没有引用物品。</span>
           ) : null}
         </div>
 
         <div className="subsection-label">任务</div>
         <div className="preview-quest-list">
-          {editor.references.quests.map((questId) => {
+          {editor.activeReferences.quests.map((questId) => {
             const quest = editor.previewResources.quests[questId];
             return (
               <div className="preview-quest-row" key={questId}>
@@ -269,14 +269,14 @@ export function PreviewPanel({ editor }: { editor: DialogueEditorApi }) {
               </div>
             );
           })}
-          {editor.references.quests.length === 0 ? (
+          {editor.activeReferences.quests.length === 0 ? (
             <span className="muted">当前对话没有引用任务。</span>
           ) : null}
         </div>
 
         <div className="subsection-label">击杀数</div>
         <div className="preview-number-list">
-          {editor.references.kills.map((enemyId) => (
+          {editor.activeReferences.kills.map((enemyId) => (
             <label key={enemyId} className="preview-number-row">
               <span>{enemyId}</span>
               <input
@@ -296,7 +296,7 @@ export function PreviewPanel({ editor }: { editor: DialogueEditorApi }) {
               />
             </label>
           ))}
-          {editor.references.kills.length === 0 ? (
+          {editor.activeReferences.kills.length === 0 ? (
             <span className="muted">当前对话没有引用击杀条件。</span>
           ) : null}
         </div>

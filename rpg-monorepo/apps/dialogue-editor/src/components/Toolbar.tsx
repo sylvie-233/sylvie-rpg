@@ -2,6 +2,9 @@
 
 import type { DialogueEditorApi } from '@/lib/use-dialogue-editor';
 
+const MAP_EDITOR_URL =
+  process.env.NEXT_PUBLIC_MAP_EDITOR_URL ?? 'http://localhost:5175';
+
 interface ToolbarProps {
   editor: DialogueEditorApi;
   saving: boolean;
@@ -59,6 +62,15 @@ export function Toolbar({
         <button type="button" className="header-button" onClick={onDownload}>
           下载
         </button>
+        <a
+          className="header-button external-link"
+          href={MAP_EDITOR_URL}
+          target="_blank"
+          rel="noreferrer"
+          title="打开地图编辑器"
+        >
+          地图编辑器 ↗
+        </a>
         <span className="header-separator" />
         <button
           type="button"

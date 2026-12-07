@@ -5,6 +5,8 @@ RPG 内容创作辅助工具，不依赖具体游戏内容。
 ## 能力
 
 - `validateContentPack(content, options)`：引用完整性、数值范围、可选资源文件检查；
+- `buildContentReferences(content)`：为编辑器生成物品/任务/商店/遭遇/地图/对话/角色/敌人/旗帜/立绘/说话人引用索引；
+- `validateDialogueReferences(dialogues, sets)`：校验对话中的跨内容引用；
 - `defineDialogue(script)`：线性对话 DSL，自动生成节点与 next 链；
 - `defineQuest(script)` / `questStage`：任务 DSL，字符串阶段自动转换；
 - `schema/content-pack.schema.json`：由 TypeScript 类型生成的 JSON Schema；

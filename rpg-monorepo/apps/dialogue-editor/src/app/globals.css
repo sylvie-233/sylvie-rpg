@@ -1420,6 +1420,56 @@ textarea.editor-input {
   color: var(--danger);
 }
 
+.usage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.usage-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 8px;
+  border: 1px solid var(--border-soft);
+  border-radius: 5px;
+  background: var(--panel-soft);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.usage-row:hover {
+  border-color: rgba(121, 192, 255, 0.4);
+  background: rgba(121, 192, 255, 0.07);
+}
+
+.usage-row span {
+  min-width: 0;
+}
+
+.usage-row strong {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.usage-row small {
+  display: block;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.usage-row em {
+  flex: none;
+  color: var(--blue);
+  font-size: 9px;
+  font-style: normal;
+}
+
 .fatal-error {
   max-width: 760px;
   margin: 15vh auto;
@@ -1448,4 +1498,10 @@ textarea.editor-input {
   .graph-tip {
     display: none;
   }
+}
+
+.external-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
 }

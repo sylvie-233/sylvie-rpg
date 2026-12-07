@@ -492,19 +492,6 @@
     },
     {
      "id": 2,
-     "name": "entry",
-     "type": "spawn",
-     "x": 240,
-     "y": 272,
-     "width": 0,
-     "height": 0,
-     "point": true,
-     "rotation": 0,
-     "visible": true,
-     "properties": []
-    },
-    {
-     "id": 3,
      "name": "npc_selene",
      "type": "npc",
      "x": 240,
@@ -538,7 +525,7 @@
      ]
     },
     {
-     "id": 4,
+     "id": 3,
      "name": "entry",
      "type": "spawn",
      "x": 240,
@@ -559,7 +546,7 @@
   }
  ],
  "nextlayerid": 5,
- "nextobjectid": 5,
+ "nextobjectid": 4,
  "orientation": "orthogonal",
  "renderorder": "right-down",
  "tiledversion": "1.10.2",

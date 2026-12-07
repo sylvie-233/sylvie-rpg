@@ -427,7 +427,6 @@ def _room(
             m.place(wx, 0, 'window')
     m.place(door_x, height - 1, 'door', solid=False)
     m.add_transition('exit', door_x, height - 1, exit_map, exit_spawn)
-    m.add_spawn('entry', door_x, height - 2)
     return m
 
 
