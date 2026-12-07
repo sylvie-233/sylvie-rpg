@@ -1,0 +1,407 @@
+<#
+.SYNOPSIS
+    月影物语内容编辑器运维脚本（地图编辑器 + 对话编辑器）。
+
+.DESCRIPTION
+    封装 scripts/docker-compose.yml 的常用操作：构建、启动、停止、重启、日志、状态、
+    打开页面、进入容器、内容校验与内容备份。两个 Next.js 编辑器共用一个 Docker 镜像，
+    并将宿主 rpg-monorepo/contents 挂载到容器内 /app/contents。
+
+.PARAMETER Action
+    默认 status：
+      up        构建并启动目标编辑器，等待健康检查
+      down      停止并移除两个编辑器容器（不删除内容）
+      restart   重启目标编辑器
+      build     重新构建编辑器镜像（-Force 禁用缓存）
+      logs      查看目标编辑器日志
+      status    查看容器健康状态与访问地址
+      dev       在本机启动两个 Next.js dev server（热更新，不经过 Docker）
+      validate  执行 pnpm validate:content
+      backup    打包对话、地图元数据与 Tiled 地图到 backups/
+      open      在浏览器打开目标编辑器
+      shell     进入目标编辑器容器
+      pull      拉取 Node 基础镜像
+
+.PARAMETER Target
+    map / dialogue / all，默认 all。
+
+.PARAMETER Force
+    build 时禁用 Docker 构建缓存。
+
+.PARAMETER Follow
+    logs 是否持续跟踪。
+
+.PARAMETER Tail
+    logs 显示末尾行数，默认 200。
+
+.PARAMETER TimeoutSeconds
+    up 等待健康检查的超时时间，默认 180 秒。
+
+.PARAMETER NoWait
+    up/restart 后不等待健康检查。
+
+.EXAMPLE
+    pwsh ./manage.ps1 up
+
+.EXAMPLE
+    pwsh ./manage.ps1 up -Target map
+
+.EXAMPLE
+    pwsh ./manage.ps1 logs -Target dialogue -Follow
+
+.EXAMPLE
+    pwsh ./manage.ps1 status
+
+.EXAMPLE
+    pwsh ./manage.ps1 validate
+
+.EXAMPLE
+    pwsh ./manage.ps1 backup
+
+.EXAMPLE
+    pwsh ./manage.ps1 dev
+
+.EXAMPLE
+    pwsh ./manage.ps1 shell -Target map
+#>
+#Requires -Version 7.0
+[CmdletBinding()]
+param(
+    [Parameter(Position = 0)]
+    [ValidateSet('up', 'down', 'restart', 'build', 'logs', 'status', 'dev', 'validate', 'backup', 'open', 'shell', 'pull')]
+    [string]$Action = 'status',
+
+    [ValidateSet('map', 'dialogue', 'all')]
+    [string]$Target = 'all',
+
+    [switch]$Force,
+    [switch]$Follow,
+
+    [ValidateRange(1, 10000)]
+    [int]$Tail = 200,
+
+    [ValidateRange(5, 600)]
+    [int]$TimeoutSeconds = 180,
+
+    [switch]$NoWait
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$OutputEncoding = [System.Text.Encoding]::UTF8
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
+$ScriptRoot = $PSScriptRoot
+$ComposeFile = Join-Path $ScriptRoot 'scripts/docker-compose.yml'
+$EnvFile = Join-Path $ScriptRoot 'scripts/.env'
+$MonorepoRoot = Join-Path $ScriptRoot 'rpg-monorepo'
+$ContentRoot = Join-Path $MonorepoRoot 'contents'
+$BackupRoot = Join-Path $ScriptRoot 'backups'
+
+$ContainerNames = @{
+    'map-editor'      = 'sylvie-map-editor'
+    'dialogue-editor' = 'sylvie-dialogue-editor'
+}
+
+$ServiceLabels = @{
+    'map-editor'      = '地图编辑器'
+    'dialogue-editor' = '对话编辑器'
+}
+
+function Assert-Prerequisites {
+    if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+        throw '未找到 docker 命令，请先安装并启动 Docker Desktop。'
+    }
+    if (-not (Test-Path -LiteralPath $ComposeFile)) {
+        throw "未找到 compose 文件：$ComposeFile"
+    }
+    if (-not (Test-Path -LiteralPath $ContentRoot)) {
+        throw "未找到内容目录：$ContentRoot"
+    }
+    & docker compose version *> $null
+    if ($LASTEXITCODE -ne 0) {
+        throw '当前 Docker 不支持 Compose v2，请升级 Docker Desktop。'
+    }
+}
+
+function Assert-NodePrerequisites {
+    if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) {
+        throw '未找到 pnpm，请安装 Node.js 后执行 corepack enable。'
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $MonorepoRoot 'package.json'))) {
+        throw "未找到 monorepo 目录：$MonorepoRoot"
+    }
+}
+
+function Invoke-Compose {
+    param([Parameter(Mandatory)][string[]]$ComposeArgs)
+
+    $dockerArgs = @('compose')
+    if (Test-Path -LiteralPath $EnvFile) {
+        $dockerArgs += @('--env-file', $EnvFile)
+    }
+    $dockerArgs += @('--file', $ComposeFile)
+    $dockerArgs += $ComposeArgs
+
+    & docker @dockerArgs
+    if ($LASTEXITCODE -ne 0) {
+        throw "docker compose $($ComposeArgs -join ' ') 执行失败（退出码 $LASTEXITCODE）。"
+    }
+}
+
+function Get-TargetServices {
+    switch ($Target) {
+        'map' { return @('map-editor') }
+        'dialogue' { return @('dialogue-editor') }
+        default { return @('map-editor', 'dialogue-editor') }
+    }
+}
+
+function Get-EnvValue {
+    param(
+        [Parameter(Mandatory)][string]$Name,
+        [Parameter(Mandatory)][string]$Default
+    )
+
+    if (Test-Path -LiteralPath $EnvFile) {
+        $line = Get-Content -LiteralPath $EnvFile |
+            Where-Object { $_ -match "^\s*$([regex]::Escape($Name))\s*=" } |
+            Select-Object -Last 1
+        if ($line) {
+            return ($line -split '=', 2)[1].Trim()
+        }
+    }
+    return $Default
+}
+
+function Get-AccessUrls {
+    $mapPort = Get-EnvValue -Name 'MAP_EDITOR_PORT' -Default '5175'
+    $dialoguePort = Get-EnvValue -Name 'DIALOGUE_EDITOR_PORT' -Default '5176'
+    return @{
+        'map-editor'      = "http://localhost:$mapPort"
+        'dialogue-editor' = "http://localhost:$dialoguePort"
+    }
+}
+
+function Write-AccessUrls {
+    $urls = Get-AccessUrls
+    Write-Host ''
+    Write-Host '访问地址（以 scripts/.env 为准）：' -ForegroundColor Cyan
+    if ($Target -in @('map', 'all')) {
+        Write-Host "  地图编辑器   $($urls['map-editor'])"
+    }
+    if ($Target -in @('dialogue', 'all')) {
+        Write-Host "  对话编辑器   $($urls['dialogue-editor'])"
+    }
+    Write-Host "  内容目录     $ContentRoot"
+}
+
+function Get-ContainerHealth {
+    param([Parameter(Mandatory)][string]$ContainerName)
+
+    $result = & docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' $ContainerName 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        return $null
+    }
+    return ($result | Select-Object -First 1)
+}
+
+function Wait-TargetHealthy {
+    if ($NoWait) {
+        Write-Host '已跳过健康检查等待。' -ForegroundColor DarkGray
+        return
+    }
+
+    $services = Get-TargetServices
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    foreach ($service in $services) {
+        $container = $ContainerNames[$service]
+        $label = $ServiceLabels[$service]
+        Write-Host "等待 $label 就绪（最长 ${TimeoutSeconds}s）..." -ForegroundColor Cyan
+
+        $ready = $false
+        while ((Get-Date) -lt $deadline) {
+            $health = Get-ContainerHealth -ContainerName $container
+            if ($health -in @('healthy', 'running')) {
+                Write-Host "$label 已就绪。" -ForegroundColor Green
+                $ready = $true
+                break
+            }
+            if ($health -eq 'unhealthy') {
+                throw "$label 健康检查失败，请执行：pwsh ./manage.ps1 logs -Target $Target -Follow"
+            }
+            Start-Sleep -Seconds 2
+        }
+
+        if (-not $ready) {
+            throw "等待 $label 就绪超时，请执行：pwsh ./manage.ps1 logs -Target $Target -Follow"
+        }
+    }
+}
+
+function Write-Status {
+    Invoke-Compose -ComposeArgs @('ps')
+
+    Write-Host ''
+    Write-Host '容器健康状态：' -ForegroundColor Cyan
+    foreach ($service in @('map-editor', 'dialogue-editor')) {
+        $container = $ContainerNames[$service]
+        $health = Get-ContainerHealth -ContainerName $container
+        $label = $ServiceLabels[$service]
+        if ($null -eq $health) {
+            Write-Host "  $label 未启动" -ForegroundColor DarkGray
+            continue
+        }
+        $color = if ($health -in @('healthy', 'running')) { 'Green' }
+                 elseif ($health -eq 'unhealthy') { 'Red' }
+                 else { 'Yellow' }
+        Write-Host "  $label  $health" -ForegroundColor $color
+    }
+    Write-AccessUrls
+}
+
+function Invoke-DevMode {
+    Assert-NodePrerequisites
+    $urls = Get-AccessUrls
+    $services = Get-TargetServices
+
+    if (-not (Test-Path -LiteralPath (Join-Path $MonorepoRoot 'node_modules'))) {
+        Write-Host '未检测到 node_modules，先执行 pnpm install ...' -ForegroundColor Yellow
+        Push-Location $MonorepoRoot
+        try {
+            & pnpm install
+            if ($LASTEXITCODE -ne 0) {
+                throw "pnpm install 失败（退出码 $LASTEXITCODE）。"
+            }
+        }
+        finally {
+            Pop-Location
+        }
+    }
+
+    foreach ($service in $services) {
+        $package = if ($service -eq 'map-editor') { '@sylvie/map-editor' } else { '@sylvie/dialogue-editor' }
+        $url = $urls[$service]
+        $label = $ServiceLabels[$service]
+        Write-Host "启动 $label：$url" -ForegroundColor Cyan
+        $command = "Set-Location -LiteralPath '$MonorepoRoot'; pnpm --filter $package dev"
+        Start-Process -FilePath 'pwsh' -ArgumentList @('-NoExit', '-Command', $command) | Out-Null
+    }
+
+    Write-Host '已在新 PowerShell 窗口启动开发服务器；Ctrl+C 结束对应窗口即可。' -ForegroundColor Green
+}
+
+function Invoke-Backup {
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    $temp = Join-Path ([System.IO.Path]::GetTempPath()) "sylvie-editors-backup-$stamp"
+    $staging = Join-Path $temp 'contents/moonlit'
+    $dataDir = Join-Path $staging 'content/src/data'
+    $mapsDir = Join-Path $staging 'game/assets/maps'
+    New-Item -ItemType Directory -Force -Path $dataDir, $mapsDir | Out-Null
+
+    $sourceData = Join-Path $ContentRoot 'moonlit/content/src/data'
+    Copy-Item -LiteralPath (Join-Path $sourceData 'dialogues.json') -Destination $dataDir -Force
+    Copy-Item -LiteralPath (Join-Path $sourceData 'maps.json') -Destination $dataDir -Force
+    Copy-Item -Path (Join-Path $ContentRoot 'moonlit/game/assets/maps/*.json') -Destination $mapsDir -Force
+
+    New-Item -ItemType Directory -Force -Path $BackupRoot | Out-Null
+    $zip = Join-Path $BackupRoot "sylvie-editors-$stamp.zip"
+    Compress-Archive -Path (Join-Path $temp '*') -DestinationPath $zip -Force
+    Remove-Item -LiteralPath $temp -Recurse -Force
+
+    Write-Host "内容备份完成：$zip" -ForegroundColor Green
+}
+
+if ($Action -in @('up', 'down', 'restart', 'build', 'logs', 'status', 'shell', 'pull')) {
+    Assert-Prerequisites
+}
+
+switch ($Action) {
+    'up' {
+        $services = Get-TargetServices
+        Invoke-Compose -ComposeArgs (@('up', '-d', '--build') + $services)
+        Wait-TargetHealthy
+        Write-AccessUrls
+    }
+
+    'down' {
+        Invoke-Compose -ComposeArgs @('down')
+        Write-Host '两个编辑器容器已停止并移除（内容目录未受影响）。' -ForegroundColor Green
+    }
+
+    'restart' {
+        Invoke-Compose -ComposeArgs (@('restart') + (Get-TargetServices))
+        Wait-TargetHealthy
+        Write-AccessUrls
+    }
+
+    'build' {
+        $buildArgs = @('build')
+        if ($Force) {
+            $buildArgs += '--no-cache'
+        }
+        $buildArgs += Get-TargetServices
+        Invoke-Compose -ComposeArgs $buildArgs
+        Write-Host '镜像构建完成。' -ForegroundColor Green
+    }
+
+    'logs' {
+        $logArgs = @('logs', '--tail', "$Tail")
+        if ($Follow) {
+            $logArgs += '-f'
+        }
+        $logArgs += Get-TargetServices
+        Invoke-Compose -ComposeArgs $logArgs
+    }
+
+    'status' {
+        Write-Status
+    }
+
+    'dev' {
+        Invoke-DevMode
+    }
+
+    'validate' {
+        Assert-NodePrerequisites
+        Push-Location $MonorepoRoot
+        try {
+            & pnpm validate:content
+            if ($LASTEXITCODE -ne 0) {
+                throw "内容校验失败（退出码 $LASTEXITCODE）。"
+            }
+        }
+        finally {
+            Pop-Location
+        }
+    }
+
+    'backup' {
+        Invoke-Backup
+    }
+
+    'open' {
+        $urls = Get-AccessUrls
+        foreach ($service in Get-TargetServices) {
+            Start-Process $urls[$service] | Out-Null
+        }
+        Write-AccessUrls
+    }
+
+    'shell' {
+        if ($Target -eq 'all') {
+            throw 'shell 需要 -Target map 或 -Target dialogue。'
+        }
+        $service = (Get-TargetServices)[0]
+        Invoke-Compose -ComposeArgs @('exec', $service, 'sh')
+    }
+
+    'pull' {
+        & docker pull node:22-alpine
+        if ($LASTEXITCODE -ne 0) {
+            throw '拉取 node:22-alpine 失败。'
+        }
+        Write-Host '基础镜像已更新；可执行 pwsh ./manage.ps1 build -Force 重建。' -ForegroundColor Green
+    }
+}

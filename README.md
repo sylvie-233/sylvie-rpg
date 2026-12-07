@@ -95,6 +95,21 @@ pnpm build:dialogue-editor
 
 两个编辑器共享内容包引用并支持双向跳转，完整内容迭代流程见 [docs/内容开发闭环.md](docs/内容开发闭环.md)。
 
+### Docker 部署两个编辑器
+
+```bash
+# 使用 Compose 直接启动
+docker compose -f scripts/docker-compose.yml up -d --build
+
+# 或使用根目录运维脚本（PowerShell 7+）
+pwsh ./manage.ps1 up
+pwsh ./manage.ps1 status
+pwsh ./manage.ps1 validate
+pwsh ./manage.ps1 backup
+```
+
+容器会把宿主 `rpg-monorepo/contents` 挂载到 `/app/contents`，编辑器保存的地图与对话直接写回仓库内容目录。端口、公网地址与内容目录见 [scripts/README.md](scripts/README.md) 和 [scripts/.env.example](scripts/.env.example)。
+
 质量检查：
 
 ```bash

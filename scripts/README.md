@@ -1,0 +1,119 @@
+# 内容编辑器部署（Docker Compose）
+
+用于部署两个 Next.js Web 编辑器：
+
+| 服务 | 容器 | 默认端口 | 说明 |
+| --- | --- | --- | --- |
+| 地图编辑器 | `sylvie-map-editor` | `5175` | Tiled 风格地图编辑、对象引用校验 |
+| 对话编辑器 | `sylvie-dialogue-editor` | `5176` | React Flow 节点图、内容引用校验、模拟预览 |
+
+两个服务共用镜像 `sylvie-editors:local`，构建上下文为 `rpg-monorepo/`，Dockerfile 为 `rpg-monorepo/docker/editors.Dockerfile`。
+
+## 快速开始
+
+```powershell
+# 可选：复制环境变量
+Copy-Item scripts/.env.example scripts/.env
+
+# 推荐：使用根目录运维脚本
+pwsh ./manage.ps1 up
+
+# 或直接使用 Compose（默认值即可启动）
+docker compose -f scripts/docker-compose.yml up -d --build
+
+# 使用自定义 scripts/.env
+docker compose --env-file scripts/.env -f scripts/docker-compose.yml up -d --build
+```
+
+访问：
+
+- 地图编辑器：<http://localhost:5175>
+- 对话编辑器：<http://localhost:5176>
+
+停止：
+
+```powershell
+pwsh ./manage.ps1 down
+```
+
+## 内容持久化
+
+Compose 将宿主目录挂载到两个容器：
+
+```text
+rpg-monorepo/contents  ->  /app/contents
+```
+
+因此编辑器保存的地图、对话与元数据会直接写回宿主仓库：
+
+- `contents/moonlit/content/src/data/dialogues.json`
+- `contents/moonlit/content/src/data/maps.json`
+- `contents/moonlit/game/assets/maps/*.json`
+
+修改 `SYLVIE_CONTENT_DIR` 可指定其它内容目录。两个容器共享同一目录，跨编辑器引用会读取同一份内容。
+
+> 在 Linux 上容器以 root 运行，写回宿主文件时可能变成 root 所有。可在部署机调整目录权限，或改为与宿主用户匹配的 UID 运行。
+
+## 构建时变量
+
+两个编辑器之间的跳转地址是 Next.js `NEXT_PUBLIC_*`，在构建时内联：
+
+```dotenv
+MAP_EDITOR_PUBLIC_URL=http://localhost:5175
+DIALOGUE_EDITOR_PUBLIC_URL=http://localhost:5176
+```
+
+如果部署到其它域名/端口，修改 `scripts/.env` 后必须重新构建：
+
+```powershell
+pwsh ./manage.ps1 build -Force
+pwsh ./manage.ps1 up
+```
+
+## 运维脚本
+
+在仓库根目录执行：
+
+```powershell
+pwsh ./manage.ps1 status
+pwsh ./manage.ps1 up
+pwsh ./manage.ps1 up -Target map
+pwsh ./manage.ps1 up -Target dialogue
+pwsh ./manage.ps1 restart -Target map
+pwsh ./manage.ps1 build -Force
+pwsh ./manage.ps1 logs -Target dialogue -Follow
+pwsh ./manage.ps1 validate
+pwsh ./manage.ps1 backup
+pwsh ./manage.ps1 dev
+pwsh ./manage.ps1 open -Target map
+pwsh ./manage.ps1 shell -Target map
+pwsh ./manage.ps1 pull
+```
+
+说明：
+
+- `up` 会构建并等待容器 healthcheck；
+- `dev` 不经过 Docker，在本机新窗口启动两个 Next dev server；
+- `validate` 在宿主执行 `pnpm validate:content`；
+- `backup` 打包 `dialogues.json`、`maps.json` 与全部 Tiled 地图到 `backups/`；
+- `down` 只移除容器，不会删除内容目录。
+
+## 内容与镜像的关系
+
+- 对话、地图 JSON、地图元数据在运行时从挂载目录读取，编辑后无需重建镜像；
+- 物品、任务、技能等 `content-moonlit` 的 TypeScript 数据会在镜像构建时进入引用索引，修改后建议重建镜像；
+- 内容目录发生跨编辑器改名后，刷新对应页面即可重新读取引用。
+
+## 排障
+
+```powershell
+pwsh ./manage.ps1 status
+pwsh ./manage.ps1 logs -Target map -Follow
+pwsh ./manage.ps1 logs -Target dialogue -Follow
+```
+
+如果 `up` 等待健康检查超时，优先检查：
+
+1. `scripts/.env` 中的端口是否被占用；
+2. `SYLVIE_CONTENT_DIR` 是否包含 `moonlit/content` 与 `moonlit/game/assets`；
+3. 容器日志中是否有 `next start` 或内容读取错误。

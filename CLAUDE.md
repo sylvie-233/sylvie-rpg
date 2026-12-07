@@ -7,7 +7,8 @@
 - Git 根目录是 `sylvie-rpg/`；**业务代码全部位于 `rpg-monorepo/`**，不要在仓根直接新建 apps/packages。
 - 仓根：
   - `docs/`：功能清单、游戏截图、地图预览；
-  - `scripts/`：Python 素材 / 地图 / 图标生成脚本；
+  - `scripts/`：Python 素材 / 地图 / 图标生成脚本、`docker-compose.yml` 编辑器部署；
+  - `manage.ps1`：编辑器 Docker / 本地开发 / 校验 / 备份运维脚本；
   - `README.md`、`CLAUDE.md`。
 - `rpg-monorepo/`（pnpm workspace + Turborepo）：
   - `apps/desktop`：Electron Forge 8 + Vite 8 + React 19 桌面端；
@@ -48,6 +49,8 @@ pnpm lint                        # 全仓 ESLint（--max-warnings 0）
 pnpm build:desktop               # electron-forge package
 pnpm build:map-editor            # 地图编辑器生产构建
 pnpm build:dialogue-editor       # 对话编辑器生产构建
+pwsh ../manage.ps1 up            # Docker Compose 部署两个编辑器
+pwsh ../manage.ps1 status        # 编辑器容器状态与访问地址
 pnpm make                        # NSIS 安装包
 ```
 
@@ -190,6 +193,8 @@ python scripts/generate-icons.py
 
 **编辑器闭环**：两个编辑器共享 `@sylvie/rpg-content-tools` 的 `buildContentReferences`，地图 NPC ↔ 对话可双向跳转（查询参数 `?dialogue=` / `?map=&object=`），`pnpm validate:content` 同时校验内容包、地图对象与资源；详见 `docs/内容开发闭环.md`。
 
+**编辑器部署**：`scripts/docker-compose.yml` 用同一个镜像运行 `sylvie-map-editor`（5175）与 `sylvie-dialogue-editor`（5176），将 `rpg-monorepo/contents` 挂载到 `/app/contents` 以便写回内容；根目录 `manage.ps1` 提供 up/down/build/logs/status/validate/backup/dev 等操作。Dockerfile 在 `rpg-monorepo/docker/editors.Dockerfile`，说明见 `scripts/README.md`。
+
 ## Phaser 4 注意事项
 
 - `Scene` 类型只声明 `update`，子类用 `override`；`create` / `preload` 不加 `override`；
@@ -264,4 +269,5 @@ python scripts/generate-icons.py
 - `docs/地图编辑器.md`：Web 地图编辑器的功能、快捷键、保存 API 与代码结构；
 - `docs/对话编辑器.md`：Yarn Spinner 风格节点图、条件/效果、校验、模拟预览与数据格式；
 - `docs/内容开发闭环.md`：内容引用、双向跳转、地图/对话/对象校验与游戏联调流程；
+- `scripts/README.md`：两个编辑器的 Docker Compose 部署、内容挂载与运维说明；
 - 各框架包与内容包内 `README.md`：模块列表与最小用法。

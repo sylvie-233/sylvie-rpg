@@ -1,0 +1,46 @@
+# syntax=docker/dockerfile:1.7
+# ============================================================================
+# 月影物语 · 内容编辑器镜像
+#   一次构建包含 map-editor 与 dialogue-editor 两个 Next.js 应用。
+#   运行时可分别执行：
+#     pnpm --filter @sylvie/map-editor start
+#     pnpm --filter @sylvie/dialogue-editor start
+#
+# 构建参数用于内联两个编辑器之间的跳转地址（Next.js NEXT_PUBLIC_* 在构建时生效）。
+# ============================================================================
+
+FROM node:22-alpine AS base
+RUN apk add --no-cache libc6-compat tzdata \
+    && corepack enable \
+    && corepack prepare pnpm@10.17.1 --activate
+ENV PNPM_HOME=/pnpm
+ENV PATH=$PNPM_HOME:$PATH
+ENV NEXT_TELEMETRY_DISABLED=1
+WORKDIR /app
+
+FROM base AS builder
+
+ARG NEXT_PUBLIC_MAP_EDITOR_URL=http://localhost:5175
+ARG NEXT_PUBLIC_DIALOGUE_EDITOR_URL=http://localhost:5176
+ENV NEXT_PUBLIC_MAP_EDITOR_URL=$NEXT_PUBLIC_MAP_EDITOR_URL
+ENV NEXT_PUBLIC_DIALOGUE_EDITOR_URL=$NEXT_PUBLIC_DIALOGUE_EDITOR_URL
+
+# 只安装两个编辑器及其依赖；不安装 Electron 桌面端与游戏运行包。
+COPY . .
+RUN --mount=type=cache,id=sylvie-pnpm,target=/pnpm/store \
+    pnpm install --frozen-lockfile \
+      --filter @sylvie/map-editor... \
+      --filter @sylvie/dialogue-editor...
+
+RUN pnpm --filter @sylvie/map-editor build
+RUN pnpm --filter @sylvie/dialogue-editor build
+
+FROM base AS runner
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+WORKDIR /app
+
+COPY --from=builder /app /app
+
+EXPOSE 5175 5176
+CMD ["pnpm", "--filter", "@sylvie/map-editor", "start"]

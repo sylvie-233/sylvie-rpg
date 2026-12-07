@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "next dev -p 5176",
     "build": "next build",
-    "start": "next start -p 5176",
+    "start": "next start -H 0.0.0.0 -p 5176",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "clean": "rimraf .next .turbo",
