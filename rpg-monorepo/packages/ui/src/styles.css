@@ -1524,3 +1524,45 @@ body {
   color: var(--muted);
   font-size: 0.72em;
 }
+
+/* ------------------------------------------------------------------ */
+/* Audio settings                                                      */
+/* ------------------------------------------------------------------ */
+
+.rpg-audio-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rpg-volume-row {
+  gap: 12px;
+}
+
+.rpg-volume-row label {
+  width: 76px;
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 0.82em;
+}
+
+.rpg-volume-row input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+
+.rpg-volume-row input[type='range']:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.rpg-volume-value {
+  width: 48px;
+  flex: 0 0 auto;
+  text-align: right;
+  color: var(--gold-bright);
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+}

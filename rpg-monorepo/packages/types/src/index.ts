@@ -262,6 +262,11 @@ export type BattleSpeed = 'slow' | 'normal' | 'fast';
 export interface Settings {
   textSpeed: TextSpeed;
   battleSpeed: BattleSpeed;
+  muted: boolean;
+  masterVolume: number;
+  bgmVolume: number;
+  sfxVolume: number;
+  voiceVolume: number;
 }
 
 export interface PartyMemberState {
@@ -595,9 +600,16 @@ export interface EndingView {
   };
 }
 
+export type AudioGroup = 'master' | 'bgm' | 'sfx' | 'voice';
+
 export interface SettingsView {
   textSpeed: TextSpeed;
   battleSpeed: BattleSpeed;
+  muted: boolean;
+  masterVolume: number;
+  bgmVolume: number;
+  sfxVolume: number;
+  voiceVolume: number;
 }
 
 export interface UiState {
@@ -702,4 +714,9 @@ export interface GameController {
 
   setTextSpeed(speed: TextSpeed): void;
   setBattleSpeed(speed: BattleSpeed): void;
+  setMuted(muted: boolean): void;
+  setAudioVolume(group: AudioGroup, value: number): void;
+
+  /** 浏览器/桌面端首次用户交互时解锁 WebAudio */
+  unlockAudio(): void;
 }

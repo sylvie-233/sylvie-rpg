@@ -44,6 +44,10 @@ export function createSaveSummary(
   };
 }
 
+function clampVolume(value: number): number {
+  return Math.max(0, Math.min(1, value));
+}
+
 function normalizeSettings(input: unknown): Settings {
   if (!input || typeof input !== 'object') {
     return { ...DEFAULT_SETTINGS };
@@ -58,6 +62,23 @@ function normalizeSettings(input: unknown): Settings {
       value.battleSpeed === 'slow' || value.battleSpeed === 'fast' || value.battleSpeed === 'normal'
         ? value.battleSpeed
         : DEFAULT_SETTINGS.battleSpeed,
+    muted: Boolean(value.muted),
+    masterVolume:
+      typeof value.masterVolume === 'number'
+        ? clampVolume(value.masterVolume)
+        : DEFAULT_SETTINGS.masterVolume,
+    bgmVolume:
+      typeof value.bgmVolume === 'number'
+        ? clampVolume(value.bgmVolume)
+        : DEFAULT_SETTINGS.bgmVolume,
+    sfxVolume:
+      typeof value.sfxVolume === 'number'
+        ? clampVolume(value.sfxVolume)
+        : DEFAULT_SETTINGS.sfxVolume,
+    voiceVolume:
+      typeof value.voiceVolume === 'number'
+        ? clampVolume(value.voiceVolume)
+        : DEFAULT_SETTINGS.voiceVolume,
   };
 }
 

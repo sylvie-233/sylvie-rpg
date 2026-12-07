@@ -1,5 +1,6 @@
 import type {
   AchievementView,
+  AudioGroup,
   BattleAction,
   BattleEvent,
   BestiaryView,
@@ -729,6 +730,29 @@ export class RpgSession {
     this.globalSettings.battleSpeed = speed;
     if (this.state) {
       this.state.settings.battleSpeed = speed;
+    }
+  }
+
+  setMuted(muted: boolean): void {
+    this.globalSettings.muted = muted;
+    if (this.state) {
+      this.state.settings.muted = muted;
+    }
+  }
+
+  setAudioVolume(group: AudioGroup, value: number): void {
+    const volume = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
+    const key =
+      group === 'master'
+        ? 'masterVolume'
+        : group === 'bgm'
+          ? 'bgmVolume'
+          : group === 'sfx'
+            ? 'sfxVolume'
+            : 'voiceVolume';
+    this.globalSettings[key] = volume;
+    if (this.state) {
+      this.state.settings[key] = volume;
     }
   }
 

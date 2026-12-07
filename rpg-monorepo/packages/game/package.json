@@ -28,7 +28,8 @@
     "@sylvie/rpg-core": "workspace:*",
     "@sylvie/rpg-phaser": "workspace:*",
     "@sylvie/content-moonlit": "workspace:*",
-    "@sylvie/rpg-session": "workspace:*"
+    "@sylvie/rpg-session": "workspace:*",
+    "@sylvie/rpg-audio": "workspace:*"
   },
   "devDependencies": {
     "@sylvie/eslint-config": "workspace:*",

@@ -1,4 +1,5 @@
 import type {
+  AudioGroup,
   BattleAction,
   BattleEventListener,
   BattleEvent,
@@ -19,9 +20,16 @@ import type {
   UiState,
 } from '@sylvie/types';
 import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
+import { createAudioManager, normalizeAudioSettings } from '@sylvie/rpg-audio';
+import type { AudioService } from '@sylvie/rpg-audio';
 import { emptySaveSummary } from '@sylvie/rpg-core';
 import type { SaveService } from '@sylvie/rpg-core';
-import { AUTO_SAVE_SLOT, RpgSession, createGameSaveService } from '@sylvie/rpg-session';
+import {
+  AUTO_SAVE_SLOT,
+  DEFAULT_SETTINGS,
+  RpgSession,
+  createGameSaveService,
+} from '@sylvie/rpg-session';
 
 import { createSaveStorage, SAVE_SLOTS, type SaveStorage } from './save-storage';
 
@@ -33,6 +41,7 @@ export interface RpgBridgeOptions {
   storage?: SaveStorage;
   now?: () => number;
   playtimeIntervalMs?: number;
+  audio?: AudioService;
 }
 
 function readStoredSettings(): Partial<Settings> {
@@ -42,7 +51,7 @@ function readStoredSettings(): Partial<Settings> {
       return {};
     }
     const parsed = JSON.parse(raw) as Partial<Settings>;
-    const settings: Partial<Settings> = {};
+    const settings: Partial<Settings> = { ...normalizeAudioSettings(parsed) };
     if (parsed.textSpeed === 'slow' || parsed.textSpeed === 'fast' || parsed.textSpeed === 'normal') {
       settings.textSpeed = parsed.textSpeed;
     }
@@ -65,6 +74,7 @@ function readStoredSettings(): Partial<Settings> {
  */
 export class RpgBridge implements GameController {
   private readonly engine: RpgSession;
+  private readonly audio: AudioService;
   private readonly storage: SaveStorage;
   private readonly saveService: SaveService<GameState>;
   private readonly listeners = new Set<() => void>();
@@ -85,8 +95,10 @@ export class RpgBridge implements GameController {
     this.saveService = createGameSaveService(MOONLIT_CONTENT, this.storage, this.now);
     this.engine = new RpgSession(MOONLIT_CONTENT, {
       now: this.now,
-      settings: { textSpeed: 'normal', battleSpeed: 'normal', ...readStoredSettings() },
+      settings: { ...DEFAULT_SETTINGS, ...readStoredSettings() },
     });
+    this.audio = options.audio ?? createAudioManager();
+    this.audio.setSettings(this.engine.getSettings());
     this.lastTick = this.now();
     this.state = this.engine.buildSnapshot(false, this.saveSlots, false);
     void this.init();
@@ -115,6 +127,7 @@ export class RpgBridge implements GameController {
     this.listeners.clear();
     this.gameListeners.clear();
     this.battleListeners.clear();
+    this.audio.dispose();
   }
 
   // ------------------------------------------------------------------
@@ -133,6 +146,7 @@ export class RpgBridge implements GameController {
   newGame(): void {
     this.engine.newGame();
     this.lastTick = this.now();
+    this.playSfx('start');
     this.rebuild();
   }
 
@@ -157,6 +171,7 @@ export class RpgBridge implements GameController {
     }
     this.engine.loadState(file.state);
     this.lastTick = this.now();
+    this.playSfx('start');
     this.rebuild();
     return true;
   }
@@ -202,31 +217,37 @@ export class RpgBridge implements GameController {
 
   advanceDialogue(): void {
     this.engine.advanceDialogue();
+    this.playSfx('cursor');
     this.rebuild();
   }
 
   chooseDialogue(choiceIndex: number): void {
     this.engine.chooseDialogue(choiceIndex);
+    this.playSfx('confirm');
     this.rebuild();
   }
 
   openMenu(tab: MenuTab = 'inventory'): void {
     this.engine.openMenu(tab);
+    this.playSfx('menu');
     this.rebuild();
   }
 
   closeMenu(): void {
     this.engine.closeMenu();
+    this.playSfx('cancel');
     this.rebuild();
   }
 
   useFieldItem(itemId: string, memberId: string): void {
     this.engine.useFieldItem(itemId, memberId);
+    this.playSfx('item');
     this.rebuild();
   }
 
   equipItem(memberId: string, slot: EquipmentSlot, itemId: string | null): void {
     this.engine.equipItem(memberId, slot, itemId);
+    this.playSfx('item');
     this.rebuild();
   }
 
@@ -237,6 +258,13 @@ export class RpgBridge implements GameController {
 
   battleFinish(): void {
     const result = this.engine.finishBattle();
+    if (result?.outcome === 'victory') {
+      this.playSfx('victory');
+    } else if (result?.outcome === 'fled') {
+      this.playSfx('flee');
+    } else if (result?.outcome === 'defeat') {
+      this.playSfx('defeat');
+    }
     this.rebuild();
     if (result?.outcome === 'victory' && result.boss) {
       void this.autoSave();
@@ -245,11 +273,13 @@ export class RpgBridge implements GameController {
 
   shopBuy(itemId: string, count = 1): void {
     this.engine.shopBuy(itemId, count);
+    this.playSfx('coin');
     this.rebuild();
   }
 
   shopSell(itemId: string, count = 1): void {
     this.engine.shopSell(itemId, count);
+    this.playSfx('coin');
     this.rebuild();
   }
 
@@ -268,6 +298,22 @@ export class RpgBridge implements GameController {
     this.engine.setBattleSpeed(speed);
     this.persistSettings();
     this.rebuild();
+  }
+
+  setMuted(muted: boolean): void {
+    this.engine.setMuted(muted);
+    this.persistSettings();
+    this.rebuild();
+  }
+
+  setAudioVolume(group: AudioGroup, value: number): void {
+    this.engine.setAudioVolume(group, value);
+    this.persistSettings();
+    this.rebuild();
+  }
+
+  unlockAudio(): void {
+    this.audio.unlock();
   }
 
   // ------------------------------------------------------------------
@@ -309,6 +355,7 @@ export class RpgBridge implements GameController {
 
   travel(mapId: string): void {
     this.engine.travel(mapId);
+    this.playSfx('door');
     this.rebuild();
   }
 
@@ -320,6 +367,7 @@ export class RpgBridge implements GameController {
 
   interact(target: InteractionTarget): void {
     this.engine.interact(target);
+    this.playSfx('confirm');
     this.rebuild();
   }
 
@@ -385,6 +433,7 @@ export class RpgBridge implements GameController {
       this.saveSlots.some((slot) => slot.exists),
     );
     this.state = snapshot;
+    this.syncAudio(snapshot);
     this.handleNotification(snapshot.notification);
     this.flushEvents();
     for (const listener of this.listeners) {
@@ -401,9 +450,66 @@ export class RpgBridge implements GameController {
     }
     const battleEvents: BattleEvent[] = this.engine.drainBattleEvents();
     for (const event of battleEvents) {
+      this.playBattleSfx(event);
       for (const listener of this.battleListeners) {
         listener(event);
       }
+    }
+  }
+
+  private syncAudio(snapshot: UiState): void {
+    const settings = snapshot.settings;
+    this.audio.setSettings({
+      muted: settings.muted,
+      masterVolume: settings.masterVolume,
+      bgmVolume: settings.bgmVolume,
+      sfxVolume: settings.sfxVolume,
+      voiceVolume: settings.voiceVolume,
+    });
+    const bgm =
+      snapshot.mode === 'title'
+        ? 'title'
+        : snapshot.mode === 'battle'
+          ? snapshot.battle?.boss
+            ? 'boss'
+            : 'battle'
+          : snapshot.mode === 'gameover'
+            ? 'gameover'
+            : snapshot.mode === 'ending'
+              ? 'ending'
+              : 'field';
+    this.audio.playBgm(bgm);
+  }
+
+  private playSfx(name: string): void {
+    this.audio.playSfx(name);
+  }
+
+  private playBattleSfx(event: BattleEvent): void {
+    switch (event.type) {
+      case 'attack':
+        this.playSfx(event.missed ? 'miss' : event.crit ? 'crit' : 'hit');
+        return;
+      case 'heal':
+        this.playSfx('heal');
+        return;
+      case 'status':
+        this.playSfx(event.status === 'poison' ? 'poison' : 'guard');
+        return;
+      case 'status-damage':
+        this.playSfx('poison');
+        return;
+      case 'defeat':
+        this.playSfx('defeat');
+        return;
+      case 'escape':
+        this.playSfx(event.success ? 'flee' : 'miss');
+        return;
+      case 'levelup':
+        this.playSfx('levelup');
+        return;
+      case 'message':
+        return;
     }
   }
 

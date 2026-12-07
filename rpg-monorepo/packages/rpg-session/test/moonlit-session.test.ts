@@ -8,6 +8,7 @@ import {
 } from '@sylvie/content-moonlit';
 import {
   BattleSystem,
+  DEFAULT_SETTINGS,
   RpgSession,
   addExpToMember,
   addItem,
@@ -58,7 +59,7 @@ function makeBattleState(party: PartyMemberState[], gold = 0): GameState {
     playerY: 1,
     facing: 'down',
     playtime: 0,
-    settings: { textSpeed: 'normal', battleSpeed: 'normal' },
+    settings: { ...DEFAULT_SETTINGS },
     createdAt: 1,
     updatedAt: 1,
   };

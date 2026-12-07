@@ -81,6 +81,16 @@ describe('RpgBridge', () => {
     bridge.dispose();
   });
 
+  it('音频设置会写入快照', async () => {
+    const { bridge } = await createBridge();
+    bridge.newGame();
+    bridge.setMuted(true);
+    bridge.setAudioVolume('bgm', 0.25);
+    expect(bridge.getState().settings.muted).toBe(true);
+    expect(bridge.getState().settings.bgmVolume).toBe(0.25);
+    bridge.dispose();
+  });
+
   it('商店购买会同步金币与背包', async () => {
     const { bridge } = await createBridge();
     bridge.newGame();
