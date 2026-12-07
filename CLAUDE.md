@@ -18,6 +18,7 @@
   - `packages/rpg-react`：**可复用** React UI（资源注入、UI 原语、对话框、存档/设置面板、战斗指令面板）；
   - `packages/rpg-content-tools`：**内容工具**（引用/数值/资源校验、线性对话 DSL）；
   - `templates/content-pack`：新内容包脚手架模板；
+  - `templates/map`：地图 JSON/ASCII DSL 模板；
   - `packages/content-moonlit`：**本作内容包**（角色/技能/物品/敌人/遭遇/任务/对话/商店/地图/成就/初始状态/规则/结局）；
   - `packages/game`：**本作 Phaser 组合层**（世界对象解析、场景桥接、流程路由、存档存储）；
   - `packages/ui`：**本作 React 组合层**（标题、HUD、菜单、商店、战斗 HUD、结局布局）；
@@ -34,6 +35,8 @@ pnpm test                        # 全仓 vitest
 pnpm validate:content            # 校验内容包引用与资源
 pnpm generate:schema             # 由 types 生成内容包 JSON Schema
 pnpm new:content <name> "显示名"  # 从模板创建新内容包
+python ../scripts/generate-map.py <layout.json> --check   # 校验地图 DSL
+python ../scripts/generate-map.py <layout.json> --force   # 生成 Tiled 地图与元数据
 pnpm lint                        # 全仓 ESLint（--max-warnings 0）
 pnpm build:desktop               # electron-forge package
 pnpm make                        # NSIS 安装包
@@ -136,6 +139,7 @@ python scripts/generate-icons.py
 
 - `scripts/pixel_art.py`：离屏像素绘制 tileset、角色行走图、立绘、敌人、背景、UI 图标；
 - `scripts/mapgen.py`：程序化布局 + 显式对象生成标准 Tiled JSON（ground/decor/collision/objects）；
+- `scripts/generate-map.py`：读取 JSON 地图 DSL，生成 Tiled JSON 并更新 `maps.json`；
 - `scripts/generate-assets.py`：统一输出到
   - `rpg-monorepo/packages/game/assets/`
   - `rpg-monorepo/packages/ui/assets/`
@@ -151,6 +155,8 @@ python scripts/generate-icons.py
 **设计分辨率**：960×540（16:9），TILE_SIZE = 32。小地图（室内）在场景中居中并固定相机；大地图相机跟随玩家。
 
 **资源清单**：`packages/game/src/assets.ts` 使用 Vite glob 自动扫描 characters/enemies/battle/backgrounds/maps，新增素材无需手改 import。
+
+**地图 DSL**：`templates/map/` 提供示例；`scripts/generate-map.py` 支持 JSON 布局、ASCII 图例、对象列表与元数据合并。
 
 ## Phaser 4 注意事项
 

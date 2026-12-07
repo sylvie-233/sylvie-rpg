@@ -103,6 +103,7 @@ rpg-monorepo/
   packages/types             共享类型、RpgContentPack 与 GameController 契约
   packages/content-moonlit   本作内容包：角色/技能/物品/敌人/任务/对话/商店/地图/成就
   templates/content-pack     新内容包脚手架模板
+  templates/map              地图 JSON/ASCII DSL 模板
   packages/game              本作 Phaser 场景：世界适配、战斗场景、桥接、场景流程
   packages/ui                本作 React 界面：标题、HUD、菜单、商店、结局布局
 scripts                素材 / 地图 / 图标生成脚本
@@ -130,6 +131,8 @@ docs                   功能清单、截图、架构与复用指南
 ```bash
 python scripts/generate-assets.py   # 生成 tileset、角色、敌人、背景、图标、8 张地图
 python scripts/generate-icons.py    # 生成桌面应用图标
+python scripts/generate-map.py <layout.json> --check   # 校验地图 DSL
+python scripts/generate-map.py <layout.json> --force   # 生成 Tiled 地图与元数据
 ```
 
 生成产物已入库，可直接运行；修改脚本后重新生成即可替换。
