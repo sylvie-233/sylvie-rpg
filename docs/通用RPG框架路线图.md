@@ -33,19 +33,21 @@
 
 ---
 
-## Phase 2：内容创作管线（P0）
+## Phase 2：内容创作管线（P0，进行中）
 
 **目标**：让内容作者不写业务代码，只维护数据与资源。
 
 - [ ] 为内容包定义 JSON Schema / Zod 校验（角色、物品、技能、敌人、任务、对话、商店、地图）
-- [ ] `pnpm validate:content` CLI：引用完整性、数值范围、缺失贴图/图标/地图对象
-- [ ] 对话脚本 DSL：更易读的线性脚本 + 条件/选项/效果，编译为 `DialogueDef`
+- [x] `pnpm validate:content` CLI：引用完整性、数值范围、缺失贴图/图标/地图对象
+- [x] 对话脚本 DSL：线性脚本自动生成节点与 next 链，支持条件/选项/效果
 - [ ] 任务 DSL：目标/阶段/奖励声明式配置
 - [ ] 地图生成 DSL 增强：房间/道路/建筑/宝箱/NPC 预设，减少手写 Tiled JSON
 - [ ] 资源清单自动生成：内容包声明需要的贴图/图标/立绘
-- [ ] 内容模板：新建内容包脚手架（角色/物品/技能/敌人/任务/对话/地图空模板）
-- [ ] `create-rpg-content` 或 `pnpm new:content` 命令
+- [x] 内容模板：新建内容包脚手架（角色/物品/技能/敌人/任务/对话/地图空模板）
+- [x] `create-rpg-content` 或 `pnpm new:content` 命令
 - [ ] 内容热重载：开发期修改内容表后自动刷新
+
+**已完成**：`@sylvie/rpg-content-tools` 的引用/数值/资源校验、`defineDialogue` 线性 DSL、`templates/content-pack` 与 `pnpm new:content`。
 
 **验收**：新增一个 NPC 对话、一个任务、一个敌人、一张地图，不需要改任何 TypeScript 逻辑代码。
 

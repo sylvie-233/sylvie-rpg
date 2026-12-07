@@ -68,6 +68,8 @@ cd rpg-monorepo
 pnpm typecheck
 pnpm test
 pnpm lint
+pnpm validate:content      # 校验内容包引用与资源
+pnpm new:content my-rpg "我的 RPG"   # 从模板创建新内容包
 ```
 
 ## 操作
@@ -96,8 +98,10 @@ rpg-monorepo/
   packages/rpg-session       可复用会话引擎：以 RpgContentPack 驱动探索/对话/任务/战斗/商店/存档/结局
   packages/rpg-phaser        可复用 Phaser 层：资源清单/场景路由/网格世界/战斗舞台
   packages/rpg-react         可复用 React UI：面板原语/对话/存档/设置/战斗指令
+  packages/rpg-content-tools 内容工具：引用校验、线性对话 DSL、资源检查
   packages/types             共享类型、RpgContentPack 与 GameController 契约
   packages/content-moonlit   本作内容包：角色/技能/物品/敌人/任务/对话/商店/地图/成就
+  templates/content-pack     新内容包脚手架模板
   packages/game              本作 Phaser 场景：世界适配、战斗场景、桥接、场景流程
   packages/ui                本作 React 界面：标题、HUD、菜单、商店、结局布局
 scripts                素材 / 地图 / 图标生成脚本
@@ -114,6 +118,7 @@ docs                   功能清单、截图、架构与复用指南
 | 会话 | `@sylvie/rpg-session` | 以内容包驱动探索/对话/任务/战斗/商店/存档/结局 |
 | Phaser | `@sylvie/rpg-phaser` | 资源清单、场景路由、网格世界控制器、战斗舞台 |
 | React | `@sylvie/rpg-react` | UI 原语、对话框、存档面板、设置、战斗指令面板 |
+| 内容工具 | `@sylvie/rpg-content-tools` | 引用完整性校验、线性对话 DSL、资源检查回调 |
 | 本作内容 | `@sylvie/content-moonlit` | 角色/技能/物品/敌人/任务/对话/商店/地图/成就 + 初始状态/规则 |
 | 本作表现 | `@sylvie/game` / `@sylvie/ui` | 具体贴图、对象解析、剧情界面布局 |
 
@@ -128,6 +133,8 @@ python scripts/generate-icons.py    # 生成桌面应用图标
 
 生成产物已入库，可直接运行；修改脚本后重新生成即可替换。
 地图预览位于 `docs/screenshots/maps/`。
+
+内容包校验与内容创作流程见 [docs/内容创作指南.md](docs/内容创作指南.md)。
 
 ## 技术架构
 

@@ -16,6 +16,8 @@
   - `packages/rpg-session`：**可复用**会话引擎（以 `RpgContentPack` 驱动探索/对话/任务/战斗/商店/存档/结局）；
   - `packages/rpg-phaser`：**可复用** Phaser 层（资源清单、场景路由、网格世界控制器、战斗舞台、Tiled 属性工具）；
   - `packages/rpg-react`：**可复用** React UI（资源注入、UI 原语、对话框、存档/设置面板、战斗指令面板）；
+  - `packages/rpg-content-tools`：**内容工具**（引用/数值/资源校验、线性对话 DSL）；
+  - `templates/content-pack`：新内容包脚手架模板；
   - `packages/content-moonlit`：**本作内容包**（角色/技能/物品/敌人/遭遇/任务/对话/商店/地图/成就/初始状态/规则/结局）；
   - `packages/game`：**本作 Phaser 组合层**（世界对象解析、场景桥接、流程路由、存档存储）；
   - `packages/ui`：**本作 React 组合层**（标题、HUD、菜单、商店、战斗 HUD、结局布局）；
@@ -28,7 +30,9 @@ cd rpg-monorepo
 pnpm install
 pnpm dev:desktop                 # electron-forge start
 pnpm typecheck                   # 全仓 tsc --noEmit
-pnpm test                        # core + game 的 vitest
+pnpm test                        # 全仓 vitest
+pnpm validate:content            # 校验内容包引用与资源
+pnpm new:content <name> "显示名"  # 从模板创建新内容包
 pnpm lint                        # 全仓 ESLint（--max-warnings 0）
 pnpm build:desktop               # electron-forge package
 pnpm make                        # NSIS 安装包
@@ -70,6 +74,13 @@ python scripts/generate-icons.py
 **UI 禁止 import Phaser**。需要新增交互时，扩展 `@sylvie/types` 的类型与 `GameController`，在 `RpgBridge` 与场景两侧实现。
 
 ## 核心模块
+
+### 内容创作工具（`packages/rpg-content-tools/src/`）
+
+- `validateContentPack(content, options)`：引用完整性、数值范围、可选资源文件检查；
+- `defineDialogue(script)`：线性对话 DSL，自动生成节点与 next 链；
+- `templates/content-pack` + `pnpm new:content`：新内容包脚手架；
+- 详细工作流见 `docs/内容创作指南.md`。
 
 ### 内容包（`packages/content-moonlit/src/`）
 
@@ -171,6 +182,7 @@ python scripts/generate-icons.py
 
 - `@sylvie/rpg-core`：9 项 vitest（属性、经验、背包、任务、对话、事件、成就/图鉴、通用战斗）；
 - `@sylvie/content-moonlit`：6 项内容引用完整性测试；
+- `@sylvie/rpg-content-tools`：4 项校验/DSL 测试；
 - `@sylvie/rpg-session`：18 项 vitest（通用会话 + 月影物语集成）；
 - `@sylvie/game`：3 项 vitest（桥接存档/继续、战斗指令、商店）；
 - 渲染层建议用真实构建产物做 Playwright 冒烟：标题 → 新游戏 → 移动/传送 → 对话 → 商店 → 战斗 → 存档 → 继续；
@@ -198,4 +210,5 @@ python scripts/generate-icons.py
 
 - `docs/架构与复用.md`：分层、依赖方向、新 RPG 项目接入步骤与代码示例；
 - `docs/通用RPG框架路线图.md`：分阶段扩展/优化/编辑器/质量计划；
+- `docs/内容创作指南.md`：内容包、对话 DSL、校验 CLI 与脚手架使用说明；
 - 各框架包与内容包内 `README.md`：模块列表与最小用法。
