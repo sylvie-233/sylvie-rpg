@@ -31,6 +31,10 @@
 | --- | --- |
 | ![成就](docs/screenshots/achievements.png) | ![图鉴](docs/screenshots/bestiary.png) |
 
+| 设置与音频 |
+| --- |
+| ![设置](docs/screenshots/settings.png) |
+
 ## 游戏特色
 
 - **完整 JRPG 循环**：标题 → 探索 → 对话 → 任务 → 战斗 → 养成 → 商店 → 存档 → 结局。
@@ -40,6 +44,7 @@
 - **4 个支线 + 1 条主线**：采集、寻猫、挖矿、讨伐与完整通关剧情。
 - **装备与道具**：武器/防具/饰品、消耗品、关键道具、商店买卖、宝箱掉落。
 - **成就与魔物图鉴**：11 项成就、14 种魔物的遭遇/击败记录。
+- **程序化音频**：标题/野外/战斗/BOSS/结局 BGM、交互与战斗音效、音量分组与静音。
 - **3 个手动存档 + 自动存档**：桌面端写入 Electron `userData`，浏览器回退 localStorage。
 - **像素风 UI**：标题、HUD、对话、菜单、商店、战斗、结局全部 React 覆盖层。
 - **素材即图片**：tileset、角色行走图、立绘、敌人、背景、图标均由 Python 脚本生成。
@@ -96,6 +101,7 @@ pnpm new:content my-rpg "我的 RPG"   # 从模板创建新内容包
 rpg-monorepo/
   apps/desktop         Electron Forge 桌面端（主进程 / preload / React 外壳）
   packages/rpg-core          可复用 RPG 运行时：成长/背包/任务/对话/战斗/存档/成就/图鉴
+  packages/rpg-audio         可复用音频：BGM/SFX/音量分组/程序化音色
   packages/rpg-input         可复用输入：动作绑定/冲突检测/序列化/手柄解析
   packages/rpg-session       可复用会话引擎：以 RpgContentPack 驱动探索/对话/任务/战斗/商店/存档/结局
   packages/rpg-phaser        可复用 Phaser 层：资源清单/场景路由/网格世界/战斗舞台
@@ -119,6 +125,7 @@ docs                   功能清单、截图、架构与复用指南
 | --- | --- | --- |
 | 运行时 | `@sylvie/rpg-core` | 属性、背包、任务、对话、回合制战斗、存档、事件、掉落、成就、图鉴 |
 | 输入 | `@sylvie/rpg-input` | 动作按键绑定、冲突检测、JSON 序列化、手柄映射 |
+| 音频 | `@sylvie/rpg-audio` | BGM/SFX/音量分组/静音/淡入淡出，程序化合成 |
 | 会话 | `@sylvie/rpg-session` | 以内容包驱动探索/对话/任务/战斗/商店/存档/结局 |
 | Phaser | `@sylvie/rpg-phaser` | 资源清单、场景路由、网格世界控制器、战斗舞台 |
 | React | `@sylvie/rpg-react` | UI 原语、对话框、存档面板、设置、战斗指令面板 |
@@ -155,8 +162,8 @@ python scripts/generate-map.py <layout.json> --force   # 生成 Tiled 地图与�
 
 ## 本期范围
 
-- 音频（BGM / 音效）暂未接入，保留 `AudioService` 占位接口与设置入口。
-- 交互以键鼠为主，尚未支持手柄。
+- 音频为程序化 WebAudio 合成，尚无外部 BGM/语音文件；可后续替换为资源音频。
+- 手柄映射解析已提供，UI 手柄导航待接入。
 - 当前为完整可通关的单章节版本，后续可继续扩展地图、剧情与系统。
 
 ## 许可

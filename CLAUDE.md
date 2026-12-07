@@ -14,6 +14,7 @@
   - `packages/types`：共享类型、UI 快照、`GameController` 契约；
   - `packages/rpg-core`：**可复用**、与渲染无关的 RPG 运行时（成长/背包/任务/对话/战斗/存档/事件/掉落/成就/图鉴）；
   - `packages/rpg-input`：**可复用**输入模块（动作绑定、冲突检测、序列化、手柄解析）；
+  - `packages/rpg-audio`：**可复用**音频模块（BGM/SFX/音量分组/程序化合成/WebAudio 解锁）；
   - `packages/rpg-session`：**可复用**会话引擎（以 `RpgContentPack` 驱动探索/对话/任务/战斗/商店/存档/结局）；
   - `packages/rpg-phaser`：**可复用** Phaser 层（资源清单、场景路由、网格世界控制器、战斗舞台、Tiled 属性工具）；
   - `packages/rpg-react`：**可复用** React UI（资源注入、UI 原语、对话框、存档/设置面板、战斗指令面板）；
@@ -109,6 +110,15 @@ python scripts/generate-icons.py
 - `battle.ts`：`BattlePartyMember` / `BattleContent` / `BattleHooks` 适配器，核心规则在 `rpg-core` 的 `TurnBattle`；
 - `saving.ts`：`createSaveCodec(content)` + 通用 `SaveService`；摘要、旧存档默认字段与内容包绑定。
 
+### 音频（`packages/rpg-audio/src/`）
+
+- `AudioService` / `AudioSettings`：后端契约与音量分组；
+- `SFX_DEFS`：程序化音效（光标/确认/攻击/治疗/升级/金币/开门/胜利等）；
+- `BGM_DEFS` + `SynthMusicPlayer`：程序化循环 BGM（title/field/battle/boss/gameover/ending）；
+- `WebAudioManager`：AudioContext、音量节点、淡入淡出、自动播放解锁；
+- `SilentAudioManager` / `createAudioManager`：无浏览器环境回退；
+- `RpgBridge` 负责模式 BGM、战斗事件 SFX 与设置同步。
+
 ### 输入（`packages/rpg-input/src/`）
 
 - `InputBindings`：动作 → 键码数组、重绑定、冲突检测、JSON 序列化；
@@ -202,9 +212,10 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-core`：9 项 vitest（属性、经验、背包、任务、对话、事件、成就/图鉴、通用战斗）；
 - `@sylvie/content-moonlit`：6 项内容引用完整性测试；
 - `@sylvie/rpg-input`：5 项绑定/手柄测试；
+- `@sylvie/rpg-audio`：6 项混音/SFX/BGM/后端回退测试；
 - `@sylvie/rpg-content-tools`：7 项校验/Schema/DSL 测试；
 - `@sylvie/rpg-session`：18 项 vitest（通用会话 + 月影物语集成）；
-- `@sylvie/game`：3 项 vitest（桥接存档/继续、战斗指令、商店）；
+- `@sylvie/game`：4 项 vitest（桥接存档/继续、战斗指令、商店、音频设置）；
 - 渲染层建议用真实构建产物做 Playwright 冒烟：标题 → 新游戏 → 移动/传送 → 对话 → 商店 → 战斗 → 存档 → 继续；
 - 打包后的 Electron 已通过 Playwright `_electron` 验证窗口、资源与 IPC 存档文件。
 
@@ -221,7 +232,7 @@ python scripts/generate-icons.py
 
 ## 已知范围
 
-- 音频暂未接入，`SilentAudioService` 为占位；
+- 音频为程序化 WebAudio 合成，无外部 BGM/语音文件；
 - 手柄映射纯逻辑已提供；UI 手柄导航/按键重映射界面待接入；无多语言、云存档；
 - 成就/图鉴已接入菜单与存档；内容包与通用会话已拆分；
 - 单章节完整通关约 20–40 分钟，后续可扩展地图、状态效果、装备强化等。
