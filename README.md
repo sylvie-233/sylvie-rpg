@@ -78,8 +78,8 @@ pnpm new:content my-rpg "我的 RPG"   # 从模板创建新内容包
 | 操作 | 按键 |
 | --- | --- |
 | 移动 | 方向键 / WASD |
-| 交互 / 确认 | 空格 / 回车 / 鼠标点击 |
-| 菜单 / 返回 | Esc |
+| 交互 / 确认 | 空格 / 回车 / E / 鼠标点击 |
+| 菜单 / 返回 | Esc / M |
 | 对话翻页 | 空格 / 回车 / 点击对话框 |
 | 对话选项 | 鼠标点击，或数字键 1–9 |
 | 存档 | 菜单 → 存档，或场景中的存档点 |
@@ -96,6 +96,7 @@ pnpm new:content my-rpg "我的 RPG"   # 从模板创建新内容包
 rpg-monorepo/
   apps/desktop         Electron Forge 桌面端（主进程 / preload / React 外壳）
   packages/rpg-core          可复用 RPG 运行时：成长/背包/任务/对话/战斗/存档/成就/图鉴
+  packages/rpg-input         可复用输入：动作绑定/冲突检测/序列化/手柄解析
   packages/rpg-session       可复用会话引擎：以 RpgContentPack 驱动探索/对话/任务/战斗/商店/存档/结局
   packages/rpg-phaser        可复用 Phaser 层：资源清单/场景路由/网格世界/战斗舞台
   packages/rpg-react         可复用 React UI：面板原语/对话/存档/设置/战斗指令
@@ -117,6 +118,7 @@ docs                   功能清单、截图、架构与复用指南
 | 层 | 包 | 说明 |
 | --- | --- | --- |
 | 运行时 | `@sylvie/rpg-core` | 属性、背包、任务、对话、回合制战斗、存档、事件、掉落、成就、图鉴 |
+| 输入 | `@sylvie/rpg-input` | 动作按键绑定、冲突检测、JSON 序列化、手柄映射 |
 | 会话 | `@sylvie/rpg-session` | 以内容包驱动探索/对话/任务/战斗/商店/存档/结局 |
 | Phaser | `@sylvie/rpg-phaser` | 资源清单、场景路由、网格世界控制器、战斗舞台 |
 | React | `@sylvie/rpg-react` | UI 原语、对话框、存档面板、设置、战斗指令面板 |
