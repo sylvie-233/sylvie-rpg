@@ -240,11 +240,35 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
+  packages/rpg-input:
+    devDependencies:
+      '@sylvie/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@sylvie/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      eslint:
+        specifier: ^9.18.0
+        version: 9.39.5(jiti@2.7.0)
+      rimraf:
+        specifier: ^6.0.1
+        version: 6.1.4
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
   packages/rpg-phaser:
     dependencies:
       '@sylvie/rpg-core':
         specifier: workspace:*
         version: link:../rpg-core
+      '@sylvie/rpg-input':
+        specifier: workspace:*
+        version: link:../rpg-input
       '@sylvie/types':
         specifier: workspace:*
         version: link:../types

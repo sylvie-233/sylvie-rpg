@@ -1,6 +1,15 @@
 import Phaser from 'phaser';
 
+import { InputBindings } from '@sylvie/rpg-input';
 import type { Direction } from '@sylvie/types';
+
+import {
+  consumeAction,
+  createActionKeyMap,
+  isActionDown,
+  isActionJustDown,
+} from './action-keys';
+import type { ActionKeyMap } from './action-keys';
 
 export interface RawWorldProperty {
   name: string;
@@ -85,6 +94,8 @@ export interface GridWorldConfig {
     collision?: string;
     objects?: string;
   };
+  /** 可注入按键绑定；缺省使用 @sylvie/rpg-input 的默认 RPG 绑定 */
+  inputBindings?: InputBindings;
   parseObjects: (objects: RawWorldObject[]) => ParsedWorld;
   createEntitySprite?: (
     scene: Phaser.Scene,
@@ -148,8 +159,8 @@ export class GridWorldController {
   private collisionLayer!: Phaser.Tilemaps.TilemapLayer;
   private player!: Phaser.GameObjects.Sprite;
   private prompt!: Phaser.GameObjects.Image;
-  private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
-  private keys!: Record<string, Phaser.Input.Keyboard.Key>;
+  private inputBindings!: InputBindings;
+  private actionKeys!: ActionKeyMap;
 
   private offsetX = 0;
   private offsetY = 0;
@@ -285,14 +296,11 @@ export class GridWorldController {
       return;
     }
 
-    if (Phaser.Input.Keyboard.JustDown(this.keys.esc!)) {
+    if (isActionJustDown(this.actionKeys, 'menu')) {
       this.hooks.onMenu();
       return;
     }
-    if (
-      Phaser.Input.Keyboard.JustDown(this.keys.space!) ||
-      Phaser.Input.Keyboard.JustDown(this.keys.enter!)
-    ) {
+    if (isActionJustDown(this.actionKeys, 'confirm')) {
       this.interact();
       return;
     }
@@ -427,27 +435,8 @@ export class GridWorldController {
   }
 
   private setupInput(): void {
-    const keyboard = this.scene.input.keyboard;
-    if (!keyboard) {
-      throw new Error('键盘输入不可用');
-    }
-    this.cursors = keyboard.createCursorKeys();
-    this.keys = keyboard.addKeys({
-      w: Phaser.Input.Keyboard.KeyCodes.W,
-      a: Phaser.Input.Keyboard.KeyCodes.A,
-      s: Phaser.Input.Keyboard.KeyCodes.S,
-      d: Phaser.Input.Keyboard.KeyCodes.D,
-      space: Phaser.Input.Keyboard.KeyCodes.SPACE,
-      enter: Phaser.Input.Keyboard.KeyCodes.ENTER,
-      esc: Phaser.Input.Keyboard.KeyCodes.ESC,
-    }) as Record<string, Phaser.Input.Keyboard.Key>;
-    keyboard.addCapture([
-      Phaser.Input.Keyboard.KeyCodes.UP,
-      Phaser.Input.Keyboard.KeyCodes.DOWN,
-      Phaser.Input.Keyboard.KeyCodes.LEFT,
-      Phaser.Input.Keyboard.KeyCodes.RIGHT,
-      Phaser.Input.Keyboard.KeyCodes.SPACE,
-    ]);
+    this.inputBindings = this.config.inputBindings ?? new InputBindings();
+    this.actionKeys = createActionKeyMap(this.scene, this.inputBindings);
 
     this.pointerHandler = (pointer: Phaser.Input.Pointer) => {
       if (pointer.button !== 0) {
@@ -466,16 +455,16 @@ export class GridWorldController {
   // ------------------------------------------------------------------
 
   private readDirection(): Direction | null {
-    if (this.cursors.up.isDown || this.keys.w!.isDown) {
+    if (isActionDown(this.actionKeys, 'up')) {
       return 'up';
     }
-    if (this.cursors.down.isDown || this.keys.s!.isDown) {
+    if (isActionDown(this.actionKeys, 'down')) {
       return 'down';
     }
-    if (this.cursors.left.isDown || this.keys.a!.isDown) {
+    if (isActionDown(this.actionKeys, 'left')) {
       return 'left';
     }
-    if (this.cursors.right.isDown || this.keys.d!.isDown) {
+    if (isActionDown(this.actionKeys, 'right')) {
       return 'right';
     }
     return null;
@@ -613,11 +602,8 @@ export class GridWorldController {
   }
 
   private consumeActionKeys(): void {
-    if (!this.keys) {
-      return;
-    }
-    Phaser.Input.Keyboard.JustDown(this.keys.space!);
-    Phaser.Input.Keyboard.JustDown(this.keys.enter!);
-    Phaser.Input.Keyboard.JustDown(this.keys.esc!);
+    consumeAction(this.actionKeys, 'confirm');
+    consumeAction(this.actionKeys, 'menu');
+    consumeAction(this.actionKeys, 'cancel');
   }
 }

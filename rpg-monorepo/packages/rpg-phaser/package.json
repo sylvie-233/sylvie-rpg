@@ -12,7 +12,9 @@
       "import": "./src/index.ts"
     }
   },
-  "files": ["src"],
+  "files": [
+    "src"
+  ],
   "scripts": {
     "typecheck": "tsc --noEmit",
     "clean": "rimraf .turbo",
@@ -21,7 +23,8 @@
   "dependencies": {
     "@sylvie/rpg-core": "workspace:*",
     "@sylvie/types": "workspace:*",
-    "phaser": "^4.2.1"
+    "phaser": "^4.2.1",
+    "@sylvie/rpg-input": "workspace:*"
   },
   "devDependencies": {
     "@sylvie/eslint-config": "workspace:*",
