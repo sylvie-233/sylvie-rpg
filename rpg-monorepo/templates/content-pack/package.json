@@ -1,0 +1,39 @@
+{
+  "name": "@sylvie/content-__NAME__",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "__DISPLAY_NAME__ 内容包",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    }
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "validate": "tsx scripts/validate.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "clean": "rimraf .turbo",
+    "lint": "eslint . --max-warnings 0"
+  },
+  "dependencies": {
+    "@sylvie/rpg-content-tools": "workspace:*",
+    "@sylvie/types": "workspace:*"
+  },
+  "devDependencies": {
+    "@sylvie/eslint-config": "workspace:*",
+    "@sylvie/tsconfig": "workspace:*",
+    "eslint": "^9.18.0",
+    "rimraf": "^6.0.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^5.1.2",
+    "@types/node": "^22.10.5"
+  }
+}

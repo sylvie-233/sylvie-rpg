@@ -1,3 +1,4 @@
+import { defineDialogue } from '@sylvie/rpg-content-tools';
 import type { DialogueCondition, DialogueDef, DialogueNodeDef } from '@sylvie/types';
 
 function line(text: string, extra: Partial<DialogueNodeDef> = {}): DialogueNodeDef {
@@ -115,17 +116,17 @@ export const DIALOGUES: Record<string, DialogueDef> = {
     },
   },
 
-  merchant: {
+  merchant: defineDialogue({
     id: 'merchant',
-    entry: 'hello',
     speaker: '商人',
     portrait: 'merchant',
-    nodes: {
-      hello: line('欢迎光临月见道具店！旅行者，准备好药草和装备了吗？', {
+    lines: [
+      {
+        text: '欢迎光临月见道具店！旅行者，准备好药草和装备了吗？',
         effects: [{ type: 'openShop', shopId: 'village_shop' }],
-      }),
-    },
-  },
+      },
+    ],
+  }),
 
   innkeeper: {
     id: 'innkeeper',
@@ -395,32 +396,32 @@ export const DIALOGUES: Record<string, DialogueDef> = {
     },
   },
 
-  treant_boss: {
+  treant_boss: defineDialogue({
     id: 'treant_boss',
-    entry: 'warn_1',
     speaker: '森林守护者',
     portrait: null,
-    nodes: {
-      warn_1: line('……闯……入……者……', { next: 'warn_2' }),
-      warn_2: line('……此地……封印……不可……逾越……', { next: 'warn_3' }),
-      warn_3: line('……回去吧……否则……化为……森林的养分……', {
+    lines: [
+      { text: '……闯……入……者……' },
+      { text: '……此地……封印……不可……逾越……' },
+      {
+        text: '……回去吧……否则……化为……森林的养分……',
         effects: [{ type: 'startBattle', encounterId: 'boss_treant' }],
-      }),
-    },
-  },
+      },
+    ],
+  }),
 
-  crystal_golem_boss: {
+  crystal_golem_boss: defineDialogue({
     id: 'crystal_golem_boss',
-    entry: 'warn_1',
     speaker: '晶石魔像',
     portrait: null,
-    nodes: {
-      warn_1: line('……月之泪……力量……属于……我……', { next: 'warn_2' }),
-      warn_2: line('……侵入者……排除……', {
+    lines: [
+      { text: '……月之泪……力量……属于……我……' },
+      {
+        text: '……侵入者……排除……',
         effects: [{ type: 'startBattle', encounterId: 'boss_golem' }],
-      }),
-    },
-  },
+      },
+    ],
+  }),
 };
 
 export function getDialogue(id: string): DialogueDef | undefined {

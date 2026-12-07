@@ -19,10 +19,12 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "clean": "rimraf .turbo",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "validate": "tsx scripts/validate.ts"
   },
   "dependencies": {
-    "@sylvie/types": "workspace:*"
+    "@sylvie/types": "workspace:*",
+    "@sylvie/rpg-content-tools": "workspace:*"
   },
   "devDependencies": {
     "@sylvie/eslint-config": "workspace:*",
@@ -30,6 +32,8 @@
     "eslint": "^9.18.0",
     "rimraf": "^6.0.1",
     "typescript": "^5.7.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "tsx": "^4.19.2",
+    "@types/node": "^22.10.5"
   }
 }

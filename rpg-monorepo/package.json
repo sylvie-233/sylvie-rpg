@@ -19,7 +19,9 @@
     "lint": "turbo run lint",
     "assets": "python scripts/generate-assets.py",
     "icons": "python scripts/generate-icons.py",
-    "clean": "turbo run clean"
+    "clean": "turbo run clean",
+    "validate:content": "pnpm --filter @sylvie/content-moonlit validate",
+    "new:content": "node ../scripts/scaffold-content.mjs"
   },
   "devDependencies": {
     "prettier": "^3.4.2",

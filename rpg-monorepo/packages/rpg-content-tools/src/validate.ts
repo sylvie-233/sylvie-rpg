@@ -1,0 +1,427 @@
+import type {
+  AchievementCondition,
+  DialogueCondition,
+  GameEffect,
+  QuestRequirement,
+  RpgContentPack,
+  Stats,
+} from '@sylvie/types';
+
+export type ContentIssueSeverity = 'error' | 'warning';
+
+export interface ContentIssue {
+  severity: ContentIssueSeverity;
+  code: string;
+  path: string;
+  message: string;
+}
+
+export interface ContentAssetChecks {
+  iconExists?: (name: string) => boolean;
+  portraitExists?: (name: string) => boolean;
+  characterSpriteExists?: (name: string) => boolean;
+  enemySpriteExists?: (name: string) => boolean;
+  mapExists?: (mapId: string) => boolean;
+  backgroundExists?: (name: string) => boolean;
+}
+
+export interface ContentValidationOptions {
+  assets?: ContentAssetChecks;
+}
+
+const STAT_KEYS: (keyof Stats)[] = [
+  'maxHp',
+  'maxMp',
+  'attack',
+  'defense',
+  'magic',
+  'spirit',
+  'speed',
+  'luck',
+];
+
+/**
+ * 校验内容包引用完整性、数值合法性与可选资源文件。
+ * 不依赖文件系统：资源检查通过回调注入，CLI / 编辑器 / 测试可复用。
+ */
+export function validateContentPack(
+  content: RpgContentPack,
+  options: ContentValidationOptions = {},
+): ContentIssue[] {
+  const issues: ContentIssue[] = [];
+  const error = (code: string, path: string, message: string): void => {
+    issues.push({ severity: 'error', code, path, message });
+  };
+  const warn = (code: string, path: string, message: string): void => {
+    issues.push({ severity: 'warning', code, path, message });
+  };
+  const hasItem = (id: string): boolean => Boolean(content.items[id]);
+  const hasSkill = (id: string): boolean => Boolean(content.skills[id]);
+  const hasEnemy = (id: string): boolean => Boolean(content.enemies[id]);
+  const hasQuest = (id: string): boolean => Boolean(content.quests[id]);
+  const hasMap = (id: string): boolean => Boolean(content.maps[id]);
+
+  if (!content.id) {
+    error('content.id', 'content.id', '内容包 id 不能为空');
+  }
+  if (!content.name) {
+    error('content.name', 'content.name', '内容包 name 不能为空');
+  }
+
+  const checkStats = (stats: Stats, path: string): void => {
+    for (const key of STAT_KEYS) {
+      if (!Number.isFinite(stats[key]) || stats[key] < 0) {
+        error('stats.value', `${path}.${key}`, `${key} 必须是非负有限数`);
+      }
+    }
+    if (stats.maxHp <= 0) {
+      error('stats.maxHp', `${path}.maxHp`, '最大 HP 必须大于 0');
+    }
+  };
+
+  const checkCondition = (condition: DialogueCondition, path: string): void => {
+    if (condition.itemId && !hasItem(condition.itemId)) {
+      error('condition.item', path, `对话条件引用了不存在的物品：${condition.itemId}`);
+    }
+    if (condition.questId && !hasQuest(condition.questId)) {
+      error('condition.quest', path, `对话条件引用了不存在的任务：${condition.questId}`);
+    }
+    if (condition.killEnemyId && !hasEnemy(condition.killEnemyId)) {
+      error('condition.enemy', path, `对话条件引用了不存在的敌人：${condition.killEnemyId}`);
+    }
+  };
+
+  const checkEffect = (effect: GameEffect, path: string): void => {
+    switch (effect.type) {
+      case 'giveItem':
+      case 'takeItem':
+        if (!hasItem(effect.itemId)) {
+          error('effect.item', path, `剧情效果引用了不存在的物品：${effect.itemId}`);
+        }
+        break;
+      case 'joinParty':
+        if (!content.characters[effect.memberId]) {
+          error('effect.character', path, `入队效果引用了不存在的角色：${effect.memberId}`);
+        }
+        break;
+      case 'startQuest':
+      case 'advanceQuest':
+      case 'completeQuest':
+        if (!hasQuest(effect.questId)) {
+          error('effect.quest', path, `任务效果引用了不存在的任务：${effect.questId}`);
+        }
+        break;
+      case 'startBattle':
+        if (!content.encounters[effect.encounterId]) {
+          error('effect.encounter', path, `战斗效果引用了不存在的遭遇：${effect.encounterId}`);
+        }
+        break;
+      case 'openShop':
+        if (!content.shops[effect.shopId]) {
+          error('effect.shop', path, `商店效果引用了不存在的商店：${effect.shopId}`);
+        }
+        break;
+      case 'warp':
+        if (!hasMap(effect.mapId)) {
+          error('effect.map', path, `传送效果引用了不存在的地图：${effect.mapId}`);
+        }
+        break;
+      case 'rest':
+        if (effect.cost < 0) {
+          error('effect.rest', path, '旅馆费用不能为负数');
+        }
+        break;
+      default:
+        break;
+    }
+  };
+
+  const checkRequirement = (requirement: QuestRequirement, path: string): void => {
+    if (requirement.type === 'item' && !hasItem(requirement.itemId)) {
+      error('requirement.item', path, `任务目标引用了不存在的物品：${requirement.itemId}`);
+    }
+    if (requirement.type === 'kill' && !hasEnemy(requirement.enemyId)) {
+      error('requirement.enemy', path, `任务目标引用了不存在的敌人：${requirement.enemyId}`);
+    }
+  };
+
+  const checkAchievementCondition = (
+    condition: AchievementCondition,
+    path: string,
+  ): void => {
+    if (condition.type === 'item' && !hasItem(condition.itemId)) {
+      error('achievement.item', path, `成就引用了不存在的物品：${condition.itemId}`);
+    } else if (condition.type === 'kill' && !hasEnemy(condition.enemyId)) {
+      error('achievement.enemy', path, `成就引用了不存在的敌人：${condition.enemyId}`);
+    } else if (condition.type === 'quest' && !hasQuest(condition.questId)) {
+      error('achievement.quest', path, `成就引用了不存在的任务：${condition.questId}`);
+    } else if (condition.type === 'all' || condition.type === 'any') {
+      condition.conditions.forEach((entry, index) =>
+        checkAchievementCondition(entry, `${path}.${index}`),
+      );
+    }
+  };
+
+  // ---------------- 规则与初始状态 ----------------
+
+  const { rules, initial } = content;
+  if (rules.maxParty <= 0) {
+    error('rules.maxParty', 'rules.maxParty', '队伍上限必须大于 0');
+  }
+  if (rules.maxLevel <= 0) {
+    error('rules.maxLevel', 'rules.maxLevel', '等级上限必须大于 0');
+  }
+  if (rules.saveVersion <= 0) {
+    error('rules.saveVersion', 'rules.saveVersion', '存档版本必须大于 0');
+  }
+  if (rules.expCurve.base <= 0 || rules.expCurve.exponent <= 0) {
+    error('rules.expCurve', 'rules.expCurve', '经验曲线参数必须大于 0');
+  }
+  if (rules.expCurve.maxLevel !== rules.maxLevel) {
+    warn('rules.expCurve.maxLevel', 'rules.expCurve.maxLevel', '经验曲线上限与 rules.maxLevel 不一致');
+  }
+  for (const key of ['width', 'height', 'tileSize'] as const) {
+    if (rules.display[key] <= 0) {
+      error('rules.display', `rules.display.${key}`, `${key} 必须大于 0`);
+    }
+  }
+  if (rules.mainQuestId && !hasQuest(rules.mainQuestId)) {
+    error('rules.mainQuest', 'rules.mainQuestId', `主任务不存在：${rules.mainQuestId}`);
+  }
+
+  if (initial.party.length === 0) {
+    error('initial.party', 'initial.party', '初始队伍不能为空');
+  }
+  for (const [index, entry] of initial.party.entries()) {
+    const character = content.characters[entry.characterId];
+    if (!character) {
+      error('initial.party', `initial.party[${index}]`, `角色不存在：${entry.characterId}`);
+      continue;
+    }
+    if (entry.level < 1 || entry.level > rules.maxLevel) {
+      error('initial.level', `initial.party[${index}].level`, '初始等级超出范围');
+    }
+  }
+  for (const [index, entry] of initial.inventory.entries()) {
+    if (!hasItem(entry.itemId)) {
+      error('initial.item', `initial.inventory[${index}]`, `物品不存在：${entry.itemId}`);
+    }
+    if (entry.count <= 0) {
+      error('initial.count', `initial.inventory[${index}].count`, '初始物品数量必须大于 0');
+    }
+  }
+  if (!hasMap(initial.mapId)) {
+    error('initial.map', 'initial.mapId', `初始地图不存在：${initial.mapId}`);
+  }
+  for (const questId of initial.quests) {
+    if (!hasQuest(questId)) {
+      error('initial.quest', 'initial.quests', `初始任务不存在：${questId}`);
+    }
+  }
+
+  // ---------------- 角色 / 物品 / 技能 / 敌人 ----------------
+
+  for (const [key, character] of Object.entries(content.characters)) {
+    if (character.id !== key) {
+      warn('character.id', `characters.${key}.id`, '键名与角色 id 不一致');
+    }
+    checkStats(character.baseStats, `characters.${key}.baseStats`);
+    checkStats(character.growth, `characters.${key}.growth`);
+    for (const [slot, itemId] of Object.entries(character.initialEquipment)) {
+      if (!itemId) {
+        continue;
+      }
+      const item = content.items[itemId];
+      if (!item) {
+        error('character.equipment', `characters.${key}.initialEquipment.${slot}`, `装备不存在：${itemId}`);
+      } else if (item.kind !== slot) {
+        error('character.equipment.kind', `characters.${key}.initialEquipment.${slot}`, `装备类型不匹配：${item.kind} ≠ ${slot}`);
+      }
+    }
+    for (const skill of character.skills) {
+      if (!hasSkill(skill.skillId)) {
+        error('character.skill', `characters.${key}.skills`, `技能不存在：${skill.skillId}`);
+      }
+      if (skill.level < 1 || skill.level > rules.maxLevel) {
+        error('character.skill.level', `characters.${key}.skills`, '技能解锁等级超出范围');
+      }
+    }
+    if (options.assets?.portraitExists && !options.assets.portraitExists(character.portrait)) {
+      warn('asset.portrait', `characters.${key}.portrait`, `缺少立绘：${character.portrait}`);
+    }
+    if (
+      options.assets?.characterSpriteExists &&
+      !options.assets.characterSpriteExists(character.sprite)
+    ) {
+      warn('asset.sprite', `characters.${key}.sprite`, `缺少角色行走图：${character.sprite}`);
+    }
+  }
+
+  for (const [key, item] of Object.entries(content.items)) {
+    if (item.id !== key) {
+      warn('item.id', `items.${key}.id`, '键名与物品 id 不一致');
+    }
+    if (item.price < 0) {
+      error('item.price', `items.${key}.price`, '价格不能为负数');
+    }
+    if (options.assets?.iconExists && !options.assets.iconExists(item.icon)) {
+      warn('asset.icon', `items.${key}.icon`, `缺少物品图标：${item.icon}`);
+    }
+  }
+
+  for (const [key, skill] of Object.entries(content.skills)) {
+    if (skill.id !== key) {
+      warn('skill.id', `skills.${key}.id`, '键名与技能 id 不一致');
+    }
+    if (skill.mpCost < 0) {
+      error('skill.mp', `skills.${key}.mpCost`, 'MP 消耗不能为负数');
+    }
+    if (skill.power < 0) {
+      error('skill.power', `skills.${key}.power`, '技能倍率不能为负数');
+    }
+    if (options.assets?.iconExists && !options.assets.iconExists(skill.icon)) {
+      warn('asset.icon', `skills.${key}.icon`, `缺少技能图标：${skill.icon}`);
+    }
+  }
+
+  for (const [key, enemy] of Object.entries(content.enemies)) {
+    if (enemy.id !== key) {
+      warn('enemy.id', `enemies.${key}.id`, '键名与敌人 id 不一致');
+    }
+    checkStats(enemy.stats, `enemies.${key}.stats`);
+    if (enemy.exp < 0 || enemy.gold < 0) {
+      error('enemy.reward', `enemies.${key}`, '经验与金币不能为负数');
+    }
+    for (const action of enemy.actions) {
+      if (!hasSkill(action.skillId)) {
+        error('enemy.skill', `enemies.${key}.actions`, `敌人技能不存在：${action.skillId}`);
+      }
+    }
+    for (const drop of enemy.drops ?? []) {
+      if (!hasItem(drop.itemId)) {
+        error('enemy.drop', `enemies.${key}.drops`, `掉落物品不存在：${drop.itemId}`);
+      }
+    }
+    if (options.assets?.enemySpriteExists && !options.assets.enemySpriteExists(enemy.sprite)) {
+      warn('asset.sprite', `enemies.${key}.sprite`, `缺少敌人贴图：${enemy.sprite}`);
+    }
+  }
+
+  // ---------------- 遭遇 / 地图 / 任务 / 商店 ----------------
+
+  for (const [key, encounter] of Object.entries(content.encounters)) {
+    if (encounter.id !== key) {
+      warn('encounter.id', `encounters.${key}.id`, '键名与遭遇 id 不一致');
+    }
+    if (encounter.enemies.length === 0) {
+      error('encounter.empty', `encounters.${key}.enemies`, '遭遇不能没有敌人');
+    }
+    for (const enemyId of encounter.enemies) {
+      if (!hasEnemy(enemyId)) {
+        error('encounter.enemy', `encounters.${key}.enemies`, `敌人不存在：${enemyId}`);
+      }
+    }
+    if (options.assets?.backgroundExists && !options.assets.backgroundExists(encounter.background)) {
+      warn('asset.background', `encounters.${key}.background`, `缺少战斗背景：${encounter.background}`);
+    }
+  }
+
+  for (const [key, map] of Object.entries(content.maps)) {
+    if (map.id !== key) {
+      warn('map.id', `maps.${key}.id`, '键名与地图 id 不一致');
+    }
+    if (map.width <= 0 || map.height <= 0) {
+      error('map.size', `maps.${key}`, '地图尺寸必须大于 0');
+    }
+    if (map.encounterRate < 0 || map.encounterRate > 1) {
+      error('map.rate', `maps.${key}.encounterRate`, '遇敌率必须在 0-1 之间');
+    }
+    for (const entry of map.encounters) {
+      if (!content.encounters[entry.encounterId]) {
+        error('map.encounter', `maps.${key}.encounters`, `遭遇不存在：${entry.encounterId}`);
+      }
+      if (entry.weight <= 0) {
+        error('map.weight', `maps.${key}.encounters`, '遭遇权重必须大于 0');
+      }
+    }
+    if (options.assets?.mapExists && !options.assets.mapExists(key)) {
+      warn('asset.map', `maps.${key}`, `缺少地图文件：${key}.json`);
+    }
+  }
+
+  for (const [key, quest] of Object.entries(content.quests)) {
+    if (quest.id !== key) {
+      warn('quest.id', `quests.${key}.id`, '键名与任务 id 不一致');
+    }
+    if (quest.stages.length === 0) {
+      error('quest.stages', `quests.${key}.stages`, '任务至少需要一个阶段');
+    }
+    for (const [index, stage] of quest.stages.entries()) {
+      if (stage.requirement) {
+        checkRequirement(stage.requirement, `quests.${key}.stages[${index}].requirement`);
+      }
+    }
+    for (const item of quest.rewards?.items ?? []) {
+      if (!hasItem(item.itemId)) {
+        error('quest.reward', `quests.${key}.rewards`, `奖励物品不存在：${item.itemId}`);
+      }
+    }
+  }
+
+  for (const [key, shop] of Object.entries(content.shops)) {
+    if (shop.id !== key) {
+      warn('shop.id', `shops.${key}.id`, '键名与商店 id 不一致');
+    }
+    for (const itemId of shop.itemIds) {
+      if (!hasItem(itemId)) {
+        error('shop.item', `shops.${key}.itemIds`, `商品不存在：${itemId}`);
+      }
+    }
+  }
+
+  // ---------------- 对话 / 成就 ----------------
+
+  for (const [key, dialogue] of Object.entries(content.dialogues)) {
+    if (dialogue.id !== key) {
+      warn('dialogue.id', `dialogues.${key}.id`, '键名与对话 id 不一致');
+    }
+    if (!dialogue.nodes[dialogue.entry]) {
+      error('dialogue.entry', `dialogues.${key}.entry`, `入口节点不存在：${dialogue.entry}`);
+    }
+    for (const [nodeId, node] of Object.entries(dialogue.nodes)) {
+      const path = `dialogues.${key}.nodes.${nodeId}`;
+      if (node.next && !dialogue.nodes[node.next]) {
+        error('dialogue.next', path, `next 节点不存在：${node.next}`);
+      }
+      if (node.fallback && !dialogue.nodes[node.fallback]) {
+        error('dialogue.fallback', path, `fallback 节点不存在：${node.fallback}`);
+      }
+      if (node.condition) {
+        checkCondition(node.condition, `${path}.condition`);
+      }
+      for (const [index, effect] of (node.effects ?? []).entries()) {
+        checkEffect(effect, `${path}.effects[${index}]`);
+      }
+      if (node.portrait && options.assets?.portraitExists && !options.assets.portraitExists(node.portrait)) {
+        warn('asset.portrait', `${path}.portrait`, `缺少立绘：${node.portrait}`);
+      }
+      for (const [index, choice] of (node.choices ?? []).entries()) {
+        if (choice.next && !dialogue.nodes[choice.next]) {
+          error('dialogue.choice.next', `${path}.choices[${index}]`, `选项目标节点不存在：${choice.next}`);
+        }
+        if (choice.condition) {
+          checkCondition(choice.condition, `${path}.choices[${index}].condition`);
+        }
+        for (const [effectIndex, effect] of (choice.effects ?? []).entries()) {
+          checkEffect(effect, `${path}.choices[${index}].effects[${effectIndex}]`);
+        }
+      }
+    }
+  }
+
+  for (const [index, achievement] of content.achievements.entries()) {
+    checkAchievementCondition(achievement.condition, `achievements[${index}].condition`);
+  }
+
+  return issues;
+}
