@@ -1,0 +1,73 @@
+{
+  "id": "example_meadow",
+  "name": "示例草原",
+  "base": "grass",
+  "legend": {
+    ".": "grass",
+    "#": "path",
+    "T": "tree",
+    "~": "water"
+  },
+  "layout": [
+    "TTTTTTTTTTTTTTTTTTTTTTTT",
+    "T......................T",
+    "T...TT...........TT....T",
+    "T...TT...........TT....T",
+    "T......................T",
+    "T..........#...........T",
+    "T..........#...........T",
+    "T..........#####.......T",
+    "T..........#...........T",
+    "T..........#....~~~....T",
+    "T..........#....~~~....T",
+    "T..........#...........T",
+    "T..........#...........T",
+    "T..........#...........T",
+    "T..........#...........T",
+    "TTTTTTTTTTT#TTTTTTTTTTTT"
+  ],
+  "objects": [
+    { "type": "spawn", "name": "start", "x": 11, "y": 13 },
+    {
+      "type": "npc",
+      "name": "npc_guide",
+      "label": "向导",
+      "x": 12,
+      "y": 9,
+      "dialogue": "guide",
+      "sprite": "villager",
+      "solid": true
+    },
+    {
+      "type": "chest",
+      "name": "chest_meadow_1",
+      "x": 16,
+      "y": 6,
+      "itemId": "herb",
+      "count": 2
+    },
+    {
+      "type": "sign",
+      "name": "sign_meadow",
+      "x": 9,
+      "y": 12,
+      "text": "【示例草原】\n这是由地图 DSL 生成的地图。"
+    },
+    { "type": "savepoint", "name": "save_meadow", "x": 7, "y": 11 },
+    { "type": "spring", "name": "spring_meadow", "x": 17, "y": 12 },
+    {
+      "type": "transition",
+      "name": "exit_south",
+      "x": 11,
+      "y": 15,
+      "targetMap": "village",
+      "targetSpawn": "start"
+    }
+  ],
+  "meta": {
+    "name": "示例草原",
+    "safe": false,
+    "encounterRate": 0.08,
+    "encounters": []
+  }
+}

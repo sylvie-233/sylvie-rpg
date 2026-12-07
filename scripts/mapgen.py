@@ -196,6 +196,8 @@ class GameMap:
         target_spawn: str,
         requires_flag: str | None = None,
         blocked_text: str | None = None,
+        width: int = 1,
+        height: int = 1,
     ) -> None:
         self.add_object(
             name,
@@ -208,6 +210,8 @@ class GameMap:
                 'requiresFlag': requires_flag,
                 'blockedText': blocked_text,
             },
+            width=width,
+            height=height,
         )
 
     def add_npc(
