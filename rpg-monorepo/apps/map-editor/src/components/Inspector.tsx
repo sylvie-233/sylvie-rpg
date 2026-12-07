@@ -1,0 +1,380 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+
+import type { MapEncounterWeight } from '@sylvie/types';
+
+import {
+  clamp,
+  getObjectBoolean,
+  getObjectNumber,
+  getObjectString,
+  objectTypeDef,
+  tileSize,
+} from '@/lib/map-utils';
+import type { ObjectFieldDef, TiledObject } from '@/lib/types';
+import type { EditorApi } from '@/lib/use-editor';
+
+interface InspectorProps {
+  editor: EditorApi;
+}
+
+function ObjectField({
+  editor,
+  object,
+  field,
+}: {
+  editor: EditorApi;
+  object: TiledObject;
+  field: ObjectFieldDef;
+}) {
+  const commonClass = 'editor-input';
+  if (field.kind === 'bool') {
+    return (
+      <label className="inspector-check">
+        <input
+          type="checkbox"
+          checked={getObjectBoolean(object, field.key, false)}
+          onChange={(event) =>
+            editor.setObjectField(object.id, field.key, event.target.checked)
+          }
+        />
+        <span>{field.label}</span>
+      </label>
+    );
+  }
+  if (field.kind === 'number') {
+    return (
+      <label className="field">
+        <span>{field.label}</span>
+        <input
+          className={commonClass}
+          type="number"
+          min={field.min}
+          max={field.max}
+          step={field.step ?? 1}
+          value={getObjectNumber(object, field.key, field.min ?? 0)}
+          onChange={(event) => {
+            const parsed = Number(event.target.value);
+            const value = Number.isFinite(parsed) ? parsed : (field.min ?? 0);
+            editor.setObjectField(
+              object.id,
+              field.key,
+              clamp(value, field.min ?? -9999, field.max ?? 999999),
+            );
+          }}
+        />
+      </label>
+    );
+  }
+  if (field.kind === 'select' && field.options) {
+    return (
+      <label className="field">
+        <span>{field.label}</span>
+        <select
+          className={commonClass}
+          value={getObjectString(object, field.key, field.options[0]?.value ?? '')}
+          onChange={(event) =>
+            editor.setObjectField(object.id, field.key, event.target.value)
+          }
+        >
+          {field.options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  }
+  if (field.kind === 'textarea') {
+    return (
+      <label className="field">
+        <span>{field.label}</span>
+        <textarea
+          className={`${commonClass} textarea`}
+          rows={3}
+          placeholder={field.placeholder}
+          value={getObjectString(object, field.key, '')}
+          onChange={(event) =>
+            editor.setObjectField(object.id, field.key, event.target.value)
+          }
+        />
+      </label>
+    );
+  }
+  return (
+    <label className="field">
+      <span>{field.label}</span>
+      <input
+        className={commonClass}
+        type="text"
+        placeholder={field.placeholder}
+        value={getObjectString(object, field.key, '')}
+        onChange={(event) =>
+          editor.setObjectField(object.id, field.key, event.target.value)
+        }
+      />
+    </label>
+  );
+}
+
+export function Inspector({ editor }: InspectorProps) {
+  const [sizeWidth, setSizeWidth] = useState(String(editor.map.width));
+  const [sizeHeight, setSizeHeight] = useState(String(editor.map.height));
+
+  useEffect(() => {
+    setSizeWidth(String(editor.map.width));
+    setSizeHeight(String(editor.map.height));
+  }, [editor.map.height, editor.map.width]);
+
+  const object = editor.selectedObject;
+  const objectDef = object ? objectTypeDef(object.type) : null;
+  const mapMeta = editor.mapMeta;
+  const size = tileSize(editor.map);
+
+  const setEncounters = (encounters: MapEncounterWeight[]): void => {
+    editor.updateMapMeta({ encounters });
+  };
+
+  return (
+    <section className="panel-section inspector-section">
+      {object && objectDef ? (
+        <div className="inspector-object">
+          <div className="section-heading">
+            <h2>对象属性</h2>
+            <span className="badge" style={{ borderColor: objectDef.color }}>
+              {objectDef.label}
+            </span>
+          </div>
+          <label className="field">
+            <span>对象名 / ID</span>
+            <input
+              className="editor-input"
+              type="text"
+              value={object.name}
+              onChange={(event) => editor.setObjectName(object.id, event.target.value)}
+            />
+          </label>
+          <p className="panel-hint warning">
+            对象名就是游戏内 ID，修改后需同步传送、对话或旗帜引用。
+          </p>
+          <div className="object-meta">
+            <span>ID {object.id}</span>
+            <span>
+              格子 {Math.floor(object.x / size)}, {Math.floor(object.y / size)}
+            </span>
+            {object.point ? <span>点对象</span> : null}
+          </div>
+          {objectDef.fields.length === 0 ? (
+            <p className="panel-hint">该类型没有额外属性。</p>
+          ) : (
+            <div className="field-list">
+              {objectDef.fields.map((field) => (
+                <ObjectField
+                  key={field.key}
+                  editor={editor}
+                  object={object}
+                  field={field}
+                />
+              ))}
+            </div>
+          )}
+          {object.type === 'transition' ? (
+            <div className="field-row">
+              <label className="field">
+                <span>宽（格）</span>
+                <input
+                  className="editor-input"
+                  type="number"
+                  min={1}
+                  value={editor.transitionSize(object).width}
+                  onChange={(event) =>
+                    editor.setObjectSize(
+                      object.id,
+                      Number(event.target.value) || 1,
+                      editor.transitionSize(object).height,
+                    )
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>高（格）</span>
+                <input
+                  className="editor-input"
+                  type="number"
+                  min={1}
+                  value={editor.transitionSize(object).height}
+                  onChange={(event) =>
+                    editor.setObjectSize(
+                      object.id,
+                      editor.transitionSize(object).width,
+                      Number(event.target.value) || 1,
+                    )
+                  }
+                />
+              </label>
+            </div>
+          ) : null}
+          <button
+            type="button"
+            className="danger-button"
+            onClick={() => editor.deleteSelectedObject()}
+          >
+            删除对象
+          </button>
+        </div>
+      ) : (
+        <div className="empty-inspector">
+          <h2>未选择对象</h2>
+          <p className="panel-hint">
+            用“选择”工具点击对象，或从对象列表中选择。选中后可编辑 NPC、宝箱、告示牌、传送区域等属性。
+          </p>
+        </div>
+      )}
+
+      <div className="inspector-divider" />
+
+      <div className="map-meta">
+        <div className="section-heading">
+          <h2>地图属性</h2>
+          <span className="muted">写入内容包</span>
+        </div>
+        <div className="object-meta">
+          <span>{editor.fileName}</span>
+          <span>{editor.map.width} × {editor.map.height}</span>
+          <span>tile {size}</span>
+        </div>
+        <label className="field">
+          <span>地图名称</span>
+          <input
+            className="editor-input"
+            type="text"
+            value={mapMeta.name}
+            onChange={(event) => editor.updateMapMeta({ name: event.target.value })}
+          />
+        </label>
+        <div className="field-row">
+          <label className="field">
+            <span>宽度（格）</span>
+            <input
+              className="editor-input"
+              type="number"
+              min={4}
+              value={sizeWidth}
+              onChange={(event) => setSizeWidth(event.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>高度（格）</span>
+            <input
+              className="editor-input"
+              type="number"
+              min={4}
+              value={sizeHeight}
+              onChange={(event) => setSizeHeight(event.target.value)}
+            />
+          </label>
+        </div>
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={() =>
+            editor.resizeCurrentMap(Number(sizeWidth) || 1, Number(sizeHeight) || 1)
+          }
+        >
+          应用尺寸（保留左上角内容）
+        </button>
+        <label className="inspector-check">
+          <input
+            type="checkbox"
+            checked={mapMeta.safe}
+            onChange={(event) => editor.updateMapMeta({ safe: event.target.checked })}
+          />
+          <span>安全区（关闭随机遭遇）</span>
+        </label>
+        <label className="field">
+          <span>遭遇率（%）</span>
+          <input
+            className="editor-input"
+            type="number"
+            min={0}
+            max={100}
+            step={0.5}
+            value={Math.round(mapMeta.encounterRate * 1000) / 10}
+            onChange={(event) =>
+              editor.updateMapMeta({
+                encounterRate: clamp(Number(event.target.value) / 100 || 0, 0, 1),
+              })
+            }
+          />
+        </label>
+        <div className="section-heading small">
+          <h3>遭遇表</h3>
+          <button
+            type="button"
+            className="mini-button"
+            onClick={() =>
+              setEncounters([...mapMeta.encounters, { encounterId: '', weight: 10 }])
+            }
+          >
+            + 遭遇
+          </button>
+        </div>
+        <div className="encounter-list">
+          {mapMeta.encounters.length === 0 ? (
+            <p className="panel-hint">安全区或暂无随机遭遇。</p>
+          ) : (
+            mapMeta.encounters.map((entry, index) => (
+              <div className="encounter-row" key={index}>
+                <input
+                  className="editor-input"
+                  type="text"
+                  placeholder="encounterId"
+                  value={entry.encounterId}
+                  onChange={(event) => {
+                    const next = mapMeta.encounters.map((item, itemIndex) =>
+                      itemIndex === index
+                        ? { ...item, encounterId: event.target.value }
+                        : item,
+                    );
+                    setEncounters(next);
+                  }}
+                />
+                <input
+                  className="editor-input weight"
+                  type="number"
+                  min={1}
+                  value={entry.weight}
+                  onChange={(event) => {
+                    const next = mapMeta.encounters.map((item, itemIndex) =>
+                      itemIndex === index
+                        ? { ...item, weight: Number(event.target.value) || 1 }
+                        : item,
+                    );
+                    setEncounters(next);
+                  }}
+                />
+                <button
+                  type="button"
+                  className="layer-remove"
+                  title="移除遭遇"
+                  onClick={() =>
+                    setEncounters(
+                      mapMeta.encounters.filter((_, itemIndex) => itemIndex !== index),
+                    )
+                  }
+                >
+                  ×
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+        <p className="panel-hint">
+          保存时同步写入 Tiled 地图与 <code>maps.json</code> 元数据。
+        </p>
+      </div>
+    </section>
+  );
+}

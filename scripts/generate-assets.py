@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -128,6 +129,26 @@ def build_prompt(output: Path) -> None:
 def main() -> None:
     print('生成 tileset ...')
     pixel_art.build_tileset(GAME_ASSETS / 'tilesets' / 'main.png')
+    tileset_meta = {
+        'name': 'main',
+        'image': 'main.png',
+        'tileWidth': pixel_art.TILE,
+        'tileHeight': pixel_art.TILE,
+        'columns': 16,
+        'tileCount': len(pixel_art.TILE_NAMES),
+        'tiles': [
+            {
+                'index': index,
+                'name': name,
+                'solid': name in pixel_art.SOLID_TILES,
+            }
+            for index, name in enumerate(pixel_art.TILE_NAMES)
+        ],
+    }
+    (GAME_ASSETS / 'tilesets' / 'main.json').write_text(
+        json.dumps(tileset_meta, ensure_ascii=False, indent=2) + '\n',
+        encoding='utf-8',
+    )
 
     print('生成角色行走图 ...')
     for char_id in CHARACTERS:

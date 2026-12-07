@@ -1,0 +1,982 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import type { MapMeta } from '@sylvie/types';
+
+import {
+  anySolidGid,
+  clamp,
+  cloneMap,
+  createMap,
+  createObject,
+  deleteObject,
+  findObject,
+  findTileLayer,
+  floodFill,
+  gidFromTileIndex,
+  HISTORY_LIMIT,
+  hitTestObject,
+  isObjectLayer,
+  isTileLayer,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  moveObjectToTile,
+  objectLayer,
+  objectTypeDef,
+  paintCell,
+  paintRect,
+  parseMapJson,
+  pickGidAt,
+  resizeMap,
+  setObjectProperty,
+  tileIndexFromGid,
+  tileSize,
+  transitionTiles,
+  type CreateMapOptions,
+} from './map-utils';
+import type {
+  EditorTool,
+  MapFile,
+  ObjectTypeDef,
+  TiledLayer,
+  TiledMap,
+  TiledObject,
+  TiledPropertyValue,
+  TilesetMeta,
+  TilesetMetaTile,
+  ViewportSize,
+  ViewState,
+} from './types';
+
+const DEFAULT_COLLISION_TILE = 'collision';
+
+function baseId(fileName: string): string {
+  return fileName.replace(/\.json$/i, '');
+}
+
+function defaultMeta(fileName: string, map: TiledMap): MapMeta {
+  const id = baseId(fileName);
+  return {
+    id,
+    name: id,
+    width: map.width,
+    height: map.height,
+    safe: false,
+    encounterRate: 0,
+    encounters: [],
+  };
+}
+
+function metaForMap(
+  fileName: string,
+  map: TiledMap,
+  metaList: MapMeta[],
+): MapMeta {
+  const id = baseId(fileName);
+  const found = metaList.find((entry) => entry.id === id);
+  const base = found ?? defaultMeta(fileName, map);
+  return { ...base, width: map.width, height: map.height };
+}
+
+interface InitialState {
+  maps: MapFile[];
+  metaList: MapMeta[];
+  fileName: string;
+  map: TiledMap;
+  mapMeta: MapMeta;
+  dirty: boolean;
+}
+
+function buildInitialState(
+  initialMaps: MapFile[],
+  initialMetaList: MapMeta[],
+  tilesetMeta: TilesetMeta,
+): InitialState {
+  const maps = [...initialMaps].sort((left, right) =>
+    left.fileName.localeCompare(right.fileName),
+  );
+  const preferred =
+    maps.find((entry) => entry.fileName === 'village.json') ?? maps[0];
+  if (preferred) {
+    const map = preferred.map;
+    return {
+      maps,
+      metaList: initialMetaList,
+      fileName: preferred.fileName,
+      map,
+      mapMeta: metaForMap(preferred.fileName, map, initialMetaList),
+      dirty: false,
+    };
+  }
+  const map = createMap({
+    width: 30,
+    height: 20,
+    baseTileIndex: 0,
+    meta: tilesetMeta,
+  });
+  const fileName = 'new-map.json';
+  return {
+    maps,
+    metaList: initialMetaList,
+    fileName,
+    map,
+    mapMeta: defaultMeta(fileName, map),
+    dirty: true,
+  };
+}
+
+interface NewMapInput {
+  fileName: string;
+  width: number;
+  height: number;
+  baseTileIndex: number;
+  name: string;
+}
+
+export interface EditorApi {
+  maps: MapFile[];
+  metaList: MapMeta[];
+  map: TiledMap;
+  mapMeta: MapMeta;
+  fileName: string;
+  dirty: boolean;
+  tool: EditorTool;
+  activeLayer: string;
+  selectedTile: number;
+  selectedTileMeta: TilesetMetaTile | null;
+  objectType: string;
+  objectTypeDef: ObjectTypeDef;
+  selectedObjectId: number | null;
+  selectedObject: TiledObject | null;
+  view: ViewState;
+  viewport: ViewportSize;
+  showGrid: boolean;
+  showCollision: boolean;
+  showObjects: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
+  message: string;
+  cursor: { x: number; y: number } | null;
+  tilesetMeta: TilesetMeta;
+  setTool: (tool: EditorTool) => void;
+  setActiveLayer: (name: string) => void;
+  setSelectedTile: (index: number) => void;
+  setObjectType: (type: string) => void;
+  setView: (view: ViewState) => void;
+  setViewport: (viewport: ViewportSize) => void;
+  zoomBy: (factor: number) => void;
+  fitView: () => void;
+  setShowGrid: (value: boolean) => void;
+  setShowCollision: (value: boolean) => void;
+  setShowObjects: (value: boolean) => void;
+  setCursor: (tile: { x: number; y: number } | null) => void;
+  beginStroke: () => void;
+  paintAt: (tx: number, ty: number) => void;
+  toggleCollisionAt: (tx: number, ty: number) => void;
+  fillAt: (tx: number, ty: number) => void;
+  rectFill: (x1: number, y1: number, x2: number, y2: number) => void;
+  pickAt: (tx: number, ty: number) => void;
+  placeObject: (type: string, tx: number, ty: number) => void;
+  beginObjectDrag: (id: number) => void;
+  moveObject: (id: number, tx: number, ty: number) => void;
+  selectObject: (id: number | null) => void;
+  setObjectName: (id: number, name: string) => void;
+  setObjectField: (id: number, name: string, value: TiledPropertyValue) => void;
+  setObjectSize: (id: number, widthTiles: number, heightTiles: number) => void;
+  deleteSelectedObject: () => void;
+  undo: () => void;
+  redo: () => void;
+  updateMapMeta: (patch: Partial<MapMeta>) => void;
+  resizeCurrentMap: (width: number, height: number) => void;
+  toggleLayerVisible: (name: string) => void;
+  toggleLayerLocked: (name: string) => void;
+  addTileLayer: () => void;
+  removeLayer: (name: string) => void;
+  loadFile: (file: MapFile) => void;
+  importMap: (text: string, fileName: string) => void;
+  createNewMap: (input: NewMapInput) => void;
+  markSaved: (fileName: string, map: TiledMap, meta: MapMeta) => void;
+  notify: (text: string) => void;
+  hitTest: (worldX: number, worldY: number, zoom: number) => TiledObject | null;
+  transitionSize: (object: TiledObject) => { width: number; height: number };
+}
+
+export function useEditor(
+  initialMaps: MapFile[],
+  initialMetaList: MapMeta[],
+  tilesetMeta: TilesetMeta,
+): EditorApi {
+  const [initial] = useState(() =>
+    buildInitialState(initialMaps, initialMetaList, tilesetMeta),
+  );
+  const [maps, setMaps] = useState<MapFile[]>(initial.maps);
+  const [metaList, setMetaList] = useState<MapMeta[]>(initial.metaList);
+  const [map, setMap] = useState<TiledMap>(initial.map);
+  const [mapMeta, setMapMeta] = useState<MapMeta>(initial.mapMeta);
+  const [fileName, setFileName] = useState(initial.fileName);
+  const [dirty, setDirty] = useState(initial.dirty);
+  const [tool, setToolState] = useState<EditorTool>('brush');
+  const [activeLayer, setActiveLayerState] = useState('ground');
+  const [selectedTile, setSelectedTile] = useState(0);
+  const [objectType, setObjectType] = useState('npc');
+  const [selectedObjectId, setSelectedObjectId] = useState<number | null>(null);
+  const [view, setViewState] = useState<ViewState>({ zoom: 1, panX: 0, panY: 0 });
+  const [viewport, setViewportState] = useState<ViewportSize>({ width: 0, height: 0 });
+  const [showGrid, setShowGrid] = useState(true);
+  const [showCollision, setShowCollision] = useState(true);
+  const [showObjects, setShowObjects] = useState(true);
+  const [undoStack, setUndoStack] = useState<TiledMap[]>([]);
+  const [redoStack, setRedoStack] = useState<TiledMap[]>([]);
+  const [message, setMessage] = useState('');
+  const [fitToken, setFitToken] = useState(0);
+  const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
+
+  const mapRef = useRef(map);
+  const viewportRef = useRef(viewport);
+  const messageTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const adoptMap = useCallback((next: TiledMap) => {
+    mapRef.current = next;
+    setMap(next);
+    setDirty(true);
+  }, []);
+
+  const notify = useCallback((text: string) => {
+    setMessage(text);
+    if (messageTimer.current) {
+      clearTimeout(messageTimer.current);
+    }
+    messageTimer.current = setTimeout(() => {
+      setMessage('');
+    }, 3500);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (messageTimer.current) {
+        clearTimeout(messageTimer.current);
+      }
+    },
+    [],
+  );
+
+  const pushHistory = useCallback(() => {
+    const snapshot = cloneMap(mapRef.current);
+    setUndoStack((stack) => [...stack.slice(-(HISTORY_LIMIT - 1)), snapshot]);
+    setRedoStack([]);
+  }, []);
+
+  const applyMap = useCallback(
+    (mutator: (draft: TiledMap) => boolean, recordHistory = true): boolean => {
+      const next = cloneMap(mapRef.current);
+      if (!mutator(next)) {
+        return false;
+      }
+      if (recordHistory) {
+        pushHistory();
+      }
+      adoptMap(next);
+      return true;
+    },
+    [adoptMap, pushHistory],
+  );
+
+  useEffect(() => {
+    mapRef.current = map;
+  }, [map]);
+
+  useEffect(() => {
+    viewportRef.current = viewport;
+  }, [viewport]);
+
+  const viewportWidth = viewport.width;
+  const viewportHeight = viewport.height;
+
+  // 打开地图或画布尺寸变化时自动适配视图。
+  useEffect(() => {
+    if (viewportWidth <= 0 || viewportHeight <= 0) {
+      return;
+    }
+    const current = mapRef.current;
+    const mapWidth = current.width * tileSize(current);
+    const mapHeight = current.height * tileSize(current);
+    const zoom = clamp(
+      Math.min((viewportWidth - 64) / mapWidth, (viewportHeight - 64) / mapHeight),
+      MIN_ZOOM,
+      2,
+    );
+    setViewState({
+      zoom,
+      panX: (viewportWidth - mapWidth * zoom) / 2,
+      panY: (viewportHeight - mapHeight * zoom) / 2,
+    });
+  }, [fitToken, viewportHeight, viewportWidth]);
+
+  const fitView = useCallback(() => {
+    setFitToken((value) => value + 1);
+  }, []);
+
+  const setView = useCallback((next: ViewState) => {
+    setViewState({
+      zoom: clamp(next.zoom, MIN_ZOOM, MAX_ZOOM),
+      panX: next.panX,
+      panY: next.panY,
+    });
+  }, []);
+
+  const zoomBy = useCallback((factor: number) => {
+    setViewState((previous) => {
+      const zoom = clamp(previous.zoom * factor, MIN_ZOOM, MAX_ZOOM);
+      const centerX = viewportRef.current.width / 2;
+      const centerY = viewportRef.current.height / 2;
+      const ratio = zoom / previous.zoom;
+      return {
+        zoom,
+        panX: centerX - (centerX - previous.panX) * ratio,
+        panY: centerY - (centerY - previous.panY) * ratio,
+      };
+    });
+  }, []);
+
+  const setViewport = useCallback((next: ViewportSize) => {
+    setViewportState((previous) =>
+      previous.width === next.width && previous.height === next.height
+        ? previous
+        : next,
+    );
+  }, []);
+
+  const setTool = useCallback(
+    (nextTool: EditorTool) => {
+      const current = mapRef.current;
+      if (nextTool === 'object' || nextTool === 'select') {
+        const layer = objectLayer(current);
+        if (layer) {
+          setActiveLayerState(layer.name);
+        }
+      } else if (nextTool === 'collision') {
+        setActiveLayerState(DEFAULT_COLLISION_TILE);
+      } else {
+        const layer = current.layers.find((entry) => entry.name === activeLayer);
+        if (!layer || isObjectLayer(layer)) {
+          setActiveLayerState('ground');
+        }
+      }
+      setToolState(nextTool);
+    },
+    [activeLayer],
+  );
+
+  const setActiveLayer = useCallback(
+    (name: string) => {
+      const layer = mapRef.current.layers.find((entry) => entry.name === name);
+      if (!layer) {
+        return;
+      }
+      setActiveLayerState(name);
+      if (isObjectLayer(layer)) {
+        setToolState((previous) => (previous === 'object' ? previous : 'select'));
+      } else {
+        setToolState((previous) =>
+          previous === 'select' || previous === 'object' ? 'brush' : previous,
+        );
+      }
+      setSelectedObjectId(null);
+    },
+    [],
+  );
+
+  const beginStroke = useCallback(() => {
+    const layer = mapRef.current.layers.find((entry) => entry.name === activeLayer);
+    if (!layer || layer.locked) {
+      return;
+    }
+    pushHistory();
+  }, [activeLayer, pushHistory]);
+
+  const paintAt = useCallback(
+    (tx: number, ty: number) => {
+      const current = mapRef.current;
+      const layer = current.layers.find((entry) => entry.name === activeLayer);
+      if (!layer || layer.locked) {
+        return;
+      }
+      let gid = 0;
+      if (layer.name === DEFAULT_COLLISION_TILE) {
+        gid = tool === 'eraser' ? 0 : anySolidGid(current);
+      } else if (tool === 'eraser') {
+        gid = 0;
+      } else {
+        gid = gidFromTileIndex(current, selectedTile);
+      }
+      const next = cloneMap(current);
+      if (paintCell(next, layer.name, tx, ty, gid)) {
+        adoptMap(next);
+      }
+    },
+    [activeLayer, adoptMap, selectedTile, tool],
+  );
+
+  const toggleCollisionAt = useCallback(
+    (tx: number, ty: number) => {
+      const current = mapRef.current;
+      const collision = findTileLayer(current, DEFAULT_COLLISION_TILE);
+      if (!collision || collision.locked) {
+        return;
+      }
+      const index = ty * current.width + tx;
+      if (index < 0 || index >= collision.data.length) {
+        return;
+      }
+      const gid = (collision.data[index] ?? 0) > 0 ? 0 : anySolidGid(current);
+      const next = cloneMap(current);
+      if (paintCell(next, DEFAULT_COLLISION_TILE, tx, ty, gid)) {
+        adoptMap(next);
+      }
+    },
+    [adoptMap],
+  );
+
+  const fillAt = useCallback(
+    (tx: number, ty: number) => {
+      const layer = mapRef.current.layers.find((entry) => entry.name === activeLayer);
+      if (!layer || layer.locked || isObjectLayer(layer)) {
+        return;
+      }
+      const gid =
+        layer.name === DEFAULT_COLLISION_TILE
+          ? tool === 'eraser'
+            ? 0
+            : anySolidGid(mapRef.current)
+          : tool === 'eraser'
+            ? 0
+            : gidFromTileIndex(mapRef.current, selectedTile);
+      applyMap((draft) => floodFill(draft, layer.name, tx, ty, gid));
+    },
+    [activeLayer, applyMap, selectedTile, tool],
+  );
+
+  const rectFill = useCallback(
+    (x1: number, y1: number, x2: number, y2: number) => {
+      const layer = mapRef.current.layers.find((entry) => entry.name === activeLayer);
+      if (!layer || layer.locked || isObjectLayer(layer)) {
+        return;
+      }
+      const gid =
+        layer.name === DEFAULT_COLLISION_TILE
+          ? tool === 'eraser'
+            ? 0
+            : anySolidGid(mapRef.current)
+          : tool === 'eraser'
+            ? 0
+            : gidFromTileIndex(mapRef.current, selectedTile);
+      applyMap((draft) => paintRect(draft, layer.name, x1, y1, x2, y2, gid));
+    },
+    [activeLayer, applyMap, selectedTile, tool],
+  );
+
+  const pickAt = useCallback(
+    (tx: number, ty: number) => {
+      const current = mapRef.current;
+      const gid = pickGidAt(current, tx, ty);
+      const index = tileIndexFromGid(current, gid);
+      if (index < 0) {
+        notify(`(${tx}, ${ty}) 没有可吸取的图块`);
+        return;
+      }
+      setSelectedTile(index);
+      setToolState('brush');
+      const meta = tilesetMeta.tiles[index];
+      notify(meta ? `已吸取 ${meta.name}${meta.solid ? '（阻挡）' : ''}` : '已吸取图块');
+    },
+    [notify, tilesetMeta],
+  );
+
+  const selectObject = useCallback((id: number | null) => {
+    setSelectedObjectId(id);
+    if (id !== null) {
+      setToolState('select');
+    }
+  }, []);
+
+  const placeObject = useCallback(
+    (type: string, tx: number, ty: number) => {
+      const current = mapRef.current;
+      const layer = objectLayer(current);
+      if (!layer || layer.locked) {
+        notify('对象图层已锁定');
+        return;
+      }
+      let createdId = 0;
+      const ok = applyMap((draft) => {
+        const created = createObject(draft, type, tx, ty);
+        if (!created) {
+          return false;
+        }
+        createdId = created.id;
+        return true;
+      });
+      if (ok && createdId > 0) {
+        setSelectedObjectId(createdId);
+        setActiveLayerState(layer.name);
+        notify(`已放置 ${objectTypeDef(type).label}`);
+      }
+    },
+    [applyMap, notify],
+  );
+
+  const beginObjectDrag = useCallback(
+    (id: number) => {
+      const layer = objectLayer(mapRef.current);
+      if (!layer || layer.locked) {
+        return;
+      }
+      if (findObject(mapRef.current, id)) {
+        pushHistory();
+      }
+    },
+    [pushHistory],
+  );
+
+  const moveObject = useCallback(
+    (id: number, tx: number, ty: number) => {
+      const current = mapRef.current;
+      const layer = objectLayer(current);
+      if (!layer || layer.locked) {
+        return;
+      }
+      const size = tileSize(current);
+      applyMap((draft) => {
+        const object = findObject(draft, id);
+        if (!object) {
+          return false;
+        }
+        const beforeX = object.x;
+        const beforeY = object.y;
+        moveObjectToTile(object, tx, ty, size);
+        return object.x !== beforeX || object.y !== beforeY;
+      }, false);
+    },
+    [applyMap],
+  );
+
+  const updateObject = useCallback(
+    (id: number, mutator: (object: TiledObject) => boolean) => {
+      applyMap((draft) => {
+        const object = findObject(draft, id);
+        if (!object) {
+          return false;
+        }
+        return mutator(object);
+      });
+    },
+    [applyMap],
+  );
+
+  const setObjectName = useCallback(
+    (id: number, name: string) => {
+      updateObject(id, (object) => {
+        if (object.name === name) {
+          return false;
+        }
+        object.name = name;
+        return true;
+      });
+    },
+    [updateObject],
+  );
+
+  const setObjectField = useCallback(
+    (id: number, name: string, value: TiledPropertyValue) => {
+      updateObject(id, (object) => {
+        const previous = object.properties?.find((entry) => entry.name === name)?.value;
+        if (previous === value) {
+          return false;
+        }
+        setObjectProperty(object, name, value);
+        return true;
+      });
+    },
+    [updateObject],
+  );
+
+  const setObjectSize = useCallback(
+    (id: number, widthTiles: number, heightTiles: number) => {
+      const size = tileSize(mapRef.current);
+      updateObject(id, (object) => {
+        const width = Math.max(1, Math.round(widthTiles)) * size;
+        const height = Math.max(1, Math.round(heightTiles)) * size;
+        if (object.width === width && object.height === height) {
+          return false;
+        }
+        object.width = width;
+        object.height = height;
+        return true;
+      });
+    },
+    [updateObject],
+  );
+
+  const deleteSelectedObject = useCallback(() => {
+    if (selectedObjectId === null) {
+      return;
+    }
+    const current = mapRef.current;
+    const layer = objectLayer(current);
+    if (!layer || layer.locked) {
+      notify('对象图层已锁定');
+      return;
+    }
+    if (applyMap((draft) => deleteObject(draft, selectedObjectId))) {
+      setSelectedObjectId(null);
+      notify('已删除对象');
+    }
+  }, [applyMap, notify, selectedObjectId]);
+
+  const undo = useCallback(() => {
+    const previous = undoStack[undoStack.length - 1];
+    if (!previous) {
+      return;
+    }
+    setUndoStack(undoStack.slice(0, -1));
+    setRedoStack([...redoStack, cloneMap(mapRef.current)]);
+    mapRef.current = previous;
+    setMap(previous);
+    setDirty(true);
+    setSelectedObjectId(null);
+    notify('已撤销');
+  }, [notify, redoStack, undoStack]);
+
+  const redo = useCallback(() => {
+    const next = redoStack[redoStack.length - 1];
+    if (!next) {
+      return;
+    }
+    setRedoStack(redoStack.slice(0, -1));
+    setUndoStack([...undoStack, cloneMap(mapRef.current)]);
+    mapRef.current = next;
+    setMap(next);
+    setDirty(true);
+    setSelectedObjectId(null);
+    notify('已重做');
+  }, [notify, redoStack, undoStack]);
+
+  const updateMapMeta = useCallback((patch: Partial<MapMeta>) => {
+    setMapMeta((previous) => ({
+      ...previous,
+      ...patch,
+      id: baseId(fileName),
+      width: mapRef.current.width,
+      height: mapRef.current.height,
+    }));
+    setDirty(true);
+  }, [fileName]);
+
+  const resizeCurrentMap = useCallback(
+    (width: number, height: number) => {
+      const nextWidth = Math.max(4, Math.round(width));
+      const nextHeight = Math.max(4, Math.round(height));
+      const current = mapRef.current;
+      if (nextWidth === current.width && nextHeight === current.height) {
+        return;
+      }
+      pushHistory();
+      const next = resizeMap(current, nextWidth, nextHeight);
+      adoptMap(next);
+      setMapMeta((previous) => ({
+        ...previous,
+        width: nextWidth,
+        height: nextHeight,
+      }));
+      fitView();
+      notify(`地图尺寸已调整为 ${nextWidth} × ${nextHeight}`);
+    },
+    [adoptMap, fitView, notify, pushHistory],
+  );
+
+  const toggleLayerVisible = useCallback(
+    (name: string) => {
+      applyMap((draft) => {
+        const layer = draft.layers.find((entry) => entry.name === name);
+        if (!layer) {
+          return false;
+        }
+        layer.visible = layer.visible === false;
+        return true;
+      }, false);
+    },
+    [applyMap],
+  );
+
+  const toggleLayerLocked = useCallback(
+    (name: string) => {
+      applyMap((draft) => {
+        const layer = draft.layers.find((entry) => entry.name === name);
+        if (!layer) {
+          return false;
+        }
+        layer.locked = !layer.locked;
+        return true;
+      }, false);
+    },
+    [applyMap],
+  );
+
+  const addTileLayer = useCallback(() => {
+    let createdName = '';
+    applyMap((draft) => {
+      const id = draft.nextlayerid;
+      draft.nextlayerid += 1;
+      createdName = `layer_${id}`;
+      const layer: TiledLayer = {
+        id,
+        name: createdName,
+        type: 'tilelayer',
+        width: draft.width,
+        height: draft.height,
+        data: new Array<number>(draft.width * draft.height).fill(0),
+        visible: true,
+        opacity: 1,
+        x: 0,
+        y: 0,
+      };
+      const collisionIndex = draft.layers.findIndex(
+        (entry) => isTileLayer(entry) && entry.name === DEFAULT_COLLISION_TILE,
+      );
+      draft.layers.splice(
+        collisionIndex >= 0 ? collisionIndex : draft.layers.length,
+        0,
+        layer,
+      );
+      return true;
+    });
+    if (createdName) {
+      setActiveLayerState(createdName);
+      setToolState('brush');
+      notify(`已添加图层 ${createdName}`);
+    }
+  }, [applyMap, notify]);
+
+  const removeLayer = useCallback(
+    (name: string) => {
+      if (['ground', 'decor', DEFAULT_COLLISION_TILE, 'objects'].includes(name)) {
+        notify('基础图层不可删除');
+        return;
+      }
+      const ok = applyMap((draft) => {
+        const index = draft.layers.findIndex(
+          (entry) => entry.name === name && isTileLayer(entry),
+        );
+        if (index < 0) {
+          return false;
+        }
+        draft.layers.splice(index, 1);
+        return true;
+      });
+      if (ok) {
+        if (activeLayer === name) {
+          setActiveLayerState('ground');
+          setToolState('brush');
+        }
+        notify(`已删除图层 ${name}`);
+      }
+    },
+    [activeLayer, applyMap, notify],
+  );
+
+  const loadFile = useCallback(
+    (file: MapFile) => {
+      mapRef.current = file.map;
+      setMap(file.map);
+      setFileName(file.fileName);
+      setMapMeta(metaForMap(file.fileName, file.map, metaList));
+      setSelectedObjectId(null);
+      setCursor(null);
+      setUndoStack([]);
+      setRedoStack([]);
+      setDirty(false);
+      setActiveLayerState('ground');
+      setToolState('brush');
+      setFitToken((value) => value + 1);
+      notify(`已打开 ${file.fileName}`);
+    },
+    [metaList, notify],
+  );
+
+  const importMap = useCallback(
+    (text: string, importName: string) => {
+      try {
+        const parsed = parseMapJson(text, tilesetMeta);
+        const safeName = importName.endsWith('.json') ? importName : `${importName}.json`;
+        mapRef.current = parsed;
+        setMap(parsed);
+        setFileName(safeName);
+        setMapMeta(metaForMap(safeName, parsed, metaList));
+        setSelectedObjectId(null);
+        setUndoStack([]);
+        setRedoStack([]);
+        setDirty(true);
+        setToolState('brush');
+        setActiveLayerState('ground');
+        setFitToken((value) => value + 1);
+        notify(`已导入 ${safeName}，保存后会写入内容包`);
+      } catch (error) {
+        notify(error instanceof Error ? error.message : '导入地图失败');
+      }
+    },
+    [metaList, notify, tilesetMeta],
+  );
+
+  const createNewMap = useCallback(
+    (input: NewMapInput) => {
+      const safeName = input.fileName.endsWith('.json')
+        ? input.fileName
+        : `${input.fileName}.json`;
+      const options: CreateMapOptions = {
+        width: Math.max(4, Math.round(input.width)),
+        height: Math.max(4, Math.round(input.height)),
+        baseTileIndex: input.baseTileIndex,
+        meta: tilesetMeta,
+      };
+      const next = createMap(options);
+      mapRef.current = next;
+      setMap(next);
+      setFileName(safeName);
+      setMapMeta({
+        id: baseId(safeName),
+        name: input.name.trim() || baseId(safeName),
+        width: next.width,
+        height: next.height,
+        safe: false,
+        encounterRate: 0,
+        encounters: [],
+      });
+      setSelectedObjectId(null);
+      setCursor(null);
+      setUndoStack([]);
+      setRedoStack([]);
+      setDirty(true);
+      setToolState('brush');
+      setActiveLayerState('ground');
+      setFitToken((value) => value + 1);
+      notify(`已创建 ${safeName}`);
+    },
+    [notify, tilesetMeta],
+  );
+
+  const markSaved = useCallback(
+    (savedFileName: string, savedMap: TiledMap, savedMeta: MapMeta) => {
+      mapRef.current = savedMap;
+      setMap(savedMap);
+      setFileName(savedFileName);
+      setMapMeta({ ...savedMeta, width: savedMap.width, height: savedMap.height });
+      setDirty(false);
+      setMaps((previous) => {
+        const next = previous.filter((entry) => entry.fileName !== savedFileName);
+        next.push({ fileName: savedFileName, map: savedMap });
+        return next.sort((left, right) => left.fileName.localeCompare(right.fileName));
+      });
+      setMetaList((previous) => {
+        const next = previous.filter((entry) => entry.id !== savedMeta.id);
+        next.push({ ...savedMeta, width: savedMap.width, height: savedMap.height });
+        return next.sort((left, right) => left.id.localeCompare(right.id));
+      });
+      notify(`已保存 ${savedFileName}`);
+    },
+    [notify],
+  );
+
+  const selectedObject = useMemo(
+    () => (selectedObjectId === null ? null : findObject(map, selectedObjectId)),
+    [map, selectedObjectId],
+  );
+  const selectedTileMeta = useMemo(
+    () => tilesetMeta.tiles[selectedTile] ?? null,
+    [selectedTile, tilesetMeta.tiles],
+  );
+  const objectTypeDefValue = useMemo(() => objectTypeDef(objectType), [objectType]);
+
+  const hitTest = useCallback(
+    (worldX: number, worldY: number, zoom: number) =>
+      hitTestObject(mapRef.current, worldX, worldY, zoom),
+    [],
+  );
+
+  const transitionSize = useCallback(
+    (object: TiledObject) => transitionTiles(object, tileSize(mapRef.current)),
+    [],
+  );
+
+  const setSelectedTileSafe = useCallback((index: number) => {
+    setSelectedTile(Math.max(0, index));
+  }, []);
+
+  return {
+    maps,
+    metaList,
+    map,
+    mapMeta,
+    fileName,
+    dirty,
+    tool,
+    activeLayer,
+    selectedTile,
+    selectedTileMeta,
+    objectType,
+    objectTypeDef: objectTypeDefValue,
+    selectedObjectId,
+    selectedObject,
+    view,
+    viewport,
+    showGrid,
+    showCollision,
+    showObjects,
+    canUndo: undoStack.length > 0,
+    canRedo: redoStack.length > 0,
+    message,
+    cursor,
+    tilesetMeta,
+    setTool,
+    setActiveLayer,
+    setSelectedTile: setSelectedTileSafe,
+    setObjectType,
+    setView,
+    setViewport,
+    zoomBy,
+    fitView,
+    setShowGrid,
+    setShowCollision,
+    setShowObjects,
+    setCursor,
+    beginStroke,
+    paintAt,
+    toggleCollisionAt,
+    fillAt,
+    rectFill,
+    pickAt,
+    placeObject,
+    beginObjectDrag,
+    moveObject,
+    selectObject,
+    setObjectName,
+    setObjectField,
+    setObjectSize,
+    deleteSelectedObject,
+    undo,
+    redo,
+    updateMapMeta,
+    resizeCurrentMap,
+    toggleLayerVisible,
+    toggleLayerLocked,
+    addTileLayer,
+    removeLayer,
+    loadFile,
+    importMap,
+    createNewMap,
+    markSaved,
+    notify,
+    hitTest,
+    transitionSize,
+  };
+}

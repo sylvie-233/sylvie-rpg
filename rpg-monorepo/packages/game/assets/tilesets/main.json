@@ -1,0 +1,335 @@
+{
+  "name": "main",
+  "image": "main.png",
+  "tileWidth": 32,
+  "tileHeight": 32,
+  "columns": 16,
+  "tileCount": 65,
+  "tiles": [
+    {
+      "index": 0,
+      "name": "grass",
+      "solid": false
+    },
+    {
+      "index": 1,
+      "name": "grass_flower",
+      "solid": false
+    },
+    {
+      "index": 2,
+      "name": "grass_dark",
+      "solid": false
+    },
+    {
+      "index": 3,
+      "name": "path",
+      "solid": false
+    },
+    {
+      "index": 4,
+      "name": "path_worn",
+      "solid": false
+    },
+    {
+      "index": 5,
+      "name": "dirt",
+      "solid": false
+    },
+    {
+      "index": 6,
+      "name": "stone_floor",
+      "solid": false
+    },
+    {
+      "index": 7,
+      "name": "wood_floor",
+      "solid": false
+    },
+    {
+      "index": 8,
+      "name": "rug",
+      "solid": false
+    },
+    {
+      "index": 9,
+      "name": "water",
+      "solid": true
+    },
+    {
+      "index": 10,
+      "name": "water_deep",
+      "solid": true
+    },
+    {
+      "index": 11,
+      "name": "water_lily",
+      "solid": false
+    },
+    {
+      "index": 12,
+      "name": "tree",
+      "solid": true
+    },
+    {
+      "index": 13,
+      "name": "pine",
+      "solid": true
+    },
+    {
+      "index": 14,
+      "name": "bush",
+      "solid": true
+    },
+    {
+      "index": 15,
+      "name": "flowerbed",
+      "solid": false
+    },
+    {
+      "index": 16,
+      "name": "rock",
+      "solid": true
+    },
+    {
+      "index": 17,
+      "name": "mountain",
+      "solid": true
+    },
+    {
+      "index": 18,
+      "name": "wall_brick",
+      "solid": true
+    },
+    {
+      "index": 19,
+      "name": "wall_wood",
+      "solid": true
+    },
+    {
+      "index": 20,
+      "name": "roof_red",
+      "solid": true
+    },
+    {
+      "index": 21,
+      "name": "roof_blue",
+      "solid": true
+    },
+    {
+      "index": 22,
+      "name": "door",
+      "solid": false
+    },
+    {
+      "index": 23,
+      "name": "window",
+      "solid": true
+    },
+    {
+      "index": 24,
+      "name": "fence",
+      "solid": true
+    },
+    {
+      "index": 25,
+      "name": "sign",
+      "solid": true
+    },
+    {
+      "index": 26,
+      "name": "well",
+      "solid": true
+    },
+    {
+      "index": 27,
+      "name": "table",
+      "solid": true
+    },
+    {
+      "index": 28,
+      "name": "bed",
+      "solid": true
+    },
+    {
+      "index": 29,
+      "name": "counter",
+      "solid": true
+    },
+    {
+      "index": 30,
+      "name": "shelf",
+      "solid": true
+    },
+    {
+      "index": 31,
+      "name": "fireplace",
+      "solid": true
+    },
+    {
+      "index": 32,
+      "name": "stairs",
+      "solid": false
+    },
+    {
+      "index": 33,
+      "name": "crystal_wall",
+      "solid": true
+    },
+    {
+      "index": 34,
+      "name": "crystal_floor",
+      "solid": false
+    },
+    {
+      "index": 35,
+      "name": "cave_floor",
+      "solid": false
+    },
+    {
+      "index": 36,
+      "name": "cave_wall",
+      "solid": true
+    },
+    {
+      "index": 37,
+      "name": "sand",
+      "solid": false
+    },
+    {
+      "index": 38,
+      "name": "bridge",
+      "solid": false
+    },
+    {
+      "index": 39,
+      "name": "pillar",
+      "solid": true
+    },
+    {
+      "index": 40,
+      "name": "pot",
+      "solid": true
+    },
+    {
+      "index": 41,
+      "name": "barrel",
+      "solid": true
+    },
+    {
+      "index": 42,
+      "name": "grave",
+      "solid": true
+    },
+    {
+      "index": 43,
+      "name": "torch",
+      "solid": false
+    },
+    {
+      "index": 44,
+      "name": "statue",
+      "solid": true
+    },
+    {
+      "index": 45,
+      "name": "void",
+      "solid": true
+    },
+    {
+      "index": 46,
+      "name": "tall_grass",
+      "solid": false
+    },
+    {
+      "index": 47,
+      "name": "mushroom_decor",
+      "solid": false
+    },
+    {
+      "index": 48,
+      "name": "log",
+      "solid": false
+    },
+    {
+      "index": 49,
+      "name": "crystal_glow",
+      "solid": false
+    },
+    {
+      "index": 50,
+      "name": "platform",
+      "solid": false
+    },
+    {
+      "index": 51,
+      "name": "stone_wall",
+      "solid": true
+    },
+    {
+      "index": 52,
+      "name": "banner",
+      "solid": false
+    },
+    {
+      "index": 53,
+      "name": "bookshelf",
+      "solid": true
+    },
+    {
+      "index": 54,
+      "name": "rug_red",
+      "solid": false
+    },
+    {
+      "index": 55,
+      "name": "counter_wood",
+      "solid": false
+    },
+    {
+      "index": 56,
+      "name": "bed_double",
+      "solid": true
+    },
+    {
+      "index": 57,
+      "name": "window_round",
+      "solid": true
+    },
+    {
+      "index": 58,
+      "name": "water_edge",
+      "solid": false
+    },
+    {
+      "index": 59,
+      "name": "flower_red",
+      "solid": false
+    },
+    {
+      "index": 60,
+      "name": "flower_blue",
+      "solid": false
+    },
+    {
+      "index": 61,
+      "name": "lantern",
+      "solid": true
+    },
+    {
+      "index": 62,
+      "name": "anvil",
+      "solid": true
+    },
+    {
+      "index": 63,
+      "name": "crystal_altar",
+      "solid": true
+    },
+    {
+      "index": 64,
+      "name": "chest",
+      "solid": true
+    }
+  ]
+}

@@ -11,6 +11,7 @@
   - `README.md`、`CLAUDE.md`。
 - `rpg-monorepo/`（pnpm workspace + Turborepo）：
   - `apps/desktop`：Electron Forge 8 + Vite 8 + React 19 桌面端；
+  - `apps/map-editor`：Next.js 16 Web 端地图编辑器（Tiled 风格，直接读写内容包地图与元数据；编辑器类应用统一使用 Next.js，不打包 Electron）；
   - `packages/types`：共享类型、UI 快照、`GameController` 契约；
   - `packages/rpg-core`：**可复用**、与渲染无关的 RPG 运行时（成长/背包/任务/对话/战斗/存档/事件/掉落/成就/图鉴）；
   - `packages/rpg-input`：**可复用**输入模块（动作绑定、冲突检测、序列化、手柄解析）；
@@ -32,6 +33,7 @@
 cd rpg-monorepo
 pnpm install
 pnpm dev:desktop                 # electron-forge start
+pnpm dev:map-editor              # Next.js 地图编辑器 http://localhost:5175
 pnpm typecheck                   # 全仓 tsc --noEmit
 pnpm test                        # 全仓 vitest
 pnpm validate:content            # 校验内容包引用与资源
@@ -41,6 +43,7 @@ python ../scripts/generate-map.py <layout.json> --check   # 校验地图 DSL
 python ../scripts/generate-map.py <layout.json> --force   # 生成 Tiled 地图与元数据
 pnpm lint                        # 全仓 ESLint（--max-warnings 0）
 pnpm build:desktop               # electron-forge package
+pnpm build:map-editor            # Next.js 生产构建
 pnpm make                        # NSIS 安装包
 ```
 
@@ -159,7 +162,7 @@ python scripts/generate-icons.py
 - `scripts/mapgen.py`：程序化布局 + 显式对象生成标准 Tiled JSON（ground/decor/collision/objects）；
 - `scripts/generate-map.py`：读取 JSON 地图 DSL，生成 Tiled JSON 并更新 `maps.json`；
 - `scripts/generate-assets.py`：统一输出到
-  - `rpg-monorepo/packages/game/assets/`
+  - `rpg-monorepo/packages/game/assets/`（含 `tilesets/main.json` 图块名称/阻挡元数据）
   - `rpg-monorepo/packages/ui/assets/`
   - `rpg-monorepo/packages/content-moonlit/src/data/maps.json`
   - `docs/screenshots/maps/`
@@ -175,6 +178,8 @@ python scripts/generate-icons.py
 **资源清单**：`packages/game/src/assets.ts` 使用 Vite glob 自动扫描 characters/enemies/battle/backgrounds/maps，新增素材无需手改 import。
 
 **地图 DSL**：`templates/map/` 提供示例；`scripts/generate-map.py` 支持 JSON 布局、ASCII 图例、对象列表与元数据合并。
+
+**地图编辑器**：`apps/map-editor` 读取 `packages/game/assets/maps` 与 `packages/content-moonlit/src/data/maps.json`，通过 Next.js Route Handler 保存 Tiled JSON 与地图元数据；图块调色板/名称/阻挡来自 `tilesets/main.json`；纯地图逻辑在 `src/lib/map-utils.ts`，使用说明见 `docs/地图编辑器.md`。
 
 ## Phaser 4 注意事项
 
@@ -216,6 +221,7 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-content-tools`：7 项校验/Schema/DSL 测试；
 - `@sylvie/rpg-session`：18 项 vitest（通用会话 + 月影物语集成）；
 - `@sylvie/game`：4 项 vitest（桥接存档/继续、战斗指令、商店、音频设置）；
+- `@sylvie/map-editor`：7 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象、尺寸调整、序列化）；
 - 渲染层建议用真实构建产物做 Playwright 冒烟：标题 → 新游戏 → 移动/传送 → 对话 → 商店 → 战斗 → 存档 → 继续；
 - 打包后的 Electron 已通过 Playwright `_electron` 验证窗口、资源与 IPC 存档文件。
 
@@ -235,6 +241,7 @@ python scripts/generate-icons.py
 - 音频为程序化 WebAudio 合成，无外部 BGM/语音文件；
 - 手柄映射纯逻辑已提供；UI 手柄导航/按键重映射界面待接入；无多语言、云存档；
 - 成就/图鉴已接入菜单与存档；内容包与通用会话已拆分；
+- 地图编辑器支持单 tileset、未压缩图块层与第一个对象层；不支持无限地图、自动图块与多对象层编辑；
 - 单章节完整通关约 20–40 分钟，后续可扩展地图、状态效果、装备强化等。
 
 ## 重要文档
@@ -242,4 +249,5 @@ python scripts/generate-icons.py
 - `docs/架构与复用.md`：分层、依赖方向、新 RPG 项目接入步骤与代码示例；
 - `docs/通用RPG框架路线图.md`：分阶段扩展/优化/编辑器/质量计划；
 - `docs/内容创作指南.md`：内容包、对话 DSL、校验 CLI 与脚手架使用说明；
+- `docs/地图编辑器.md`：Web 地图编辑器的功能、快捷键、保存 API 与代码结构；
 - 各框架包与内容包内 `README.md`：模块列表与最小用法。

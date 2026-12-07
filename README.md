@@ -31,9 +31,9 @@
 | --- | --- |
 | ![成就](docs/screenshots/achievements.png) | ![图鉴](docs/screenshots/bestiary.png) |
 
-| 设置与音频 |
-| --- |
-| ![设置](docs/screenshots/settings.png) |
+| 设置与音频 | 地图编辑器 |
+| --- | --- |
+| ![设置](docs/screenshots/settings.png) | ![地图编辑器](docs/screenshots/map-editor.png) |
 
 ## 游戏特色
 
@@ -49,6 +49,7 @@
 - **像素风 UI**：标题、HUD、对话、菜单、商店、战斗、结局全部 React 覆盖层。
 - **素材即图片**：tileset、角色行走图、立绘、敌人、背景、图标均由 Python 脚本生成。
 - **可复用 RPG 框架**：战斗、背包、任务、对话、存档、网格世界、战斗舞台和 UI 组件已抽成独立包，可直接用于下一个 RPG。
+- **Tiled 风格地图编辑器**：Next.js Web 端，图块调色板、多图层、画笔/矩形/填充、对象放置与属性检查、碰撞自动同步、撤销重做，并直接保存到内容包。
 
 ## 快速开始
 
@@ -65,6 +66,16 @@ cd rpg-monorepo
 pnpm build:desktop   # 生成 apps/desktop/out/月影物语-win32-x64/
 pnpm make            # 生成 NSIS 中文安装包
 ```
+
+地图编辑器（Next.js Web 端）：
+
+```bash
+cd rpg-monorepo
+pnpm dev:map-editor  # http://localhost:5175
+pnpm build:map-editor
+```
+
+编辑器会直接读取/保存 `packages/game/assets/maps` 与 `packages/content-moonlit/src/data/maps.json`，详细说明见 [docs/地图编辑器.md](docs/地图编辑器.md)。
 
 质量检查：
 
