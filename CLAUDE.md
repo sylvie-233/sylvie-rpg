@@ -32,6 +32,7 @@ pnpm dev:desktop                 # electron-forge start
 pnpm typecheck                   # 全仓 tsc --noEmit
 pnpm test                        # 全仓 vitest
 pnpm validate:content            # 校验内容包引用与资源
+pnpm generate:schema             # 由 types 生成内容包 JSON Schema
 pnpm new:content <name> "显示名"  # 从模板创建新内容包
 pnpm lint                        # 全仓 ESLint（--max-warnings 0）
 pnpm build:desktop               # electron-forge package
@@ -78,7 +79,9 @@ python scripts/generate-icons.py
 ### 内容创作工具（`packages/rpg-content-tools/src/`）
 
 - `validateContentPack(content, options)`：引用完整性、数值范围、可选资源文件检查；
+- `schema/content-pack.schema.json` + `parseContentPack`：TypeScript 类型生成 JSON Schema，AJV 运行时校验；
 - `defineDialogue(script)`：线性对话 DSL，自动生成节点与 next 链；
+- `defineQuest(script)` / `questStage`：任务 DSL；
 - `templates/content-pack` + `pnpm new:content`：新内容包脚手架；
 - 详细工作流见 `docs/内容创作指南.md`。
 
@@ -147,6 +150,8 @@ python scripts/generate-icons.py
 
 **设计分辨率**：960×540（16:9），TILE_SIZE = 32。小地图（室内）在场景中居中并固定相机；大地图相机跟随玩家。
 
+**资源清单**：`packages/game/src/assets.ts` 使用 Vite glob 自动扫描 characters/enemies/battle/backgrounds/maps，新增素材无需手改 import。
+
 ## Phaser 4 注意事项
 
 - `Scene` 类型只声明 `update`，子类用 `override`；`create` / `preload` 不加 `override`；
@@ -182,7 +187,7 @@ python scripts/generate-icons.py
 
 - `@sylvie/rpg-core`：9 项 vitest（属性、经验、背包、任务、对话、事件、成就/图鉴、通用战斗）；
 - `@sylvie/content-moonlit`：6 项内容引用完整性测试；
-- `@sylvie/rpg-content-tools`：4 项校验/DSL 测试；
+- `@sylvie/rpg-content-tools`：7 项校验/Schema/DSL 测试；
 - `@sylvie/rpg-session`：18 项 vitest（通用会话 + 月影物语集成）；
 - `@sylvie/game`：3 项 vitest（桥接存档/继续、战斗指令、商店）；
 - 渲染层建议用真实构建产物做 Playwright 冒烟：标题 → 新游戏 → 移动/传送 → 对话 → 商店 → 战斗 → 存档 → 继续；

@@ -69,6 +69,7 @@ pnpm typecheck
 pnpm test
 pnpm lint
 pnpm validate:content      # 校验内容包引用与资源
+pnpm generate:schema       # 生成内容包 JSON Schema
 pnpm new:content my-rpg "我的 RPG"   # 从模板创建新内容包
 ```
 
@@ -118,7 +119,7 @@ docs                   功能清单、截图、架构与复用指南
 | 会话 | `@sylvie/rpg-session` | 以内容包驱动探索/对话/任务/战斗/商店/存档/结局 |
 | Phaser | `@sylvie/rpg-phaser` | 资源清单、场景路由、网格世界控制器、战斗舞台 |
 | React | `@sylvie/rpg-react` | UI 原语、对话框、存档面板、设置、战斗指令面板 |
-| 内容工具 | `@sylvie/rpg-content-tools` | 引用完整性校验、线性对话 DSL、资源检查回调 |
+| 内容工具 | `@sylvie/rpg-content-tools` | 引用完整性校验、JSON Schema、对话/任务 DSL、资源检查 |
 | 本作内容 | `@sylvie/content-moonlit` | 角色/技能/物品/敌人/任务/对话/商店/地图/成就 + 初始状态/规则 |
 | 本作表现 | `@sylvie/game` / `@sylvie/ui` | 具体贴图、对象解析、剧情界面布局 |
 
