@@ -24,7 +24,6 @@
     "@sylvie/types": "workspace:*"
   },
   "devDependencies": {
-    "@sylvie/content-moonlit": "workspace:*",
     "@sylvie/eslint-config": "workspace:*",
     "@sylvie/tsconfig": "workspace:*",
     "eslint": "^9.18.0",

@@ -112,7 +112,7 @@ export function NewMapDialog({
             </select>
           </label>
           <p className="panel-hint">
-            创建后是未保存状态；保存才会写入 <code>packages/game/assets/maps</code>。
+            创建后是未保存状态；保存才会写入 <code>contents/moonlit/game/assets/maps</code>。
           </p>
         </div>
         <div className="modal-actions">

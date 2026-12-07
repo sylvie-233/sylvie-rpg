@@ -14,8 +14,8 @@ python scripts/generate-map.py rpg-monorepo/templates/map/example-meadow.map.jso
 
 默认输出：
 
-- `rpg-monorepo/packages/game/assets/maps/<id>.json`
-- 更新 `rpg-monorepo/packages/content-moonlit/src/data/maps.json`
+- `rpg-monorepo/contents/moonlit/game/assets/maps/<id>.json`
+- 更新 `rpg-monorepo/contents/moonlit/content/src/data/maps.json`
 
 资源清单由 Vite glob 自动收集新地图，无需手改 import。
 

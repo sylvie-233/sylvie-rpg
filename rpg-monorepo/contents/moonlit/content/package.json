@@ -28,6 +28,7 @@
   },
   "devDependencies": {
     "@sylvie/eslint-config": "workspace:*",
+    "@sylvie/rpg-session": "workspace:*",
     "@sylvie/tsconfig": "workspace:*",
     "eslint": "^9.18.0",
     "rimraf": "^6.0.1",

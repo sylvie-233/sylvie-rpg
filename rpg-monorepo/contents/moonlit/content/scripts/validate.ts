@@ -10,10 +10,10 @@ import type { RpgContentPack } from '@sylvie/types';
 import { MOONLIT_CONTENT } from '../src';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const monorepoRoot = path.resolve(here, '../../..');
-const iconDir = path.join(monorepoRoot, 'packages/ui/assets/icons');
-const portraitDir = path.join(monorepoRoot, 'packages/ui/assets/portraits');
-const gameAssets = path.join(monorepoRoot, 'packages/game/assets');
+const monorepoRoot = path.resolve(here, '../../../..');
+const iconDir = path.join(monorepoRoot, 'contents/moonlit/ui/assets/icons');
+const portraitDir = path.join(monorepoRoot, 'contents/moonlit/ui/assets/portraits');
+const gameAssets = path.join(monorepoRoot, 'contents/moonlit/game/assets');
 
 function exists(file: string): boolean {
   return fs.existsSync(file);

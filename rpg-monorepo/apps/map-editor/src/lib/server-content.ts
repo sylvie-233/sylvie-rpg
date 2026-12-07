@@ -16,26 +16,26 @@ function findRepoRoot(): string {
     path.resolve(/* turbopackIgnore: true */ process.cwd(), '../../..'),
   ];
   for (const candidate of candidates) {
-    if (existsSync(path.join(candidate, 'packages/game/assets/maps'))) {
+    if (existsSync(path.join(candidate, 'contents/moonlit/game/assets/maps'))) {
       return candidate;
     }
   }
-  throw new Error('无法定位仓库根目录（缺少 packages/game/assets/maps）');
+  throw new Error('无法定位仓库根目录（缺少 contents/moonlit/game/assets/maps）');
 }
 
 const REPO_ROOT = findRepoRoot();
-export const MAPS_DIR = path.join(REPO_ROOT, 'packages/game/assets/maps');
+export const MAPS_DIR = path.join(REPO_ROOT, 'contents/moonlit/game/assets/maps');
 const CONTENT_MAPS_PATH = path.join(
   REPO_ROOT,
-  'packages/content-moonlit/src/data/maps.json',
+  'contents/moonlit/content/src/data/maps.json',
 );
 const TILESET_META_PATH = path.join(
   REPO_ROOT,
-  'packages/game/assets/tilesets/main.json',
+  'contents/moonlit/game/assets/tilesets/main.json',
 );
 const TILESET_IMAGE_PATH = path.join(
   REPO_ROOT,
-  'packages/game/assets/tilesets/main.png',
+  'contents/moonlit/game/assets/tilesets/main.png',
 );
 
 const FILE_NAME_PATTERN = /^[A-Za-z0-9_-]+\.json$/;

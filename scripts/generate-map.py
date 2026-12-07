@@ -22,10 +22,9 @@ from mapgen import GameMap  # noqa: E402
 from pixel_art import SOLID_TILES, TILE_NAMES  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_ASSET_ROOT = ROOT / 'rpg-monorepo' / 'packages' / 'game' / 'assets'
-DEFAULT_META = (
-    ROOT / 'rpg-monorepo' / 'packages' / 'content-moonlit' / 'src' / 'data' / 'maps.json'
-)
+MOONLIT = ROOT / 'rpg-monorepo' / 'contents' / 'moonlit'
+DEFAULT_ASSET_ROOT = MOONLIT / 'game' / 'assets'
+DEFAULT_META = MOONLIT / 'content' / 'src' / 'data' / 'maps.json'
 
 GROUND_TILES = {
     'grass',

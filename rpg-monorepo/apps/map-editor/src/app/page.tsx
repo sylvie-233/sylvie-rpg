@@ -22,7 +22,7 @@ export default async function Page() {
         <p>{error instanceof Error ? error.message : '未知错误'}</p>
         <p>
           编辑器需要在 <code>rpg-monorepo/apps/map-editor</code> 下运行，并能访问仓库内的
-          <code>packages/game/assets/maps</code>。
+          <code>contents/moonlit/game/assets/maps</code>。
         </p>
       </main>
     );

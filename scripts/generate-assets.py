@@ -4,9 +4,9 @@
     python scripts/generate-assets.py
 
 输出：
-    rpg-monorepo/packages/game/assets/   图块、角色、敌人、战斗背景、地图 JSON
-    rpg-monorepo/packages/ui/assets/     图标、立绘
-    rpg-monorepo/packages/content-moonlit/src/data/maps.json
+    rpg-monorepo/contents/moonlit/game/assets/   图块、角色、敌人、战斗背景、地图 JSON
+    rpg-monorepo/contents/moonlit/ui/assets/     图标、立绘
+    rpg-monorepo/contents/moonlit/content/src/data/maps.json
     docs/screenshots/maps/               地图预览（便于检查）
 """
 
@@ -25,9 +25,10 @@ import pixel_art  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 MONOREPO = ROOT / 'rpg-monorepo'
-GAME_ASSETS = MONOREPO / 'packages' / 'game' / 'assets'
-UI_ASSETS = MONOREPO / 'packages' / 'ui' / 'assets'
-CONTENT_DATA = MONOREPO / 'packages' / 'content-moonlit' / 'src' / 'data'
+MOONLIT = MONOREPO / 'contents' / 'moonlit'
+GAME_ASSETS = MOONLIT / 'game' / 'assets'
+UI_ASSETS = MOONLIT / 'ui' / 'assets'
+CONTENT_DATA = MOONLIT / 'content' / 'src' / 'data'
 PREVIEWS = ROOT / 'docs' / 'screenshots' / 'maps'
 
 CHARACTERS = [

@@ -5,7 +5,7 @@ import type { GameState, PartyMemberState } from '@sylvie/types';
 import {
   MOONLIT_CONTENT,
   ENCOUNTERS,
-} from '@sylvie/content-moonlit';
+} from '../src';
 import {
   BattleSystem,
   DEFAULT_SETTINGS,
@@ -21,7 +21,7 @@ import {
   memberStats,
   parseSavePayload,
   serializeSavePayload,
-} from '../src';
+} from '@sylvie/rpg-session';
 
 const CONTENT = MOONLIT_CONTENT;
 

@@ -6,11 +6,14 @@
 
 - `src/content.ts`：`MOONLIT_CONTENT`（`RpgContentPack`）——角色、技能、物品、敌人、遭遇、任务、对话、商店、地图、成就、初始状态、规则、结局；
 - `src/data/`：具体数据表与 Tiled 地图元数据；
-- `test/content.test.ts`：内容引用完整性校验。
+- `test/content.test.ts`：内容引用完整性校验；
+- `test/session-integration.test.ts`：用本内容包驱动 `@sylvie/rpg-session` 的集成测试。
+
+本包位于 `contents/moonlit/content`，与 `packages/` 下的可复用框架分离。
 
 ## 新项目怎么做
 
-复制本包目录，替换 `src/data` 与资源，然后在 `content.ts` 中组装新的 `RpgContentPack`。
+复制 `contents/moonlit/` 整个目录为新游戏目录，替换 `content/src/data` 与 `game` / `ui` 资源，然后在 `content.ts` 中组装新的 `RpgContentPack`。
 `@sylvie/rpg-session` 不需要任何代码修改。
 
 ```ts

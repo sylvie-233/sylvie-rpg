@@ -27,7 +27,7 @@
 - [x] 内容包引用完整性测试（角色/物品/技能/敌人/地图/对话/任务/商店）
 - [x] 文档更新为“新游戏 = 新内容包 + 场景/主题适配”
 
-实现结果：`content-moonlit` 6 项内容校验，`rpg-session` 18 项测试；`game` 已不再依赖具体内容包以外的业务数据。
+实现结果：`content-moonlit` 21 项测试（含会话集成），`rpg-session` 3 项纯通用会话测试；具体内容与集成测试已迁移到 `contents/moonlit/`，框架包不再依赖示例内容。
 
 **验收**：删除/替换 `content-moonlit` 后，`rpg-session` / `rpg-phaser` / `rpg-react` 代码零改动即可编译。
 

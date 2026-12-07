@@ -75,7 +75,7 @@ pnpm dev:map-editor  # http://localhost:5175
 pnpm build:map-editor
 ```
 
-编辑器会直接读取/保存 `packages/game/assets/maps` 与 `packages/content-moonlit/src/data/maps.json`，详细说明见 [docs/地图编辑器.md](docs/地图编辑器.md)。
+编辑器会直接读取/保存 `contents/moonlit/game/assets/maps` 与 `contents/moonlit/content/src/data/maps.json`，详细说明见 [docs/地图编辑器.md](docs/地图编辑器.md)。
 
 质量检查：
 
@@ -110,22 +110,29 @@ pnpm new:content my-rpg "我的 RPG"   # 从模板创建新内容包
 
 ```
 rpg-monorepo/
-  apps/desktop         Electron Forge 桌面端（主进程 / preload / React 外壳）
-  packages/rpg-core          可复用 RPG 运行时：成长/背包/任务/对话/战斗/存档/成就/图鉴
-  packages/rpg-audio         可复用音频：BGM/SFX/音量分组/程序化音色
-  packages/rpg-input         可复用输入：动作绑定/冲突检测/序列化/手柄解析
-  packages/rpg-session       可复用会话引擎：以 RpgContentPack 驱动探索/对话/任务/战斗/商店/存档/结局
-  packages/rpg-phaser        可复用 Phaser 层：资源清单/场景路由/网格世界/战斗舞台
-  packages/rpg-react         可复用 React UI：面板原语/对话/存档/设置/战斗指令
-  packages/rpg-content-tools 内容工具：引用校验、线性对话 DSL、资源检查
-  packages/types             共享类型、RpgContentPack 与 GameController 契约
-  packages/content-moonlit   本作内容包：角色/技能/物品/敌人/任务/对话/商店/地图/成就
-  templates/content-pack     新内容包脚手架模板
-  templates/map              地图 JSON/ASCII DSL 模板
-  packages/game              本作 Phaser 场景：世界适配、战斗场景、桥接、场景流程
-  packages/ui                本作 React 界面：标题、HUD、菜单、商店、结局布局
-scripts                素材 / 地图 / 图标生成脚本
-docs                   功能清单、截图、架构与复用指南
+  apps/
+    desktop                    Electron Forge 桌面端（主进程 / preload / React 外壳）
+    map-editor                 Next.js Web 地图编辑器
+  packages/                    可复用 RPG 框架（不含本作剧情与贴图）
+    types                      共享类型、RpgContentPack 与 GameController 契约
+    rpg-core                   运行时：成长/背包/任务/对话/战斗/存档/成就/图鉴
+    rpg-input                  动作绑定/冲突检测/序列化/手柄解析
+    rpg-audio                  BGM/SFX/音量分组/程序化音色
+    rpg-session                以 RpgContentPack 驱动探索/对话/任务/战斗/商店/存档/结局
+    rpg-phaser                 资源清单/场景路由/网格世界/战斗舞台
+    rpg-react                  UI 原语/对话/存档/设置/战斗指令
+    rpg-content-tools          引用校验、对话/任务 DSL、资源检查
+    tsconfig / eslint-config   共享配置
+  contents/                    游戏自定义层
+    moonlit/
+      content                  @sylvie/content-moonlit：剧情、数值、对话、任务、地图元数据
+      game                     @sylvie/game：Phaser 场景、桥接、世界适配、游戏素材
+      ui                       @sylvie/ui：标题、HUD、菜单、商店、战斗界面、界面素材
+  templates/
+    content-pack               新内容包脚手架模板
+    map                        地图 JSON/ASCII DSL 模板
+scripts                        素材 / 地图 / 图标生成脚本
+docs                           功能清单、截图、架构与复用指南
 ```
 
 ## 可复用 RPG 框架
@@ -144,7 +151,7 @@ docs                   功能清单、截图、架构与复用指南
 | 本作内容 | `@sylvie/content-moonlit` | 角色/技能/物品/敌人/任务/对话/商店/地图/成就 + 初始状态/规则 |
 | 本作表现 | `@sylvie/game` / `@sylvie/ui` | 具体贴图、对象解析、剧情界面布局 |
 
-框架包不 import 本作内容；新 RPG 只需要提供一份 `RpgContentPack`、贴图与场景适配即可复用。详见 [docs/架构与复用.md](docs/架构与复用.md) 与 [docs/通用RPG框架路线图.md](docs/通用RPG框架路线图.md)。
+本作的三个自定义包位于 `contents/moonlit/`，与 `packages/` 框架层分离。框架包不 import 本作内容；新 RPG 只需要提供一份 `RpgContentPack`、贴图与场景适配即可复用。详见 [docs/架构与复用.md](docs/架构与复用.md) 与 [docs/通用RPG框架路线图.md](docs/通用RPG框架路线图.md)。
 
 ## 素材与地图
 
@@ -166,7 +173,7 @@ python scripts/generate-map.py <layout.json> --force   # 生成 Tiled 地图与�
 - Phaser 负责地图、移动、碰撞、NPC 摆放与战斗演出；React 负责全部信息面板与操作。
 - 新会话由 `RpgSession(MOONLIT_CONTENT)` 驱动，世界场景与 UI 通过 `RpgBridge` 通信：UI 只依赖 `@sylvie/types` 的 `GameController` 契约。
 - `FlowDirector` 消费桥接层的流程事件，统一切换 title / world / battle 场景。
-- 数据驱动内容：角色、技能、物品、敌人、遭遇、商店、任务与对话均集中在 `packages/content-moonlit/src/data/`，由 `MOONLIT_CONTENT` 组装为 `RpgContentPack`。
+- 数据驱动内容：角色、技能、物品、敌人、遭遇、商店、任务与对话均集中在 `contents/moonlit/content/src/data/`，由 `MOONLIT_CONTENT` 组装为 `RpgContentPack`。
 - 桌面端通过安全 preload + IPC 读写存档；渲染进程无 Node 权限。
 
 更详细的开发说明见 [CLAUDE.md](CLAUDE.md)，模块边界与复用方式见 [docs/架构与复用.md](docs/架构与复用.md)。

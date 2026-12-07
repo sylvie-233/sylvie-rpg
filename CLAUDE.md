@@ -20,12 +20,13 @@
   - `packages/rpg-phaser`：**可复用** Phaser 层（资源清单、场景路由、网格世界控制器、战斗舞台、Tiled 属性工具）；
   - `packages/rpg-react`：**可复用** React UI（资源注入、UI 原语、对话框、存档/设置面板、战斗指令面板）；
   - `packages/rpg-content-tools`：**内容工具**（引用/数值/资源校验、线性对话 DSL）；
+  - `packages/tsconfig` / `packages/eslint-config`：共享配置；
+  - `contents/`：**游戏自定义层**，与可复用的 `packages/` 分离；每个游戏一个子目录：
+    - `contents/moonlit/content`：**本作内容包**（角色/技能/物品/敌人/遭遇/任务/对话/商店/地图/成就/初始状态/规则/结局）；
+    - `contents/moonlit/game`：**本作 Phaser 组合层**（世界对象解析、场景桥接、流程路由、存档存储、游戏素材）；
+    - `contents/moonlit/ui`：**本作 React 组合层**（标题、HUD、菜单、商店、战斗 HUD、结局布局、界面素材）；
   - `templates/content-pack`：新内容包脚手架模板；
-  - `templates/map`：地图 JSON/ASCII DSL 模板；
-  - `packages/content-moonlit`：**本作内容包**（角色/技能/物品/敌人/遭遇/任务/对话/商店/地图/成就/初始状态/规则/结局）；
-  - `packages/game`：**本作 Phaser 组合层**（世界对象解析、场景桥接、流程路由、存档存储）；
-  - `packages/ui`：**本作 React 组合层**（标题、HUD、菜单、商店、战斗 HUD、结局布局）；
-  - `packages/tsconfig` / `packages/eslint-config`：共享配置。
+  - `templates/map`：地图 JSON/ASCII DSL 模板。
 
 ## 常用命令
 
@@ -61,8 +62,9 @@ python scripts/generate-icons.py
 **框架边界**（详见 `docs/架构与复用.md`）：
 - `rpg-core` / `rpg-session` / `rpg-phaser` / `rpg-react` 不得 import `content-moonlit` / `game` / `ui`，也不得绑定本作数据或贴图；
 - 框架依赖通过接口、hooks、回调、内容表、资产解析器注入；
-- 内容数据只放在 `packages/content-moonlit/src/data`；
-- `rpg-session` 只接受 `RpgContentPack`，不得直接 import 任何具体内容包（集成测试除外）；
+- 内容数据只放在 `contents/moonlit/content/src/data`；
+- `rpg-session` 只接受 `RpgContentPack`，不得直接 import 任何具体内容包；具体内容包的集成测试放在 `contents/moonlit/content/test`；
+- `packages/` 不得新增游戏专用包，也不得依赖 `contents/*`；
 - UI 禁止 import Phaser；
 - 新增跨层交互时优先扩展 `@sylvie/types` 契约，而不是直接 import 实现。
 
@@ -93,7 +95,7 @@ python scripts/generate-icons.py
 - `templates/content-pack` + `pnpm new:content`：新内容包脚手架；
 - 详细工作流见 `docs/内容创作指南.md`。
 
-### 内容包（`packages/content-moonlit/src/`）
+### 内容包（`contents/moonlit/content/src/`）
 
 - `characters.ts`：角色基础/成长属性、初始装备、等级技能；
 - `skills.ts`：玩家/敌方技能；
@@ -150,7 +152,7 @@ python scripts/generate-icons.py
 
 - 3 个手动槽（1–3）+ 自动槽（0）。
 - 桌面端：`apps/desktop/src/main.ts` 的 `save:read/write/delete` IPC，写入 `app.getPath('userData')/saves/slot-N.json`；
-- 浏览器回退：`packages/game/src/save-storage.ts` 使用 `localStorage` 的 `sylvie.save.N`；
+- 浏览器回退：`contents/moonlit/game/src/save-storage.ts` 使用 `localStorage` 的 `sylvie.save.N`；
 - 序列化/校验/摘要：`packages/rpg-session/src/adapters/saving.ts` 的 `createSaveCodec(content)` + `rpg-core` 的 `SaveService`；
 - 设置：`sylvie.settings`；
 - 自动存档：地图切换（`WorldScene` 的 `markMapEntered`）与 BOSS 战胜利后（`RpgBridge.battleFinish`）。
@@ -162,12 +164,12 @@ python scripts/generate-icons.py
 - `scripts/mapgen.py`：程序化布局 + 显式对象生成标准 Tiled JSON（ground/decor/collision/objects）；
 - `scripts/generate-map.py`：读取 JSON 地图 DSL，生成 Tiled JSON 并更新 `maps.json`；
 - `scripts/generate-assets.py`：统一输出到
-  - `rpg-monorepo/packages/game/assets/`（含 `tilesets/main.json` 图块名称/阻挡元数据）
-  - `rpg-monorepo/packages/ui/assets/`
-  - `rpg-monorepo/packages/content-moonlit/src/data/maps.json`
+  - `rpg-monorepo/contents/moonlit/game/assets/`（含 `tilesets/main.json` 图块名称/阻挡元数据）
+  - `rpg-monorepo/contents/moonlit/ui/assets/`
+  - `rpg-monorepo/contents/moonlit/content/src/data/maps.json`
   - `docs/screenshots/maps/`
 - 通用世界控制：`@sylvie/rpg-phaser` 的 `GridWorldController`；
-- 本作对象解析：`packages/game/src/world-adapter.ts`（`parseGameWorldObjects` / `createGameEntitySprite`）；
+- 本作对象解析：`contents/moonlit/game/src/world-adapter.ts`（`parseGameWorldObjects` / `createGameEntitySprite`）；
 - 地图对象类型：`spawn` / `transition` / `npc` / `chest` / `sign` / `savepoint` / `spring`；
 - NPC 属性：`dialogue` / `sprite` / `hideFlag` / `solid` / `name`；BOSS 使用 `enemy:<id>` 贴图；
 - 传送属性：`targetMap` / `targetSpawn` / `requiresFlag` / `blockedText`；
@@ -175,11 +177,11 @@ python scripts/generate-icons.py
 
 **设计分辨率**：960×540（16:9），TILE_SIZE = 32。小地图（室内）在场景中居中并固定相机；大地图相机跟随玩家。
 
-**资源清单**：`packages/game/src/assets.ts` 使用 Vite glob 自动扫描 characters/enemies/battle/backgrounds/maps，新增素材无需手改 import。
+**资源清单**：`contents/moonlit/game/src/assets.ts` 使用 Vite glob 自动扫描 characters/enemies/battle/backgrounds/maps，新增素材无需手改 import。
 
 **地图 DSL**：`templates/map/` 提供示例；`scripts/generate-map.py` 支持 JSON 布局、ASCII 图例、对象列表与元数据合并。
 
-**地图编辑器**：`apps/map-editor` 读取 `packages/game/assets/maps` 与 `packages/content-moonlit/src/data/maps.json`，通过 Next.js Route Handler 保存 Tiled JSON 与地图元数据；图块调色板/名称/阻挡来自 `tilesets/main.json`；纯地图逻辑在 `src/lib/map-utils.ts`，使用说明见 `docs/地图编辑器.md`。
+**地图编辑器**：`apps/map-editor` 读取 `contents/moonlit/game/assets/maps` 与 `contents/moonlit/content/src/data/maps.json`，通过 Next.js Route Handler 保存 Tiled JSON 与地图元数据；图块调色板/名称/阻挡来自 `tilesets/main.json`；纯地图逻辑在 `src/lib/map-utils.ts`，使用说明见 `docs/地图编辑器.md`。
 
 ## Phaser 4 注意事项
 
@@ -197,7 +199,7 @@ python scripts/generate-icons.py
 - UI 原语、对话框、存档/设置面板、战斗指令面板来自 `@sylvie/rpg-react`；
 - 文本速度影响 `DialogueBox` 打字机；战斗演出速度影响 `BattleStage` 事件间隔；
 - 本作 UI 只保留标题、HUD、菜单布局、商店、战斗 HUD、结局等游戏特有布局；
-- 样式分为 `@sylvie/rpg-react/styles.css`（通用主题）与 `packages/ui/src/styles.css`（本作布局），渲染入口按此顺序引入。
+- 样式分为 `@sylvie/rpg-react/styles.css`（通用主题）与 `contents/moonlit/ui/src/styles.css`（本作布局），渲染入口按此顺序引入。
 
 ## 调试钩子
 
@@ -215,11 +217,11 @@ python scripts/generate-icons.py
 ## 测试
 
 - `@sylvie/rpg-core`：9 项 vitest（属性、经验、背包、任务、对话、事件、成就/图鉴、通用战斗）；
-- `@sylvie/content-moonlit`：6 项内容引用完整性测试；
+- `@sylvie/content-moonlit`：21 项 vitest（6 项内容引用完整性 + 15 项月影会话集成）；
 - `@sylvie/rpg-input`：5 项绑定/手柄测试；
 - `@sylvie/rpg-audio`：6 项混音/SFX/BGM/后端回退测试；
 - `@sylvie/rpg-content-tools`：7 项校验/Schema/DSL 测试；
-- `@sylvie/rpg-session`：18 项 vitest（通用会话 + 月影物语集成）；
+- `@sylvie/rpg-session`：3 项 vitest（通用会话，不依赖本作内容）；
 - `@sylvie/game`：4 项 vitest（桥接存档/继续、战斗指令、商店、音频设置）；
 - `@sylvie/map-editor`：7 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象、尺寸调整、序列化）；
 - 渲染层建议用真实构建产物做 Playwright 冒烟：标题 → 新游戏 → 移动/传送 → 对话 → 商店 → 战斗 → 存档 → 继续；
