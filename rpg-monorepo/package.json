@@ -21,7 +21,8 @@
     "icons": "python scripts/generate-icons.py",
     "clean": "turbo run clean",
     "validate:content": "pnpm --filter @sylvie/content-moonlit validate",
-    "new:content": "node ../scripts/scaffold-content.mjs"
+    "new:content": "node ../scripts/scaffold-content.mjs",
+    "generate:schema": "pnpm --filter @sylvie/rpg-content-tools generate:schema"
   },
   "devDependencies": {
     "prettier": "^3.4.2",

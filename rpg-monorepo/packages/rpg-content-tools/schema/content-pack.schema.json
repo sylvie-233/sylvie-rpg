@@ -1,0 +1,2352 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$ref": "#/definitions/RpgContentPack",
+  "definitions": {
+    "RpgContentPack": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "characters": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "portrait": {
+                "type": "string",
+                "description": "头像资源名"
+              },
+              "sprite": {
+                "type": "string",
+                "description": "行走图资源名"
+              },
+              "baseStats": {
+                "type": "object",
+                "properties": {
+                  "maxHp": {
+                    "type": "number"
+                  },
+                  "maxMp": {
+                    "type": "number"
+                  },
+                  "attack": {
+                    "type": "number"
+                  },
+                  "defense": {
+                    "type": "number"
+                  },
+                  "magic": {
+                    "type": "number"
+                  },
+                  "spirit": {
+                    "type": "number"
+                  },
+                  "speed": {
+                    "type": "number"
+                  },
+                  "luck": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "maxHp",
+                  "maxMp",
+                  "attack",
+                  "defense",
+                  "magic",
+                  "spirit",
+                  "speed",
+                  "luck"
+                ],
+                "additionalProperties": false
+              },
+              "growth": {
+                "type": "object",
+                "properties": {
+                  "maxHp": {
+                    "type": "number"
+                  },
+                  "maxMp": {
+                    "type": "number"
+                  },
+                  "attack": {
+                    "type": "number"
+                  },
+                  "defense": {
+                    "type": "number"
+                  },
+                  "magic": {
+                    "type": "number"
+                  },
+                  "spirit": {
+                    "type": "number"
+                  },
+                  "speed": {
+                    "type": "number"
+                  },
+                  "luck": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "maxHp",
+                  "maxMp",
+                  "attack",
+                  "defense",
+                  "magic",
+                  "spirit",
+                  "speed",
+                  "luck"
+                ],
+                "additionalProperties": false
+              },
+              "initialEquipment": {
+                "type": "object",
+                "properties": {
+                  "weapon": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "armor": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "accessory": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              "skills": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "level": {
+                      "type": "number"
+                    },
+                    "skillId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "level",
+                    "skillId"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "等级解锁技能"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "title",
+              "portrait",
+              "sprite",
+              "baseStats",
+              "growth",
+              "initialEquipment",
+              "skills"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "skills": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "mpCost": {
+                "type": "number"
+              },
+              "target": {
+                "type": "string",
+                "enum": [
+                  "enemy",
+                  "all-enemies",
+                  "ally",
+                  "all-allies",
+                  "self"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "physical",
+                  "magic",
+                  "heal",
+                  "revive",
+                  "guard"
+                ]
+              },
+              "element": {
+                "type": "string",
+                "enum": [
+                  "physical",
+                  "fire",
+                  "ice",
+                  "thunder",
+                  "holy",
+                  "dark"
+                ],
+                "description": "战斗属性：物理、火、冰、雷、光、暗"
+              },
+              "power": {
+                "type": "number",
+                "description": "物理为攻击倍率，魔法为魔力倍率，治疗为治疗倍率"
+              },
+              "accuracy": {
+                "type": "number",
+                "description": "命中率 0-1，缺省按 0.95"
+              },
+              "critBonus": {
+                "type": "number",
+                "description": "暴击率加成 0-1"
+              },
+              "poisonChance": {
+                "type": "number",
+                "description": "中毒概率 0-1"
+              },
+              "icon": {
+                "type": "string",
+                "description": "图标资源名"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "description",
+              "mpCost",
+              "target",
+              "kind",
+              "element",
+              "power",
+              "icon"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "items": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "consumable",
+                  "weapon",
+                  "armor",
+                  "accessory",
+                  "key",
+                  "material"
+                ]
+              },
+              "icon": {
+                "type": "string",
+                "description": "图标资源名（不含扩展名）"
+              },
+              "price": {
+                "type": "number"
+              },
+              "sellable": {
+                "type": "boolean",
+                "description": "缺省 true；关键道具不可出售"
+              },
+              "stackable": {
+                "type": "boolean",
+                "description": "缺省 true"
+              },
+              "usableInBattle": {
+                "type": "boolean"
+              },
+              "usableInField": {
+                "type": "boolean"
+              },
+              "stats": {
+                "type": "object",
+                "properties": {
+                  "maxHp": {
+                    "type": "number"
+                  },
+                  "maxMp": {
+                    "type": "number"
+                  },
+                  "attack": {
+                    "type": "number"
+                  },
+                  "defense": {
+                    "type": "number"
+                  },
+                  "magic": {
+                    "type": "number"
+                  },
+                  "spirit": {
+                    "type": "number"
+                  },
+                  "speed": {
+                    "type": "number"
+                  },
+                  "luck": {
+                    "type": "number"
+                  }
+                },
+                "additionalProperties": false,
+                "description": "装备属性加成"
+              },
+              "healHp": {
+                "type": "number"
+              },
+              "healMp": {
+                "type": "number"
+              },
+              "curePoison": {
+                "type": "boolean"
+              },
+              "reviveRatio": {
+                "type": "number",
+                "description": "复活比例（0-1），0 表示不能复活"
+              },
+              "damage": {
+                "type": "number",
+                "description": "道具伤害（战斗中使用）"
+              },
+              "damageElement": {
+                "type": "string",
+                "enum": [
+                  "physical",
+                  "fire",
+                  "ice",
+                  "thunder",
+                  "holy",
+                  "dark"
+                ],
+                "description": "战斗属性：物理、火、冰、雷、光、暗"
+              },
+              "damageAll": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "description",
+              "kind",
+              "icon",
+              "price"
+            ],
+            "additionalProperties": false,
+            "description": "物品定义（同时用于背包展示、商店与战斗道具）"
+          }
+        },
+        "enemies": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "sprite": {
+                "type": "string",
+                "description": "敌人图片资源名"
+              },
+              "stats": {
+                "type": "object",
+                "properties": {
+                  "maxHp": {
+                    "type": "number"
+                  },
+                  "maxMp": {
+                    "type": "number"
+                  },
+                  "attack": {
+                    "type": "number"
+                  },
+                  "defense": {
+                    "type": "number"
+                  },
+                  "magic": {
+                    "type": "number"
+                  },
+                  "spirit": {
+                    "type": "number"
+                  },
+                  "speed": {
+                    "type": "number"
+                  },
+                  "luck": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "maxHp",
+                  "maxMp",
+                  "attack",
+                  "defense",
+                  "magic",
+                  "spirit",
+                  "speed",
+                  "luck"
+                ],
+                "additionalProperties": false
+              },
+              "element": {
+                "type": "string",
+                "enum": [
+                  "physical",
+                  "fire",
+                  "ice",
+                  "thunder",
+                  "holy",
+                  "dark"
+                ],
+                "description": "战斗属性：物理、火、冰、雷、光、暗"
+              },
+              "weakness": {
+                "type": "string",
+                "enum": [
+                  "physical",
+                  "fire",
+                  "ice",
+                  "thunder",
+                  "holy",
+                  "dark"
+                ],
+                "description": "战斗属性：物理、火、冰、雷、光、暗"
+              },
+              "resist": {
+                "type": "string",
+                "enum": [
+                  "physical",
+                  "fire",
+                  "ice",
+                  "thunder",
+                  "holy",
+                  "dark"
+                ],
+                "description": "战斗属性：物理、火、冰、雷、光、暗"
+              },
+              "exp": {
+                "type": "number"
+              },
+              "gold": {
+                "type": "number"
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "skillId": {
+                      "type": "string"
+                    },
+                    "weight": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "skillId",
+                    "weight"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "drops": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "itemId": {
+                      "type": "string"
+                    },
+                    "chance": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "itemId",
+                    "chance"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "boss": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "description",
+              "sprite",
+              "stats",
+              "element",
+              "exp",
+              "gold",
+              "actions"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "encounters": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "enemies": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "background": {
+                "type": "string",
+                "enum": [
+                  "plains",
+                  "forest",
+                  "cave"
+                ]
+              },
+              "boss": {
+                "type": "boolean"
+              },
+              "noFlee": {
+                "type": "boolean"
+              },
+              "victoryFlag": {
+                "type": "string"
+              },
+              "intro": {
+                "type": "string"
+              },
+              "victoryEffects": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "giveItem"
+                        },
+                        "itemId": {
+                          "type": "string"
+                        },
+                        "count": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "itemId",
+                        "count"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "takeItem"
+                        },
+                        "itemId": {
+                          "type": "string"
+                        },
+                        "count": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "itemId",
+                        "count"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "giveGold"
+                        },
+                        "amount": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "amount"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "takeGold"
+                        },
+                        "amount": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "amount"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "healParty"
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "joinParty"
+                        },
+                        "memberId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "memberId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "startQuest"
+                        },
+                        "questId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "questId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "advanceQuest"
+                        },
+                        "questId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "questId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "completeQuest"
+                        },
+                        "questId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "questId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "setFlag"
+                        },
+                        "flag": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "flag"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "startBattle"
+                        },
+                        "encounterId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "encounterId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "openShop"
+                        },
+                        "shopId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "shopId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "rest"
+                        },
+                        "cost": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "cost"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "warp"
+                        },
+                        "mapId": {
+                          "type": "string"
+                        },
+                        "spawn": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "mapId",
+                        "spawn"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "ending"
+                        }
+                      },
+                      "required": [
+                        "type"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "notify"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "text"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            },
+            "required": [
+              "id",
+              "enemies",
+              "background"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "quests": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "main",
+                  "side"
+                ]
+              },
+              "stages": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "objective": {
+                      "type": "string"
+                    },
+                    "requirement": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "flag"
+                            },
+                            "flag": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "flag",
+                            "label"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "item"
+                            },
+                            "itemId": {
+                              "type": "string"
+                            },
+                            "count": {
+                              "type": "number"
+                            },
+                            "label": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "itemId",
+                            "count",
+                            "label"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "kill"
+                            },
+                            "enemyId": {
+                              "type": "string"
+                            },
+                            "count": {
+                              "type": "number"
+                            },
+                            "label": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "enemyId",
+                            "count",
+                            "label"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ],
+                      "description": "任务进度显示所需的额外条件"
+                    }
+                  },
+                  "required": [
+                    "objective"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "rewards": {
+                "type": "object",
+                "properties": {
+                  "gold": {
+                    "type": "number"
+                  },
+                  "exp": {
+                    "type": "number"
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "itemId": {
+                          "type": "string"
+                        },
+                        "count": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "itemId",
+                        "count"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "summary",
+              "kind",
+              "stages"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "dialogues": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "entry": {
+                "type": "string"
+              },
+              "speaker": {
+                "type": "string"
+              },
+              "portrait": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "nodes": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "speaker": {
+                      "type": "string"
+                    },
+                    "portrait": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "condition": {
+                      "type": "object",
+                      "properties": {
+                        "flag": {
+                          "type": "string"
+                        },
+                        "notFlag": {
+                          "type": "string"
+                        },
+                        "itemId": {
+                          "type": "string"
+                        },
+                        "minItem": {
+                          "type": "number"
+                        },
+                        "questId": {
+                          "type": "string"
+                        },
+                        "questStage": {
+                          "type": "number"
+                        },
+                        "questStatus": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "completed"
+                          ]
+                        },
+                        "killEnemyId": {
+                          "type": "string"
+                        },
+                        "minKills": {
+                          "type": "number"
+                        },
+                        "minGold": {
+                          "type": "number"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "effects": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "giveItem"
+                              },
+                              "itemId": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "itemId",
+                              "count"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "takeItem"
+                              },
+                              "itemId": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "itemId",
+                              "count"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "giveGold"
+                              },
+                              "amount": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "amount"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "takeGold"
+                              },
+                              "amount": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "amount"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "healParty"
+                              }
+                            },
+                            "required": [
+                              "type"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "joinParty"
+                              },
+                              "memberId": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "memberId"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "startQuest"
+                              },
+                              "questId": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "questId"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "advanceQuest"
+                              },
+                              "questId": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "questId"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "completeQuest"
+                              },
+                              "questId": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "questId"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "setFlag"
+                              },
+                              "flag": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "flag"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "startBattle"
+                              },
+                              "encounterId": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "encounterId"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "openShop"
+                              },
+                              "shopId": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "shopId"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "rest"
+                              },
+                              "cost": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "cost"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "warp"
+                              },
+                              "mapId": {
+                                "type": "string"
+                              },
+                              "spawn": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "mapId",
+                              "spawn"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "ending"
+                              }
+                            },
+                            "required": [
+                              "type"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "const": "notify"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      },
+                      "description": "离开本节点时执行"
+                    },
+                    "choices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "condition": {
+                            "type": "object",
+                            "properties": {
+                              "flag": {
+                                "type": "string"
+                              },
+                              "notFlag": {
+                                "type": "string"
+                              },
+                              "itemId": {
+                                "type": "string"
+                              },
+                              "minItem": {
+                                "type": "number"
+                              },
+                              "questId": {
+                                "type": "string"
+                              },
+                              "questStage": {
+                                "type": "number"
+                              },
+                              "questStatus": {
+                                "type": "string",
+                                "enum": [
+                                  "active",
+                                  "completed"
+                                ]
+                              },
+                              "killEnemyId": {
+                                "type": "string"
+                              },
+                              "minKills": {
+                                "type": "number"
+                              },
+                              "minGold": {
+                                "type": "number"
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          "effects": {
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "giveItem"
+                                    },
+                                    "itemId": {
+                                      "type": "string"
+                                    },
+                                    "count": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "itemId",
+                                    "count"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "takeItem"
+                                    },
+                                    "itemId": {
+                                      "type": "string"
+                                    },
+                                    "count": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "itemId",
+                                    "count"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "giveGold"
+                                    },
+                                    "amount": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "amount"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "takeGold"
+                                    },
+                                    "amount": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "amount"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "healParty"
+                                    }
+                                  },
+                                  "required": [
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "joinParty"
+                                    },
+                                    "memberId": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "memberId"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "startQuest"
+                                    },
+                                    "questId": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "questId"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "advanceQuest"
+                                    },
+                                    "questId": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "questId"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "completeQuest"
+                                    },
+                                    "questId": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "questId"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "setFlag"
+                                    },
+                                    "flag": {
+                                      "type": "string"
+                                    },
+                                    "value": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "flag"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "startBattle"
+                                    },
+                                    "encounterId": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "encounterId"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "openShop"
+                                    },
+                                    "shopId": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "shopId"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "rest"
+                                    },
+                                    "cost": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "cost"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "warp"
+                                    },
+                                    "mapId": {
+                                      "type": "string"
+                                    },
+                                    "spawn": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "mapId",
+                                    "spawn"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "ending"
+                                    }
+                                  },
+                                  "required": [
+                                    "type"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "notify"
+                                    },
+                                    "text": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "text"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            }
+                          },
+                          "next": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "next": {
+                      "type": "string",
+                      "description": "无选项时的下一节点；缺省结束对话"
+                    },
+                    "fallback": {
+                      "type": "string",
+                      "description": "条件不满足时的跳转目标（用于分支路由节点）"
+                    }
+                  },
+                  "required": [
+                    "text"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "entry",
+              "nodes"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "shops": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "itemIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "itemIds"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "maps": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "width": {
+                "type": "number"
+              },
+              "height": {
+                "type": "number"
+              },
+              "safe": {
+                "type": "boolean"
+              },
+              "encounterRate": {
+                "type": "number"
+              },
+              "encounters": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "encounterId": {
+                      "type": "string"
+                    },
+                    "weight": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "encounterId",
+                    "weight"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "width",
+              "height",
+              "safe",
+              "encounterRate",
+              "encounters"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "achievements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "hidden": {
+                "type": "boolean"
+              },
+              "condition": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "flag"
+                      },
+                      "flag": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "flag"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "kill"
+                      },
+                      "enemyId": {
+                        "type": "string"
+                      },
+                      "count": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "enemyId",
+                      "count"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "item"
+                      },
+                      "itemId": {
+                        "type": "string"
+                      },
+                      "count": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "itemId",
+                      "count"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "quest"
+                      },
+                      "questId": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "active",
+                          "completed"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "questId"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "all"
+                      },
+                      "conditions": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/definitions/alias--7990-8413--0-17300"
+                        }
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "conditions"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "any"
+                      },
+                      "conditions": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/definitions/alias--7990-8413--0-17300"
+                        }
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "conditions"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "custom"
+                      },
+                      "key": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "key"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "description",
+              "condition"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "initial": {
+          "type": "object",
+          "properties": {
+            "party": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "characterId": {
+                    "type": "string"
+                  },
+                  "level": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "characterId",
+                  "level"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "inventory": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "itemId": {
+                    "type": "string"
+                  },
+                  "count": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "itemId",
+                  "count"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "gold": {
+              "type": "number"
+            },
+            "mapId": {
+              "type": "string"
+            },
+            "spawn": {
+              "type": "string"
+            },
+            "quests": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "flags": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "boolean"
+              }
+            },
+            "intro": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "party",
+            "inventory",
+            "gold",
+            "mapId",
+            "spawn",
+            "quests"
+          ],
+          "additionalProperties": false
+        },
+        "rules": {
+          "type": "object",
+          "properties": {
+            "maxParty": {
+              "type": "number"
+            },
+            "maxLevel": {
+              "type": "number"
+            },
+            "saveVersion": {
+              "type": "number"
+            },
+            "expCurve": {
+              "type": "object",
+              "properties": {
+                "base": {
+                  "type": "number"
+                },
+                "exponent": {
+                  "type": "number"
+                },
+                "maxLevel": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "base",
+                "exponent",
+                "maxLevel"
+              ],
+              "additionalProperties": false
+            },
+            "mainQuestId": {
+              "type": "string"
+            },
+            "display": {
+              "type": "object",
+              "properties": {
+                "width": {
+                  "type": "number"
+                },
+                "height": {
+                  "type": "number"
+                },
+                "tileSize": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "width",
+                "height",
+                "tileSize"
+              ],
+              "additionalProperties": false
+            },
+            "joinRules": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "minLevel": {
+                    "type": "number"
+                  },
+                  "levelOffset": {
+                    "type": "number"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "ending": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "paragraphs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "title",
+                "paragraphs"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "maxParty",
+            "maxLevel",
+            "saveVersion",
+            "expCurve",
+            "display"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "characters",
+        "skills",
+        "items",
+        "enemies",
+        "encounters",
+        "quests",
+        "dialogues",
+        "shops",
+        "maps",
+        "achievements",
+        "initial",
+        "rules"
+      ],
+      "additionalProperties": false,
+      "description": "新 RPG 项目只需要提供这一份内容包"
+    },
+    "alias--7990-8413--0-17300": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "flag"
+            },
+            "flag": {
+              "type": "string"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "flag"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "kill"
+            },
+            "enemyId": {
+              "type": "string"
+            },
+            "count": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "type",
+            "enemyId",
+            "count"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "item"
+            },
+            "itemId": {
+              "type": "string"
+            },
+            "count": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "type",
+            "itemId",
+            "count"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "quest"
+            },
+            "questId": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "active",
+                "completed"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "questId"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "all"
+            },
+            "conditions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/alias--7990-8413--0-17300"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "conditions"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "any"
+            },
+            "conditions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/alias--7990-8413--0-17300"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "conditions"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "custom"
+            },
+            "key": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "key"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "title": "RpgContentPack",
+  "description": "通用 2D RPG 内容包契约。用于编辑器提示、JSON 内容校验与外部工具。"
+}

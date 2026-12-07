@@ -11,7 +11,8 @@ import type {
   Stats,
 } from '@sylvie/types';
 
-import { defineDialogue, validateContentPack } from '../src';
+import { defineDialogue, defineQuest, questStage, validateContentPack } from '../src';
+import { parseContentPack, validateContentPackShape } from '../src/schema';
 
 const STATS: Stats = {
   maxHp: 30,
@@ -96,7 +97,7 @@ const map: MapMeta = {
 };
 
 function makeContent(): RpgContentPack {
-  return {
+  const content: RpgContentPack = {
     id: 'test',
     name: '测试内容包',
     characters: { hero: character },
@@ -151,6 +152,7 @@ function makeContent(): RpgContentPack {
       ending: { title: '完', paragraphs: ['感谢游玩。'] },
     },
   };
+  return JSON.parse(JSON.stringify(content)) as RpgContentPack;
 }
 
 describe('内容包校验', () => {
@@ -223,5 +225,39 @@ describe('线性对话 DSL', () => {
     expect(dialogue.speaker).toBe('卫兵');
     expect(dialogue.nodes.line_1?.next).toBe('line_2');
     expect(dialogue.nodes.line_2?.choices).toHaveLength(2);
+  });
+});
+
+describe('任务 DSL', () => {
+  it('字符串阶段自动转换，条件阶段保持原样', () => {
+    const quest = defineQuest({
+      id: 'q',
+      title: '测试',
+      summary: '',
+      kind: 'side',
+      stages: [
+        '与 NPC 对话',
+        questStage('收集药草', { type: 'item', itemId: 'herb', count: 3, label: '药草' }),
+      ],
+      rewards: { gold: 10 },
+    });
+    expect(quest.stages[0]).toEqual({ objective: '与 NPC 对话' });
+    expect(quest.stages[1]?.requirement).toMatchObject({ itemId: 'herb', count: 3 });
+  });
+});
+
+describe('JSON Schema 内容校验', () => {
+  it('合法内容包通过 JSON Schema 与引用校验', () => {
+    const content = makeContent();
+    expect(validateContentPackShape(content)).toEqual({ valid: true, issues: [] });
+    const parsed = parseContentPack(content);
+    expect(parsed.content).not.toBeNull();
+    expect(parsed.issues.filter((issue) => issue.severity === 'error')).toEqual([]);
+  });
+
+  it('缺失字段会被 JSON Schema 拦截', () => {
+    const parsed = parseContentPack({ id: 'broken' });
+    expect(parsed.content).toBeNull();
+    expect(parsed.issues.some((issue) => issue.code === 'schema')).toBe(true);
   });
 });
