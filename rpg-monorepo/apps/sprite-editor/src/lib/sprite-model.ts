@@ -39,9 +39,25 @@ export interface PackedAtlas {
 export interface AtlasFrameEntry {
   frame: SpriteRect;
   rotated: false;
-  trimmed: false;
+  trimmed: boolean;
   spriteSourceSize: SpriteRect;
   sourceSize: { w: number; h: number };
+}
+
+export type SpriteAnchor = 'center' | 'bottom-center';
+
+export interface AtlasBuildOptions {
+  /** 是否把所有帧归一化到同一源画布。默认 true。 */
+  align?: boolean;
+  /** 帧在源画布中的对齐方式，默认 center。 */
+  anchor?: SpriteAnchor;
+}
+
+export interface FramePlacement {
+  x: number;
+  y: number;
+  sourceWidth: number;
+  sourceHeight: number;
 }
 
 export interface AtlasDocument {
@@ -287,21 +303,74 @@ export function groupAnimations(
   return animations;
 }
 
+/**
+ * 计算一帧在统一源画布中的落点。
+ * 居中对齐适合图标/通用精灵；底部居中适合脚底基线一致的行走图。
+ */
+export function placeFrame(
+  frame: { w: number; h: number },
+  sourceWidth: number,
+  sourceHeight: number,
+  anchor: SpriteAnchor,
+): FramePlacement {
+  const width = Math.max(1, Math.round(sourceWidth));
+  const height = Math.max(1, Math.round(sourceHeight));
+  return {
+    x: Math.max(0, Math.floor((width - frame.w) / 2)),
+    y:
+      anchor === 'bottom-center'
+        ? Math.max(0, height - frame.h)
+        : Math.max(0, Math.floor((height - frame.h) / 2)),
+    sourceWidth: width,
+    sourceHeight: height,
+  };
+}
+
+/**
+ * 生成 TexturePacker JSON Hash。
+ * 默认把所有帧归一化到最大帧尺寸，并写入 trimmed/sourceSize/spriteSourceSize，
+ * Phaser 会按统一源画布计算显示尺寸，避免不同尺寸帧在动画中各自居中而抖动。
+ */
 export function buildAtlasJson(
   frames: { name: string; x: number; y: number; w: number; h: number }[],
   imageName: string,
   width: number,
   height: number,
   animations?: Record<string, string[]>,
+  options: AtlasBuildOptions = {},
 ): AtlasDocument {
+  const align = options.align ?? true;
+  const anchor = options.anchor ?? 'center';
+  const sourceWidth = align
+    ? Math.max(1, ...frames.map((frame) => frame.w))
+    : 1;
+  const sourceHeight = align
+    ? Math.max(1, ...frames.map((frame) => frame.h))
+    : 1;
   const entries: Record<string, AtlasFrameEntry> = {};
   for (const frame of frames) {
+    const placement = align
+      ? placeFrame(frame, sourceWidth, sourceHeight, anchor)
+      : {
+          x: 0,
+          y: 0,
+          sourceWidth: frame.w,
+          sourceHeight: frame.h,
+        };
+    const trimmed =
+      align &&
+      (placement.sourceWidth !== frame.w || placement.sourceHeight !== frame.h);
     entries[frame.name] = {
       frame: { x: frame.x, y: frame.y, w: frame.w, h: frame.h },
       rotated: false,
-      trimmed: false,
-      spriteSourceSize: { x: 0, y: 0, w: frame.w, h: frame.h },
-      sourceSize: { w: frame.w, h: frame.h },
+      trimmed,
+      spriteSourceSize: {
+        x: trimmed ? placement.x : 0,
+        y: trimmed ? placement.y : 0,
+        w: frame.w,
+        h: frame.h,
+      },
+      sourceSize: { w: placement.sourceWidth, h: placement.sourceHeight },
     };
   }
   return {

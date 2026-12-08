@@ -94,4 +94,34 @@ describe('精灵表模型', () => {
       walk: ['walk-0', 'walk-1'],
     });
   });
+
+  it('把不同尺寸帧归一化到统一源画布', () => {
+    const frames = [
+      { name: 'a', x: 0, y: 0, w: 16, h: 12 },
+      { name: 'b', x: 16, y: 0, w: 24, h: 20 },
+    ];
+    const bottom = buildAtlasJson(frames, 'hero.png', 64, 32, undefined, {
+      anchor: 'bottom-center',
+    });
+    expect(bottom.frames.a?.sourceSize).toEqual({ w: 24, h: 20 });
+    expect(bottom.frames.a?.spriteSourceSize).toEqual({
+      x: 4,
+      y: 8,
+      w: 16,
+      h: 12,
+    });
+    expect(bottom.frames.a?.trimmed).toBe(true);
+    expect(bottom.frames.b?.trimmed).toBe(false);
+
+    const centered = buildAtlasJson(frames, 'hero.png', 64, 32, undefined, {
+      anchor: 'center',
+    });
+    expect(centered.frames.a?.spriteSourceSize.y).toBe(4);
+
+    const raw = buildAtlasJson(frames, 'hero.png', 64, 32, undefined, {
+      align: false,
+    });
+    expect(raw.frames.a?.sourceSize).toEqual({ w: 16, h: 12 });
+    expect(raw.frames.a?.trimmed).toBe(false);
+  });
 });

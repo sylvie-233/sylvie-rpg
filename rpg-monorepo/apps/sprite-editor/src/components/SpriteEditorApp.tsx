@@ -10,10 +10,11 @@ import {
   gridFrames,
   groupAnimations,
   packFrames,
+  placeFrame,
   sanitizeFrameName,
   uniqueFrameNames,
 } from '@/lib/sprite-model';
-import type { SpriteFrame, SpriteRect } from '@/lib/sprite-model';
+import type { SpriteAnchor, SpriteFrame, SpriteRect } from '@/lib/sprite-model';
 
 type Mode = 'slice' | 'make';
 type SliceMethod = 'grid' | 'auto';
@@ -252,11 +253,17 @@ function AnimationPreview({
   frames,
   fps,
   selected,
+  align,
+  anchor,
+  sourceSize,
 }: {
   source: CanvasImageSource | null;
   frames: { name: string; rect: SpriteRect }[];
   fps: number;
   selected: number;
+  align: boolean;
+  anchor: SpriteAnchor;
+  sourceSize: { w: number; h: number };
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [playing, setPlaying] = useState(true);
@@ -282,8 +289,16 @@ function AnimationPreview({
     if (!canvas || !source || !frame) {
       return;
     }
-    canvas.width = Math.max(1, frame.rect.w);
-    canvas.height = Math.max(1, frame.rect.h);
+    const placement = align
+      ? placeFrame(frame.rect, sourceSize.w, sourceSize.h, anchor)
+      : {
+          x: 0,
+          y: 0,
+          sourceWidth: Math.max(1, frame.rect.w),
+          sourceHeight: Math.max(1, frame.rect.h),
+        };
+    canvas.width = placement.sourceWidth;
+    canvas.height = placement.sourceHeight;
     const context = canvas.getContext('2d');
     if (!context) {
       return;
@@ -295,12 +310,12 @@ function AnimationPreview({
       frame.rect.y,
       frame.rect.w,
       frame.rect.h,
-      0,
-      0,
+      placement.x,
+      placement.y,
       frame.rect.w,
       frame.rect.h,
     );
-  }, [current, frames, source]);
+  }, [align, anchor, current, frames, source, sourceSize.h, sourceSize.w]);
 
   return (
     <div className="sprite-animation">
@@ -332,6 +347,8 @@ export function SpriteEditorApp() {
   const [sliceSelected, setSliceSelected] = useState(0);
   const [sliceName, setSliceName] = useState('sprite-atlas');
   const [fps, setFps] = useState('8');
+  const [alignFrames, setAlignFrames] = useState(true);
+  const [spriteAnchor, setSpriteAnchor] = useState<SpriteAnchor>('center');
 
   const [makerFrames, setMakerFrames] = useState<LoadedImage[]>([]);
   const [makerColumns, setMakerColumns] = useState('4');
@@ -549,9 +566,10 @@ export function SpriteEditorApp() {
             sliceImage.width,
             sliceImage.height,
             groupAnimations(sliceFrames.map((frame) => frame.name)),
+            { align: alignFrames, anchor: spriteAnchor },
           )
         : null,
-    [sliceAtlasFrames, sliceFrames, sliceImage, sliceName],
+    [alignFrames, sliceAtlasFrames, sliceFrames, sliceImage, sliceName, spriteAnchor],
   );
 
   const makerJson = useMemo(
@@ -563,9 +581,17 @@ export function SpriteEditorApp() {
             makerPacked.width,
             makerPacked.height,
             groupAnimations(makerPacked.frames.map((frame) => frame.name)),
+            { align: alignFrames, anchor: spriteAnchor },
           )
         : null,
-    [makerAtlasJsonFrames, makerFrames.length, makerName, makerPacked],
+    [
+      alignFrames,
+      makerAtlasJsonFrames,
+      makerFrames.length,
+      makerName,
+      makerPacked,
+      spriteAnchor,
+    ],
   );
 
   const animationFrames = useMemo(() => {
@@ -577,6 +603,19 @@ export function SpriteEditorApp() {
       rect: { x: frame.x, y: frame.y, w: frame.width, h: frame.height },
     }));
   }, [makerPacked.frames, mode, sliceFrames]);
+
+  const animationSourceSize = useMemo(() => {
+    if (mode === 'slice') {
+      return {
+        w: Math.max(1, ...sliceFrames.map((frame) => frame.rect.w)),
+        h: Math.max(1, ...sliceFrames.map((frame) => frame.rect.h)),
+      };
+    }
+    return {
+      w: Math.max(1, makerPacked.cellWidth),
+      h: Math.max(1, makerPacked.cellHeight),
+    };
+  }, [makerPacked.cellHeight, makerPacked.cellWidth, mode, sliceFrames]);
 
   const animationSource =
     mode === 'slice' ? sliceImage?.image ?? null : atlasCanvas;
@@ -1050,11 +1089,42 @@ export function SpriteEditorApp() {
                 <input value={fps} onChange={(event) => setFps(event.target.value)} />
               </label>
             </div>
+            <div className="sprite-anim-options">
+              <label className="sprite-check">
+                <input
+                  type="checkbox"
+                  checked={alignFrames}
+                  onChange={(event) => setAlignFrames(event.target.checked)}
+                />
+                <span>统一帧画布</span>
+              </label>
+              <label className="sprite-anchor-field">
+                <span>对齐</span>
+                <select
+                  value={spriteAnchor}
+                  disabled={!alignFrames}
+                  onChange={(event) => setSpriteAnchor(event.target.value as SpriteAnchor)}
+                >
+                  <option value="center">居中</option>
+                  <option value="bottom-center">底部居中</option>
+                </select>
+              </label>
+            </div>
+            {alignFrames ? (
+              <p className="sprite-hint">
+                统一画布 {animationSourceSize.w} × {animationSourceSize.h}，避免不同尺寸帧各自居中产生抖动。
+              </p>
+            ) : (
+              <p className="sprite-hint">已关闭统一帧画布，动画按每帧原始包围盒播放。</p>
+            )}
             <AnimationPreview
               source={animationSource}
               frames={animationFrames}
               fps={numberValue(fps, 8)}
               selected={mode === 'slice' ? sliceSelected : makerSelected}
+              align={alignFrames}
+              anchor={spriteAnchor}
+              sourceSize={animationSourceSize}
             />
             {activeJson?.animations ? (
               <p className="sprite-hint">

@@ -351,6 +351,49 @@ select:focus-visible {
   text-align: right;
 }
 
+.sprite-anim-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.sprite-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.sprite-check input {
+  accent-color: var(--accent);
+}
+
+.sprite-anchor-field {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.sprite-anchor-field select {
+  padding: 3px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel-soft);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.sprite-anchor-field select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .sprite-stage {
   position: relative;
   display: flex;

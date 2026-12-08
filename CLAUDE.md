@@ -14,7 +14,7 @@
   - `apps/desktop`：Electron Forge 8 + Vite 8 + React 19 桌面端；
   - `apps/map-editor`：Next.js 16 Web 端地图编辑器（Tiled 风格，直接读写内容包地图与元数据，引用内容包对话/物品/地图/遭遇；编辑器类应用统一使用 Next.js，不打包 Electron）；
   - `apps/dialogue-editor`：Next.js 16 + React Flow Web 端对话编辑器（Yarn Spinner 风格节点图、条件/效果、内容包引用校验、模拟预览，读写 `dialogues.json`）；
-  - `apps/sprite-editor`：Next.js 16 Web 端精灵表编辑器（网格/连通区域切分、多帧打包、TexturePacker JSON Hash、动画预览，直接写入 `game/assets/atlases`）；
+  - `apps/sprite-editor`：Next.js 16 Web 端精灵表编辑器（网格/连通区域切分、多帧打包、统一帧画布/trim 对齐、TexturePacker JSON Hash、动画预览，直接写入 `game/assets/atlases`）；
   - `packages/types`：共享类型、UI 快照、`GameController` 契约；
   - `packages/rpg-core`：**可复用**、与渲染无关的 RPG 运行时（成长/背包/任务/对话/战斗/存档/事件/掉落/成就/图鉴）；
   - `packages/rpg-input`：**可复用**输入模块（动作绑定、冲突检测、序列化、手柄解析）；
@@ -195,7 +195,7 @@ python scripts/generate-icons.py
 
 **对话编辑器**：`apps/dialogue-editor` 以 React Flow 编辑 `contents/moonlit/content/src/data/dialogues.json`；`dialogues.ts` 只负责导入 JSON；节点坐标写在 `DialogueDef.layout`，运行时忽略；内容包引用校验、自动布局、模拟预览在 `src/lib/dialogue-model.ts` / `@sylvie/rpg-content-tools`，使用说明见 `docs/对话编辑器.md`。
 
-**精灵表编辑器**：`apps/sprite-editor` 的 `src/lib/sprite-model.ts` 提供网格切分、alpha 连通区域自动查找、固定列数打包、动画分组与 TexturePacker JSON Hash 生成；`src/app/api/atlas/route.ts` 将 PNG + JSON 写入 `contents/moonlit/game/assets/atlases`；`@sylvie/rpg-phaser` 的 `AssetManifest.atlases` 与 `AnimationAsset.frames` 负责运行时加载，世界场景用 `GridWorldConfig.playerIdleFrames` 指定 atlas 字符串帧名，使用说明见 `docs/精灵表编辑器.md`。
+**精灵表编辑器**：`apps/sprite-editor` 的 `src/lib/sprite-model.ts` 提供网格切分、alpha 连通区域自动查找、固定列数打包、动画分组与 TexturePacker JSON Hash 生成；默认把不同尺寸帧归一化到统一 `sourceSize`，并写入 `trimmed`/`spriteSourceSize`，避免 Phaser 默认居中导致动画抖动；`src/app/api/atlas/route.ts` 将 PNG + JSON 写入 `contents/moonlit/game/assets/atlases`；`@sylvie/rpg-phaser` 的 `AssetManifest.atlases` 与 `AnimationAsset.frames` 负责运行时加载，世界场景用 `GridWorldConfig.playerIdleFrames` 指定 atlas 字符串帧名，使用说明见 `docs/精灵表编辑器.md`。
 
 **编辑器闭环**：地图与对话编辑器共享 `@sylvie/rpg-content-tools` 的 `buildContentReferences`，地图 NPC ↔ 对话可双向跳转（查询参数 `?dialogue=` / `?map=&object=`）；精灵表编辑器写回 `game/assets/atlases` 后由资源清单自动加载；`pnpm validate:content` 同时校验内容包、地图对象与资源；详见 `docs/内容开发闭环.md`。
 
@@ -243,7 +243,7 @@ python scripts/generate-icons.py
 - `@sylvie/game`：5 项 vitest（桥接存档/继续、战斗指令、商店、音频设置、按键绑定）；
 - `@sylvie/map-editor`：8 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象、尺寸调整、序列化、对象引用校验）；
 - `@sylvie/dialogue-editor`：8 项 vitest（节点改名/删除、端口连线、校验、自动布局、规范化、条件预览）；
-- `@sylvie/sprite-editor`：4 项 vitest（网格切分、连通区域自动查找、打包与 JSON、唯一帧名/动画分组）；
+- `@sylvie/sprite-editor`：5 项 vitest（网格切分、连通区域自动查找、打包与 JSON、唯一帧名/动画分组、统一帧画布 trim）；
 - 渲染层建议用真实构建产物做 Playwright 冒烟：标题 → 新游戏 → 移动/传送 → 对话 → 商店 → 战斗 → 存档 → 继续；
 - 打包后的 Electron 已通过 Playwright `_electron` 验证窗口、资源与 IPC 存档文件。
 
@@ -265,7 +265,7 @@ python scripts/generate-icons.py
 - 成就/图鉴已接入菜单与存档；内容包与通用会话已拆分；
 - 地图编辑器支持单 tileset、未压缩图块层与第一个对象层；不支持无限地图、自动图块与多对象层编辑；
 - 对话编辑器使用结构化条件（AND）与自由节点画布；暂不支持 Yarn 任意表达式、节点分组与本地化表；
-- 精灵表编辑器支持单图集与固定网格打包；暂不支持九宫格、Trim、紧密装箱、旋转或多图集；
+- 精灵表编辑器支持单图集与固定网格打包；暂不支持九宫格、手动 Trim 边界、紧密装箱、旋转或多图集；
 - 世界时间/昼夜已接入移动、旅店休息、存档与 HUD；动态光照与环境音钩子待接入；
 - 队伍编组已接入出战/后备、队长与菜单；当前剧情只有 3 名角色且正好占满出战位，后备 UI 主要留给扩展内容；
 - 状态效果已支持通用定义、DoT/HoT、属性倍率、行动/技能封锁与战斗 UI；场景外持续状态与图标动画待扩展；
