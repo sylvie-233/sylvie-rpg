@@ -47,6 +47,10 @@
 | --- | --- |
 | ![细雨天气](docs/screenshots/weather-rain.png) | ![剑士天赋](docs/screenshots/skill-tree.png) |
 
+| 风见村小地图 | |
+| --- | --- |
+| ![小地图](docs/screenshots/minimap.png) | |
+
 ## 游戏特色
 
 - **完整 JRPG 循环**：标题 → 探索 → 对话 → 任务 → 战斗 → 养成 → 商店 → 存档 → 结局。
@@ -62,6 +66,7 @@
 - **程序化音频**：标题/野外/战斗/BOSS/结局 BGM、交互与战斗音效、音量分组与静音。
 - **3 个手动存档 + 自动存档**：桌面端写入 Electron `userData`，浏览器回退 localStorage。
 - **像素风 UI**：标题、HUD、对话、菜单、商店、战斗、结局全部 React 覆盖层；菜单左栏可独立滚动，读档/回标题/退出等操作有二次确认，战斗显示实时 MP 与行动提示。
+- **小地图**：HUD 显示当前地图缩略图与玩家实时位置；可复用 `Minimap` 组件支持任务/NPC 等标记。
 - **素材即图片**：tileset、角色行走图、立绘、敌人、背景、图标均由 Python 脚本生成。
 - **可复用 RPG 框架**：战斗、背包、任务、对话、存档、网格世界、战斗舞台和 UI 组件已抽成独立包，可直接用于下一个 RPG。
 - **Tiled 风格地图编辑器**：Next.js Web 端，图块调色板、多图层、画笔/矩形/填充、对象放置与属性检查、碰撞自动同步、撤销重做，并直接保存到内容包。
@@ -205,7 +210,7 @@ docs                           功能清单、截图、架构与复用指南
 | 音频 | `@sylvie/rpg-audio` | BGM/SFX/音量分组/静音/淡入淡出，程序化合成 |
 | 会话 | `@sylvie/rpg-session` | 以内容包驱动探索/对话/任务/战斗/商店/存档/结局 |
 | Phaser | `@sylvie/rpg-phaser` | 资源清单、场景路由、网格世界控制器、战斗舞台、Shader 效果层 |
-| React | `@sylvie/rpg-react` | UI 原语、对话框、存档面板、设置、战斗指令面板 |
+| React | `@sylvie/rpg-react` | UI 原语、对话框、存档面板、设置、战斗指令面板、小地图 |
 | 内容工具 | `@sylvie/rpg-content-tools` | 引用完整性校验、JSON Schema、对话/任务 DSL、资源检查 |
 | 本作内容 | `@sylvie/content-moonlit` | 角色/技能/物品/敌人/任务/对话/商店/地图/成就 + 初始状态/规则 |
 | 本作表现 | `@sylvie/game` / `@sylvie/ui` | 具体贴图、对象解析、剧情界面布局 |

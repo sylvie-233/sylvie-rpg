@@ -1243,3 +1243,56 @@ kbd {
     animation: none;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Minimap                                                             */
+/* ------------------------------------------------------------------ */
+
+.rpg-minimap {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border: 1px solid rgba(201, 162, 74, 0.34);
+  border-radius: 6px;
+  background: rgba(8, 11, 22, 0.86);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  image-rendering: pixelated;
+}
+
+.rpg-minimap img {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  opacity: 0.9;
+}
+
+.rpg-minimap-marker {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(8, 11, 22, 0.8);
+  border-radius: 50%;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+
+.rpg-minimap-player {
+  width: 9px;
+  height: 9px;
+  background: #f0d78a;
+  box-shadow: 0 0 0 2px rgba(240, 215, 138, 0.28), 0 0 9px rgba(240, 215, 138, 0.8);
+}
+
+.rpg-minimap-quest {
+  background: #9a7bd1;
+}
+
+.rpg-minimap-npc {
+  background: #79c0ff;
+}
+
+.rpg-minimap-custom {
+  background: #e88932;
+}

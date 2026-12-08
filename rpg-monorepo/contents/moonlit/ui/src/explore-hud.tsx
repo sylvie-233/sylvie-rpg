@@ -5,8 +5,10 @@ import {
   Button,
   formatPlaytime,
   Icon,
+  Minimap,
   Portrait,
 } from './ui-kit';
+import { minimapUrl } from './assets';
 
 export function ExploreHud({
   state,
@@ -63,6 +65,19 @@ export function ExploreHud({
           </Button>
         </div>
       </div>
+
+      {state.mapId && state.mapWidth && state.mapHeight && state.playerTile ? (
+        <div className="rpg-hud-minimap">
+          <Minimap
+            src={minimapUrl(state.mapId)}
+            mapWidth={state.mapWidth}
+            mapHeight={state.mapHeight}
+            player={state.playerTile}
+            width={180}
+            alt={`${state.locationName} 小地图`}
+          />
+        </div>
+      ) : null}
 
       {leader ? (
         <div className="rpg-hud-party">

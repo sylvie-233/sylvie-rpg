@@ -1871,3 +1871,11 @@ body {
   color: var(--muted);
   font-size: 0.76em;
 }
+
+.rpg-hud-minimap {
+  position: absolute;
+  top: 64px;
+  left: 16px;
+  max-width: 190px;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.35));
+}

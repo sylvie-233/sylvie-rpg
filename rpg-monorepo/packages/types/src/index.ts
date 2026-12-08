@@ -854,6 +854,10 @@ export interface UiState {
   achievements: AchievementView[];
   bestiary: BestiaryView[];
   locationName: string;
+  mapId?: string;
+  mapWidth?: number;
+  mapHeight?: number;
+  playerTile?: { x: number; y: number };
   clock: GameClockView;
   /** 当前天气视图；未启用天气时为 null/缺省 */
   weather?: WeatherView | null;

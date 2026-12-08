@@ -7,3 +7,4 @@ export * from './settings-panel';
 export * from './ui-kit';
 export * from './use-game-controller';
 export * from './weather-overlay';
+export * from './minimap';

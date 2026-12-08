@@ -5,7 +5,7 @@
 
 输出：
     rpg-monorepo/contents/moonlit/game/assets/   图块、角色、敌人、战斗背景、地图 JSON
-    rpg-monorepo/contents/moonlit/ui/assets/     图标、立绘
+    rpg-monorepo/contents/moonlit/ui/assets/     图标、立绘、小地图
     rpg-monorepo/contents/moonlit/content/src/data/maps.json
     docs/screenshots/maps/               地图预览（便于检查）
 """
@@ -188,6 +188,14 @@ def main() -> None:
 
     print('生成地图 JSON ...')
     mapgen.generate_maps(GAME_ASSETS, CONTENT_DATA / 'maps.json', PREVIEWS)
+
+    print('生成小地图 ...')
+    minimap_dir = UI_ASSETS / 'minimaps'
+    minimap_dir.mkdir(parents=True, exist_ok=True)
+    for preview in sorted(PREVIEWS.glob('*.png')):
+        image = Image.open(preview).convert('RGBA')
+        size = (max(1, image.width // 8), max(1, image.height // 8))
+        image.resize(size, Image.NEAREST).save(minimap_dir / preview.name)
 
     print('完成：')
     print(f'  游戏素材 -> {GAME_ASSETS}')

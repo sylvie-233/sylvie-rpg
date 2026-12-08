@@ -303,7 +303,12 @@ export class RpgSession {
     }
   }
 
-  setPosition(x: number, y: number, facing: GameState['facing']): void {
+  setPosition(
+    x: number,
+    y: number,
+    facing: GameState['facing'],
+    advanceTime = true,
+  ): void {
     if (!this.state) {
       return;
     }
@@ -311,7 +316,12 @@ export class RpgSession {
     this.state.playerX = x;
     this.state.playerY = y;
     this.state.facing = facing;
-    if (moved && this.mode === 'explore' && this.timeConfig.minutesPerStep > 0) {
+    if (
+      moved &&
+      advanceTime &&
+      this.mode === 'explore' &&
+      this.timeConfig.minutesPerStep > 0
+    ) {
       this.advanceTime(this.timeConfig.minutesPerStep);
     }
   }
@@ -1249,6 +1259,10 @@ export class RpgSession {
       achievements: state ? this.buildAchievementViews() : [],
       bestiary: state ? this.buildBestiaryViews() : [],
       locationName: state ? this.content.maps[state.currentMap]?.name ?? state.currentMap : '',
+      mapId: state?.currentMap,
+      mapWidth: state ? this.content.maps[state.currentMap]?.width : undefined,
+      mapHeight: state ? this.content.maps[state.currentMap]?.height : undefined,
+      playerTile: state ? { x: state.playerX, y: state.playerY } : undefined,
       clock: clockView(
         state?.time ?? createGameTime(this.timeConfig),
         this.timeConfig,

@@ -438,11 +438,14 @@ export class RpgBridge implements GameController {
   }
 
   updatePosition(x: number, y: number, facing: Direction): void {
-    const previousWeather = this.engine.getState()?.weather?.id;
     this.engine.setPosition(x, y, facing);
-    if (this.engine.getState()?.weather?.id !== previousWeather) {
-      this.rebuild();
-    }
+    this.rebuild();
+  }
+
+  /** 场景出生/传送完成后同步实际格坐标，不推进世界时间 */
+  syncWorldPosition(x: number, y: number, facing: Direction): void {
+    this.engine.setPosition(x, y, facing, false);
+    this.rebuild();
   }
 
   travel(mapId: string): void {

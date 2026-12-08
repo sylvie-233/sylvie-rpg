@@ -12,6 +12,7 @@
 - `KeyBindingPanel`：按键重映射、冲突提示与恢复默认
 - `BattleCommandPanel`：攻击/技能/道具/防御/逃跑、目标选择、行动角色与目标 MP 显示
 - `WeatherOverlay`：CSS 版雨/雪/雾/雷雨视觉层（Phaser 项目可优先使用 `rpg-phaser` 的 `ShaderEffectLayer`）
+- `Minimap`：地图缩略图、玩家/任务/NPC 标记
 - `useGameController`：订阅 `GameController` 快照
 
 ## 样式

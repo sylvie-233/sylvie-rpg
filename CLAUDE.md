@@ -217,7 +217,7 @@ python scripts/generate-icons.py
 ## React 覆盖层
 
 - `RpgOverlay` 用 `RpgAssetProvider` 注入本作图标/立绘，按 `UiState.mode` 切换界面；天气视觉由 Phaser 场景内的 `ShaderEffectLayer` 渲染，HUD 显示天气状态；
-- UI 原语、对话框、存档/设置面板、战斗指令面板来自 `@sylvie/rpg-react`；
+- UI 原语、对话框、存档/设置面板、战斗指令面板、小地图来自 `@sylvie/rpg-react`；
 - 文本速度影响 `DialogueBox` 打字机；战斗演出速度影响 `BattleStage` 事件间隔；
 - 本作 UI 只保留标题、HUD、菜单布局、商店、战斗 HUD、结局等游戏特有布局；
 - 样式分为 `@sylvie/rpg-react/styles.css`（通用主题）与 `contents/moonlit/ui/src/styles.css`（本作布局），渲染入口按此顺序引入。

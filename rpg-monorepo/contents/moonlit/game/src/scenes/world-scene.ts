@@ -52,6 +52,8 @@ export class WorldScene extends Phaser.Scene {
         facing: this.bridge.getPlayerFacing(),
       },
     });
+    const actual = this.controller.debugState;
+    this.bridge.syncWorldPosition(actual.x, actual.y, actual.facing);
 
     this.unsubscribeBindings = this.bridge.subscribeInputBindings(() => {
       this.controller?.setInputBindings(this.bridge.getInputBindings());
