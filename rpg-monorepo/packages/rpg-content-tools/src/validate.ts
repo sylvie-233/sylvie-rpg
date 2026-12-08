@@ -168,6 +168,9 @@ export function validateContentPack(
   if (rules.maxParty <= 0) {
     error('rules.maxParty', 'rules.maxParty', '队伍上限必须大于 0');
   }
+  if (rules.maxReserve !== undefined && rules.maxReserve < 0) {
+    error('rules.maxReserve', 'rules.maxReserve', '后备队伍上限不能为负数');
+  }
   if (rules.maxLevel <= 0) {
     error('rules.maxLevel', 'rules.maxLevel', '等级上限必须大于 0');
   }
@@ -257,12 +260,31 @@ export function validateContentPack(
     }
   }
 
+  const hasStatus = (id: string): boolean => Boolean(content.statusEffects?.[id]);
+
+  for (const [key, status] of Object.entries(content.statusEffects ?? {})) {
+    if (status.id !== key) {
+      warn('status.id', `statusEffects.${key}.id`, '键名与状态 id 不一致');
+    }
+    if (status.duration <= 0) {
+      error('status.duration', `statusEffects.${key}.duration`, '状态持续回合必须大于 0');
+    }
+    if (options.assets?.iconExists && !options.assets.iconExists(status.icon)) {
+      warn('asset.icon', `statusEffects.${key}.icon`, `缺少状态图标：${status.icon}`);
+    }
+  }
+
   for (const [key, item] of Object.entries(content.items)) {
     if (item.id !== key) {
       warn('item.id', `items.${key}.id`, '键名与物品 id 不一致');
     }
     if (item.price < 0) {
       error('item.price', `items.${key}.price`, '价格不能为负数');
+    }
+    for (const statusId of item.curesStatuses ?? []) {
+      if (!hasStatus(statusId)) {
+        error('item.status', `items.${key}.curesStatuses`, `解除状态不存在：${statusId}`);
+      }
     }
     if (options.assets?.iconExists && !options.assets.iconExists(item.icon)) {
       warn('asset.icon', `items.${key}.icon`, `缺少物品图标：${item.icon}`);
@@ -278,6 +300,18 @@ export function validateContentPack(
     }
     if (skill.power < 0) {
       error('skill.power', `skills.${key}.power`, '技能倍率不能为负数');
+    }
+    for (const [index, infliction] of (skill.inflicts ?? []).entries()) {
+      if (!hasStatus(infliction.statusId)) {
+        error(
+          'skill.status',
+          `skills.${key}.inflicts[${index}]`,
+          `状态不存在：${infliction.statusId}`,
+        );
+      }
+      if (infliction.chance !== undefined && (infliction.chance < 0 || infliction.chance > 1)) {
+        error('skill.status.chance', `skills.${key}.inflicts[${index}]`, '状态概率必须在 0-1 之间');
+      }
     }
     if (options.assets?.iconExists && !options.assets.iconExists(skill.icon)) {
       warn('asset.icon', `skills.${key}.icon`, `缺少技能图标：${skill.icon}`);

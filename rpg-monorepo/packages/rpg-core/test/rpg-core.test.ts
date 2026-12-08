@@ -242,4 +242,86 @@ describe('通用事件与战斗', () => {
     expect(battle.battle.phase).toBe('victory');
     expect(gold).toBe(5);
   });
+
+  it('技能可以施加通用状态效果', () => {
+    const content: BattleContent = {
+      getSkill: (id) =>
+        id === 'stun_slash'
+          ? {
+              id: 'stun_slash',
+              name: '麻痹斩',
+              description: '',
+              mpCost: 0,
+              target: 'enemy',
+              kind: 'physical',
+              element: 'physical',
+              power: 0.5,
+              inflicts: [{ statusId: 'stun', chance: 1, duration: 1 }],
+              icon: 'physical',
+            }
+          : undefined,
+      getItem: () => undefined,
+      getEnemy: (id) =>
+        id === 'dummy'
+          ? {
+              id: 'dummy',
+              name: '木桩',
+              description: '',
+              sprite: 'dummy',
+              stats: { ...BASE, maxHp: 999 },
+              element: 'physical',
+              exp: 0,
+              gold: 0,
+              actions: [],
+            }
+          : undefined,
+      getStatusEffect: (id) =>
+        id === 'stun'
+          ? {
+              id: 'stun',
+              name: '麻痹',
+              description: '',
+              icon: 'thunder',
+              duration: 1,
+              preventsAction: true,
+            }
+          : undefined,
+    };
+    const skill = content.getSkill('stun_slash')!;
+    const party: BattlePartyMember[] = [
+      {
+        id: 'hero',
+        name: '英雄',
+        portrait: 'hero',
+        sprite: 'hero',
+        level: 1,
+        stats: BASE,
+        hp: BASE.maxHp,
+        mp: BASE.maxMp,
+        skills: [skill],
+      },
+    ];
+    const battle = new TurnBattle({
+      encounter: { id: 'status-test', enemies: ['dummy'], background: 'plains' },
+      party,
+      seed: 3,
+      content,
+      hooks: {
+        countItem: () => 0,
+        consumeItem: () => false,
+        refundItem: () => undefined,
+        addGold: () => undefined,
+        recordKill: () => undefined,
+        grantDrop: () => undefined,
+        grantExperience: () => ({ party, levelUps: [] }),
+        syncParty: () => undefined,
+        applyEffects: () => undefined,
+        setFlag: () => undefined,
+        notify: () => undefined,
+      },
+    });
+    battle.choose({ type: 'skill', skillId: 'stun_slash', targetIndex: 0 });
+    const view = battle.getView();
+    expect(view.enemies[0]?.statuses.some((status) => status.id === 'stun')).toBe(true);
+  });
 });

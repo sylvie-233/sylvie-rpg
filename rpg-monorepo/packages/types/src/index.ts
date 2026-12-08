@@ -51,6 +51,48 @@ export interface GameClockView extends GameTime {
   label: string;
 }
 
+/* ------------------------------------------------------------------ */
+/* 状态效果                                                            */
+/* ------------------------------------------------------------------ */
+
+export interface StatusApplicationDef {
+  statusId: string;
+  /** 0-1，缺省 1 */
+  chance?: number;
+  /** 覆盖状态定义默认持续回合 */
+  duration?: number;
+}
+
+export interface StatusEffectDef {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  /** 默认持续回合 */
+  duration: number;
+  /** 每回合固定伤害 / 最大 HP 比例伤害 */
+  tickDamage?: number;
+  tickDamageRatio?: number;
+  /** 每回合固定回复 / 最大 HP 比例回复 */
+  tickHeal?: number;
+  tickHealRatio?: number;
+  /** 属性倍率，例如 attack: 1.25 */
+  statMultipliers?: Partial<Record<StatKey, number>>;
+  /** 受到伤害倍率，例如 0.8 = 减伤 20% */
+  damageTakenMultiplier?: number;
+  /** 无法行动（麻痹/冰冻等） */
+  preventsAction?: boolean;
+  /** 无法使用技能（沉默） */
+  preventsSkills?: boolean;
+}
+
+export interface BattleStatusView {
+  id: string;
+  name: string;
+  icon: string;
+  remaining: number;
+}
+
 export type EquipmentSlot = 'weapon' | 'armor' | 'accessory';
 
 export interface EquipmentSet {
@@ -87,6 +129,8 @@ export interface ItemDef {
   damage?: number;
   damageElement?: Element;
   damageAll?: boolean;
+  /** 使用后解除的状态 ID */
+  curesStatuses?: string[];
 }
 
 export type SkillTarget = 'enemy' | 'all-enemies' | 'ally' | 'all-allies' | 'self';
@@ -107,8 +151,10 @@ export interface SkillDef {
   accuracy?: number;
   /** 暴击率加成 0-1 */
   critBonus?: number;
-  /** 中毒概率 0-1 */
+  /** 中毒概率 0-1（兼容旧内容；等价于 inflicts poison） */
   poisonChance?: number;
+  /** 命中后附加的状态效果 */
+  inflicts?: StatusApplicationDef[];
   /** 图标资源名 */
   icon: string;
 }
@@ -457,6 +503,8 @@ export interface RpgContentPack {
   shops: Record<string, ShopDef>;
   maps: Record<string, MapMeta>;
   achievements: AchievementDef[];
+  /** 可选状态效果表；技能/道具通过 statusId 引用 */
+  statusEffects?: Record<string, StatusEffectDef>;
   initial: RpgInitialConfig;
   rules: RpgRules;
 }
@@ -570,6 +618,7 @@ export interface BattlePartyView {
   alive: boolean;
   defending: boolean;
   poison: boolean;
+  statuses: BattleStatusView[];
   skills: SkillDef[];
 }
 
@@ -582,6 +631,7 @@ export interface BattleEnemyView {
   maxHp: number;
   alive: boolean;
   weakness?: Element;
+  statuses: BattleStatusView[];
 }
 
 export type BattleLogTone = 'info' | 'damage' | 'heal' | 'system' | 'reward';
@@ -702,11 +752,11 @@ export type BattleEvent =
       element: Element;
     }
   | { type: 'heal'; actorId: string; targetId: string; amount: number; revived: boolean }
-  | { type: 'status'; actorId: string; targetId: string; status: 'poison' | 'defend' }
+  | { type: 'status'; actorId: string; targetId: string; status: string }
   | { type: 'defeat'; targetId: string }
   | { type: 'escape'; success: boolean }
   | { type: 'levelup'; memberId: string; level: number }
-  | { type: 'status-damage'; targetId: string; amount: number; status: 'poison' }
+  | { type: 'status-damage'; targetId: string; amount: number; status: string }
   | { type: 'message'; text: string };
 
 /** Phaser 场景需要感知的流程事件 */

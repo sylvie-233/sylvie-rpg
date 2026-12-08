@@ -68,6 +68,7 @@ export const SKILLS: Record<string, SkillDef> = {
     kind: 'magic',
     element: 'thunder',
     power: 2,
+    inflicts: [{ statusId: 'stun', chance: 0.2, duration: 1 }],
     icon: 'thunder',
   },
   heal: {
@@ -90,6 +91,7 @@ export const SKILLS: Record<string, SkillDef> = {
     kind: 'heal',
     element: 'holy',
     power: 1.25,
+    inflicts: [{ statusId: 'regen', chance: 1, duration: 3 }],
     icon: 'heal',
   },
 
@@ -125,6 +127,7 @@ export const SKILLS: Record<string, SkillDef> = {
     kind: 'guard',
     element: 'holy',
     power: 0,
+    inflicts: [{ statusId: 'attack_up', chance: 1, duration: 3 }],
     icon: 'buff',
   },
   earth_break: {
@@ -171,7 +174,7 @@ export const SKILLS: Record<string, SkillDef> = {
     kind: 'magic',
     element: 'dark',
     power: 0.9,
-    poisonChance: 0.6,
+    inflicts: [{ statusId: 'poison', chance: 0.6, duration: 3 }],
     icon: 'dark',
   },
   shadow_bolt: {
@@ -183,6 +186,7 @@ export const SKILLS: Record<string, SkillDef> = {
     kind: 'magic',
     element: 'dark',
     power: 1.3,
+    inflicts: [{ statusId: 'silence', chance: 0.2, duration: 2 }],
     icon: 'dark',
   },
   rock_throw: {
@@ -227,18 +231,19 @@ export const SKILLS: Record<string, SkillDef> = {
     kind: 'physical',
     element: 'physical',
     power: 1.1,
-    poisonChance: 0.5,
+    inflicts: [{ statusId: 'poison', chance: 0.5, duration: 3 }],
     icon: 'physical',
   },
   curse: {
     id: 'curse',
     name: '诅咒',
-    description: '以怨念侵蚀目标。',
+    description: '以怨念侵蚀目标，并降低其防御。',
     mpCost: 0,
     target: 'enemy',
     kind: 'magic',
     element: 'dark',
     power: 1.4,
+    inflicts: [{ statusId: 'defense_down', chance: 0.7, duration: 3 }],
     icon: 'dark',
   },
   slam: {

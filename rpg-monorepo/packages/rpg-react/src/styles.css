@@ -95,6 +95,12 @@
   background: rgba(154, 123, 209, 0.14);
 }
 
+.rpg-tag.is-status {
+  color: #9fd5c2;
+  border-color: rgba(101, 190, 160, 0.55);
+  background: rgba(101, 190, 160, 0.14);
+}
+
 .rpg-tag.is-poison {
   color: #c6a8ef;
   border-color: rgba(154, 123, 209, 0.7);

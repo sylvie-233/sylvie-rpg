@@ -15,10 +15,24 @@ import type {
   ItemDef,
   SkillDef,
   Stats,
+  StatusEffectDef,
+  StatusApplicationDef,
 } from '@sylvie/types';
 
 import { rollDrops } from './loot';
 import { createRng, pickWeighted } from './rng';
+import {
+  applyActiveStatus,
+  hasActiveStatus,
+  removeActiveStatus,
+  statusDamageMultiplier,
+  statusEffectiveStats,
+  statusPreventsAction,
+  statusPreventsSkills,
+  statusViews,
+  tickActiveStatuses,
+} from './status';
+import type { ActiveStatusState, StatusRegistry } from './status';
 
 export type BattleTone = 'info' | 'success' | 'warning';
 
@@ -40,6 +54,7 @@ export interface BattleContent {
   getSkill(id: string): SkillDef | undefined;
   getItem(id: string): ItemDef | undefined;
   getEnemy(id: string): EnemyDef | undefined;
+  getStatusEffect?(id: string): StatusEffectDef | undefined;
 }
 
 export interface BattleRewardUpdate {
@@ -86,7 +101,7 @@ export interface BattleCombatant {
   maxMp: number;
   alive: boolean;
   defending: boolean;
-  poisonTurns: number;
+  statuses: ActiveStatusState[];
   skills: SkillDef[];
   weakness?: Element;
   resist?: Element;
@@ -123,6 +138,16 @@ const BASIC_ATTACK: SkillDef = {
   icon: 'physical',
 };
 
+/** 旧内容只写 poisonChance 时的毒状态回退；新内容应在 statusEffects 中定义。 */
+const FALLBACK_POISON_STATUS: StatusEffectDef = {
+  id: 'poison',
+  name: '中毒',
+  description: '每回合损失少量 HP。',
+  icon: 'antidote',
+  duration: 3,
+  tickDamageRatio: 0.06,
+};
+
 function alive(list: BattleCombatant[]): BattleCombatant[] {
   return list.filter((combatant) => combatant.alive);
 }
@@ -151,6 +176,7 @@ export class TurnBattle {
   private readonly content: BattleContent;
   private readonly hooks: BattleHooks;
   private readonly pendingItems = new Map<string, string>();
+  private readonly statusRegistry: StatusRegistry = {};
   private events: BattleEvent[] = [];
 
   constructor(options: TurnBattleOptions) {
@@ -207,7 +233,7 @@ export class TurnBattle {
         maxMp: member.stats.maxMp,
         alive: hp > 0,
         defending: false,
-        poisonTurns: 0,
+        statuses: [],
         skills: member.skills,
         exp: 0,
         gold: 0,
@@ -252,7 +278,7 @@ export class TurnBattle {
         maxMp: stats.maxMp,
         alive: true,
         defending: false,
-        poisonTurns: 0,
+        statuses: [],
         skills: (def?.actions ?? [])
           .map((action) => this.content.getSkill(action.skillId))
           .filter((skill): skill is SkillDef => Boolean(skill)),
@@ -300,6 +326,10 @@ export class TurnBattle {
       case 'skill': {
         const skill = actor.skills.find((entry) => entry.id === action.skillId);
         if (!skill) {
+          return [];
+        }
+        if (statusPreventsSkills(actor.statuses, this.statusRegistry)) {
+          this.hooks.notify(`${actor.name} 处于沉默状态，无法使用技能。`, 'warning');
           return [];
         }
         if (actor.mp < skill.mpCost) {
@@ -392,6 +422,7 @@ export class TurnBattle {
       maxHp: enemy.maxHp,
       alive: enemy.alive,
       weakness: enemy.weakness,
+      statuses: statusViews(enemy.statuses, this.statusRegistry),
     }));
     const party: BattlePartyView[] = this.battle.party.map((member) => ({
       id: member.id,
@@ -404,7 +435,8 @@ export class TurnBattle {
       maxMp: member.maxMp,
       alive: member.alive,
       defending: member.defending,
-      poison: member.poisonTurns > 0,
+      poison: hasActiveStatus(member.statuses, 'poison'),
+      statuses: statusViews(member.statuses, this.statusRegistry),
       skills: member.skills,
     }));
     return {
@@ -439,6 +471,130 @@ export class TurnBattle {
 
   private alliesOf(actor: BattleCombatant): BattleCombatant[] {
     return actor.side === 'party' ? this.battle.party : this.battle.enemies;
+  }
+
+  private statusDef(statusId: string): StatusEffectDef {
+    const cached = this.statusRegistry[statusId];
+    if (cached) {
+      return cached;
+    }
+    const defined =
+      this.content.getStatusEffect?.(statusId) ??
+      (statusId === 'poison' ? FALLBACK_POISON_STATUS : undefined) ?? {
+        id: statusId,
+        name: statusId,
+        description: '',
+        icon: 'buff',
+        duration: 1,
+      };
+    this.statusRegistry[statusId] = defined;
+    return defined;
+  }
+
+  private combatantStats(combatant: BattleCombatant): Stats {
+    return statusEffectiveStats(
+      combatant.stats,
+      combatant.statuses,
+      this.statusRegistry,
+    );
+  }
+
+  private applyStatus(
+    actor: BattleCombatant,
+    target: BattleCombatant,
+    statusId: string,
+    duration?: number,
+  ): void {
+    if (!target.alive) {
+      return;
+    }
+    const def = this.statusDef(statusId);
+    target.statuses = applyActiveStatus(
+      target.statuses,
+      def,
+      this.battle.round,
+      duration,
+    );
+    this.emit({
+      type: 'status',
+      actorId: actor.id,
+      targetId: target.id,
+      status: statusId,
+    });
+    this.log(`${target.name} 获得了「${def.name}」状态。`, 'system');
+  }
+
+  private applySkillStatuses(
+    actor: BattleCombatant,
+    target: BattleCombatant,
+    skill: SkillDef,
+  ): void {
+    if (!target.alive) {
+      return;
+    }
+    const applications: StatusApplicationDef[] = [...(skill.inflicts ?? [])];
+    if (skill.poisonChance !== undefined) {
+      applications.push({
+        statusId: 'poison',
+        chance: skill.poisonChance,
+        duration: 3,
+      });
+    }
+    for (const application of applications) {
+      if (this.rng() < (application.chance ?? 1)) {
+        this.applyStatus(actor, target, application.statusId, application.duration);
+      }
+    }
+  }
+
+  private applyStatusTicks(): void {
+    for (const combatant of [...this.battle.party, ...this.battle.enemies]) {
+      if (!combatant.alive || combatant.statuses.length === 0) {
+        continue;
+      }
+      const result = tickActiveStatuses(
+        combatant.statuses,
+        this.statusRegistry,
+        this.battle.round,
+        combatant.maxHp,
+      );
+      combatant.statuses = result.statuses;
+      if (result.totalDamage > 0) {
+        const amount = Math.min(combatant.hp, result.totalDamage);
+        combatant.hp = Math.max(0, combatant.hp - amount);
+        this.emit({
+          type: 'status-damage',
+          targetId: combatant.id,
+          amount,
+          status: result.ticks.find((tick) => tick.damage > 0)?.statusId ?? 'status',
+        });
+        this.log(`${combatant.name} 受到 ${amount} 点状态伤害。`, 'damage');
+        if (combatant.hp <= 0) {
+          combatant.alive = false;
+          this.log(`${combatant.name} 倒下了。`, 'system');
+          this.emit({ type: 'defeat', targetId: combatant.id });
+        }
+      }
+      if (combatant.alive && result.totalHeal > 0) {
+        const healed = Math.min(combatant.maxHp - combatant.hp, result.totalHeal);
+        if (healed > 0) {
+          combatant.hp += healed;
+          this.emit({
+            type: 'heal',
+            actorId: combatant.id,
+            targetId: combatant.id,
+            amount: healed,
+            revived: false,
+          });
+          this.log(`${combatant.name} 恢复了 ${healed} 点 HP。`, 'heal');
+        }
+      }
+      for (const tick of result.ticks) {
+        if (tick.expired) {
+          this.log(`${combatant.name} 的「${tick.name}」状态解除了。`, 'info');
+        }
+      }
+    }
   }
 
   private resolveOpponentTarget(
@@ -531,6 +687,7 @@ export class TurnBattle {
         targetId: target.id,
         status: 'defend',
       });
+      this.applySkillStatuses(actor, target, skill);
     }
     this.log(`${actor.name} 使用了「${skill.name}」，守护了全体队友。`, 'info');
   }
@@ -544,7 +701,11 @@ export class TurnBattle {
       return;
     }
     const living = alive(this.battle.party);
-    const next = living.find((member) => !this.battle.commands.has(member.id));
+    const next = living.find(
+      (member) =>
+        !this.battle.commands.has(member.id) &&
+        !statusPreventsAction(member.statuses, this.statusRegistry),
+    );
     if (next) {
       this.battle.actorId = next.id;
       return;
@@ -577,17 +738,17 @@ export class TurnBattle {
       actions.push({
         actor: member,
         action,
-        speed: member.stats.speed + this.rng() * 4,
+        speed: this.combatantStats(member).speed + this.rng() * 4,
       });
     }
     for (const enemy of this.battle.enemies) {
-      if (!enemy.alive) {
+      if (!enemy.alive || statusPreventsAction(enemy.statuses, this.statusRegistry)) {
         continue;
       }
       actions.push({
         actor: enemy,
         action: this.chooseEnemyAction(enemy),
-        speed: enemy.stats.speed + this.rng() * 4,
+        speed: this.combatantStats(enemy).speed + this.rng() * 4,
       });
     }
     actions.sort((a, b) => b.speed - a.speed);
@@ -597,6 +758,10 @@ export class TurnBattle {
         break;
       }
       if (!ordered.actor.alive) {
+        continue;
+      }
+      if (statusPreventsAction(ordered.actor.statuses, this.statusRegistry)) {
+        this.log(`${ordered.actor.name} 处于无法行动状态，跳过了行动。`, 'info');
         continue;
       }
       this.resolveAction(ordered.actor, ordered.action);
@@ -613,7 +778,7 @@ export class TurnBattle {
     if (this.battle.phase !== 'command') {
       return;
     }
-    this.applyPoison();
+    this.applyStatusTicks();
     if (this.allEnemiesDead()) {
       this.finishVictory();
       return;
@@ -632,10 +797,19 @@ export class TurnBattle {
       combatant.defending = false;
     }
     this.battle.round += 1;
-    const next = firstAlive(this.battle.party);
+    const living = alive(this.battle.party);
+    if (living.length === 0) {
+      this.battle.actorId = null;
+      this.finishDefeat();
+      return;
+    }
+    const next = living.find(
+      (member) => !statusPreventsAction(member.statuses, this.statusRegistry),
+    );
     this.battle.actorId = next?.id ?? null;
     if (!next) {
-      this.finishDefeat();
+      // 全队无法行动时自动推进回合，等待状态结束。
+      this.resolveRound();
     }
   }
 
@@ -647,7 +821,11 @@ export class TurnBattle {
     const def = enemy.enemyId ? this.content.getEnemy(enemy.enemyId) : undefined;
     const skillEntries = def?.actions ?? [];
     let skill: SkillDef | null = null;
-    if (skillEntries.length > 0 && this.rng() > 0.4) {
+    if (
+      skillEntries.length > 0 &&
+      !statusPreventsSkills(enemy.statuses, this.statusRegistry) &&
+      this.rng() > 0.4
+    ) {
       const picked = pickWeighted(this.rng, skillEntries, (entry) => entry.weight);
       if (picked) {
         skill = this.content.getSkill(picked.skillId) ?? null;
@@ -731,11 +909,15 @@ export class TurnBattle {
 
   private tryFlee(): void {
     const partySpeed =
-      alive(this.battle.party).reduce((sum, member) => sum + member.stats.speed, 0) /
-      Math.max(1, alive(this.battle.party).length);
+      alive(this.battle.party).reduce(
+        (sum, member) => sum + this.combatantStats(member).speed,
+        0,
+      ) / Math.max(1, alive(this.battle.party).length);
     const enemySpeed =
-      alive(this.battle.enemies).reduce((sum, enemy) => sum + enemy.stats.speed, 0) /
-      Math.max(1, alive(this.battle.enemies).length);
+      alive(this.battle.enemies).reduce(
+        (sum, enemy) => sum + this.combatantStats(enemy).speed,
+        0,
+      ) / Math.max(1, alive(this.battle.enemies).length);
     const chance = Math.max(0.15, Math.min(0.85, 0.45 + (partySpeed - enemySpeed) * 0.01));
     const success = this.rng() < chance;
     this.emit({ type: 'escape', success });
@@ -772,6 +954,7 @@ export class TurnBattle {
       } else {
         this.dealDamage(actor, target, skill);
       }
+      this.applySkillStatuses(actor, target, skill);
     }
   }
 
@@ -827,19 +1010,22 @@ export class TurnBattle {
       this.log(`${target.name} 闪避了 ${actor.name} 的攻击。`, 'info');
       return;
     }
+    const actorStats = this.combatantStats(actor);
+    const targetStats = this.combatantStats(target);
     const critChance = Math.min(
       0.5,
-      0.05 + actor.stats.luck * 0.004 + (skill.critBonus ?? 0),
+      0.05 + actorStats.luck * 0.004 + (skill.critBonus ?? 0),
     );
     const crit = this.rng() < critChance;
     const variance = 0.9 + this.rng() * 0.2;
     let raw =
       skill.kind === 'magic'
-        ? actor.stats.magic * skill.power - target.stats.spirit * 0.5
-        : actor.stats.attack * skill.power - target.stats.defense * 0.7;
+        ? actorStats.magic * skill.power - targetStats.spirit * 0.5
+        : actorStats.attack * skill.power - targetStats.defense * 0.7;
     raw = Math.max(1, raw);
     raw *= variance;
     raw *= this.elementMultiplier(target, skill.element);
+    raw *= statusDamageMultiplier(target.statuses, this.statusRegistry);
     if (target.defending) {
       raw *= 0.5;
     }
@@ -867,17 +1053,6 @@ export class TurnBattle {
     if (!target.alive) {
       this.log(`${target.name} 倒下了。`, 'system');
       this.emit({ type: 'defeat', targetId: target.id });
-      return;
-    }
-    if (skill.poisonChance !== undefined && this.rng() < skill.poisonChance) {
-      target.poisonTurns = Math.max(target.poisonTurns, 3);
-      this.emit({
-        type: 'status',
-        actorId: actor.id,
-        targetId: target.id,
-        status: 'poison',
-      });
-      this.log(`${target.name} 中毒了！`, 'system');
     }
   }
 
@@ -886,7 +1061,11 @@ export class TurnBattle {
       return;
     }
     const variance = 0.9 + this.rng() * 0.2;
-    const raw = Math.max(1, actor.stats.magic * skill.power + actor.stats.spirit * 0.3 + 12);
+    const actorStats = this.combatantStats(actor);
+    const raw = Math.max(
+      1,
+      actorStats.magic * skill.power + actorStats.spirit * 0.3 + 12,
+    );
     const amount = Math.min(target.maxHp - target.hp, Math.round(raw * variance));
     if (amount <= 0) {
       this.log(`${target.name} 的 HP 已经满了。`, 'info');
@@ -929,8 +1108,14 @@ export class TurnBattle {
           );
       for (const target of targets) {
         const variance = 0.9 + this.rng() * 0.2;
-        let raw = Math.max(1, item.damage + actor.stats.magic * 0.4 - target.stats.defense * 0.3);
+        const actorStats = this.combatantStats(actor);
+        const targetStats = this.combatantStats(target);
+        let raw = Math.max(
+          1,
+          item.damage + actorStats.magic * 0.4 - targetStats.defense * 0.3,
+        );
         raw *= variance * this.elementMultiplier(target, item.damageElement ?? 'physical');
+        raw *= statusDamageMultiplier(target.statuses, this.statusRegistry);
         if (target.defending) {
           raw *= 0.5;
         }
@@ -999,31 +1184,14 @@ export class TurnBattle {
         this.log(`${target.name} 回复了 ${healed} 点 MP。`, 'heal');
       }
     }
-    if (item.curePoison && target.poisonTurns > 0) {
-      target.poisonTurns = 0;
-      this.log(`${target.name} 的毒被解除了。`, 'heal');
+    const cures = new Set(item.curesStatuses ?? []);
+    if (item.curePoison) {
+      cures.add('poison');
     }
-  }
-
-  private applyPoison(): void {
-    for (const combatant of [...this.battle.party, ...this.battle.enemies]) {
-      if (!combatant.alive || combatant.poisonTurns <= 0) {
-        continue;
-      }
-      const amount = Math.max(1, Math.round(combatant.maxHp * 0.06));
-      combatant.hp = Math.max(0, combatant.hp - amount);
-      combatant.poisonTurns -= 1;
-      this.emit({
-        type: 'status-damage',
-        targetId: combatant.id,
-        amount,
-        status: 'poison',
-      });
-      this.log(`${combatant.name} 受到 ${amount} 点毒素伤害。`, 'damage');
-      if (combatant.hp <= 0) {
-        combatant.alive = false;
-        this.log(`${combatant.name} 倒下了。`, 'system');
-        this.emit({ type: 'defeat', targetId: combatant.id });
+    for (const statusId of cures) {
+      if (hasActiveStatus(target.statuses, statusId)) {
+        target.statuses = removeActiveStatus(target.statuses, statusId);
+        this.log(`${target.name} 的「${this.statusDef(statusId).name}」状态解除了。`, 'heal');
       }
     }
   }

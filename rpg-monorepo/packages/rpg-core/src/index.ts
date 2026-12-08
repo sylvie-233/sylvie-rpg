@@ -11,3 +11,4 @@ export * from './quests';
 export * from './rng';
 export * from './save';
 export * from './stats';
+export * from './status';

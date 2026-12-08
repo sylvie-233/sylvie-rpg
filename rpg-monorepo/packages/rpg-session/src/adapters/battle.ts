@@ -24,6 +24,7 @@ export function createBattleContent(content: RpgContentPack): BattleContent {
     getSkill: (id: string) => content.skills[id],
     getItem: (id: string) => content.items[id],
     getEnemy: (id: string) => content.enemies[id],
+    getStatusEffect: (id: string) => content.statusEffects?.[id],
   };
 }
 

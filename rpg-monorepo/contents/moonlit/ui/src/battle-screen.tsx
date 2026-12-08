@@ -54,6 +54,11 @@ export function BattleScreen({
                     弱点 {ELEMENT_LABEL[enemy.weakness]}
                   </span>
                 ) : null}
+                {enemy.statuses.map((status) => (
+                  <span className="rpg-tag is-status" key={status.id} title={status.name}>
+                    {status.name} {status.remaining}
+                  </span>
+                ))}
               </div>
               <Bar value={enemy.hp} max={enemy.maxHp} tone="hp" compact />
             </div>
@@ -146,7 +151,15 @@ function PartyCard({ member, active }: { member: BattlePartyView; active: boolea
           <strong>{member.name}</strong>
           <span className="rpg-muted">Lv.{member.level}</span>
           {member.defending ? <span className="rpg-tag">防御</span> : null}
-          {member.poison ? <span className="rpg-tag is-poison">中毒</span> : null}
+          {member.statuses.map((status) => (
+            <span
+              className={`rpg-tag is-status${status.id === 'poison' ? ' is-poison' : ''}`}
+              key={status.id}
+              title={status.name}
+            >
+              {status.name} {status.remaining}
+            </span>
+          ))}
         </header>
         <Bar value={member.hp} max={member.maxHp} tone="hp" compact />
         <Bar value={member.mp} max={member.maxMp} tone="mp" compact />

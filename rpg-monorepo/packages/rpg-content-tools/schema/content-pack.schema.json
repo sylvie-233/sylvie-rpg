@@ -235,7 +235,31 @@
               },
               "poisonChance": {
                 "type": "number",
-                "description": "中毒概率 0-1"
+                "description": "中毒概率 0-1（兼容旧内容；等价于 inflicts poison）"
+              },
+              "inflicts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "statusId": {
+                      "type": "string"
+                    },
+                    "chance": {
+                      "type": "number",
+                      "description": "0-1，缺省 1"
+                    },
+                    "duration": {
+                      "type": "number",
+                      "description": "覆盖状态定义默认持续回合"
+                    }
+                  },
+                  "required": [
+                    "statusId"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "命中后附加的状态效果"
               },
               "icon": {
                 "type": "string",
@@ -364,6 +388,13 @@
               },
               "damageAll": {
                 "type": "boolean"
+              },
+              "curesStatuses": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "使用后解除的状态 ID"
               }
             },
             "required": [
@@ -1965,7 +1996,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--9135-9558--0-19032"
+                          "$ref": "#/definitions/alias--10329-10752--0-20367"
                         }
                       }
                     },
@@ -1985,7 +2016,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--9135-9558--0-19032"
+                          "$ref": "#/definitions/alias--10329-10752--0-20367"
                         }
                       }
                     },
@@ -2023,6 +2054,96 @@
             ],
             "additionalProperties": false
           }
+        },
+        "statusEffects": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "duration": {
+                "type": "number",
+                "description": "默认持续回合"
+              },
+              "tickDamage": {
+                "type": "number",
+                "description": "每回合固定伤害 / 最大 HP 比例伤害"
+              },
+              "tickDamageRatio": {
+                "type": "number"
+              },
+              "tickHeal": {
+                "type": "number",
+                "description": "每回合固定回复 / 最大 HP 比例回复"
+              },
+              "tickHealRatio": {
+                "type": "number"
+              },
+              "statMultipliers": {
+                "type": "object",
+                "properties": {
+                  "maxHp": {
+                    "type": "number"
+                  },
+                  "maxMp": {
+                    "type": "number"
+                  },
+                  "attack": {
+                    "type": "number"
+                  },
+                  "defense": {
+                    "type": "number"
+                  },
+                  "magic": {
+                    "type": "number"
+                  },
+                  "spirit": {
+                    "type": "number"
+                  },
+                  "speed": {
+                    "type": "number"
+                  },
+                  "luck": {
+                    "type": "number"
+                  }
+                },
+                "additionalProperties": false,
+                "description": "属性倍率，例如 attack: 1.25"
+              },
+              "damageTakenMultiplier": {
+                "type": "number",
+                "description": "受到伤害倍率，例如 0.8 = 减伤 20%"
+              },
+              "preventsAction": {
+                "type": "boolean",
+                "description": "无法行动（麻痹/冰冻等）"
+              },
+              "preventsSkills": {
+                "type": "boolean",
+                "description": "无法使用技能（沉默）"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "description",
+              "icon",
+              "duration"
+            ],
+            "additionalProperties": false
+          },
+          "description": "可选状态效果表；技能/道具通过 statusId 引用"
         },
         "initial": {
           "type": "object",
@@ -2250,7 +2371,7 @@
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
     },
-    "alias--9135-9558--0-19032": {
+    "alias--10329-10752--0-20367": {
       "anyOf": [
         {
           "type": "object",
@@ -2348,7 +2469,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--9135-9558--0-19032"
+                "$ref": "#/definitions/alias--10329-10752--0-20367"
               }
             }
           },
@@ -2368,7 +2489,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--9135-9558--0-19032"
+                "$ref": "#/definitions/alias--10329-10752--0-20367"
               }
             }
           },

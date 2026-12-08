@@ -10,6 +10,7 @@ import { MAPS } from './data/maps';
 import { QUESTS } from './data/quests';
 import { SHOPS } from './data/shops';
 import { SKILLS } from './data/skills';
+import { STATUS_EFFECTS } from './data/statusEffects';
 
 /**
  * 《月影物语》内容包。
@@ -29,6 +30,7 @@ export const MOONLIT_CONTENT: RpgContentPack = {
   shops: SHOPS,
   maps: MAPS,
   achievements: ACHIEVEMENTS,
+  statusEffects: STATUS_EFFECTS,
   initial: {
     party: [{ characterId: 'hero', level: 1 }],
     inventory: [
