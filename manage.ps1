@@ -1,29 +1,29 @@
 <#
 .SYNOPSIS
-    月影物语内容编辑器运维脚本（地图编辑器 + 对话编辑器）。
+    月影物语内容编辑器运维脚本（地图编辑器 + 对话编辑器 + 精灵表编辑器）。
 
 .DESCRIPTION
     封装 scripts/docker-compose.yml 的常用操作：构建、启动、停止、重启、日志、状态、
-    打开页面、进入容器、内容校验与内容备份。两个 Next.js 编辑器共用一个 Docker 镜像，
+    打开页面、进入容器、内容校验与内容备份。三个 Next.js 编辑器共用一个 Docker 镜像，
     并将宿主 rpg-monorepo/contents 挂载到容器内 /app/contents。
 
 .PARAMETER Action
     默认 status：
       up        构建并启动目标编辑器，等待健康检查
-      down      停止并移除两个编辑器容器（不删除内容）
+      down      停止并移除所有编辑器容器（不删除内容）
       restart   重启目标编辑器
       build     重新构建编辑器镜像（-Force 禁用缓存）
       logs      查看目标编辑器日志
       status    查看容器健康状态与访问地址
-      dev       在本机启动两个 Next.js dev server（热更新，不经过 Docker）
+      dev       在本机启动目标 Next.js dev server（热更新，不经过 Docker）
       validate  执行 pnpm validate:content
-      backup    打包对话、地图元数据与 Tiled 地图到 backups/
+      backup    打包对话、地图元数据、Tiled 地图与精灵图集到 backups/
       open      在浏览器打开目标编辑器
       shell     进入目标编辑器容器
       pull      拉取 Node 基础镜像
 
 .PARAMETER Target
-    map / dialogue / all，默认 all。
+    map / dialogue / sprite / all，默认 all。
 
 .PARAMETER Force
     build 时禁用 Docker 构建缓存。
@@ -50,6 +50,9 @@
     pwsh ./manage.ps1 logs -Target dialogue -Follow
 
 .EXAMPLE
+    pwsh ./manage.ps1 up -Target sprite
+
+.EXAMPLE
     pwsh ./manage.ps1 status
 
 .EXAMPLE
@@ -71,7 +74,7 @@ param(
     [ValidateSet('up', 'down', 'restart', 'build', 'logs', 'status', 'dev', 'validate', 'backup', 'open', 'shell', 'pull')]
     [string]$Action = 'status',
 
-    [ValidateSet('map', 'dialogue', 'all')]
+    [ValidateSet('map', 'dialogue', 'sprite', 'all')]
     [string]$Target = 'all',
 
     [switch]$Force,
@@ -102,11 +105,13 @@ $BackupRoot = Join-Path $ScriptRoot 'backups'
 $ContainerNames = @{
     'map-editor'      = 'sylvie-map-editor'
     'dialogue-editor' = 'sylvie-dialogue-editor'
+    'sprite-editor'   = 'sylvie-sprite-editor'
 }
 
 $ServiceLabels = @{
     'map-editor'      = '地图编辑器'
     'dialogue-editor' = '对话编辑器'
+    'sprite-editor'   = '精灵表编辑器'
 }
 
 function Assert-Prerequisites {
@@ -154,7 +159,8 @@ function Get-TargetServices {
     switch ($Target) {
         'map' { return @('map-editor') }
         'dialogue' { return @('dialogue-editor') }
-        default { return @('map-editor', 'dialogue-editor') }
+        'sprite' { return @('sprite-editor') }
+        default { return @('map-editor', 'dialogue-editor', 'sprite-editor') }
     }
 }
 
@@ -178,9 +184,11 @@ function Get-EnvValue {
 function Get-AccessUrls {
     $mapPort = Get-EnvValue -Name 'MAP_EDITOR_PORT' -Default '5175'
     $dialoguePort = Get-EnvValue -Name 'DIALOGUE_EDITOR_PORT' -Default '5176'
+    $spritePort = Get-EnvValue -Name 'SPRITE_EDITOR_PORT' -Default '5177'
     return @{
         'map-editor'      = "http://localhost:$mapPort"
         'dialogue-editor' = "http://localhost:$dialoguePort"
+        'sprite-editor'   = "http://localhost:$spritePort"
     }
 }
 
@@ -193,6 +201,9 @@ function Write-AccessUrls {
     }
     if ($Target -in @('dialogue', 'all')) {
         Write-Host "  对话编辑器   $($urls['dialogue-editor'])"
+    }
+    if ($Target -in @('sprite', 'all')) {
+        Write-Host "  精灵表编辑器 $($urls['sprite-editor'])"
     }
     Write-Host "  内容目录     $ContentRoot"
 }
@@ -245,7 +256,7 @@ function Write-Status {
 
     Write-Host ''
     Write-Host '容器健康状态：' -ForegroundColor Cyan
-    foreach ($service in @('map-editor', 'dialogue-editor')) {
+    foreach ($service in @('map-editor', 'dialogue-editor', 'sprite-editor')) {
         $container = $ContainerNames[$service]
         $health = Get-ContainerHealth -ContainerName $container
         $label = $ServiceLabels[$service]
@@ -280,8 +291,13 @@ function Invoke-DevMode {
         }
     }
 
+    $packageNames = @{
+        'map-editor'      = '@sylvie/map-editor'
+        'dialogue-editor' = '@sylvie/dialogue-editor'
+        'sprite-editor'   = '@sylvie/sprite-editor'
+    }
     foreach ($service in $services) {
-        $package = if ($service -eq 'map-editor') { '@sylvie/map-editor' } else { '@sylvie/dialogue-editor' }
+        $package = $packageNames[$service]
         $url = $urls[$service]
         $label = $ServiceLabels[$service]
         Write-Host "启动 $label：$url" -ForegroundColor Cyan
@@ -298,12 +314,17 @@ function Invoke-Backup {
     $staging = Join-Path $temp 'contents/moonlit'
     $dataDir = Join-Path $staging 'content/src/data'
     $mapsDir = Join-Path $staging 'game/assets/maps'
-    New-Item -ItemType Directory -Force -Path $dataDir, $mapsDir | Out-Null
+    $atlasesDir = Join-Path $staging 'game/assets/atlases'
+    New-Item -ItemType Directory -Force -Path $dataDir, $mapsDir, $atlasesDir | Out-Null
 
     $sourceData = Join-Path $ContentRoot 'moonlit/content/src/data'
     Copy-Item -LiteralPath (Join-Path $sourceData 'dialogues.json') -Destination $dataDir -Force
     Copy-Item -LiteralPath (Join-Path $sourceData 'maps.json') -Destination $dataDir -Force
     Copy-Item -Path (Join-Path $ContentRoot 'moonlit/game/assets/maps/*.json') -Destination $mapsDir -Force
+    $sourceAtlases = Join-Path $ContentRoot 'moonlit/game/assets/atlases'
+    if (Test-Path -LiteralPath $sourceAtlases) {
+        Copy-Item -Path (Join-Path $sourceAtlases '*') -Destination $atlasesDir -Force
+    }
 
     New-Item -ItemType Directory -Force -Path $BackupRoot | Out-Null
     $zip = Join-Path $BackupRoot "sylvie-editors-$stamp.zip"
@@ -327,7 +348,7 @@ switch ($Action) {
 
     'down' {
         Invoke-Compose -ComposeArgs @('down')
-        Write-Host '两个编辑器容器已停止并移除（内容目录未受影响）。' -ForegroundColor Green
+        Write-Host '所有编辑器容器已停止并移除（内容目录未受影响）。' -ForegroundColor Green
     }
 
     'restart' {
@@ -391,7 +412,7 @@ switch ($Action) {
 
     'shell' {
         if ($Target -eq 'all') {
-            throw 'shell 需要 -Target map 或 -Target dialogue。'
+            throw 'shell 需要 -Target map、-Target dialogue 或 -Target sprite。'
         }
         $service = (Get-TargetServices)[0]
         Invoke-Compose -ComposeArgs @('exec', $service, 'sh')

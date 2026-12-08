@@ -1,0 +1,1099 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { DragEvent } from 'react';
+import { strToU8, zipSync } from 'fflate';
+
+import {
+  buildAtlasJson,
+  detectSpriteRegions,
+  gridFrames,
+  groupAnimations,
+  packFrames,
+  sanitizeFrameName,
+  uniqueFrameNames,
+} from '@/lib/sprite-model';
+import type { SpriteFrame, SpriteRect } from '@/lib/sprite-model';
+
+type Mode = 'slice' | 'make';
+type SliceMethod = 'grid' | 'auto';
+
+interface LoadedImage {
+  id: string;
+  name: string;
+  url: string;
+  image: HTMLImageElement;
+  width: number;
+  height: number;
+}
+
+interface SliceSettings {
+  frameWidth: string;
+  frameHeight: string;
+  offsetX: string;
+  offsetY: string;
+  gapX: string;
+  gapY: string;
+  columns: string;
+  rows: string;
+  prefix: string;
+}
+
+interface AutoSettings {
+  alphaThreshold: string;
+  minWidth: string;
+  minHeight: string;
+  padding: string;
+  connectivity: '4' | '8';
+}
+
+const DEFAULT_GRID: SliceSettings = {
+  frameWidth: '32',
+  frameHeight: '32',
+  offsetX: '0',
+  offsetY: '0',
+  gapX: '0',
+  gapY: '0',
+  columns: '',
+  rows: '',
+  prefix: 'frame',
+};
+
+const DEFAULT_AUTO: AutoSettings = {
+  alphaThreshold: '1',
+  minWidth: '4',
+  minHeight: '4',
+  padding: '0',
+  connectivity: '8',
+};
+
+function numberValue(value: string, fallback = 0): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function bytesFromDataUrl(dataUrl: string): Uint8Array {
+  const base64 = dataUrl.split(',')[1] ?? '';
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+}
+
+function downloadBlob(data: Uint8Array | Blob, fileName: string): void {
+  const blob =
+    data instanceof Blob
+      ? data
+      : new Blob([data.slice().buffer], { type: 'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = fileName;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
+function imageDataUrl(image: HTMLImageElement): string {
+  const canvas = document.createElement('canvas');
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  const context = canvas.getContext('2d');
+  if (!context) {
+    return '';
+  }
+  context.drawImage(image, 0, 0);
+  return canvas.toDataURL('image/png');
+}
+
+function loadImageFile(file: File, id: string): Promise<LoadedImage> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      resolve({
+        id,
+        name: file.name,
+        url,
+        image,
+        width: image.naturalWidth,
+        height: image.naturalHeight,
+      });
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error(`无法读取图片：${file.name}`));
+    };
+    image.src = url;
+  });
+}
+
+function SlicePreview({
+  image,
+  frames,
+  selected,
+  onSelect,
+}: {
+  image: HTMLImageElement;
+  frames: SpriteFrame[];
+  selected: number;
+  onSelect: (index: number) => void;
+}) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) {
+      return;
+    }
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext('2d');
+    if (!context) {
+      return;
+    }
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0);
+    frames.forEach((frame, index) => {
+      const active = index === selected;
+      context.fillStyle = active ? 'rgba(121,192,255,0.16)' : 'rgba(0,0,0,0.02)';
+      context.fillRect(frame.rect.x, frame.rect.y, frame.rect.w, frame.rect.h);
+      context.strokeStyle = active ? '#79c0ff' : 'rgba(230,180,80,0.7)';
+      context.lineWidth = active ? 2 : 1;
+      context.strokeRect(
+        frame.rect.x + 0.5,
+        frame.rect.y + 0.5,
+        frame.rect.w - 1,
+        frame.rect.h - 1,
+      );
+    });
+  }, [frames, image, selected]);
+
+  return (
+    <div className="sprite-preview-wrap">
+      <canvas
+        ref={ref}
+        className="sprite-preview-canvas"
+        onClick={(event) => {
+          const rect = event.currentTarget.getBoundingClientRect();
+          const x = ((event.clientX - rect.left) / rect.width) * image.naturalWidth;
+          const y = ((event.clientY - rect.top) / rect.height) * image.naturalHeight;
+          const hit = frames.findIndex(
+            (frame) =>
+              x >= frame.rect.x &&
+              x <= frame.rect.x + frame.rect.w &&
+              y >= frame.rect.y &&
+              y <= frame.rect.y + frame.rect.h,
+          );
+          if (hit >= 0) {
+            onSelect(hit);
+          }
+        }}
+      />
+    </div>
+  );
+}
+
+function AtlasCanvas({
+  frames,
+  size,
+  selected,
+  onReady,
+}: {
+  frames: {
+    name: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    image: HTMLImageElement;
+  }[];
+  size: { width: number; height: number };
+  selected: number;
+  onReady: (canvas: HTMLCanvasElement | null) => void;
+}) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) {
+      return;
+    }
+    canvas.width = Math.max(1, size.width);
+    canvas.height = Math.max(1, size.height);
+    const context = canvas.getContext('2d');
+    if (!context) {
+      return;
+    }
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    frames.forEach((frame, index) => {
+      context.drawImage(frame.image, frame.x, frame.y);
+      if (index === selected) {
+        context.strokeStyle = '#79c0ff';
+        context.lineWidth = 2;
+        context.strokeRect(frame.x + 1, frame.y + 1, frame.width - 2, frame.height - 2);
+      }
+    });
+    onReady(canvas);
+  }, [frames, onReady, selected, size.height, size.width]);
+
+  return (
+    <div className="sprite-preview-wrap">
+      <canvas ref={ref} className="sprite-preview-canvas" />
+    </div>
+  );
+}
+
+function AnimationPreview({
+  source,
+  frames,
+  fps,
+  selected,
+}: {
+  source: CanvasImageSource | null;
+  frames: { name: string; rect: SpriteRect }[];
+  fps: number;
+  selected: number;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [playing, setPlaying] = useState(true);
+  const [current, setCurrent] = useState(0);
+
+  useEffect(() => {
+    setCurrent(Math.min(selected, Math.max(0, frames.length - 1)));
+  }, [frames.length, selected]);
+
+  useEffect(() => {
+    if (!playing || frames.length <= 1) {
+      return undefined;
+    }
+    const timer = window.setInterval(() => {
+      setCurrent((value) => (value + 1) % frames.length);
+    }, Math.max(33, 1000 / Math.max(1, fps)));
+    return () => window.clearInterval(timer);
+  }, [fps, frames.length, playing]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const frame = frames[current];
+    if (!canvas || !source || !frame) {
+      return;
+    }
+    canvas.width = Math.max(1, frame.rect.w);
+    canvas.height = Math.max(1, frame.rect.h);
+    const context = canvas.getContext('2d');
+    if (!context) {
+      return;
+    }
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(
+      source,
+      frame.rect.x,
+      frame.rect.y,
+      frame.rect.w,
+      frame.rect.h,
+      0,
+      0,
+      frame.rect.w,
+      frame.rect.h,
+    );
+  }, [current, frames, source]);
+
+  return (
+    <div className="sprite-animation">
+      <div className="sprite-animation-canvas">
+        <canvas ref={canvasRef} />
+      </div>
+      <div className="sprite-animation-controls">
+        <button type="button" className="tiny-button" onClick={() => setPlaying(!playing)}>
+          {playing ? '暂停' : '播放'}
+        </button>
+        <span>
+          {frames[current]?.name ?? '—'} · {current + 1}/{frames.length}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function SpriteEditorApp() {
+  const [mode, setMode] = useState<Mode>('slice');
+  const [notice, setNotice] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const [sliceImage, setSliceImage] = useState<LoadedImage | null>(null);
+  const [sliceMethod, setSliceMethod] = useState<SliceMethod>('grid');
+  const [grid, setGrid] = useState<SliceSettings>(DEFAULT_GRID);
+  const [autoSettings, setAutoSettings] = useState<AutoSettings>(DEFAULT_AUTO);
+  const [autoFrames, setAutoFrames] = useState<SpriteFrame[]>([]);
+  const [sliceSelected, setSliceSelected] = useState(0);
+  const [sliceName, setSliceName] = useState('sprite-atlas');
+  const [fps, setFps] = useState('8');
+
+  const [makerFrames, setMakerFrames] = useState<LoadedImage[]>([]);
+  const [makerColumns, setMakerColumns] = useState('4');
+  const [makerPadding, setMakerPadding] = useState('2');
+  const [makerSelected, setMakerSelected] = useState(0);
+  const [makerName, setMakerName] = useState('new-atlas');
+  const [atlasCanvas, setAtlasCanvas] = useState<HTMLCanvasElement | null>(null);
+
+  const sliceInputRef = useRef<HTMLInputElement | null>(null);
+  const makerInputRef = useRef<HTMLInputElement | null>(null);
+  const urlsRef = useRef<Set<string>>(new Set());
+
+  useEffect(
+    () => () => {
+      for (const url of urlsRef.current) {
+        URL.revokeObjectURL(url);
+      }
+    },
+    [],
+  );
+
+  const showNotice = useCallback((text: string) => {
+    setNotice(text);
+    window.setTimeout(() => setNotice(''), 3500);
+  }, []);
+
+  const rememberImage = useCallback((loaded: LoadedImage) => {
+    urlsRef.current.add(loaded.url);
+    return loaded;
+  }, []);
+
+  const loadSliceImage = useCallback(
+    async (file: File) => {
+      try {
+        const loaded = rememberImage(await loadImageFile(file, `slice-${Date.now()}`));
+        setSliceImage(loaded);
+        setAutoFrames([]);
+        setSliceSelected(0);
+        setSliceName(sanitizeFrameName(file.name));
+        showNotice(`已载入 ${file.name}`);
+      } catch (error) {
+        showNotice(error instanceof Error ? error.message : '载入失败');
+      }
+    },
+    [rememberImage, showNotice],
+  );
+
+  const loadMakerImages = useCallback(
+    async (files: File[]) => {
+      try {
+        const loaded = await Promise.all(
+          files.map((file, index) =>
+            loadImageFile(file, `make-${Date.now()}-${index}`),
+          ),
+        );
+        loaded.forEach(rememberImage);
+        setMakerFrames((previous) => [...previous, ...loaded]);
+        showNotice(`已添加 ${loaded.length} 帧`);
+      } catch (error) {
+        showNotice(error instanceof Error ? error.message : '载入失败');
+      }
+    },
+    [rememberImage, showNotice],
+  );
+
+  const handleFiles = useCallback(
+    (files: File[]) => {
+      const images = files.filter(
+        (file) =>
+          file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(file.name),
+      );
+      if (images.length === 0) {
+        return;
+      }
+      if (mode === 'slice') {
+        void loadSliceImage(images[0]!);
+      } else {
+        void loadMakerImages(images);
+      }
+    },
+    [loadMakerImages, loadSliceImage, mode],
+  );
+
+  const gridConfig = useMemo(
+    () => ({
+      frameWidth: numberValue(grid.frameWidth, 32),
+      frameHeight: numberValue(grid.frameHeight, 32),
+      offsetX: numberValue(grid.offsetX),
+      offsetY: numberValue(grid.offsetY),
+      gapX: numberValue(grid.gapX),
+      gapY: numberValue(grid.gapY),
+      columns: grid.columns ? numberValue(grid.columns) : undefined,
+      rows: grid.rows ? numberValue(grid.rows) : undefined,
+      prefix: grid.prefix,
+    }),
+    [grid],
+  );
+
+  const sliceFrames = useMemo(() => {
+    if (!sliceImage) {
+      return [];
+    }
+    return sliceMethod === 'grid'
+      ? gridFrames(sliceImage.width, sliceImage.height, gridConfig)
+      : autoFrames;
+  }, [autoFrames, gridConfig, sliceImage, sliceMethod]);
+
+  useEffect(() => {
+    if (sliceFrames.length === 0) {
+      setSliceSelected(0);
+      return;
+    }
+    setSliceSelected((value) => Math.min(value, sliceFrames.length - 1));
+  }, [sliceFrames.length]);
+
+  const scanSprites = useCallback(() => {
+    if (!sliceImage) {
+      showNotice('请先载入精灵表图片。');
+      return;
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = sliceImage.width;
+    canvas.height = sliceImage.height;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) {
+      return;
+    }
+    context.drawImage(sliceImage.image, 0, 0);
+    const data = context.getImageData(0, 0, sliceImage.width, sliceImage.height).data;
+    const regions = detectSpriteRegions(data, sliceImage.width, sliceImage.height, {
+      alphaThreshold: numberValue(autoSettings.alphaThreshold, 1),
+      minWidth: numberValue(autoSettings.minWidth, 1),
+      minHeight: numberValue(autoSettings.minHeight, 1),
+      padding: numberValue(autoSettings.padding),
+      connectivity: autoSettings.connectivity === '4' ? 4 : 8,
+    });
+    const names = uniqueFrameNames(
+      regions.map((_, index) => `${grid.prefix || 'sprite'}_${index}`),
+    );
+    const frames = regions.map((rect, index) => ({
+      id: `auto-${index}`,
+      name: names[index] ?? `sprite_${index}`,
+      rect,
+    }));
+    setSliceMethod('auto');
+    setAutoFrames(frames);
+    setSliceSelected(0);
+    showNotice(frames.length > 0 ? `自动找到 ${frames.length} 个精灵` : '没有找到不透明精灵');
+  }, [autoSettings, grid.prefix, showNotice, sliceImage]);
+
+  const makerPacked = useMemo(() => {
+    const columns = Math.max(1, numberValue(makerColumns, 4));
+    const padding = Math.max(0, numberValue(makerPadding, 2));
+    const names = uniqueFrameNames(makerFrames.map((frame) => frame.name));
+    return packFrames(
+      makerFrames.map((frame, index) => ({
+        id: frame.id,
+        name: names[index] ?? `frame_${index}`,
+        width: frame.width,
+        height: frame.height,
+      })),
+      columns,
+      padding,
+    );
+  }, [makerColumns, makerFrames, makerPadding]);
+
+  const makerAtlasFrames = useMemo(() => {
+    return makerPacked.frames.flatMap((frame) => {
+      const image = makerFrames.find((entry) => entry.id === frame.id)?.image;
+      if (!image) {
+        return [];
+      }
+      return [{ ...frame, image }];
+    });
+  }, [makerFrames, makerPacked.frames]);
+
+  useEffect(() => {
+    if (makerFrames.length === 0) {
+      setMakerSelected(0);
+    } else {
+      setMakerSelected((value) => Math.min(value, makerFrames.length - 1));
+    }
+  }, [makerFrames.length]);
+
+  const sliceAtlasFrames = useMemo(
+    () =>
+      sliceFrames.map((frame) => ({
+        name: frame.name,
+        x: frame.rect.x,
+        y: frame.rect.y,
+        w: frame.rect.w,
+        h: frame.rect.h,
+      })),
+    [sliceFrames],
+  );
+
+  const makerAtlasJsonFrames = useMemo(
+    () =>
+      makerPacked.frames.map((frame) => ({
+        name: frame.name,
+        x: frame.x,
+        y: frame.y,
+        w: frame.width,
+        h: frame.height,
+      })),
+    [makerPacked.frames],
+  );
+
+  const sliceJson = useMemo(
+    () =>
+      sliceImage
+        ? buildAtlasJson(
+            sliceAtlasFrames,
+            `${sanitizeFrameName(sliceName)}.png`,
+            sliceImage.width,
+            sliceImage.height,
+            groupAnimations(sliceFrames.map((frame) => frame.name)),
+          )
+        : null,
+    [sliceAtlasFrames, sliceFrames, sliceImage, sliceName],
+  );
+
+  const makerJson = useMemo(
+    () =>
+      makerFrames.length > 0
+        ? buildAtlasJson(
+            makerAtlasJsonFrames,
+            `${sanitizeFrameName(makerName)}.png`,
+            makerPacked.width,
+            makerPacked.height,
+            groupAnimations(makerPacked.frames.map((frame) => frame.name)),
+          )
+        : null,
+    [makerAtlasJsonFrames, makerFrames.length, makerName, makerPacked],
+  );
+
+  const animationFrames = useMemo(() => {
+    if (mode === 'slice') {
+      return sliceFrames.map((frame) => ({ name: frame.name, rect: frame.rect }));
+    }
+    return makerPacked.frames.map((frame) => ({
+      name: frame.name,
+      rect: { x: frame.x, y: frame.y, w: frame.width, h: frame.height },
+    }));
+  }, [makerPacked.frames, mode, sliceFrames]);
+
+  const animationSource =
+    mode === 'slice' ? sliceImage?.image ?? null : atlasCanvas;
+
+  const exportFramesZip = useCallback(() => {
+    if (!sliceImage || sliceFrames.length === 0) {
+      showNotice('没有可导出的帧。');
+      return;
+    }
+    const files: Record<string, Uint8Array> = {};
+    for (const frame of sliceFrames) {
+      const canvas = document.createElement('canvas');
+      canvas.width = frame.rect.w;
+      canvas.height = frame.rect.h;
+      const context = canvas.getContext('2d');
+      if (!context) {
+        continue;
+      }
+      context.drawImage(
+        sliceImage.image,
+        frame.rect.x,
+        frame.rect.y,
+        frame.rect.w,
+        frame.rect.h,
+        0,
+        0,
+        frame.rect.w,
+        frame.rect.h,
+      );
+      files[`${frame.name}.png`] = bytesFromDataUrl(canvas.toDataURL('image/png'));
+    }
+    if (sliceJson) {
+      files[`${sanitizeFrameName(sliceName)}.json`] = strToU8(
+        `${JSON.stringify(sliceJson, null, 2)}\n`,
+      );
+    }
+    downloadBlob(zipSync(files, { level: 6 }), `${sanitizeFrameName(sliceName)}-frames.zip`);
+  }, [showNotice, sliceFrames, sliceImage, sliceJson, sliceName]);
+
+  const downloadAtlasZip = useCallback(() => {
+    const json = mode === 'slice' ? sliceJson : makerJson;
+    if (!json) {
+      showNotice('没有可导出的图集。');
+      return;
+    }
+    const name = sanitizeFrameName(mode === 'slice' ? sliceName : makerName);
+    let imageDataUrl = '';
+    if (mode === 'slice' && sliceImage) {
+      imageDataUrl = imageDataUrlFromElement(sliceImage.image);
+    } else if (mode === 'make' && atlasCanvas) {
+      imageDataUrl = atlasCanvas.toDataURL('image/png');
+    }
+    if (!imageDataUrl) {
+      showNotice('图集图片尚未生成。');
+      return;
+    }
+    const files: Record<string, Uint8Array> = {
+      [`${name}.png`]: bytesFromDataUrl(imageDataUrl),
+      [`${name}.json`]: strToU8(`${JSON.stringify(json, null, 2)}\n`),
+    };
+    if (mode === 'slice') {
+      for (const frame of sliceFrames) {
+        const canvas = document.createElement('canvas');
+        canvas.width = frame.rect.w;
+        canvas.height = frame.rect.h;
+        const context = canvas.getContext('2d');
+        if (!context || !sliceImage) {
+          continue;
+        }
+        context.drawImage(
+          sliceImage.image,
+          frame.rect.x,
+          frame.rect.y,
+          frame.rect.w,
+          frame.rect.h,
+          0,
+          0,
+          frame.rect.w,
+          frame.rect.h,
+        );
+        files[`frames/${frame.name}.png`] = bytesFromDataUrl(canvas.toDataURL('image/png'));
+      }
+    }
+    downloadBlob(zipSync(files, { level: 6 }), `${name}.zip`);
+  }, [
+    atlasCanvas,
+    makerJson,
+    makerName,
+    mode,
+    showNotice,
+    sliceFrames,
+    sliceImage,
+    sliceJson,
+    sliceName,
+  ]);
+
+  const saveAtlas = useCallback(async () => {
+    const json = mode === 'slice' ? sliceJson : makerJson;
+    const outputName = sanitizeFrameName(mode === 'slice' ? sliceName : makerName);
+    if (!json || !outputName) {
+      showNotice('没有可保存的图集。');
+      return;
+    }
+    let imageData = '';
+    if (mode === 'slice' && sliceImage) {
+      imageData = imageDataUrlFromElement(sliceImage.image);
+    } else if (mode === 'make' && atlasCanvas) {
+      imageData = atlasCanvas.toDataURL('image/png');
+    }
+    if (!imageData) {
+      showNotice('图集图片尚未生成。');
+      return;
+    }
+    setSaving(true);
+    try {
+      const response = await fetch('/api/atlas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: outputName, image: imageData, json }),
+      });
+      const data = (await response.json()) as { ok?: boolean; error?: string; json?: string };
+      if (!response.ok || !data.ok) {
+        throw new Error(data.error || '保存失败');
+      }
+      showNotice(`已保存到 ${data.json ?? outputName}`);
+    } catch (error) {
+      showNotice(error instanceof Error ? error.message : '保存失败');
+    } finally {
+      setSaving(false);
+    }
+  }, [atlasCanvas, makerJson, makerName, mode, showNotice, sliceImage, sliceJson, sliceName]);
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>): void => {
+    event.preventDefault();
+    handleFiles(Array.from(event.dataTransfer.files));
+  };
+
+  const sliceFrame = sliceFrames[sliceSelected];
+  const makerFrame = makerPacked.frames[makerSelected];
+  const activeJson = mode === 'slice' ? sliceJson : makerJson;
+
+  return (
+    <div className="sprite-editor" onDragOver={(event) => event.preventDefault()} onDrop={handleDrop}>
+      <header className="sprite-header">
+        <div className="sprite-brand">
+          <div className="sprite-brand-mark">帧</div>
+          <div>
+            <strong>月影精灵表工坊</strong>
+            <span>切分 · 打包 · 动画预览</span>
+          </div>
+        </div>
+        <div className="sprite-mode-tabs">
+          <button
+            type="button"
+            className={mode === 'slice' ? 'active' : ''}
+            onClick={() => setMode('slice')}
+          >
+            精灵表切分器
+          </button>
+          <button
+            type="button"
+            className={mode === 'make' ? 'active' : ''}
+            onClick={() => setMode('make')}
+          >
+            精灵表制作器
+          </button>
+        </div>
+        <div className="sprite-header-actions">
+          <span className={`sprite-notice${notice ? ' active' : ''}`}>{notice}</span>
+          <button type="button" className="sprite-button" onClick={downloadAtlasZip}>
+            下载 ZIP
+          </button>
+          <button
+            type="button"
+            className="sprite-button primary"
+            onClick={() => void saveAtlas()}
+            disabled={saving}
+          >
+            {saving ? '保存中…' : '保存到项目'}
+          </button>
+        </div>
+      </header>
+
+      <main className="sprite-body">
+        <aside className="sprite-panel sprite-left">
+          {mode === 'slice' ? (
+            <>
+              <section className="sprite-section">
+                <h2>源精灵表</h2>
+                <button
+                  type="button"
+                  className="sprite-dropzone"
+                  onClick={() => sliceInputRef.current?.click()}
+                >
+                  {sliceImage ? (
+                    <>
+                      <strong>{sliceImage.name}</strong>
+                      <span>
+                        {sliceImage.width} × {sliceImage.height} px
+                      </span>
+                      <em>点击更换图片</em>
+                    </>
+                  ) : (
+                    <>
+                      <strong>选择或拖入 PNG 精灵表</strong>
+                      <span>透明背景效果最佳</span>
+                    </>
+                  )}
+                </button>
+                <input
+                  ref={sliceInputRef}
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    if (file) {
+                      void loadSliceImage(file);
+                    }
+                  }}
+                />
+              </section>
+
+              <section className="sprite-section">
+                <div className="sprite-section-head">
+                  <h2>切分方式</h2>
+                  <div className="sprite-segmented">
+                    <button
+                      type="button"
+                      className={sliceMethod === 'grid' ? 'active' : ''}
+                      onClick={() => setSliceMethod('grid')}
+                    >
+                      网格
+                    </button>
+                    <button
+                      type="button"
+                      className={sliceMethod === 'auto' ? 'active' : ''}
+                      onClick={() => setSliceMethod('auto')}
+                    >
+                      自动查找
+                    </button>
+                  </div>
+                </div>
+                {sliceMethod === 'grid' ? (
+                  <div className="sprite-field-grid">
+                    <Field label="帧宽" value={grid.frameWidth} onChange={(value) => setGrid({ ...grid, frameWidth: value })} />
+                    <Field label="帧高" value={grid.frameHeight} onChange={(value) => setGrid({ ...grid, frameHeight: value })} />
+                    <Field label="偏移 X" value={grid.offsetX} onChange={(value) => setGrid({ ...grid, offsetX: value })} />
+                    <Field label="偏移 Y" value={grid.offsetY} onChange={(value) => setGrid({ ...grid, offsetY: value })} />
+                    <Field label="间距 X" value={grid.gapX} onChange={(value) => setGrid({ ...grid, gapX: value })} />
+                    <Field label="间距 Y" value={grid.gapY} onChange={(value) => setGrid({ ...grid, gapY: value })} />
+                    <Field label="列数（空=自动）" value={grid.columns} onChange={(value) => setGrid({ ...grid, columns: value })} />
+                    <Field label="行数（空=自动）" value={grid.rows} onChange={(value) => setGrid({ ...grid, rows: value })} />
+                    <Field label="帧名前缀" value={grid.prefix} onChange={(value) => setGrid({ ...grid, prefix: value })} />
+                  </div>
+                ) : (
+                  <div className="sprite-field-grid">
+                    <Field label="Alpha 阈值" value={autoSettings.alphaThreshold} onChange={(value) => setAutoSettings({ ...autoSettings, alphaThreshold: value })} />
+                    <Field label="最小宽" value={autoSettings.minWidth} onChange={(value) => setAutoSettings({ ...autoSettings, minWidth: value })} />
+                    <Field label="最小高" value={autoSettings.minHeight} onChange={(value) => setAutoSettings({ ...autoSettings, minHeight: value })} />
+                    <Field label="外扩像素" value={autoSettings.padding} onChange={(value) => setAutoSettings({ ...autoSettings, padding: value })} />
+                    <label className="sprite-field">
+                      <span>连通性</span>
+                      <select
+                        value={autoSettings.connectivity}
+                        onChange={(event) =>
+                          setAutoSettings({
+                            ...autoSettings,
+                            connectivity: event.target.value === '4' ? '4' : '8',
+                          })
+                        }
+                      >
+                        <option value="8">8 邻接</option>
+                        <option value="4">4 邻接</option>
+                      </select>
+                    </label>
+                    <button type="button" className="sprite-button wide" onClick={scanSprites}>
+                      扫描不透明精灵
+                    </button>
+                  </div>
+                )}
+              </section>
+
+              <section className="sprite-section">
+                <h2>输出</h2>
+                <label className="sprite-field">
+                  <span>图集名称</span>
+                  <input
+                    value={sliceName}
+                    onChange={(event) => setSliceName(event.target.value)}
+                  />
+                </label>
+                <p className="sprite-hint">
+                  当前 {sliceFrames.length} 帧
+                  {sliceMethod === 'grid' && sliceImage
+                    ? ` · ${gridConfig.frameWidth} × ${gridConfig.frameHeight}`
+                    : ''}
+                </p>
+                <button type="button" className="sprite-button wide" onClick={exportFramesZip}>
+                  下载逐帧 PNG ZIP
+                </button>
+              </section>
+            </>
+          ) : (
+            <>
+              <section className="sprite-section">
+                <h2>输入帧</h2>
+                <button
+                  type="button"
+                  className="sprite-dropzone"
+                  onClick={() => makerInputRef.current?.click()}
+                >
+                  <strong>选择或拖入多张 PNG</strong>
+                  <span>按文件顺序排列，可上下调整</span>
+                  <em>支持一次选择多帧</em>
+                </button>
+                <input
+                  ref={makerInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  hidden
+                  onChange={(event) => {
+                    const files = Array.from(event.target.files ?? []);
+                    event.target.value = '';
+                    handleFiles(files);
+                  }}
+                />
+              </section>
+              <section className="sprite-section">
+                <h2>打包设置</h2>
+                <div className="sprite-field-grid">
+                  <Field label="列数" value={makerColumns} onChange={setMakerColumns} />
+                  <Field label="间距 px" value={makerPadding} onChange={setMakerPadding} />
+                </div>
+                <label className="sprite-field">
+                  <span>图集名称</span>
+                  <input value={makerName} onChange={(event) => setMakerName(event.target.value)} />
+                </label>
+                <p className="sprite-hint">
+                  {makerFrames.length} 帧 · 输出 {makerPacked.width} × {makerPacked.height}
+                </p>
+              </section>
+            </>
+          )}
+        </aside>
+
+        <section className="sprite-stage">
+          {mode === 'slice' ? (
+            sliceImage ? (
+              <>
+                <SlicePreview
+                  image={sliceImage.image}
+                  frames={sliceFrames}
+                  selected={sliceSelected}
+                  onSelect={setSliceSelected}
+                />
+                <div className="sprite-stage-caption">
+                  {sliceFrame
+                    ? `${sliceFrame.name} · x${sliceFrame.rect.x} y${sliceFrame.rect.y} · ${sliceFrame.rect.w}×${sliceFrame.rect.h}`
+                    : '没有帧'}
+                </div>
+              </>
+            ) : (
+              <EmptyStage text="载入一张精灵表开始切分" />
+            )
+          ) : makerFrames.length > 0 ? (
+            <>
+              <AtlasCanvas
+                frames={makerAtlasFrames}
+                size={{ width: makerPacked.width, height: makerPacked.height }}
+                selected={makerSelected}
+                onReady={setAtlasCanvas}
+              />
+              <div className="sprite-stage-caption">
+                {makerFrame
+                  ? `${makerFrame.name} · x${makerFrame.x} y${makerFrame.y}`
+                  : '没有帧'}
+              </div>
+            </>
+          ) : (
+            <EmptyStage text="添加多张帧图片开始制作精灵表" />
+          )}
+        </section>
+
+        <aside className="sprite-panel sprite-right">
+          <section className="sprite-section">
+            <div className="sprite-section-head">
+              <h2>帧列表</h2>
+              <span className="sprite-count">
+                {mode === 'slice' ? sliceFrames.length : makerFrames.length}
+              </span>
+            </div>
+            <div className="sprite-frame-list">
+              {mode === 'slice'
+                ? sliceFrames.map((frame, index) => (
+                    <button
+                      type="button"
+                      key={frame.id}
+                      className={`sprite-frame-row${index === sliceSelected ? ' active' : ''}`}
+                      onClick={() => setSliceSelected(index)}
+                    >
+                      <span>{frame.name}</span>
+                      <small>
+                        {frame.rect.w}×{frame.rect.h} @ {frame.rect.x},{frame.rect.y}
+                      </small>
+                    </button>
+                  ))
+                : makerFrames.map((frame, index) => (
+                    <div
+                      className={`sprite-frame-row${index === makerSelected ? ' active' : ''}`}
+                      key={frame.id}
+                    >
+                      <button type="button" onClick={() => setMakerSelected(index)}>
+                        <span>{frame.name}</span>
+                        <small>
+                          {frame.width}×{frame.height}
+                        </small>
+                      </button>
+                      <div className="sprite-frame-row-actions">
+                        <button
+                          type="button"
+                          disabled={index === 0}
+                          onClick={() => {
+                            const next = [...makerFrames];
+                            [next[index - 1], next[index]] = [next[index]!, next[index - 1]!];
+                            setMakerFrames(next);
+                            setMakerSelected(index - 1);
+                          }}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          disabled={index === makerFrames.length - 1}
+                          onClick={() => {
+                            const next = [...makerFrames];
+                            [next[index], next[index + 1]] = [next[index + 1]!, next[index]!];
+                            setMakerFrames(next);
+                            setMakerSelected(index + 1);
+                          }}
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          className="danger"
+                          onClick={() => {
+                            URL.revokeObjectURL(frame.url);
+                            urlsRef.current.delete(frame.url);
+                            setMakerFrames(makerFrames.filter((entry) => entry.id !== frame.id));
+                          }}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+              {(mode === 'slice' ? sliceFrames.length : makerFrames.length) === 0 ? (
+                <p className="sprite-hint">暂无帧。</p>
+              ) : null}
+            </div>
+          </section>
+
+          <section className="sprite-section">
+            <div className="sprite-section-head">
+              <h2>动画预览</h2>
+              <label className="sprite-fps">
+                <span>FPS</span>
+                <input value={fps} onChange={(event) => setFps(event.target.value)} />
+              </label>
+            </div>
+            <AnimationPreview
+              source={animationSource}
+              frames={animationFrames}
+              fps={numberValue(fps, 8)}
+              selected={mode === 'slice' ? sliceSelected : makerSelected}
+            />
+            {activeJson?.animations ? (
+              <p className="sprite-hint">
+                动画组：{Object.keys(activeJson.animations).join('、') || '无'}
+              </p>
+            ) : null}
+          </section>
+        </aside>
+      </main>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="sprite-field">
+      <span>{label}</span>
+      <input value={value} onChange={(event) => onChange(event.target.value)} />
+    </label>
+  );
+}
+
+function EmptyStage({ text }: { text: string }) {
+  return (
+    <div className="sprite-empty">
+      <strong>{text}</strong>
+      <span>拖入图片或使用左侧按钮载入</span>
+    </div>
+  );
+}
+
+function imageDataUrlFromElement(image: HTMLImageElement): string {
+  return imageDataUrl(image);
+}

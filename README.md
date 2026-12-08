@@ -35,9 +35,9 @@
 | --- | --- |
 | ![设置](docs/screenshots/settings.png) | ![地图编辑器](docs/screenshots/map-editor.png) |
 
-| 对话编辑器 |
-| --- |
-| ![对话编辑器](docs/screenshots/dialogue-editor.png) |
+| 对话编辑器 | 精灵表编辑器 |
+| --- | --- |
+| ![对话编辑器](docs/screenshots/dialogue-editor.png) | ![精灵表编辑器](docs/screenshots/sprite-editor.png) |
 
 ## 游戏特色
 
@@ -57,7 +57,8 @@
 - **可复用 RPG 框架**：战斗、背包、任务、对话、存档、网格世界、战斗舞台和 UI 组件已抽成独立包，可直接用于下一个 RPG。
 - **Tiled 风格地图编辑器**：Next.js Web 端，图块调色板、多图层、画笔/矩形/填充、对象放置与属性检查、碰撞自动同步、撤销重做，并直接保存到内容包。
 - **Yarn Spinner 风格对话编辑器**：Next.js + React Flow 节点图、端口连线、选项/条件/效果编辑、自动布局、实时校验与模拟运行预览，直接读写 `dialogues.json`。
-- **内容开发闭环**：两个编辑器共享内容包引用，NPC 对话/宝箱物品/传送点/旗帜/遭遇自动补全与跨引用校验，地图 ↔ 对话双向跳转，`pnpm validate:content` 统一检查内容包、地图对象与资源。
+- **精灵表编辑器**：Next.js Web 端，按网格或 alpha 连通区域自动切分精灵表、逐帧 ZIP 导出、多帧打包为图集、TexturePacker JSON Hash 输出、动画预览，并直接保存到 `game/assets/atlases` 供 Phaser 自动加载。
+- **内容开发闭环**：三个编辑器共享内容包与资源目录，NPC 对话/宝箱物品/传送点/旗帜/遭遇自动补全与跨引用校验，地图 ↔ 对话双向跳转，`pnpm validate:content` 统一检查内容包、地图对象与资源。
 
 ## 快速开始
 
@@ -95,9 +96,19 @@ pnpm build:dialogue-editor
 
 对话编辑器以节点图方式编辑 `contents/moonlit/content/src/data/dialogues.json`，支持条件分支、选项、效果、校验和运行预览，详细说明见 [docs/对话编辑器.md](docs/对话编辑器.md)。
 
-两个编辑器共享内容包引用并支持双向跳转，完整内容迭代流程见 [docs/内容开发闭环.md](docs/内容开发闭环.md)。
+精灵表编辑器（Next.js Web 端）：
 
-### Docker 部署两个编辑器
+```bash
+cd rpg-monorepo
+pnpm dev:sprite-editor  # http://localhost:5177
+pnpm build:sprite-editor
+```
+
+精灵表编辑器支持网格/自动连通区域切分、逐帧 PNG ZIP、多帧打包、动画预览，并将 TexturePacker JSON Hash 图集直接写入 `contents/moonlit/game/assets/atlases/`；游戏资源清单会自动识别并注册同名 PNG + JSON，详细说明见 [docs/精灵表编辑器.md](docs/精灵表编辑器.md)。
+
+三个编辑器共享内容包与资源目录，地图 ↔ 对话支持双向跳转，完整内容迭代流程见 [docs/内容开发闭环.md](docs/内容开发闭环.md)。
+
+### Docker 部署三个编辑器
 
 ```bash
 # 使用 Compose 直接启动
@@ -110,7 +121,7 @@ pwsh ./manage.ps1 validate
 pwsh ./manage.ps1 backup
 ```
 
-容器会把宿主 `rpg-monorepo/contents` 挂载到 `/app/contents`，编辑器保存的地图与对话直接写回仓库内容目录。端口、公网地址与内容目录见 [scripts/README.md](scripts/README.md) 和 [scripts/.env.example](scripts/.env.example)。
+容器会把宿主 `rpg-monorepo/contents` 挂载到 `/app/contents`，编辑器保存的地图、对话与精灵图集直接写回仓库内容目录。端口、公网地址与内容目录见 [scripts/README.md](scripts/README.md) 和 [scripts/.env.example](scripts/.env.example)。
 
 质量检查：
 
@@ -149,6 +160,7 @@ rpg-monorepo/
     desktop                    Electron Forge 桌面端（主进程 / preload / React 外壳）
     map-editor                 Next.js Web 地图编辑器
     dialogue-editor            Next.js + React Flow 对话编辑器
+    sprite-editor              Next.js Web 精灵表切分 / 打包 / 动画预览
   packages/                    可复用 RPG 框架（不含本作剧情与贴图）
     types                      共享类型、RpgContentPack 与 GameController 契约
     rpg-core                   运行时：成长/背包/任务/对话/战斗/存档/成就/图鉴

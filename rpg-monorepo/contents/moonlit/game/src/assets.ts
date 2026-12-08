@@ -1,4 +1,8 @@
-import type { AnimationAsset, AssetManifest } from '@sylvie/rpg-phaser';
+import type {
+  AnimationAsset,
+  AssetManifest,
+  AtlasDefinition,
+} from '@sylvie/rpg-phaser';
 
 /**
  * 资源清单由 Vite glob 自动收集：
@@ -48,6 +52,19 @@ const uiModules = import.meta.glob('../assets/ui/*.png', {
   eager: true,
   import: 'default',
 }) as Record<string, string>;
+const atlasImageModules = import.meta.glob('../assets/atlases/*.png', {
+  eager: true,
+  import: 'default',
+}) as Record<string, string>;
+const atlasDataModules = import.meta.glob('../assets/atlases/*.json', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+}) as Record<string, string>;
+const atlasDefinitionModules = import.meta.glob('../assets/atlases/*.json', {
+  eager: true,
+  import: 'default',
+}) as Record<string, AtlasDefinition>;
 
 export const CHARACTER_ASSETS = byBasename(characterModules, '.png');
 export const BATTLE_CHARACTER_ASSETS = byBasename(battleModules, '.png');
@@ -56,6 +73,52 @@ export const BACKGROUND_ASSETS = byBasename(backgroundModules, '.png');
 export const MAP_ASSETS = byBasename(mapModules, '.json');
 export const TILESET_URL = tilesetModules['../assets/tilesets/main.png'] ?? '';
 export const PROMPT_URL = uiModules['../assets/ui/prompt.png'] ?? '';
+
+function atlasKey(path: string): string {
+  return path.split('/').pop()?.replace(/\.(png|json)$/i, '') ?? path;
+}
+
+const ATLAS_ASSETS = Object.fromEntries(
+  [...new Set([...Object.keys(atlasImageModules), ...Object.keys(atlasDataModules)])]
+    .map((path) => atlasKey(path))
+    .filter(
+      (key) =>
+        Object.entries(atlasImageModules).some(([path]) => atlasKey(path) === key) &&
+        Object.entries(atlasDataModules).some(([path]) => atlasKey(path) === key),
+    )
+    .map((key) => {
+      const imagePath = Object.keys(atlasImageModules).find(
+        (path) => atlasKey(path) === key,
+      );
+      const dataPath = Object.keys(atlasDataModules).find(
+        (path) => atlasKey(path) === key,
+      );
+      return [
+        key,
+        {
+          image: imagePath ? (atlasImageModules[imagePath] ?? '') : '',
+          data: dataPath ? (atlasDataModules[dataPath] ?? '') : '',
+        },
+      ];
+    }),
+);
+
+const ATLAS_KEYS = new Set(Object.keys(ATLAS_ASSETS));
+
+const atlasAnimations: AnimationAsset[] = Object.entries(atlasDefinitionModules).flatMap(
+  ([path, definition]) => {
+    const key = atlasKey(path);
+    if (!ATLAS_KEYS.has(key)) {
+      return [];
+    }
+    return Object.entries(definition.animations ?? {}).map(([name, frames]) => ({
+      key: `${key}-${name}`,
+      texture: key,
+      frames,
+      frameRate: 8,
+    }));
+  },
+);
 
 const DIRECTION_ROWS = ['down', 'right', 'up', 'left'] as const;
 
@@ -89,6 +152,7 @@ export const ASSET_MANIFEST: AssetManifest = {
       { url, frameWidth: 32, frameHeight: 32 },
     ]),
   ),
+  atlases: ATLAS_ASSETS,
   tilemaps: MAP_ASSETS,
-  animations: characterAnimations,
+  animations: [...characterAnimations, ...atlasAnimations],
 };

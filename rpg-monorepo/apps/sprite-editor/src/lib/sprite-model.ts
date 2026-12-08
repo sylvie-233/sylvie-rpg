@@ -1,0 +1,319 @@
+/** 精灵表切分/打包与 TexturePacker JSON Hash 兼容模型。 */
+
+export interface SpriteRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface SpriteFrame {
+  id: string;
+  name: string;
+  rect: SpriteRect;
+}
+
+export interface FrameInput {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+}
+
+export interface PackedFrame extends FrameInput {
+  x: number;
+  y: number;
+}
+
+export interface PackedAtlas {
+  width: number;
+  height: number;
+  columns: number;
+  rows: number;
+  cellWidth: number;
+  cellHeight: number;
+  padding: number;
+  frames: PackedFrame[];
+}
+
+export interface AtlasFrameEntry {
+  frame: SpriteRect;
+  rotated: false;
+  trimmed: false;
+  spriteSourceSize: SpriteRect;
+  sourceSize: { w: number; h: number };
+}
+
+export interface AtlasDocument {
+  frames: Record<string, AtlasFrameEntry>;
+  animations?: Record<string, string[]>;
+  meta: {
+    app: string;
+    version: string;
+    image: string;
+    format: 'RGBA8888';
+    size: { w: number; h: number };
+    scale: '1';
+  };
+}
+
+export interface GridSliceOptions {
+  frameWidth: number;
+  frameHeight: number;
+  offsetX?: number;
+  offsetY?: number;
+  gapX?: number;
+  gapY?: number;
+  columns?: number;
+  rows?: number;
+  prefix?: string;
+}
+
+export interface DetectOptions {
+  alphaThreshold?: number;
+  minWidth?: number;
+  minHeight?: number;
+  padding?: number;
+  connectivity?: 4 | 8;
+}
+
+export function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+export function positiveInt(value: number, fallback = 1): number {
+  return Number.isFinite(value) ? Math.max(1, Math.round(value)) : fallback;
+}
+
+export function sanitizeFrameName(name: string): string {
+  const base = name
+    .replace(/\.(png|webp|jpe?g)$/i, '')
+    .trim()
+    .replace(/[^A-Za-z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return base || 'frame';
+}
+
+export function uniqueFrameNames(names: string[]): string[] {
+  const used = new Map<string, number>();
+  return names.map((name) => {
+    const base = sanitizeFrameName(name);
+    const count = (used.get(base) ?? 0) + 1;
+    used.set(base, count);
+    return count === 1 ? base : `${base}_${count}`;
+  });
+}
+
+/** 按固定网格切分；可通过 columns/rows 限制数量。 */
+export function gridFrames(
+  imageWidth: number,
+  imageHeight: number,
+  options: GridSliceOptions,
+): SpriteFrame[] {
+  const frameWidth = positiveInt(options.frameWidth, 32);
+  const frameHeight = positiveInt(options.frameHeight, 32);
+  const offsetX = Math.max(0, Math.round(options.offsetX ?? 0));
+  const offsetY = Math.max(0, Math.round(options.offsetY ?? 0));
+  const gapX = Math.max(0, Math.round(options.gapX ?? 0));
+  const gapY = Math.max(0, Math.round(options.gapY ?? 0));
+  const maxColumns = Math.max(0, Math.floor((imageWidth - offsetX + gapX) / (frameWidth + gapX)));
+  const maxRows = Math.max(0, Math.floor((imageHeight - offsetY + gapY) / (frameHeight + gapY)));
+  const columns = clamp(positiveInt(options.columns ?? maxColumns, maxColumns), 1, maxColumns);
+  const rows = clamp(positiveInt(options.rows ?? maxRows, maxRows), 1, maxRows);
+  const prefix = options.prefix?.trim() || 'frame';
+  const frames: SpriteFrame[] = [];
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      const x = offsetX + column * (frameWidth + gapX);
+      const y = offsetY + row * (frameHeight + gapY);
+      if (x + frameWidth > imageWidth || y + frameHeight > imageHeight) {
+        continue;
+      }
+      const index = frames.length;
+      frames.push({
+        id: `grid-${index}`,
+        name: `${prefix}_${String(index).padStart(3, '0')}`,
+        rect: { x, y, w: frameWidth, h: frameHeight },
+      });
+    }
+  }
+  return frames;
+}
+
+/**
+ * 透明背景自动找图：对 alpha 通道做连通区域分析（默认 8 连通），
+ * 合并成包围盒。适合帧之间有透明间隔的精灵表。
+ */
+export function detectSpriteRegions(
+  pixels: ArrayLike<number>,
+  width: number,
+  height: number,
+  options: DetectOptions = {},
+): SpriteRect[] {
+  const alphaThreshold = clamp(options.alphaThreshold ?? 1, 0, 255);
+  const minWidth = Math.max(1, options.minWidth ?? 1);
+  const minHeight = Math.max(1, options.minHeight ?? 1);
+  const padding = Math.max(0, Math.round(options.padding ?? 0));
+  const connectivity = options.connectivity ?? 8;
+  const total = width * height;
+  if (width <= 0 || height <= 0 || pixels.length < total * 4) {
+    return [];
+  }
+  const visited = new Uint8Array(total);
+  const boxes: SpriteRect[] = [];
+  const neighbors =
+    connectivity === 8
+      ? [
+          [-1, -1], [0, -1], [1, -1],
+          [-1, 0], [1, 0],
+          [-1, 1], [0, 1], [1, 1],
+        ]
+      : [
+          [0, -1],
+          [-1, 0],
+          [1, 0],
+          [0, 1],
+        ];
+
+  for (let start = 0; start < total; start += 1) {
+    if (visited[start] || pixels[start * 4 + 3]! < alphaThreshold) {
+      continue;
+    }
+    const stack = [start];
+    visited[start] = 1;
+    let minX = width;
+    let minY = height;
+    let maxX = -1;
+    let maxY = -1;
+    while (stack.length > 0) {
+      const index = stack.pop()!;
+      const x = index % width;
+      const y = Math.floor(index / width);
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
+      for (const [dx, dy] of neighbors) {
+        const nx = x + dx!;
+        const ny = y + dy!;
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) {
+          continue;
+        }
+        const next = ny * width + nx;
+        if (!visited[next] && pixels[next * 4 + 3]! >= alphaThreshold) {
+          visited[next] = 1;
+          stack.push(next);
+        }
+      }
+    }
+    const rect = {
+      x: Math.max(0, minX - padding),
+      y: Math.max(0, minY - padding),
+      w: Math.min(width, maxX + padding + 1) - Math.max(0, minX - padding),
+      h: Math.min(height, maxY + padding + 1) - Math.max(0, minY - padding),
+    };
+    if (rect.w >= minWidth && rect.h >= minHeight) {
+      boxes.push(rect);
+    }
+  }
+
+  return boxes.sort((a, b) => (a.y === b.y ? a.x - b.x : a.y - b.y));
+}
+
+/** 固定列数排布多帧，输出 atlas 尺寸与每帧位置。 */
+export function packFrames(
+  frames: FrameInput[],
+  columns: number,
+  padding = 0,
+): PackedAtlas {
+  const safeColumns = Math.max(1, Math.round(columns));
+  const safePadding = Math.max(0, Math.round(padding));
+  const cellWidth = Math.max(1, ...frames.map((frame) => frame.width));
+  const cellHeight = Math.max(1, ...frames.map((frame) => frame.height));
+  const rows = Math.max(1, Math.ceil(frames.length / safeColumns));
+  const width =
+    safePadding + safeColumns * cellWidth + Math.max(0, safeColumns - 1) * safePadding;
+  const height =
+    safePadding + rows * cellHeight + Math.max(0, rows - 1) * safePadding;
+  const packed = frames.map((frame, index) => {
+    const column = index % safeColumns;
+    const row = Math.floor(index / safeColumns);
+    return {
+      ...frame,
+      x: safePadding + column * (cellWidth + safePadding),
+      y: safePadding + row * (cellHeight + safePadding),
+    };
+  });
+  return {
+    width,
+    height,
+    columns: safeColumns,
+    rows,
+    cellWidth,
+    cellHeight,
+    padding: safePadding,
+    frames: packed,
+  };
+}
+
+/** 从帧名前缀自动生成动画组，例如 hero-walk-down-0..3。 */
+export function groupAnimations(
+  frameNames: string[],
+): Record<string, string[]> {
+  const groups = new Map<string, { index: number; name: string }[]>();
+  for (const name of frameNames) {
+    const match = /^(.*?)[-_ ]?(\d+)$/.exec(name);
+    if (!match) {
+      continue;
+    }
+    const group = match[1] ?? '';
+    const index = Number(match[2]);
+    if (!group) {
+      continue;
+    }
+    const entries = groups.get(group) ?? [];
+    entries.push({ index, name });
+    groups.set(group, entries);
+  }
+  const animations: Record<string, string[]> = {};
+  for (const [group, entries] of groups) {
+    if (entries.length < 2) {
+      continue;
+    }
+    animations[group] = entries
+      .sort((a, b) => a.index - b.index)
+      .map((entry) => entry.name);
+  }
+  return animations;
+}
+
+export function buildAtlasJson(
+  frames: { name: string; x: number; y: number; w: number; h: number }[],
+  imageName: string,
+  width: number,
+  height: number,
+  animations?: Record<string, string[]>,
+): AtlasDocument {
+  const entries: Record<string, AtlasFrameEntry> = {};
+  for (const frame of frames) {
+    entries[frame.name] = {
+      frame: { x: frame.x, y: frame.y, w: frame.w, h: frame.h },
+      rotated: false,
+      trimmed: false,
+      spriteSourceSize: { x: 0, y: 0, w: frame.w, h: frame.h },
+      sourceSize: { w: frame.w, h: frame.h },
+    };
+  }
+  return {
+    frames: entries,
+    ...(animations && Object.keys(animations).length > 0 ? { animations } : {}),
+    meta: {
+      app: 'Sylvie Sprite Editor',
+      version: '1.0',
+      image: imageName,
+      format: 'RGBA8888',
+      size: { w: width, h: height },
+      scale: '1',
+    },
+  };
+}

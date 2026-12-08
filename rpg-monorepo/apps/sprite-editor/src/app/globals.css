@@ -1,0 +1,572 @@
+:root {
+  color-scheme: dark;
+  --bg: #090c12;
+  --panel: #10151e;
+  --panel-strong: #151c27;
+  --panel-soft: #0c1118;
+  --border: #242d3a;
+  --border-soft: #1b2330;
+  --text: #d7dee8;
+  --muted: #8b97a8;
+  --accent: #e6b450;
+  --accent-strong: #ffd166;
+  --blue: #79c0ff;
+  --green: #7ee787;
+  --danger: #ff7b72;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  font-size: 13px;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+
+.sprite-editor {
+  display: grid;
+  grid-template-rows: 60px minmax(0, 1fr);
+  height: 100vh;
+  min-width: 1100px;
+}
+
+.sprite-header {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 70%),
+    var(--panel);
+  z-index: 3;
+}
+
+.sprite-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 220px;
+}
+
+.sprite-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgba(230, 180, 80, 0.6);
+  border-radius: 9px;
+  background: radial-gradient(circle at 32% 28%, #3b3157, #151426);
+  color: var(--accent-strong);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.sprite-brand strong {
+  display: block;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+
+.sprite-brand span {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.sprite-mode-tabs {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--panel-soft);
+}
+
+.sprite-mode-tabs button {
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.sprite-mode-tabs button:hover {
+  color: var(--text);
+}
+
+.sprite-mode-tabs button.active {
+  border-color: rgba(230, 180, 80, 0.5);
+  background: rgba(230, 180, 80, 0.12);
+  color: var(--accent-strong);
+}
+
+.sprite-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+}
+
+.sprite-notice {
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--green);
+  font-size: 10px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.sprite-notice.active {
+  opacity: 1;
+}
+
+.sprite-button {
+  padding: 7px 11px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel-strong);
+  color: #c5d0dd;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sprite-button:hover {
+  border-color: #3c4a5e;
+  background: #1c2532;
+}
+
+.sprite-button.primary {
+  border-color: rgba(230, 180, 80, 0.55);
+  background: linear-gradient(180deg, #4a3a17, #2e2510);
+  color: var(--accent-strong);
+}
+
+.sprite-button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.sprite-button.wide {
+  width: 100%;
+  margin-top: 9px;
+}
+
+.sprite-body {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr) 330px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sprite-panel {
+  overflow-y: auto;
+  background: var(--panel);
+}
+
+.sprite-left {
+  border-right: 1px solid var(--border);
+}
+
+.sprite-right {
+  border-left: 1px solid var(--border);
+}
+
+.sprite-section {
+  padding: 13px 13px 16px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.sprite-section:last-child {
+  border-bottom: 0;
+}
+
+.sprite-section h2 {
+  margin: 0 0 10px;
+  color: #aeb9c8;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sprite-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.sprite-section-head h2 {
+  margin: 0;
+}
+
+.sprite-count {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.sprite-hint {
+  margin: 9px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.sprite-dropzone {
+  display: flex;
+  width: 100%;
+  min-height: 94px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 12px;
+  border: 1px dashed #3a4658;
+  border-radius: 8px;
+  background: var(--panel-soft);
+  text-align: center;
+  cursor: pointer;
+}
+
+.sprite-dropzone:hover {
+  border-color: rgba(230, 180, 80, 0.65);
+  background: rgba(230, 180, 80, 0.05);
+}
+
+.sprite-dropzone strong {
+  color: #dbe4ee;
+  font-size: 12px;
+}
+
+.sprite-dropzone span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.sprite-dropzone em {
+  color: var(--accent);
+  font-size: 10px;
+  font-style: normal;
+}
+
+.sprite-segmented {
+  display: flex;
+  gap: 3px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--panel-soft);
+}
+
+.sprite-segmented button {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.sprite-segmented button.active {
+  background: rgba(121, 192, 255, 0.13);
+  color: var(--blue);
+}
+
+.sprite-field-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.sprite-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #8f9cad;
+  font-size: 10px;
+}
+
+.sprite-field input,
+.sprite-field select {
+  width: 100%;
+  padding: 6px 7px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--panel-soft);
+  color: var(--text);
+  font-size: 11px;
+}
+
+.sprite-field select {
+  cursor: pointer;
+}
+
+.sprite-fps {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.sprite-fps input {
+  width: 44px;
+  padding: 4px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel-soft);
+  color: var(--text);
+  text-align: right;
+}
+
+.sprite-stage {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  overflow: auto;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(61, 73, 94, 0.16), transparent 60%),
+    #080b10;
+}
+
+.sprite-preview-wrap {
+  display: flex;
+  max-width: 100%;
+  max-height: calc(100vh - 150px);
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background:
+    linear-gradient(45deg, #0a0e15 25%, transparent 25%) 0 0 / 16px 16px,
+    linear-gradient(-45deg, #0a0e15 25%, transparent 25%) 0 8px / 16px 16px,
+    #10151e;
+}
+
+.sprite-preview-canvas {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 180px);
+  image-rendering: pixelated;
+  cursor: crosshair;
+}
+
+.sprite-stage-caption {
+  color: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sprite-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+}
+
+.sprite-empty strong {
+  color: #b8c4d2;
+  font-size: 14px;
+}
+
+.sprite-empty span {
+  font-size: 11px;
+}
+
+.sprite-frame-list {
+  display: flex;
+  max-height: 42vh;
+  flex-direction: column;
+  gap: 3px;
+  overflow-y: auto;
+}
+
+.sprite-frame-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: #b9c5d2;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sprite-frame-row:hover {
+  background: var(--panel-soft);
+}
+
+.sprite-frame-row.active {
+  border-color: rgba(121, 192, 255, 0.35);
+  background: rgba(121, 192, 255, 0.08);
+}
+
+.sprite-frame-row > button {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sprite-frame-row span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+
+.sprite-frame-row small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sprite-frame-row-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.sprite-frame-row-actions button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #7b8798;
+  cursor: pointer;
+}
+
+.sprite-frame-row-actions button:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+}
+
+.sprite-frame-row-actions button.danger:hover {
+  background: rgba(255, 123, 114, 0.12);
+  color: var(--danger);
+}
+
+.sprite-frame-row-actions button:disabled {
+  cursor: default;
+  opacity: 0.25;
+}
+
+.sprite-animation {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 7px;
+  background: var(--panel-soft);
+}
+
+.sprite-animation-canvas {
+  display: flex;
+  min-width: 120px;
+  min-height: 120px;
+  align-items: center;
+  justify-content: center;
+}
+
+.sprite-animation-canvas canvas {
+  max-width: 180px;
+  max-height: 180px;
+  image-rendering: pixelated;
+}
+
+.sprite-animation-controls {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.tiny-button {
+  padding: 3px 7px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel-strong);
+  color: #b9c5d2;
+  cursor: pointer;
+  font-size: 9px;
+}
+
+.sprite-editor ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.sprite-editor ::-webkit-scrollbar-thumb {
+  border: 2px solid var(--panel);
+  border-radius: 999px;
+  background: #303b4b;
+}
+
+@media (max-width: 1280px) {
+  .sprite-body {
+    grid-template-columns: 270px minmax(0, 1fr) 300px;
+  }
+
+  .sprite-brand {
+    min-width: 180px;
+  }
+}

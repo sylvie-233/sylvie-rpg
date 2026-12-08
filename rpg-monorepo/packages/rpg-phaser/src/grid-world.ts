@@ -84,6 +84,11 @@ export interface GridWorldConfig {
   tileSize?: number;
   directionRows?: Record<Direction, number>;
   framesPerDirection?: number;
+  /**
+   * 各方向的静止帧。使用 TexturePacker atlas 时帧名是字符串，
+   * 需显式提供（例如 `hero-walk-down-0`）；留空则按行列计算数字帧。
+   */
+  playerIdleFrames?: Partial<Record<Direction, string | number>>;
   walkDuration?: number;
   encounterGraceSteps?: number;
   fadeDuration?: number;
@@ -482,8 +487,11 @@ export class GridWorldController {
     return null;
   }
 
-  private idleFrame(direction: Direction): number {
-    return this.directionRows[direction] * this.framesPerDirection;
+  private idleFrame(direction: Direction): string | number {
+    return (
+      this.config.playerIdleFrames?.[direction] ??
+      this.directionRows[direction] * this.framesPerDirection
+    );
   }
 
   private attemptMove(direction: Direction): void {

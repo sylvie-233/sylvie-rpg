@@ -126,8 +126,14 @@ export class WorldScene extends Phaser.Scene {
     return {
       tilesetKey: 'tileset',
       tilesetName: 'main',
-      playerTexture: 'hero',
-      playerAnimationPrefix: 'hero',
+      playerTexture: 'hero-atlas',
+      playerAnimationPrefix: 'hero-atlas',
+      playerIdleFrames: {
+        down: 'hero-walk-down-0',
+        right: 'hero-walk-right-0',
+        up: 'hero-walk-up-0',
+        left: 'hero-walk-left-0',
+      },
       promptTexture: 'prompt',
       tileSize: MOONLIT_CONTENT.rules.display.tileSize,
       inputBindings: this.bridge.getInputBindings(),

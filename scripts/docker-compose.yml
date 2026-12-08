@@ -1,15 +1,16 @@
 # ============================================================================
 # 月影物语 · 内容编辑器 Web 部署
 #   map-editor (Next.js) + dialogue-editor (Next.js + React Flow)
+#   + sprite-editor (Next.js 精灵表切分/打包/动画预览)
 #
 # 启动：
 #   docker compose -f scripts/docker-compose.yml up -d --build
 # 停止：
 #   docker compose -f scripts/docker-compose.yml down
 #
-# 两个容器共享同一个镜像与宿主内容目录：
+# 三个容器共享同一个镜像与宿主内容目录：
 #   ../rpg-monorepo/contents -> /app/contents
-# 编辑器会把地图、对话与 maps.json 直接写回该目录。
+# 编辑器会把地图、对话、地图元数据与精灵图集直接写回该目录。
 #
 # NEXT_PUBLIC_* 是 Next.js 构建时变量，修改公网地址后需要重新 build。
 # ============================================================================
@@ -65,6 +66,24 @@ services:
         - node
         - -e
         - "fetch('http://127.0.0.1:5176/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  sprite-editor:
+    <<: *editor-common
+    build: *editor-build
+    container_name: sylvie-sprite-editor
+    command: ['pnpm', '--filter', '@sylvie/sprite-editor', 'start']
+    ports:
+      - '${SPRITE_EDITOR_PORT:-5177}:5177'
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:5177/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
       interval: 10s
       timeout: 5s
       retries: 12

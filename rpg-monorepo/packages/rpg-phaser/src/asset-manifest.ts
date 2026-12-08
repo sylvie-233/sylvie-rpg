@@ -8,11 +8,29 @@ export interface SpritesheetAsset {
   spacing?: number;
 }
 
+export interface AtlasAsset {
+  image: string;
+  data: string;
+}
+
+/** TexturePacker JSON Hash 的最小子集；额外字段由编辑器保留。 */
+export interface AtlasDefinition {
+  frames?: Record<string, unknown>;
+  animations?: Record<string, string[]>;
+  meta?: {
+    image?: string;
+    size?: { w: number; h: number };
+    [key: string]: unknown;
+  };
+}
+
 export interface AnimationAsset {
   key: string;
   texture: string;
-  startFrame: number;
-  endFrame: number;
+  startFrame?: number;
+  endFrame?: number;
+  /** TexturePacker atlas 的帧名；提供时优先于 startFrame/endFrame */
+  frames?: string[];
   frameRate?: number;
   repeat?: number;
 }
@@ -20,6 +38,7 @@ export interface AnimationAsset {
 export interface AssetManifest {
   images?: Record<string, string>;
   spritesheets?: Record<string, SpritesheetAsset>;
+  atlases?: Record<string, AtlasAsset>;
   tilemaps?: Record<string, string>;
   animations?: AnimationAsset[];
 }
@@ -40,6 +59,9 @@ export function loadAssetManifest(scene: Phaser.Scene, manifest: AssetManifest):
       spacing: asset.spacing ?? 0,
     });
   }
+  for (const [key, asset] of Object.entries(manifest.atlases ?? {})) {
+    scene.load.atlas(key, asset.image, asset.data);
+  }
   for (const [key, url] of Object.entries(manifest.tilemaps ?? {})) {
     scene.load.tilemapTiledJSON(key, url);
   }
@@ -53,12 +75,15 @@ export function registerManifestAnimations(
     if (scene.anims.exists(animation.key)) {
       continue;
     }
+    const frames = animation.frames
+      ? animation.frames.map((frame) => ({ key: animation.texture, frame }))
+      : scene.anims.generateFrameNumbers(animation.texture, {
+          start: animation.startFrame ?? 0,
+          end: animation.endFrame ?? animation.startFrame ?? 0,
+        });
     scene.anims.create({
       key: animation.key,
-      frames: scene.anims.generateFrameNumbers(animation.texture, {
-        start: animation.startFrame,
-        end: animation.endFrame,
-      }),
+      frames,
       frameRate: animation.frameRate ?? 8,
       repeat: animation.repeat ?? -1,
     });

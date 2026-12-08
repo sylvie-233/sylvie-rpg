@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  buildAtlasJson,
+  detectSpriteRegions,
+  gridFrames,
+  groupAnimations,
+  packFrames,
+  uniqueFrameNames,
+} from '../src/lib/sprite-model';
+
+describe('精灵表模型', () => {
+  it('按网格切分并处理间距/偏移', () => {
+    const frames = gridFrames(70, 70, {
+      frameWidth: 32,
+      frameHeight: 32,
+      offsetX: 2,
+      offsetY: 2,
+      gapX: 2,
+      gapY: 2,
+      columns: 2,
+      rows: 2,
+      prefix: 'hero',
+    });
+    expect(frames).toHaveLength(4);
+    expect(frames[0]?.rect).toEqual({ x: 2, y: 2, w: 32, h: 32 });
+    expect(frames[1]?.rect.x).toBe(36);
+    expect(frames[2]?.name).toBe('hero_002');
+  });
+
+  it('自动检测透明背景上的连通区域', () => {
+    const width = 12;
+    const height = 8;
+    const data = new Uint8ClampedArray(width * height * 4);
+    const paint = (x: number, y: number): void => {
+      const offset = (y * width + x) * 4;
+      data[offset] = 255;
+      data[offset + 3] = 255;
+    };
+    paint(1, 1);
+    paint(2, 1);
+    paint(1, 2);
+    paint(8, 4);
+    paint(9, 4);
+
+    const regions = detectSpriteRegions(data, width, height, {
+      alphaThreshold: 1,
+      minWidth: 1,
+      minHeight: 1,
+    });
+    expect(regions).toEqual([
+      { x: 1, y: 1, w: 2, h: 2 },
+      { x: 8, y: 4, w: 2, h: 1 },
+    ]);
+  });
+
+  it('打包多帧并生成 atlas JSON', () => {
+    const packed = packFrames(
+      [
+        { id: 'a', name: 'walk-0', width: 16, height: 16 },
+        { id: 'b', name: 'walk-1', width: 16, height: 16 },
+        { id: 'c', name: 'walk-2', width: 16, height: 16 },
+      ],
+      2,
+      2,
+    );
+    expect(packed.width).toBe(36);
+    expect(packed.height).toBe(36);
+    expect(packed.frames[2]?.x).toBe(2);
+    expect(packed.frames[2]?.y).toBe(20);
+
+    const json = buildAtlasJson(
+      packed.frames.map((frame) => ({
+        name: frame.name,
+        x: frame.x,
+        y: frame.y,
+        w: frame.width,
+        h: frame.height,
+      })),
+      'hero.png',
+      packed.width,
+      packed.height,
+      { walk: ['walk-0', 'walk-1', 'walk-2'] },
+    );
+    expect(json.meta.image).toBe('hero.png');
+    expect(json.frames['walk-1']?.frame).toEqual({ x: 20, y: 2, w: 16, h: 16 });
+    expect(json.animations?.walk).toEqual(['walk-0', 'walk-1', 'walk-2']);
+  });
+
+  it('生成安全且唯一的帧名与动画分组', () => {
+    const names = uniqueFrameNames(['hero walk 0', 'hero walk 0', 'hero-walk-1']);
+    expect(names).toEqual(['hero_walk_0', 'hero_walk_0_2', 'hero-walk-1']);
+    expect(groupAnimations(['walk-0', 'walk-1', 'idle'])).toEqual({
+      walk: ['walk-0', 'walk-1'],
+    });
+  });
+});

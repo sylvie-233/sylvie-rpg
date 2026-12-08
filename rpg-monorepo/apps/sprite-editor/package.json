@@ -1,0 +1,33 @@
+{
+  "name": "@sylvie/sprite-editor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "月影精灵表编辑器（Next.js Web 端精灵表切分 / 打包 / 动画预览）",
+  "license": "MIT",
+  "scripts": {
+    "dev": "next dev -p 5177",
+    "build": "next build",
+    "start": "next start -H 0.0.0.0 -p 5177",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "clean": "rimraf .next .turbo",
+    "lint": "eslint . --max-warnings 0"
+  },
+  "dependencies": {
+    "fflate": "^0.8.2",
+    "next": "^16.5.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@sylvie/eslint-config": "workspace:*",
+    "@sylvie/tsconfig": "workspace:*",
+    "@types/node": "^22.10.5",
+    "@types/react": "^19.0.7",
+    "@types/react-dom": "^19.0.3",
+    "eslint": "^9.18.0",
+    "rimraf": "^6.0.1",
+    "typescript": "^5.7.3",
+    "vitest": "^3.2.4"
+  }
+}
