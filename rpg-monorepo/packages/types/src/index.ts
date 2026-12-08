@@ -304,6 +304,40 @@ export interface ShopDef {
   itemIds: string[];
 }
 
+export interface CraftingIngredientDef {
+  itemId: string;
+  count: number;
+}
+
+export interface CraftingRecipeDef {
+  id: string;
+  name: string;
+  description: string;
+  output: { itemId: string; count: number };
+  materials: CraftingIngredientDef[];
+  gold?: number;
+  category?: string;
+}
+
+export interface CraftingMaterialView {
+  item: ItemDef;
+  required: number;
+  owned: number;
+  enough: boolean;
+}
+
+export interface CraftingRecipeView {
+  id: string;
+  name: string;
+  description: string;
+  output: ItemDef;
+  outputCount: number;
+  gold: number;
+  materials: CraftingMaterialView[];
+  canCraft: boolean;
+  maxCrafts: number;
+}
+
 /* ------------------------------------------------------------------ */
 /* 地图与遭遇                                                          */
 /* ------------------------------------------------------------------ */
@@ -503,6 +537,8 @@ export interface RpgContentPack {
   shops: Record<string, ShopDef>;
   maps: Record<string, MapMeta>;
   achievements: AchievementDef[];
+  /** 可选合成配方 */
+  recipes?: Record<string, CraftingRecipeDef>;
   /** 可选状态效果表；技能/道具通过 statusId 引用 */
   statusEffects?: Record<string, StatusEffectDef>;
   initial: RpgInitialConfig;
@@ -528,6 +564,7 @@ export type MenuTab =
   | 'skills'
   | 'equipment'
   | 'party'
+  | 'crafting'
   | 'status'
   | 'quests'
   | 'achievements'
@@ -713,6 +750,7 @@ export interface UiState {
   reserve: PartyMemberView[];
   gold: number;
   inventory: InventoryEntryView[];
+  crafting: CraftingRecipeView[];
   quests: QuestView[];
   achievements: AchievementView[];
   bestiary: BestiaryView[];
@@ -800,6 +838,7 @@ export interface GameController {
   closeMenu(): void;
   useFieldItem(itemId: string, memberId: string): void;
   equipItem(memberId: string, slot: EquipmentSlot, itemId: string | null): void;
+  craftItem(recipeId: string): void;
   swapPartyMember(activeId: string, reserveId: string): void;
   setPartyLeader(memberId: string): void;
 

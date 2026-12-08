@@ -31,6 +31,7 @@ const TABS: { id: MenuTab; label: string; icon: string }[] = [
   { id: 'skills', label: '技能', icon: 'fire' },
   { id: 'equipment', label: '装备', icon: 'iron-sword' },
   { id: 'party', label: '队伍', icon: 'buff' },
+  { id: 'crafting', label: '合成', icon: 'iron-ore' },
   { id: 'status', label: '状态', icon: 'life-amulet' },
   { id: 'quests', label: '任务', icon: 'quest' },
   { id: 'achievements', label: '成就', icon: 'quest' },
@@ -131,6 +132,9 @@ export function MainMenu({
             {tab === 'skills' ? <SkillsTab state={state} /> : null}
             {tab === 'equipment' ? <EquipmentTab state={state} controller={controller} /> : null}
             {tab === 'party' ? <PartyTab state={state} controller={controller} /> : null}
+            {tab === 'crafting' ? (
+              <CraftingTab state={state} controller={controller} />
+            ) : null}
             {tab === 'status' ? <StatusTab state={state} /> : null}
             {tab === 'quests' ? <QuestsTab state={state} /> : null}
             {tab === 'achievements' ? <AchievementsTab state={state} /> : null}
@@ -524,6 +528,74 @@ function PartyTab({
           ))
         )}
       </div>
+    </div>
+  );
+}
+
+function CraftingTab({
+  state,
+  controller,
+}: {
+  state: UiState;
+  controller: GameController;
+}) {
+  return (
+    <div className="rpg-crafting">
+      <header className="rpg-collection-head">
+        <h3>合成工房</h3>
+        <span className="rpg-muted">
+          <Icon name="silver-coin" size={16} /> {state.gold} G
+        </span>
+      </header>
+      {state.crafting.length === 0 ? (
+        <EmptyHint>当前没有可用的合成配方。</EmptyHint>
+      ) : (
+        <div className="rpg-recipe-grid">
+          {state.crafting.map((recipe) => (
+            <article className="rpg-recipe-card" key={recipe.id}>
+              <header>
+                <Icon name={recipe.output.icon} size={42} />
+                <div>
+                  <h4>{recipe.output.name}</h4>
+                  <p className="rpg-muted">
+                    {recipe.outputCount > 1 ? `×${recipe.outputCount} · ` : ''}
+                    {recipe.output.description}
+                  </p>
+                </div>
+              </header>
+              <p className="rpg-recipe-desc">{recipe.description}</p>
+              <div className="rpg-recipe-materials">
+                {recipe.materials.map((material) => (
+                  <span
+                    className={material.enough ? 'rpg-tag' : 'rpg-tag is-missing'}
+                    key={material.item.id}
+                    title={material.item.name}
+                  >
+                    {material.item.name} {material.owned}/{material.required}
+                  </span>
+                ))}
+                {recipe.gold > 0 ? (
+                  <span className={state.gold >= recipe.gold ? 'rpg-tag' : 'rpg-tag is-missing'}>
+                    {recipe.gold} G
+                  </span>
+                ) : null}
+              </div>
+              <footer>
+                <span className="rpg-muted">
+                  最多可制作 {recipe.maxCrafts} 次
+                </span>
+                <Button
+                  variant="primary"
+                  disabled={!recipe.canCraft}
+                  onClick={() => controller.craftItem(recipe.id)}
+                >
+                  制作
+                </Button>
+              </footer>
+            </article>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

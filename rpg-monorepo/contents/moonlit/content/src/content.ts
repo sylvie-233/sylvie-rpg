@@ -8,6 +8,7 @@ import { ENEMIES } from './data/enemies';
 import { ITEMS } from './data/items';
 import { MAPS } from './data/maps';
 import { QUESTS } from './data/quests';
+import { RECIPES } from './data/recipes';
 import { SHOPS } from './data/shops';
 import { SKILLS } from './data/skills';
 import { STATUS_EFFECTS } from './data/statusEffects';
@@ -30,6 +31,7 @@ export const MOONLIT_CONTENT: RpgContentPack = {
   shops: SHOPS,
   maps: MAPS,
   achievements: ACHIEVEMENTS,
+  recipes: RECIPES,
   statusEffects: STATUS_EFFECTS,
   initial: {
     party: [{ characterId: 'hero', level: 1 }],

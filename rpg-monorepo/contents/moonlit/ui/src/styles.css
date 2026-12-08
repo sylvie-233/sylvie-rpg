@@ -1643,3 +1643,68 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* 合成工房 */
+.rpg-crafting {
+  min-width: 0;
+}
+
+.rpg-recipe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.rpg-recipe-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 13px;
+  border: 1px solid rgba(201, 162, 74, 0.25);
+  border-radius: 8px;
+  background: rgba(14, 18, 31, 0.72);
+}
+
+.rpg-recipe-card > header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.rpg-recipe-card h4 {
+  margin: 0 0 3px;
+  font-size: 1em;
+}
+
+.rpg-recipe-card p {
+  margin: 0;
+  font-size: 0.78em;
+  line-height: 1.5;
+}
+
+.rpg-recipe-desc {
+  min-height: 2.4em;
+  color: var(--muted);
+}
+
+.rpg-recipe-materials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.rpg-tag.is-missing {
+  color: #ff9a93;
+  border-color: rgba(255, 123, 114, 0.45);
+  background: rgba(255, 123, 114, 0.12);
+}
+
+.rpg-recipe-card footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}

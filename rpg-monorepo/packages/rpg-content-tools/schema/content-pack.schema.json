@@ -1996,7 +1996,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--10329-10752--0-20367"
+                          "$ref": "#/definitions/alias--11003-11426--0-21195"
                         }
                       }
                     },
@@ -2016,7 +2016,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--10329-10752--0-20367"
+                          "$ref": "#/definitions/alias--11003-11426--0-21195"
                         }
                       }
                     },
@@ -2054,6 +2054,73 @@
             ],
             "additionalProperties": false
           }
+        },
+        "recipes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "output": {
+                "type": "object",
+                "properties": {
+                  "itemId": {
+                    "type": "string"
+                  },
+                  "count": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "itemId",
+                  "count"
+                ],
+                "additionalProperties": false
+              },
+              "materials": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "itemId": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "itemId",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "gold": {
+                "type": "number"
+              },
+              "category": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "description",
+              "output",
+              "materials"
+            ],
+            "additionalProperties": false
+          },
+          "description": "可选合成配方"
         },
         "statusEffects": {
           "type": "object",
@@ -2371,7 +2438,7 @@
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
     },
-    "alias--10329-10752--0-20367": {
+    "alias--11003-11426--0-21195": {
       "anyOf": [
         {
           "type": "object",
@@ -2469,7 +2536,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--10329-10752--0-20367"
+                "$ref": "#/definitions/alias--11003-11426--0-21195"
               }
             }
           },
@@ -2489,7 +2556,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--10329-10752--0-20367"
+                "$ref": "#/definitions/alias--11003-11426--0-21195"
               }
             }
           },

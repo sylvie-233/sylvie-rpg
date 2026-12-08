@@ -251,6 +251,12 @@ export class RpgBridge implements GameController {
     this.rebuild();
   }
 
+  craftItem(recipeId: string): void {
+    this.engine.craftItem(recipeId);
+    this.playSfx('item');
+    this.rebuild();
+  }
+
   swapPartyMember(activeId: string, reserveId: string): void {
     this.engine.swapPartyMember(activeId, reserveId);
     this.playSfx('confirm');

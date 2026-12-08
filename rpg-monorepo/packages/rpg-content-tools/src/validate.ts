@@ -413,6 +413,37 @@ export function validateContentPack(
     }
   }
 
+  for (const [key, recipe] of Object.entries(content.recipes ?? {})) {
+    if (recipe.id !== key) {
+      warn('recipe.id', `recipes.${key}.id`, '键名与配方 id 不一致');
+    }
+    if (!hasItem(recipe.output.itemId)) {
+      error('recipe.output', `recipes.${key}.output`, `产物不存在：${recipe.output.itemId}`);
+    }
+    if (recipe.output.count <= 0) {
+      error('recipe.output.count', `recipes.${key}.output`, '产物数量必须大于 0');
+    }
+    if ((recipe.gold ?? 0) < 0) {
+      error('recipe.gold', `recipes.${key}.gold`, '配方金币消耗不能为负数');
+    }
+    for (const [index, material] of recipe.materials.entries()) {
+      if (!hasItem(material.itemId)) {
+        error(
+          'recipe.material',
+          `recipes.${key}.materials[${index}]`,
+          `材料不存在：${material.itemId}`,
+        );
+      }
+      if (material.count <= 0) {
+        error(
+          'recipe.material.count',
+          `recipes.${key}.materials[${index}]`,
+          '材料数量必须大于 0',
+        );
+      }
+    }
+  }
+
   // ---------------- 对话 / 成就 ----------------
 
   for (const [key, dialogue] of Object.entries(content.dialogues)) {

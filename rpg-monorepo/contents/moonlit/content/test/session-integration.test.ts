@@ -189,6 +189,23 @@ describe('对话、任务与商店', () => {
   });
 });
 
+describe('合成', () => {
+  it('配方扣除材料与金币并产出成品', () => {
+    const engine = new RpgSession(CONTENT, { now: () => 1000 });
+    engine.newGame();
+    const state = engine.getState()!;
+    const snapshot = engine.buildSnapshot(true, [], false);
+    const potionRecipe = snapshot.crafting.find((recipe) => recipe.id === 'potion');
+    expect(potionRecipe?.canCraft).toBe(true);
+    expect(potionRecipe?.maxCrafts).toBe(1);
+
+    engine.craftItem('potion');
+    expect(countItem(state, 'herb')).toBe(1);
+    expect(countItem(state, 'potion')).toBe(2);
+    expect(state.gold).toBe(50);
+  });
+});
+
 describe('队伍编组', () => {
   it('出战满员时新成员进入后备并可互换', () => {
     const content = structuredClone(CONTENT) as RpgContentPack;

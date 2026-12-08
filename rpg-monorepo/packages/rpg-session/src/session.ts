@@ -4,6 +4,7 @@ import type {
   BattleAction,
   BattleEvent,
   BestiaryView,
+  CraftingRecipeView,
   DialogueCondition,
   DialogueDef,
   DialogueNodeDef,
@@ -33,8 +34,10 @@ import {
   advanceQuest as advanceQuestProgress,
   bestiaryProgress,
   buildAchievementViews as buildAchievementViewsFrom,
+  checkCrafting,
   clockView,
   completeQuest as completeQuestProgress,
+  craftRecipe,
   createGameTime,
   createRng,
   DialogueRunner,
@@ -806,6 +809,49 @@ export class RpgSession {
     }
   }
 
+  /** 制作一个配方；材料/金币不足时不会产生副作用。 */
+  craftItem(recipeId: string): void {
+    if (!this.state) {
+      return;
+    }
+    const recipe = this.content.recipes?.[recipeId];
+    if (!recipe) {
+      return;
+    }
+    const result = craftRecipe(recipe, {
+      countItem: (itemId) => countItem(this.state!, itemId),
+      addItem: (itemId, count) => addItem(this.state!, this.content, itemId, count),
+      removeItem: (itemId, count) => removeItem(this.state!, itemId, count),
+      getGold: () => this.state!.gold,
+      spendGold: (amount) => {
+        if (this.state!.gold < amount) {
+          return false;
+        }
+        this.state!.gold -= amount;
+        return true;
+      },
+      addGold: (amount) => {
+        this.state!.gold += amount;
+      },
+    });
+    if (!result.ok) {
+      this.notify(
+        result.failure === 'gold' ? '金币不足，无法制作。' : '材料不足，无法制作。',
+        'warning',
+      );
+      return;
+    }
+    const output = this.content.items[recipe.output.itemId];
+    this.state.updatedAt = this.now();
+    this.notify(
+      `制作了「${output?.name ?? recipe.output.itemId}」×${Math.max(
+        1,
+        recipe.output.count,
+      )}。`,
+      'success',
+    );
+  }
+
   setTextSpeed(speed: Settings['textSpeed']): void {
     this.globalSettings.textSpeed = speed;
     if (this.state) {
@@ -1081,6 +1127,7 @@ export class RpgSession {
       reserve: state ? this.buildPartyViews(state.reserve) : [],
       gold: state?.gold ?? 0,
       inventory: state ? inventoryEntries(state, this.content) : [],
+      crafting: state ? this.buildCraftingViews() : [],
       quests: state ? this.buildQuestViews() : [],
       achievements: state ? this.buildAchievementViews() : [],
       bestiary: state ? this.buildBestiaryViews() : [],
@@ -1259,6 +1306,51 @@ export class RpgSession {
       choices: choices.map((choice) => choice.label),
       nodeId,
     };
+  }
+
+  private buildCraftingViews(): CraftingRecipeView[] {
+    if (!this.state || !this.content.recipes) {
+      return [];
+    }
+    const state = this.state;
+    return Object.values(this.content.recipes)
+      .flatMap((recipe) => {
+        const output = this.content.items[recipe.output.itemId];
+        if (!output) {
+          return [];
+        }
+        const materials = recipe.materials.flatMap((material) => {
+          const item = this.content.items[material.itemId];
+          if (!item) {
+            return [];
+          }
+          const required = Math.max(1, Math.round(material.count));
+          const owned = countItem(state, material.itemId);
+          return [{ item, required, owned, enough: owned >= required }];
+        });
+        const check = checkCrafting(recipe, {
+          countItem: (itemId) => countItem(state, itemId),
+          addItem: () => true,
+          removeItem: () => true,
+          getGold: () => state.gold,
+          spendGold: () => true,
+          addGold: () => undefined,
+        });
+        return [
+          {
+            id: recipe.id,
+            name: recipe.name,
+            description: recipe.description,
+            output,
+            outputCount: Math.max(1, Math.round(recipe.output.count)),
+            gold: Math.max(0, recipe.gold ?? 0),
+            materials,
+            canCraft: check.ok,
+            maxCrafts: check.maxCrafts,
+          },
+        ];
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
   }
 
   private buildShopView(): ShopView | null {
