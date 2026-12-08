@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 
-import { BattleStage } from '@sylvie/rpg-phaser';
+import { BattleStage, ShaderEffectLayer } from '@sylvie/rpg-phaser';
 
 import type { RpgBridge } from '../bridge';
 
@@ -10,7 +10,9 @@ import type { RpgBridge } from '../bridge';
  */
 export class BattleScene extends Phaser.Scene {
   private unsubscribe: (() => void) | null = null;
+  private unsubscribeWeather: (() => void) | null = null;
   private stage: BattleStage | null = null;
+  private weatherShader: ShaderEffectLayer | null = null;
 
   constructor() {
     super('battle');
@@ -41,9 +43,20 @@ export class BattleScene extends Phaser.Scene {
       this.stage?.enqueue(event);
     });
 
+    this.weatherShader = new ShaderEffectLayer(this);
+    const applyWeather = (): void => {
+      this.weatherShader?.setEffect(bridge.getState().weather?.effect ?? 'none');
+    };
+    applyWeather();
+    this.unsubscribeWeather = bridge.subscribe(applyWeather);
+
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unsubscribe?.();
       this.unsubscribe = null;
+      this.unsubscribeWeather?.();
+      this.unsubscribeWeather = null;
+      this.weatherShader?.destroy();
+      this.weatherShader = null;
       this.stage?.destroy();
       this.stage = null;
     });

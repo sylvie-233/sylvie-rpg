@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 
 import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
-import { GridWorldController } from '@sylvie/rpg-phaser';
+import { GridWorldController, ShaderEffectLayer } from '@sylvie/rpg-phaser';
 import type { GridWorldConfig, GridWorldHooks, WorldEntity } from '@sylvie/rpg-phaser';
 import type { Direction } from '@sylvie/types';
 
@@ -22,6 +22,8 @@ export class WorldScene extends Phaser.Scene {
   private initialMapId: string | null = null;
   private initialSpawn: string | undefined;
   private unsubscribeBindings: (() => void) | null = null;
+  private unsubscribeWeather: (() => void) | null = null;
+  private weatherShader: ShaderEffectLayer | null = null;
 
   constructor() {
     super('world');
@@ -54,10 +56,17 @@ export class WorldScene extends Phaser.Scene {
     this.unsubscribeBindings = this.bridge.subscribeInputBindings(() => {
       this.controller?.setInputBindings(this.bridge.getInputBindings());
     });
+    this.weatherShader = new ShaderEffectLayer(this);
+    this.syncWeatherShader();
+    this.unsubscribeWeather = this.bridge.subscribe(() => this.syncWeatherShader());
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unsubscribeBindings?.();
       this.unsubscribeBindings = null;
+      this.unsubscribeWeather?.();
+      this.unsubscribeWeather = null;
+      this.weatherShader?.destroy();
+      this.weatherShader = null;
       this.controller?.destroy();
       this.controller = null;
     });
@@ -67,6 +76,10 @@ export class WorldScene extends Phaser.Scene {
 
   override update(): void {
     this.controller?.update();
+  }
+
+  private syncWeatherShader(): void {
+    this.weatherShader?.setEffect(this.bridge.getState().weather?.effect ?? 'none');
   }
 
   get debugState(): { x: number; y: number; facing: Direction; moving: boolean } {

@@ -1,4 +1,4 @@
-import { RpgAssetProvider, Toast, WeatherOverlay } from '@sylvie/rpg-react';
+import { RpgAssetProvider, Toast } from '@sylvie/rpg-react';
 import type { RpgAssetResolver } from '@sylvie/rpg-react';
 import type { GameController } from '@sylvie/types';
 
@@ -25,11 +25,6 @@ export function RpgOverlay({ controller }: { controller: GameController }) {
   return (
     <RpgAssetProvider value={ASSET_RESOLVER}>
       <div className={`rpg-overlay rpg-overlay-${state.mode}`} data-mode={state.mode}>
-        {state.mode === 'explore' ||
-        state.mode === 'dialogue' ||
-        state.mode === 'battle' ? (
-          <WeatherOverlay effect={state.weather?.effect ?? null} />
-        ) : null}
         {state.mode === 'title' ? <TitleScreen state={state} controller={controller} /> : null}
         {state.mode === 'explore' ? <ExploreHud state={state} controller={controller} /> : null}
         {state.mode === 'dialogue' ? <DialogueBox state={state} controller={controller} /> : null}

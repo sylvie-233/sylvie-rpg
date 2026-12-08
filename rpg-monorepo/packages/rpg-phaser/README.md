@@ -10,6 +10,7 @@
 - `world-sprite`：通用实体贴图（图集帧/动画、scale/displayHeight 等比缩放、origin/offset 锚点、可选深度）
 - `action-keys`：动作绑定 → Phaser Key，冲突/重绑定由输入模块负责
 - `battle-stage`：战斗背景、站位、伤害飘字、受击/倒下/升级演出
+- `shader-effects`：全屏 Shader 效果层（雨/雪/雾/雷雨/暗角，GPU 实时绘制）
 - `object-properties`：Tiled 对象属性读取
 
 ## 设计原则

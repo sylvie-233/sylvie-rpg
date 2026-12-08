@@ -20,7 +20,7 @@
   - `packages/rpg-input`：**可复用**输入模块（动作绑定、冲突检测、序列化、手柄解析）；
   - `packages/rpg-audio`：**可复用**音频模块（BGM/SFX/音量分组/程序化合成/WebAudio 解锁）；
   - `packages/rpg-session`：**可复用**会话引擎（以 `RpgContentPack` 驱动探索/对话/任务/战斗/商店/存档/结局）；
-  - `packages/rpg-phaser`：**可复用** Phaser 层（资源清单、场景路由、网格世界控制器、战斗舞台、Tiled 属性工具）；
+  - `packages/rpg-phaser`：**可复用** Phaser 层（资源清单、场景路由、网格世界控制器、战斗舞台、Shader 效果层、Tiled 属性工具）；
   - `packages/rpg-react`：**可复用** React UI（资源注入、UI 原语、对话框、存档/设置面板、战斗指令面板）；
   - `packages/rpg-content-tools`：**内容工具**（引用/数值/资源校验、线性对话 DSL）；
   - `packages/tsconfig` / `packages/eslint-config`：共享配置；
@@ -215,7 +215,7 @@ python scripts/generate-icons.py
 
 ## React 覆盖层
 
-- `RpgOverlay` 用 `RpgAssetProvider` 注入本作图标/立绘，按 `UiState.mode` 切换界面，并用 `WeatherOverlay` 渲染雨/雪/雾/雷雨视觉层；
+- `RpgOverlay` 用 `RpgAssetProvider` 注入本作图标/立绘，按 `UiState.mode` 切换界面；天气视觉由 Phaser 场景内的 `ShaderEffectLayer` 渲染，HUD 显示天气状态；
 - UI 原语、对话框、存档/设置面板、战斗指令面板来自 `@sylvie/rpg-react`；
 - 文本速度影响 `DialogueBox` 打字机；战斗演出速度影响 `BattleStage` 事件间隔；
 - 本作 UI 只保留标题、HUD、菜单布局、商店、战斗 HUD、结局等游戏特有布局；
@@ -268,7 +268,7 @@ python scripts/generate-icons.py
 - 地图编辑器支持单 tileset、未压缩图块层与第一个对象层；不支持无限地图、自动图块与多对象层编辑；
 - 对话编辑器使用结构化条件（AND）与自由节点画布；暂不支持 Yarn 任意表达式、节点分组与本地化表；
 - 精灵表编辑器支持单图集与固定网格打包；暂不支持九宫格、手动 Trim 边界、紧密装箱、旋转或多图集；
-- 世界时间/昼夜/天气已接入移动、旅店休息、存档、HUD、遇敌倍率与雨雪雾视觉层；动态光照与环境音钩子待接入；
+- 世界时间/昼夜/天气已接入移动、旅店休息、存档、HUD、遇敌倍率与 GPU Shader 天气层；动态光照与环境音钩子待接入；
 - 队伍编组已接入出战/后备、队长与菜单；当前剧情只有 3 名角色且正好占满出战位，后备 UI 主要留给扩展内容；
 - 状态效果已支持通用定义、DoT/HoT、属性倍率、行动/技能封锁与战斗 UI；场景外持续状态与图标动画待扩展；
 - 合成工房已接入配方、材料/金币、产物与菜单；暂无装备强化、随机品质与配方解锁；
