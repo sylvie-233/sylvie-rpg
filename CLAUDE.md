@@ -16,7 +16,7 @@
   - `apps/dialogue-editor`：Next.js 16 + React Flow Web 端对话编辑器（Yarn Spinner 风格节点图、条件/效果、内容包引用校验、模拟预览，读写 `dialogues.json`）；
   - `apps/sprite-editor`：Next.js 16 Web 端精灵表编辑器（网格/连通区域切分、多帧打包、统一帧画布/trim 对齐、TexturePacker JSON Hash、动画预览，直接写入 `game/assets/atlases`）；
   - `packages/types`：共享类型、UI 快照、`GameController` 契约；
-  - `packages/rpg-core`：**可复用**、与渲染无关的 RPG 运行时（成长/背包/任务/对话/战斗/存档/事件/掉落/成就/图鉴/天气）；
+  - `packages/rpg-core`：**可复用**、与渲染无关的 RPG 运行时（成长/背包/任务/对话/战斗/存档/事件/掉落/成就/图鉴/天气/天赋树）；
   - `packages/rpg-input`：**可复用**输入模块（动作绑定、冲突检测、序列化、手柄解析）；
   - `packages/rpg-audio`：**可复用**音频模块（BGM/SFX/音量分组/程序化合成/WebAudio 解锁）；
   - `packages/rpg-session`：**可复用**会话引擎（以 `RpgContentPack` 驱动探索/对话/任务/战斗/商店/存档/结局）；
@@ -116,6 +116,7 @@ python scripts/generate-icons.py
 - `shops.ts`：商店货单；
 - `maps.ts` + `maps.json`：地图名、尺寸、安全区与遭遇表（由脚本生成）；
 - `weathers.ts`：晴朗 / 细雨 / 薄雾 / 落雪 / 雷雨定义与轮换规则；
+- `skillTrees.ts`：三名角色的天赋树、前置节点、属性加成与提前解锁技能；
 - `content.ts`：`MOONLIT_CONTENT`（`RpgContentPack` 实例），包含初始队伍/物品/金币/地图/任务、规则、天气、结局文本。
 
 ### 会话适配（`packages/rpg-session/src/adapters/`）
@@ -144,7 +145,7 @@ python scripts/generate-icons.py
 
 ### 复用运行时（`packages/rpg-core/src/`）
 
-- `stats` / `inventory` / `quests` / `dialogue` / `battle` / `save` / `events` / `loot` / `rng` / `achievements` / `bestiary` / `weather`；
+- `stats` / `inventory` / `quests` / `dialogue` / `battle` / `save` / `events` / `loot` / `rng` / `achievements` / `bestiary` / `weather` / `skill-tree`；
 - 不依赖 Phaser / DOM / 本作数据，全部可单测；
 - 对外只暴露接口与纯函数/类。
 
@@ -236,12 +237,12 @@ python scripts/generate-icons.py
 
 ## 测试
 
-- `@sylvie/rpg-core`：30 项 vitest（属性、经验、背包、任务、对话、事件、成就/图鉴、通用战斗、时间/昼夜、天气、队伍编组、状态效果、合成）；
+- `@sylvie/rpg-core`：33 项 vitest（属性、经验、背包、任务、对话、事件、成就/图鉴、通用战斗、时间/昼夜、天气、天赋树、队伍编组、状态效果、合成）；
 - `@sylvie/content-moonlit`：23 项 vitest（6 项内容引用完整性 + 17 项月影会话集成）；
 - `@sylvie/rpg-input`：5 项绑定/手柄测试；
 - `@sylvie/rpg-audio`：6 项混音/SFX/BGM/后端回退测试；
 - `@sylvie/rpg-content-tools`：9 项校验/Schema/DSL/内容引用测试；
-- `@sylvie/rpg-session`：9 项 vitest（通用会话、时间推进、天气推进、队伍互换、装备隔离与后备换装、旧档补全与净化，不依赖本作内容）；
+- `@sylvie/rpg-session`：10 项 vitest（通用会话、时间推进、天气推进、队伍互换、装备隔离与后备换装、天赋点与升级、旧档补全与净化，不依赖本作内容）；
 - `@sylvie/game`：6 项 vitest（桥接存档/继续、战斗指令、商店、音频设置、按键绑定、无 localStorage 存档失败）；
 - `@sylvie/map-editor`：8 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象、尺寸调整、序列化、对象引用校验）；
 - `@sylvie/dialogue-editor`：8 项 vitest（节点改名/删除、端口连线、校验、自动布局、规范化、条件预览）；

@@ -269,6 +269,18 @@ export class RpgBridge implements GameController {
     this.rebuild();
   }
 
+  unlockSkillNode(memberId: string, nodeId: string): void {
+    this.engine.unlockSkillNode(memberId, nodeId);
+    this.playSfx('confirm');
+    this.rebuild();
+  }
+
+  respecSkillTree(memberId: string): void {
+    this.engine.respecSkillTree(memberId);
+    this.playSfx('cancel');
+    this.rebuild();
+  }
+
   craftItem(recipeId: string): void {
     this.engine.craftItem(recipeId);
     this.playSfx('item');

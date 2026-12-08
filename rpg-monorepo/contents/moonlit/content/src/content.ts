@@ -10,6 +10,7 @@ import { MAPS } from './data/maps';
 import { QUESTS } from './data/quests';
 import { RECIPES } from './data/recipes';
 import { SHOPS } from './data/shops';
+import { SKILL_TREES } from './data/skillTrees';
 import { SKILLS } from './data/skills';
 import { STATUS_EFFECTS } from './data/statusEffects';
 import { WEATHER_RULES } from './data/weathers';
@@ -34,6 +35,7 @@ export const MOONLIT_CONTENT: RpgContentPack = {
   achievements: ACHIEVEMENTS,
   recipes: RECIPES,
   statusEffects: STATUS_EFFECTS,
+  skillTrees: SKILL_TREES,
   initial: {
     party: [{ characterId: 'hero', level: 1 }],
     inventory: [
@@ -67,6 +69,7 @@ export const MOONLIT_CONTENT: RpgContentPack = {
       nightStartHour: 18,
     },
     weather: WEATHER_RULES,
+    skillTree: { pointsPerLevel: 1, initialPoints: 1 },
     ending: {
       title: '月之泪 · 完',
       paragraphs: [

@@ -29,6 +29,7 @@ import {
 const TABS: { id: MenuTab; label: string; icon: string }[] = [
   { id: 'inventory', label: '道具', icon: 'herb' },
   { id: 'skills', label: '技能', icon: 'fire' },
+  { id: 'skillTree', label: '天赋', icon: 'buff' },
   { id: 'equipment', label: '装备', icon: 'iron-sword' },
   { id: 'party', label: '队伍', icon: 'buff' },
   { id: 'crafting', label: '合成', icon: 'iron-ore' },
@@ -130,6 +131,9 @@ export function MainMenu({
           <div className="rpg-menu-content">
             {tab === 'inventory' ? <InventoryTab state={state} controller={controller} /> : null}
             {tab === 'skills' ? <SkillsTab state={state} /> : null}
+            {tab === 'skillTree' ? (
+              <SkillTreeTab state={state} controller={controller} />
+            ) : null}
             {tab === 'equipment' ? <EquipmentTab state={state} controller={controller} /> : null}
             {tab === 'party' ? <PartyTab state={state} controller={controller} /> : null}
             {tab === 'crafting' ? (
@@ -377,6 +381,141 @@ function SkillsTab({ state }: { state: UiState }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+function SkillTreeTab({
+  state,
+  controller,
+}: {
+  state: UiState;
+  controller: GameController;
+}) {
+  const [memberId, setMemberId] = useState(state.party[0]?.id ?? '');
+  const [confirmRespec, setConfirmRespec] = useState(false);
+  const members = [...state.party, ...state.reserve];
+  const member = members.find((entry) => entry.id === memberId) ?? members[0];
+  const tree = member ? state.skillTrees?.[member.id] : undefined;
+  const treeState = member?.skillTree;
+
+  if (!member) {
+    return <EmptyHint>队伍中还没有角色。</EmptyHint>;
+  }
+  if (!tree || !treeState) {
+    return <EmptyHint>该角色没有可用的天赋树。</EmptyHint>;
+  }
+
+  const nodes = Object.values(tree.nodes);
+  const spent = nodes.reduce(
+    (sum, node) => sum + (treeState.ranks[node.id] ?? 0) * node.cost,
+    0,
+  );
+
+  return (
+    <div className="rpg-skill-tree">
+      <div className="rpg-member-tabs">
+        {members.map((entry) => {
+          const reserve = state.reserve.some((item) => item.id === entry.id);
+          return (
+            <Button
+              key={entry.id}
+              variant={member.id === entry.id ? 'primary' : 'ghost'}
+              onClick={() => setMemberId(entry.id)}
+            >
+              <Portrait name={entry.portrait} size={28} />
+              {entry.name}
+              {reserve ? ' · 后备' : ''}
+              {' · '}天赋 {entry.skillTree?.points ?? 0}
+            </Button>
+          );
+        })}
+      </div>
+
+      <div className="rpg-skill-tree-head">
+        <div>
+          <h3 className="rpg-section-title">{tree.name}</h3>
+          {tree.description ? <p className="rpg-muted">{tree.description}</p> : null}
+        </div>
+        <span className="rpg-tag">可用点数 {treeState.points}</span>
+        <span className="rpg-tag">已投入 {spent}</span>
+        <Button
+          variant="ghost"
+          disabled={spent <= 0}
+          onClick={() => setConfirmRespec(true)}
+        >
+          重置天赋
+        </Button>
+      </div>
+
+      <div className="rpg-skill-tree-grid">
+        {nodes.map((node) => {
+          const rank = treeState.ranks[node.id] ?? 0;
+          const maxRank = Math.max(1, node.maxRank);
+          const requirementsMet = (node.requires ?? []).every(
+            (requirement) =>
+              (treeState.ranks[requirement.nodeId] ?? 0) >= requirement.rank,
+          );
+          const canUnlock =
+            rank < maxRank && requirementsMet && treeState.points >= node.cost;
+          return (
+            <article
+              className={`rpg-skill-tree-node${rank > 0 ? ' is-learned' : ''}${
+                requirementsMet ? '' : ' is-locked'
+              }`}
+              key={node.id}
+            >
+              <header>
+                <Icon name={node.icon} size={34} />
+                <div>
+                  <h4>{node.name}</h4>
+                  <span className="rpg-tag">
+                    {rank} / {maxRank}
+                  </span>
+                </div>
+              </header>
+              <p>{node.description}</p>
+              {node.statsPerRank && statBonuses(node.statsPerRank) ? (
+                <p className="rpg-skill-tree-bonus">
+                  每级：{statBonuses(node.statsPerRank)}
+                </p>
+              ) : null}
+              {node.requires?.length ? (
+                <p className="rpg-skill-tree-requires">
+                  前置：
+                  {node.requires
+                    .map(
+                      (requirement) =>
+                        `${tree.nodes[requirement.nodeId]?.name ?? requirement.nodeId} ${requirement.rank} 级`,
+                    )
+                    .join('、')}
+                </p>
+              ) : null}
+              <footer>
+                <span>消耗 {node.cost} 点</span>
+                <Button
+                  variant={rank > 0 ? 'primary' : 'default'}
+                  disabled={!canUnlock}
+                  onClick={() => controller.unlockSkillNode(member.id, node.id)}
+                >
+                  {rank >= maxRank ? '已满级' : '升级'}
+                </Button>
+              </footer>
+            </article>
+          );
+        })}
+      </div>
+
+      {confirmRespec ? (
+        <ConfirmDialog
+          message={`重置「${tree.name}」会返还 ${spent} 点天赋点，确定吗？`}
+          onConfirm={() => {
+            setConfirmRespec(false);
+            controller.respecSkillTree(member.id);
+          }}
+          onCancel={() => setConfirmRespec(false)}
+        />
+      ) : null}
     </div>
   );
 }

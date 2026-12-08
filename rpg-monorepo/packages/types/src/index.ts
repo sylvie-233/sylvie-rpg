@@ -101,6 +101,45 @@ export interface EquipmentSet {
   accessory: string | null;
 }
 
+export interface SkillTreeNodeRequirement {
+  nodeId: string;
+  rank: number;
+}
+
+export interface SkillTreeNodeDef {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  /** 每级消耗点数 */
+  cost: number;
+  maxRank: number;
+  requires?: SkillTreeNodeRequirement[];
+  /** 每级提供的属性加成 */
+  statsPerRank?: Partial<Stats>;
+  /** 解锁后获得技能 */
+  grantSkillId?: string;
+}
+
+export interface SkillTreeDef {
+  id: string;
+  name: string;
+  description?: string;
+  nodes: Record<string, SkillTreeNodeDef>;
+}
+
+export interface SkillTreeState {
+  points: number;
+  ranks: Record<string, number>;
+}
+
+export interface SkillTreeRules {
+  /** 每提升一级获得的点数 */
+  pointsPerLevel?: number;
+  /** 新角色初始点数 */
+  initialPoints?: number;
+}
+
 export type ItemKind = 'consumable' | 'weapon' | 'armor' | 'accessory' | 'key' | 'material';
 
 /** 物品定义（同时用于背包展示、商店与战斗道具） */
@@ -392,6 +431,7 @@ export interface PartyMemberState {
   hp: number;
   mp: number;
   equipment: EquipmentSet;
+  skillTree?: SkillTreeState;
 }
 
 export interface InventoryStack {
@@ -552,6 +592,7 @@ export interface RpgRules {
   joinRules?: Record<string, PartyJoinRule>;
   time?: TimeOfDayConfig;
   weather?: WeatherRules;
+  skillTree?: SkillTreeRules;
   ending?: RpgEndingConfig;
 }
 
@@ -584,6 +625,8 @@ export interface RpgContentPack {
   recipes?: Record<string, CraftingRecipeDef>;
   /** 可选状态效果表；技能/道具通过 statusId 引用 */
   statusEffects?: Record<string, StatusEffectDef>;
+  /** 按角色 id 索引的天赋树 */
+  skillTrees?: Record<string, SkillTreeDef>;
   initial: RpgInitialConfig;
   rules: RpgRules;
 }
@@ -605,6 +648,7 @@ export type UiMode =
 export type MenuTab =
   | 'inventory'
   | 'skills'
+  | 'skillTree'
   | 'equipment'
   | 'party'
   | 'crafting'
@@ -628,6 +672,7 @@ export interface PartyMemberView {
   maxMp: number;
   stats: Stats;
   equipment: EquipmentSet;
+  skillTree?: SkillTreeState;
   skills: SkillDef[];
   portrait: string;
   sprite: string;
@@ -803,6 +848,7 @@ export interface UiState {
   reserve: PartyMemberView[];
   gold: number;
   inventory: InventoryEntryView[];
+  skillTrees?: Record<string, SkillTreeDef>;
   crafting: CraftingRecipeView[];
   quests: QuestView[];
   achievements: AchievementView[];
@@ -895,6 +941,8 @@ export interface GameController {
   closeMenu(): void;
   useFieldItem(itemId: string, memberId: string): void;
   equipItem(memberId: string, slot: EquipmentSlot, itemId: string | null): void;
+  unlockSkillNode(memberId: string, nodeId: string): void;
+  respecSkillTree(memberId: string): void;
   craftItem(recipeId: string): void;
   swapPartyMember(activeId: string, reserveId: string): void;
   setPartyLeader(memberId: string): void;

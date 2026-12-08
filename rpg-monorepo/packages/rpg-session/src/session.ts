@@ -39,6 +39,7 @@ import {
   clockView,
   completeQuest as completeQuestProgress,
   craftRecipe,
+  createSkillTreeState,
   createGameTime,
   createRng,
   createWeatherState,
@@ -53,6 +54,9 @@ import {
   swapPartyMembers,
   startQuest as startQuestProgress,
   unlockAchievements,
+  respecSkillTree as respecSkillTreeIn,
+  skillTreeSpentPoints,
+  unlockSkillNode as unlockSkillNodeInTree,
   weatherDef,
   weatherEncounterMultiplier as weatherMultiplier,
   weatherView,
@@ -870,6 +874,57 @@ export class RpgSession {
     }
   }
 
+  unlockSkillNode(memberId: string, nodeId: string): void {
+    if (!this.state) {
+      return;
+    }
+    const member = findMember(this.state, memberId);
+    const tree = this.content.skillTrees?.[memberId];
+    if (!member || !tree) {
+      return;
+    }
+    member.skillTree ??= createSkillTreeState(0);
+    const result = unlockSkillNodeInTree(tree, member.skillTree, nodeId);
+    if (!result.ok) {
+      const reason =
+        result.reason === 'max'
+          ? '该天赋已满级。'
+          : result.reason === 'points'
+            ? '天赋点不足。'
+            : result.reason === 'requires'
+              ? '前置天赋尚未满足。'
+              : '无法解锁该天赋。';
+      this.notify(reason, 'warning');
+      return;
+    }
+    member.skillTree = result.state;
+    const stats = memberStats(this.content, member);
+    member.hp = Math.min(member.hp, stats.maxHp);
+    member.mp = Math.min(member.mp, stats.maxMp);
+    this.notify(`解锁天赋「${tree.nodes[nodeId]?.name ?? nodeId}」。`, 'success');
+  }
+
+  respecSkillTree(memberId: string): void {
+    if (!this.state) {
+      return;
+    }
+    const member = findMember(this.state, memberId);
+    const tree = this.content.skillTrees?.[memberId];
+    if (!member || !tree || !member.skillTree) {
+      return;
+    }
+    const refunded = skillTreeSpentPoints(tree, member.skillTree);
+    if (refunded <= 0) {
+      this.notify('还没有投入天赋点。', 'info');
+      return;
+    }
+    member.skillTree = respecSkillTreeIn(tree, member.skillTree);
+    const stats = memberStats(this.content, member);
+    member.hp = Math.min(member.hp, stats.maxHp);
+    member.mp = Math.min(member.mp, stats.maxMp);
+    this.notify(`已重置天赋，返还 ${refunded} 点。`, 'info');
+  }
+
   /** 制作一个配方；材料/金币不足时不会产生副作用。 */
   craftItem(recipeId: string): void {
     if (!this.state) {
@@ -1188,6 +1243,7 @@ export class RpgSession {
       reserve: state ? this.buildPartyViews(state.reserve) : [],
       gold: state?.gold ?? 0,
       inventory: state ? inventoryEntries(state, this.content) : [],
+      skillTrees: this.content.skillTrees,
       crafting: state ? this.buildCraftingViews() : [],
       quests: state ? this.buildQuestViews() : [],
       achievements: state ? this.buildAchievementViews() : [],
@@ -1295,6 +1351,12 @@ export class RpgSession {
         maxMp: stats.maxMp,
         stats,
         equipment: { ...member.equipment },
+        skillTree: member.skillTree
+          ? {
+              points: member.skillTree.points,
+              ranks: { ...member.skillTree.ranks },
+            }
+          : undefined,
         skills: getLearnedSkills(this.content, member),
         portrait: character?.portrait ?? 'hero',
         sprite: character?.sprite ?? 'hero',

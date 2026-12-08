@@ -9,11 +9,17 @@ import type {
   QuestDef,
   RpgContentPack,
   SkillDef,
+  SkillTreeDef,
   Stats,
   WeatherRules,
 } from '@sylvie/types';
 
-import { createGameSaveService, normalizeLoadedState, RpgSession } from '../src';
+import {
+  addExpToMember,
+  createGameSaveService,
+  normalizeLoadedState,
+  RpgSession,
+} from '../src';
 import type { SaveStorage } from '@sylvie/rpg-core';
 
 const STATS: Stats = {
@@ -356,6 +362,63 @@ describe('通用会话引擎（不依赖月影物语内容）', () => {
       effect: 'rain',
     });
     expect(session.getWeatherEncounterMultiplier()).toBe(1.25);
+  });
+
+  it('天赋点可解锁天赋并影响属性，升级会获得点数', () => {
+    const tree: SkillTreeDef = {
+      id: 'hero',
+      name: '测试天赋',
+      nodes: {
+        attack: {
+          id: 'attack',
+          name: '攻击训练',
+          description: '',
+          icon: 'physical',
+          cost: 1,
+          maxRank: 2,
+          statsPerRank: { attack: 2 },
+        },
+      },
+    };
+    const content: RpgContentPack = {
+      ...CONTENT,
+      skillTrees: { hero: tree },
+      rules: {
+        ...CONTENT.rules,
+        skillTree: { initialPoints: 1, pointsPerLevel: 1 },
+      },
+    };
+    const session = new RpgSession(content, { now: () => 1000 });
+    session.newGame();
+    const state = session.getState()!;
+    expect(state.party[0]?.skillTree?.points).toBe(1);
+    const legacy = structuredClone(state);
+    delete legacy.party[0]!.skillTree;
+    expect(normalizeLoadedState(content, legacy)?.party[0]?.skillTree).toEqual({
+      points: 1,
+      ranks: {},
+    });
+
+    session.unlockSkillNode('hero', 'attack');
+    expect(state.party[0]?.skillTree).toMatchObject({
+      points: 0,
+      ranks: { attack: 1 },
+    });
+    expect(session.buildSnapshot(false, [], false).party[0]?.stats.attack).toBe(
+      STATS.attack + 2,
+    );
+
+    const beforeLevel = state.party[0]!.level;
+    const levels = addExpToMember(content, state.party[0]!, 1000).levels.length;
+    expect(levels).toBeGreaterThan(0);
+    expect(state.party[0]!.level).toBe(beforeLevel + levels);
+    expect(state.party[0]?.skillTree?.points).toBe(levels);
+
+    session.respecSkillTree('hero');
+    expect(state.party[0]?.skillTree).toMatchObject({
+      points: levels + 1,
+      ranks: {},
+    });
   });
 
   it('旧存档缺少 time 时自动补默认世界时间', () => {

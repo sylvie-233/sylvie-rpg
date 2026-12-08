@@ -5,7 +5,14 @@ import type {
   RpgContentPack,
   Stats,
 } from '@sylvie/types';
-import { clamp, computeStats, grantExperience } from '@sylvie/rpg-core';
+import {
+  clamp,
+  computeStats,
+  createSkillTreeState,
+  grantExperience,
+  skillTreeGrantedSkills,
+  skillTreeStatBonuses,
+} from '@sylvie/rpg-core';
 
 const ZERO_STATS: Stats = {
   maxHp: 0,
@@ -40,13 +47,43 @@ function statsForCharacter(
   character: CharacterDef,
   equipment: EquipmentSet,
   level: number,
+  treeBonuses: Partial<Stats>[] = [],
 ): Stats {
   return computeStats(
     character.baseStats,
     character.growth,
     level,
-    equipmentBonuses(content, equipment),
+    [...equipmentBonuses(content, equipment), ...treeBonuses],
     content.rules.maxLevel,
+  );
+}
+
+function memberTreeBonuses(
+  content: RpgContentPack,
+  member: PartyMemberState,
+): Partial<Stats>[] {
+  const tree = content.skillTrees?.[member.id];
+  if (!tree || !member.skillTree) {
+    return [];
+  }
+  return [skillTreeStatBonuses(tree, member.skillTree)];
+}
+
+function statsForMember(
+  content: RpgContentPack,
+  member: PartyMemberState,
+  level: number,
+): Stats {
+  const character = content.characters[member.id];
+  if (!character) {
+    return { ...ZERO_STATS };
+  }
+  return statsForCharacter(
+    content,
+    character,
+    member.equipment,
+    level,
+    memberTreeBonuses(content, member),
   );
 }
 
@@ -54,11 +91,7 @@ export function memberStats(
   content: RpgContentPack,
   member: PartyMemberState,
 ): Stats {
-  const character = content.characters[member.id];
-  if (!character) {
-    return { ...ZERO_STATS };
-  }
-  return statsForCharacter(content, character, member.equipment, member.level);
+  return statsForMember(content, member, member.level);
 }
 
 export function getLearnedSkillIds(
@@ -69,11 +102,15 @@ export function getLearnedSkillIds(
   if (!character) {
     return [];
   }
-  return character.skills
+  const ids = character.skills
     .filter((entry) => entry.level <= member.level)
     .sort((a, b) => a.level - b.level)
-    .map((entry) => entry.skillId)
-    .filter((skillId) => Boolean(content.skills[skillId]));
+    .map((entry) => entry.skillId);
+  const tree = content.skillTrees?.[member.id];
+  if (tree && member.skillTree) {
+    ids.push(...skillTreeGrantedSkills(tree, member.skillTree));
+  }
+  return [...new Set(ids)].filter((skillId) => Boolean(content.skills[skillId]));
 }
 
 export function getLearnedSkills(
@@ -105,6 +142,15 @@ export function createPartyMember(
       armor: character.initialEquipment.armor ?? null,
       accessory: character.initialEquipment.accessory ?? null,
     },
+    ...(content.skillTrees?.[characterId]
+      ? {
+          skillTree: createSkillTreeState(
+            (content.rules.skillTree?.initialPoints ?? 0) +
+              Math.max(0, Math.floor(level) - 1) *
+                (content.rules.skillTree?.pointsPerLevel ?? 0),
+          ),
+        }
+      : {}),
   };
   const stats = memberStats(content, member);
   member.hp = stats.maxHp;
@@ -128,12 +174,21 @@ export function addExpToMember(
   if (!character) {
     return { levels: [], hpGained: 0, mpGained: 0 };
   }
-  return grantExperience(
+  const result = grantExperience(
     member,
     amount,
-    (level) => statsForCharacter(content, character, member.equipment, level),
+    (level) => statsForMember(content, member, level),
     content.rules.expCurve,
   );
+  const pointsPerLevel = Math.max(
+    0,
+    Math.floor(content.rules.skillTree?.pointsPerLevel ?? 0),
+  );
+  if (result.levels.length > 0 && pointsPerLevel > 0 && content.skillTrees?.[member.id]) {
+    member.skillTree ??= createSkillTreeState(0);
+    member.skillTree.points += result.levels.length * pointsPerLevel;
+  }
+  return result;
 }
 
 export function healMember(

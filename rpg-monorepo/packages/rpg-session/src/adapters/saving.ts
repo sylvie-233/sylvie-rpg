@@ -122,12 +122,41 @@ export function normalizeLoadedState(
   };
   const normalizeMember = (member: PartyMemberState): PartyMemberState => {
     const equipment = (member.equipment ?? {}) as Partial<EquipmentSet>;
+    const rawTree = member.skillTree as
+      | { points?: unknown; ranks?: unknown }
+      | undefined;
+    const ranks: Record<string, number> = {};
+    if (rawTree?.ranks && typeof rawTree.ranks === 'object') {
+      for (const [nodeId, rank] of Object.entries(rawTree.ranks)) {
+        if (typeof rank === 'number' && Number.isFinite(rank) && rank > 0) {
+          ranks[nodeId] = Math.floor(rank);
+        }
+      }
+    }
+    const hasTree = Boolean(content.skillTrees?.[member.id]);
+    const level = Math.min(
+      content.rules.maxLevel,
+      Math.max(1, Math.floor(Number.isFinite(member.level) ? member.level : 1)),
+    );
+    const defaultPoints =
+      (content.rules.skillTree?.initialPoints ?? 0) +
+      Math.max(0, level - 1) * (content.rules.skillTree?.pointsPerLevel ?? 0);
+    const skillTree = hasTree
+      ? {
+          points: Math.max(
+            0,
+            Math.floor(
+              typeof rawTree?.points === 'number' && Number.isFinite(rawTree.points)
+                ? rawTree.points
+                : defaultPoints,
+            ),
+          ),
+          ranks,
+        }
+      : undefined;
     return {
       ...member,
-      level: Math.min(
-        content.rules.maxLevel,
-        Math.max(1, Math.floor(Number.isFinite(member.level) ? member.level : 1)),
-      ),
+      level,
       exp: Math.max(0, Math.floor(Number.isFinite(member.exp) ? member.exp : 0)),
       hp: Math.max(0, Math.floor(Number.isFinite(member.hp) ? member.hp : 1)),
       mp: Math.max(0, Math.floor(Number.isFinite(member.mp) ? member.mp : 0)),
@@ -136,6 +165,7 @@ export function normalizeLoadedState(
         armor: equipment.armor ?? null,
         accessory: equipment.accessory ?? null,
       },
+      ...(skillTree ? { skillTree } : { skillTree: undefined }),
     };
   };
   if (!state.party.some(isValidMember)) {

@@ -1781,3 +1781,93 @@ body {
   padding-top: 7px;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
+
+/* Skill tree --------------------------------------------------------- */
+.rpg-skill-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rpg-skill-tree-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(201, 162, 74, 0.2);
+}
+
+.rpg-skill-tree-head > div {
+  flex: 1;
+  min-width: 180px;
+}
+
+.rpg-skill-tree-head .rpg-section-title {
+  margin: 0 0 3px;
+}
+
+.rpg-skill-tree-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.rpg-skill-tree-node {
+  display: flex;
+  min-height: 190px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid rgba(201, 162, 74, 0.18);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.rpg-skill-tree-node.is-learned {
+  border-color: rgba(201, 162, 74, 0.55);
+  background: rgba(201, 162, 74, 0.07);
+}
+
+.rpg-skill-tree-node.is-locked {
+  opacity: 0.55;
+}
+
+.rpg-skill-tree-node header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.rpg-skill-tree-node header h4 {
+  margin-bottom: 3px;
+  color: var(--gold-bright);
+  font-size: 0.95em;
+}
+
+.rpg-skill-tree-node p {
+  color: #cfc8b5;
+  font-size: 0.8em;
+  line-height: 1.55;
+}
+
+.rpg-skill-tree-bonus {
+  color: #9be89b !important;
+}
+
+.rpg-skill-tree-requires {
+  color: var(--muted) !important;
+  font-size: 0.74em !important;
+}
+
+.rpg-skill-tree-node footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid rgba(201, 162, 74, 0.12);
+  color: var(--muted);
+  font-size: 0.76em;
+}

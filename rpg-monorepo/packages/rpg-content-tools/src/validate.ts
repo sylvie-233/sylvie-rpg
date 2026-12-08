@@ -244,6 +244,60 @@ export function validateContentPack(
     }
   }
 
+  if (rules.skillTree) {
+    if ((rules.skillTree.pointsPerLevel ?? 0) < 0) {
+      error('skillTree.points', 'rules.skillTree.pointsPerLevel', '每级天赋点不能为负数');
+    }
+    if ((rules.skillTree.initialPoints ?? 0) < 0) {
+      error('skillTree.points', 'rules.skillTree.initialPoints', '初始天赋点不能为负数');
+    }
+  }
+  for (const [characterId, tree] of Object.entries(content.skillTrees ?? {})) {
+    if (!content.characters[characterId]) {
+      error('skillTree.character', `skillTrees.${characterId}`, `天赋树角色不存在：${characterId}`);
+    }
+    if (tree.id !== characterId) {
+      warn('skillTree.id', `skillTrees.${characterId}.id`, '键名与天赋树 id 不一致');
+    }
+    if (!tree.name) {
+      error('skillTree.name', `skillTrees.${characterId}.name`, '天赋树名称不能为空');
+    }
+    for (const [nodeId, node] of Object.entries(tree.nodes)) {
+      const path = `skillTrees.${characterId}.nodes.${nodeId}`;
+      if (node.id !== nodeId) {
+        warn('skillTree.node.id', `${path}.id`, '键名与节点 id 不一致');
+      }
+      if (!node.name) {
+        error('skillTree.node.name', `${path}.name`, '天赋节点名称不能为空');
+      }
+      if (node.icon && options.assets?.iconExists && !options.assets.iconExists(node.icon)) {
+        warn('asset.icon', `${path}.icon`, `缺少天赋图标：${node.icon}`);
+      }
+      if (!Number.isFinite(node.cost) || node.cost < 0) {
+        error('skillTree.node.cost', `${path}.cost`, '天赋消耗必须是非负有限数');
+      }
+      if (!Number.isFinite(node.maxRank) || node.maxRank < 1) {
+        error('skillTree.node.rank', `${path}.maxRank`, '天赋最大等级必须大于 0');
+      }
+      if (node.grantSkillId && !hasSkill(node.grantSkillId)) {
+        error('skillTree.node.skill', `${path}.grantSkillId`, `天赋引用了不存在的技能：${node.grantSkillId}`);
+      }
+      for (const [stat, value] of Object.entries(node.statsPerRank ?? {})) {
+        if (!Number.isFinite(value) || (value as number) < 0) {
+          error('skillTree.node.stats', `${path}.statsPerRank.${stat}`, '天赋属性加成必须是非负有限数');
+        }
+      }
+      for (const requirement of node.requires ?? []) {
+        if (!tree.nodes[requirement.nodeId]) {
+          error('skillTree.node.requires', `${path}.requires`, `前置天赋不存在：${requirement.nodeId}`);
+        }
+        if (!Number.isFinite(requirement.rank) || requirement.rank < 1) {
+          error('skillTree.node.requires', `${path}.requires`, '前置天赋等级必须大于 0');
+        }
+      }
+    }
+  }
+
   if (initial.party.length === 0) {
     error('initial.party', 'initial.party', '初始队伍不能为空');
   }

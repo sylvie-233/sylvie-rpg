@@ -1996,7 +1996,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--11057-11480--0-22539"
+                          "$ref": "#/definitions/alias--11849-12272--0-23630"
                         }
                       }
                     },
@@ -2016,7 +2016,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--11057-11480--0-22539"
+                          "$ref": "#/definitions/alias--11849-12272--0-23630"
                         }
                       }
                     },
@@ -2211,6 +2211,120 @@
             "additionalProperties": false
           },
           "description": "可选状态效果表；技能/道具通过 statusId 引用"
+        },
+        "skillTrees": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "nodes": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "icon": {
+                      "type": "string"
+                    },
+                    "cost": {
+                      "type": "number",
+                      "description": "每级消耗点数"
+                    },
+                    "maxRank": {
+                      "type": "number"
+                    },
+                    "requires": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "nodeId": {
+                            "type": "string"
+                          },
+                          "rank": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "nodeId",
+                          "rank"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "statsPerRank": {
+                      "type": "object",
+                      "properties": {
+                        "maxHp": {
+                          "type": "number"
+                        },
+                        "maxMp": {
+                          "type": "number"
+                        },
+                        "attack": {
+                          "type": "number"
+                        },
+                        "defense": {
+                          "type": "number"
+                        },
+                        "magic": {
+                          "type": "number"
+                        },
+                        "spirit": {
+                          "type": "number"
+                        },
+                        "speed": {
+                          "type": "number"
+                        },
+                        "luck": {
+                          "type": "number"
+                        }
+                      },
+                      "additionalProperties": false,
+                      "description": "每级提供的属性加成"
+                    },
+                    "grantSkillId": {
+                      "type": "string",
+                      "description": "解锁后获得技能"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "description",
+                    "icon",
+                    "cost",
+                    "maxRank"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "nodes"
+            ],
+            "additionalProperties": false
+          },
+          "description": "按角色 id 索引的天赋树"
         },
         "initial": {
           "type": "object",
@@ -2465,6 +2579,20 @@
               ],
               "additionalProperties": false
             },
+            "skillTree": {
+              "type": "object",
+              "properties": {
+                "pointsPerLevel": {
+                  "type": "number",
+                  "description": "每提升一级获得的点数"
+                },
+                "initialPoints": {
+                  "type": "number",
+                  "description": "新角色初始点数"
+                }
+              },
+              "additionalProperties": false
+            },
             "ending": {
               "type": "object",
               "properties": {
@@ -2514,7 +2642,7 @@
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
     },
-    "alias--11057-11480--0-22539": {
+    "alias--11849-12272--0-23630": {
       "anyOf": [
         {
           "type": "object",
@@ -2612,7 +2740,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--11057-11480--0-22539"
+                "$ref": "#/definitions/alias--11849-12272--0-23630"
               }
             }
           },
@@ -2632,7 +2760,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--11057-11480--0-22539"
+                "$ref": "#/definitions/alias--11849-12272--0-23630"
               }
             }
           },
