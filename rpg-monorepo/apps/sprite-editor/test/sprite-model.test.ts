@@ -118,6 +118,11 @@ describe('精灵表模型', () => {
     });
     expect(centered.frames.a?.spriteSourceSize.y).toBe(4);
 
+    const topLeft = buildAtlasJson(frames, 'hero.png', 64, 32);
+    expect(topLeft.frames.a?.spriteSourceSize.x).toBe(0);
+    expect(topLeft.frames.a?.spriteSourceSize.y).toBe(0);
+    expect(topLeft.frames.a?.sourceSize).toEqual({ w: 24, h: 20 });
+
     const raw = buildAtlasJson(frames, 'hero.png', 64, 32, undefined, {
       align: false,
     });

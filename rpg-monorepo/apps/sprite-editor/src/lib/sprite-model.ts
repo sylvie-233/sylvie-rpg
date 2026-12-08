@@ -44,12 +44,17 @@ export interface AtlasFrameEntry {
   sourceSize: { w: number; h: number };
 }
 
-export type SpriteAnchor = 'center' | 'bottom-center';
+export type SpriteAnchor =
+  | 'top-left'
+  | 'top-center'
+  | 'center'
+  | 'bottom-center'
+  | 'bottom-left';
 
 export interface AtlasBuildOptions {
   /** 是否把所有帧归一化到同一源画布。默认 true。 */
   align?: boolean;
-  /** 帧在源画布中的对齐方式，默认 center。 */
+  /** 帧在源画布中的对齐方式，默认 top-left（与 Aseprite 一致）。 */
   anchor?: SpriteAnchor;
 }
 
@@ -305,7 +310,8 @@ export function groupAnimations(
 
 /**
  * 计算一帧在统一源画布中的落点。
- * 居中对齐适合图标/通用精灵；底部居中适合脚底基线一致的行走图。
+ * 左上角与 Aseprite 导入序列帧的默认对齐方式一致；
+ * 底部居中适合脚底基线一致的行走图，居中适合图标/通用精灵。
  */
 export function placeFrame(
   frame: { w: number; h: number },
@@ -315,15 +321,17 @@ export function placeFrame(
 ): FramePlacement {
   const width = Math.max(1, Math.round(sourceWidth));
   const height = Math.max(1, Math.round(sourceHeight));
-  return {
-    x: Math.max(0, Math.floor((width - frame.w) / 2)),
-    y:
-      anchor === 'bottom-center'
+  const x =
+    anchor === 'top-left' || anchor === 'bottom-left'
+      ? 0
+      : Math.max(0, Math.floor((width - frame.w) / 2));
+  const y =
+    anchor === 'top-left' || anchor === 'top-center'
+      ? 0
+      : anchor === 'bottom-center' || anchor === 'bottom-left'
         ? Math.max(0, height - frame.h)
-        : Math.max(0, Math.floor((height - frame.h) / 2)),
-    sourceWidth: width,
-    sourceHeight: height,
-  };
+        : Math.max(0, Math.floor((height - frame.h) / 2));
+  return { x, y, sourceWidth: width, sourceHeight: height };
 }
 
 /**
@@ -340,7 +348,7 @@ export function buildAtlasJson(
   options: AtlasBuildOptions = {},
 ): AtlasDocument {
   const align = options.align ?? true;
-  const anchor = options.anchor ?? 'center';
+  const anchor = options.anchor ?? 'top-left';
   const sourceWidth = align
     ? Math.max(1, ...frames.map((frame) => frame.w))
     : 1;

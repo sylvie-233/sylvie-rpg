@@ -68,6 +68,22 @@ const DEFAULT_AUTO: AutoSettings = {
   connectivity: '8',
 };
 
+const ANCHOR_OPTIONS: ReadonlyArray<{ value: SpriteAnchor; label: string }> = [
+  { value: 'top-left', label: '左上角（Aseprite）' },
+  { value: 'top-center', label: '顶部居中' },
+  { value: 'center', label: '居中' },
+  { value: 'bottom-center', label: '底部居中' },
+  { value: 'bottom-left', label: '左下角' },
+];
+
+const ANCHOR_LABELS: Record<SpriteAnchor, string> = {
+  'top-left': '左上角',
+  'top-center': '顶部居中',
+  center: '居中',
+  'bottom-center': '底部居中',
+  'bottom-left': '左下角',
+};
+
 function numberValue(value: string, fallback = 0): number {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
@@ -256,6 +272,7 @@ function AnimationPreview({
   align,
   anchor,
   sourceSize,
+  zoom,
 }: {
   source: CanvasImageSource | null;
   frames: { name: string; rect: SpriteRect }[];
@@ -264,6 +281,7 @@ function AnimationPreview({
   align: boolean;
   anchor: SpriteAnchor;
   sourceSize: { w: number; h: number };
+  zoom: number;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [playing, setPlaying] = useState(true);
@@ -317,10 +335,21 @@ function AnimationPreview({
     );
   }, [align, anchor, current, frames, source, sourceSize.h, sourceSize.w]);
 
+  const activeFrame = frames[current];
+  const canvasWidth = align
+    ? sourceSize.w
+    : Math.max(1, activeFrame?.rect.w ?? sourceSize.w);
+  const canvasHeight = align
+    ? sourceSize.h
+    : Math.max(1, activeFrame?.rect.h ?? sourceSize.h);
+
   return (
     <div className="sprite-animation">
       <div className="sprite-animation-canvas">
-        <canvas ref={canvasRef} />
+        <canvas
+          ref={canvasRef}
+          style={{ width: canvasWidth * zoom, height: canvasHeight * zoom }}
+        />
       </div>
       <div className="sprite-animation-controls">
         <button type="button" className="tiny-button" onClick={() => setPlaying(!playing)}>
@@ -348,7 +377,8 @@ export function SpriteEditorApp() {
   const [sliceName, setSliceName] = useState('sprite-atlas');
   const [fps, setFps] = useState('8');
   const [alignFrames, setAlignFrames] = useState(true);
-  const [spriteAnchor, setSpriteAnchor] = useState<SpriteAnchor>('center');
+  const [spriteAnchor, setSpriteAnchor] = useState<SpriteAnchor>('top-left');
+  const [previewZoom, setPreviewZoom] = useState('auto');
 
   const [makerFrames, setMakerFrames] = useState<LoadedImage[]>([]);
   const [makerColumns, setMakerColumns] = useState('4');
@@ -616,6 +646,19 @@ export function SpriteEditorApp() {
       h: Math.max(1, makerPacked.cellHeight),
     };
   }, [makerPacked.cellHeight, makerPacked.cellWidth, mode, sliceFrames]);
+
+  const effectivePreviewZoom =
+    previewZoom === 'auto'
+      ? Math.min(
+          4,
+          Math.max(
+            1,
+            Math.floor(
+              144 / Math.max(1, animationSourceSize.w, animationSourceSize.h),
+            ),
+          ),
+        )
+      : Math.max(1, Math.round(numberValue(previewZoom, 2)));
 
   const animationSource =
     mode === 'slice' ? sliceImage?.image ?? null : atlasCanvas;
@@ -1084,10 +1127,25 @@ export function SpriteEditorApp() {
           <section className="sprite-section">
             <div className="sprite-section-head">
               <h2>动画预览</h2>
-              <label className="sprite-fps">
-                <span>FPS</span>
-                <input value={fps} onChange={(event) => setFps(event.target.value)} />
-              </label>
+              <div className="sprite-preview-controls">
+                <label className="sprite-fps">
+                  <span>FPS</span>
+                  <input value={fps} onChange={(event) => setFps(event.target.value)} />
+                </label>
+                <label className="sprite-fps">
+                  <span>缩放</span>
+                  <select
+                    value={previewZoom}
+                    onChange={(event) => setPreviewZoom(event.target.value)}
+                  >
+                    <option value="auto">自动</option>
+                    <option value="1">1×</option>
+                    <option value="2">2×</option>
+                    <option value="3">3×</option>
+                    <option value="4">4×</option>
+                  </select>
+                </label>
+              </div>
             </div>
             <div className="sprite-anim-options">
               <label className="sprite-check">
@@ -1105,14 +1163,19 @@ export function SpriteEditorApp() {
                   disabled={!alignFrames}
                   onChange={(event) => setSpriteAnchor(event.target.value as SpriteAnchor)}
                 >
-                  <option value="center">居中</option>
-                  <option value="bottom-center">底部居中</option>
+                  {ANCHOR_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
                 </select>
               </label>
             </div>
             {alignFrames ? (
               <p className="sprite-hint">
-                统一画布 {animationSourceSize.w} × {animationSourceSize.h}，避免不同尺寸帧各自居中产生抖动。
+                统一画布 {animationSourceSize.w} × {animationSourceSize.h} ·
+                {ANCHOR_LABELS[spriteAnchor]}对齐
+                {spriteAnchor === 'top-left' ? '，与 Aseprite 序列帧预览一致' : ''}
               </p>
             ) : (
               <p className="sprite-hint">已关闭统一帧画布，动画按每帧原始包围盒播放。</p>
@@ -1125,6 +1188,7 @@ export function SpriteEditorApp() {
               align={alignFrames}
               anchor={spriteAnchor}
               sourceSize={animationSourceSize}
+              zoom={effectivePreviewZoom}
             />
             {activeJson?.animations ? (
               <p className="sprite-hint">
