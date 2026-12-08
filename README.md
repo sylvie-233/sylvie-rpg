@@ -39,6 +39,10 @@
 | --- | --- |
 | ![对话编辑器](docs/screenshots/dialogue-editor.png) | ![精灵表编辑器](docs/screenshots/sprite-editor.png) |
 
+| 未来人彩蛋 | 未来人对话 |
+| --- | --- |
+| ![未来人彩蛋](docs/screenshots/future-visitor-map.png) | ![未来人对话](docs/screenshots/future-visitor-dialogue.png) |
+
 ## 游戏特色
 
 - **完整 JRPG 循环**：标题 → 探索 → 对话 → 任务 → 战斗 → 养成 → 商店 → 存档 → 结局。
@@ -58,6 +62,7 @@
 - **Tiled 风格地图编辑器**：Next.js Web 端，图块调色板、多图层、画笔/矩形/填充、对象放置与属性检查、碰撞自动同步、撤销重做，并直接保存到内容包。
 - **Yarn Spinner 风格对话编辑器**：Next.js + React Flow 节点图、端口连线、选项/条件/效果编辑、自动布局、实时校验与模拟运行预览，直接读写 `dialogues.json`。
 - **精灵表编辑器**：Next.js Web 端，按网格或 alpha 连通区域自动切分精灵表、逐帧 ZIP 导出、多帧打包为图集、统一帧画布与左上角/Aseprite 对齐、棋盘格透明预览与整数缩放、TexturePacker JSON Hash 输出，并直接保存到 `game/assets/atlases` 供 Phaser 自动加载。
+- **未来人彩蛋**：风见村西南池塘边出现一位戴墨镜、持射线枪的未来访客；首次对话可获得 2 瓶未来能量饮、2 瓶魔力药与 500 金币，之后只会留下意味深长的提醒。
 - **内容开发闭环**：三个编辑器共享内容包与资源目录，NPC 对话/宝箱物品/传送点/旗帜/遭遇自动补全与跨引用校验，地图 ↔ 对话双向跳转，`pnpm validate:content` 统一检查内容包、地图对象与资源。
 
 ## 快速开始

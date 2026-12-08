@@ -73,6 +73,18 @@ export const ITEMS: Record<string, ItemDef> = {
     usableInBattle: true,
     usableInField: true,
   },
+  'future-drink': {
+    id: 'future-drink',
+    name: '未来能量饮',
+    description: '未来人赠送的银色能量饮，完全回复 HP / MP。瓶身还残留着陌生的时间坐标。',
+    kind: 'consumable',
+    icon: 'ether',
+    price: 300,
+    healHp: 9999,
+    healMp: 9999,
+    usableInBattle: true,
+    usableInField: true,
+  },
   bomb: {
     id: 'bomb',
     name: '火焰瓶',

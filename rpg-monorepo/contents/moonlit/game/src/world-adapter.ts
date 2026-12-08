@@ -18,6 +18,10 @@ export interface GameWorldPayload {
   interaction: InteractionTarget;
   /** NPC 贴图；enemy:<id> 表示使用敌人图片 */
   sprite?: string;
+  /** 图集动画 key；提供时使用 atlas 首帧并循环播放 */
+  animation?: string;
+  /** 贴图缩放，用于比 32px 常规 NPC 更大的图集角色 */
+  scale?: number;
 }
 
 const TILE = 32;
@@ -51,7 +55,9 @@ export function parseGameWorldObjects(objects: RawWorldObject[]): ParsedWorld {
           },
         });
         break;
-      case 'npc':
+      case 'npc': {
+        const animation = getStringProperty(object, 'animation');
+        const scale = getNumberProperty(object, 'scale', 1);
         entities.push({
           id: object.name,
           tileX,
@@ -60,6 +66,8 @@ export function parseGameWorldObjects(objects: RawWorldObject[]): ParsedWorld {
           hideFlag: getStringProperty(object, 'hideFlag') || undefined,
           payload: {
             sprite: getStringProperty(object, 'sprite', 'villager'),
+            ...(animation ? { animation } : {}),
+            ...(scale > 0 && scale !== 1 ? { scale } : {}),
             interaction: {
               kind: 'npc',
               objectId: object.name,
@@ -69,6 +77,7 @@ export function parseGameWorldObjects(objects: RawWorldObject[]): ParsedWorld {
           } satisfies GameWorldPayload,
         });
         break;
+      }
       case 'chest': {
         const itemId = getStringProperty(object, 'itemId');
         if (!itemId) {
@@ -159,6 +168,18 @@ export function createGameEntitySprite(
     });
     return image;
   }
-  const key = scene.textures.exists(spriteName) ? spriteName : 'villager';
+  const hasTexture = scene.textures.exists(spriteName);
+  const key = hasTexture ? spriteName : 'villager';
+  const animation = payload?.animation;
+  if (hasTexture && animation && scene.anims.exists(animation)) {
+    const firstFrame = scene.textures.get(key).getFrameNames()[0] ?? 0;
+    const sprite = scene.add.sprite(x, y, key, firstFrame).setDepth(100 + y);
+    const scale = payload?.scale;
+    if (scale !== undefined && Number.isFinite(scale) && scale > 0) {
+      sprite.setScale(scale);
+    }
+    sprite.play(animation);
+    return sprite;
+  }
   return scene.add.sprite(x, y, key, 0).setDepth(100 + y);
 }

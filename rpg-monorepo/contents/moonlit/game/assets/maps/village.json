@@ -4099,6 +4099,50 @@
        "value": true
       }
      ]
+    },
+    {
+     "id": 21,
+     "name": "npc_future_visitor",
+     "type": "npc",
+     "x": 368,
+     "y": 912,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "未来人"
+      },
+      {
+       "name": "dialogue",
+       "type": "string",
+       "value": "future_visitor"
+      },
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "future-visitor"
+      },
+      {
+       "name": "animation",
+       "type": "string",
+       "value": "future-visitor-idle"
+      },
+      {
+       "name": "scale",
+       "type": "float",
+       "value": 0.3
+      },
+      {
+       "name": "solid",
+       "type": "bool",
+       "value": true
+      }
+     ]
     }
    ],
    "opacity": 1,
@@ -4109,7 +4153,7 @@
   }
  ],
  "nextlayerid": 5,
- "nextobjectid": 21,
+ "nextobjectid": 22,
  "orientation": "orthogonal",
  "renderorder": "right-down",
  "tiledversion": "1.10.2",

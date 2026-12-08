@@ -181,7 +181,7 @@ python scripts/generate-icons.py
 - 通用世界控制：`@sylvie/rpg-phaser` 的 `GridWorldController`；
 - 本作对象解析：`contents/moonlit/game/src/world-adapter.ts`（`parseGameWorldObjects` / `createGameEntitySprite`）；
 - 地图对象类型：`spawn` / `transition` / `npc` / `chest` / `sign` / `savepoint` / `spring`；
-- NPC 属性：`dialogue` / `sprite` / `hideFlag` / `solid` / `name`；BOSS 使用 `enemy:<id>` 贴图；
+- NPC 属性：`dialogue` / `sprite` / `hideFlag` / `solid` / `name`；图集 NPC 可加 `animation`（如 `future-visitor-idle`）与 `scale`；BOSS 使用 `enemy:<id>` 贴图；
 - 传送属性：`targetMap` / `targetSpawn` / `requiresFlag` / `blockedText`；
 - 碰撞来自隐藏 `collision` 图层 + Tiled tile property `collides`；NPC 阻挡由通用控制器维护。
 

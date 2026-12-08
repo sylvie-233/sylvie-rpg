@@ -760,5 +760,55 @@
         ]
       }
     }
+  },
+  "future_visitor": {
+    "id": "future_visitor",
+    "entry": "met_check",
+    "speaker": "未来人",
+    "portrait": "future_visitor",
+    "nodes": {
+      "met_check": {
+        "text": "",
+        "condition": {
+          "flag": "met_future_visitor"
+        },
+        "next": "after",
+        "fallback": "intro_1"
+      },
+      "intro_1": {
+        "text": "……哦？你能看见我？\n这个时间点的观测者，居然能注意到时间裂缝。",
+        "next": "intro_2"
+      },
+      "intro_2": {
+        "text": "别紧张，我不是敌人。我是从很久以后来的旅行者，只是想在时间线收束前，看一眼这个时代的月亮。",
+        "next": "intro_3"
+      },
+      "intro_3": {
+        "text": "这里的以太浓度比未来高得多。这些给你，算是见面礼。\n记住，别告诉任何人我来过——包括未来的你。",
+        "effects": [
+          {
+            "type": "giveItem",
+            "itemId": "future-drink",
+            "count": 2
+          },
+          {
+            "type": "giveItem",
+            "itemId": "ether",
+            "count": 2
+          },
+          {
+            "type": "giveGold",
+            "amount": 500
+          },
+          {
+            "type": "setFlag",
+            "flag": "met_future_visitor"
+          }
+        ]
+      },
+      "after": {
+        "text": "时间裂缝快闭合了。下次见面时，也许你还不认识我。"
+      }
+    }
   }
 }
