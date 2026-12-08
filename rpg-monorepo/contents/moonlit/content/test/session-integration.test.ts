@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { GameState, PartyMemberState } from '@sylvie/types';
+import type { GameState, PartyMemberState, RpgContentPack } from '@sylvie/types';
 
 import {
   MOONLIT_CONTENT,
@@ -47,6 +47,7 @@ function makeBattleState(party: PartyMemberState[], gold = 0): GameState {
   return {
     version: 1,
     party,
+    reserve: [],
     inventory: [],
     gold,
     flags: {},
@@ -185,6 +186,27 @@ describe('对话、任务与商店', () => {
     expect(hero.mp).toBe(memberStats(CONTENT, hero).maxMp);
     expect(engine.getState()!.gold).toBe(40);
     expect(engine.getState()!.time.minuteOfDay).toBe(16 * 60);
+  });
+});
+
+describe('队伍编组', () => {
+  it('出战满员时新成员进入后备并可互换', () => {
+    const content = structuredClone(CONTENT) as RpgContentPack;
+    content.rules.maxParty = 1;
+    content.rules.maxReserve = 1;
+    const engine = new RpgSession(content, { now: () => 1000 });
+    engine.newGame();
+    runDialogue(engine, 'elder');
+    runDialogue(engine, 'selene');
+    const state = engine.getState()!;
+    expect(state.party.map((member) => member.id)).toEqual(['hero']);
+    expect(state.reserve.map((member) => member.id)).toEqual(['selene']);
+    expect(countItem(state, 'oak-staff')).toBe(1);
+    expect(freeCount(state, 'oak-staff')).toBe(0);
+
+    engine.swapPartyMember('hero', 'selene');
+    expect(state.party.map((member) => member.id)).toEqual(['selene']);
+    expect(state.reserve.map((member) => member.id)).toEqual(['hero']);
   });
 });
 

@@ -50,7 +50,7 @@ export function removeItem(state: GameState, itemId: string, count: number): boo
 
 export function equippedCount(state: GameState, itemId: string): number {
   let count = 0;
-  for (const member of state.party) {
+  for (const member of [...state.party, ...(state.reserve ?? [])]) {
     if (
       member.equipment.weapon === itemId ||
       member.equipment.armor === itemId ||

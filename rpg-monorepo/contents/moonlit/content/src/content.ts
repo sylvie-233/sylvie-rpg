@@ -43,6 +43,7 @@ export const MOONLIT_CONTENT: RpgContentPack = {
   },
   rules: {
     maxParty: 3,
+    maxReserve: 2,
     maxLevel: 30,
     saveVersion: 1,
     expCurve: { base: 24, exponent: 1.55, maxLevel: 30 },

@@ -30,6 +30,7 @@ const TABS: { id: MenuTab; label: string; icon: string }[] = [
   { id: 'inventory', label: '道具', icon: 'herb' },
   { id: 'skills', label: '技能', icon: 'fire' },
   { id: 'equipment', label: '装备', icon: 'iron-sword' },
+  { id: 'party', label: '队伍', icon: 'buff' },
   { id: 'status', label: '状态', icon: 'life-amulet' },
   { id: 'quests', label: '任务', icon: 'quest' },
   { id: 'achievements', label: '成就', icon: 'quest' },
@@ -129,6 +130,7 @@ export function MainMenu({
             {tab === 'inventory' ? <InventoryTab state={state} controller={controller} /> : null}
             {tab === 'skills' ? <SkillsTab state={state} /> : null}
             {tab === 'equipment' ? <EquipmentTab state={state} controller={controller} /> : null}
+            {tab === 'party' ? <PartyTab state={state} controller={controller} /> : null}
             {tab === 'status' ? <StatusTab state={state} /> : null}
             {tab === 'quests' ? <QuestsTab state={state} /> : null}
             {tab === 'achievements' ? <AchievementsTab state={state} /> : null}
@@ -446,6 +448,81 @@ function EquipmentTab({
             );
           })}
         </div>
+      </div>
+    </div>
+  );
+}
+
+function PartyTab({
+  state,
+  controller,
+}: {
+  state: UiState;
+  controller: GameController;
+}) {
+  return (
+    <div className="rpg-party-tab">
+      <div className="rpg-party-column">
+        <h3 className="rpg-section-title">出战队伍</h3>
+        <p className="rpg-muted">出战成员参与战斗；队长由队伍首位决定。</p>
+        {state.party.map((member, index) => (
+          <article className="rpg-party-card" key={member.id}>
+            <Portrait name={member.portrait} size={54} />
+            <div className="rpg-party-main">
+              <header>
+                <h4>{member.name}</h4>
+                <span className="rpg-tag">Lv.{member.level}</span>
+                {index === 0 ? <span className="rpg-tag is-main">队长</span> : null}
+              </header>
+              <Bar value={member.hp} max={member.maxHp} tone="hp" compact />
+              <Bar value={member.mp} max={member.maxMp} tone="mp" compact />
+              <div className="rpg-party-actions">
+                {index > 0 ? (
+                  <Button
+                    variant="ghost"
+                    onClick={() => controller.setPartyLeader(member.id)}
+                  >
+                    设为首领
+                  </Button>
+                ) : null}
+                {state.reserve.map((reserve) => (
+                  <Button
+                    key={reserve.id}
+                    variant="ghost"
+                    onClick={() => controller.swapPartyMember(member.id, reserve.id)}
+                  >
+                    换下 → {reserve.name}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <div className="rpg-party-column">
+        <h3 className="rpg-section-title">后备队伍</h3>
+        {state.reserve.length === 0 ? (
+          <EmptyHint>暂无后备成员。队伍满员后加入的角色会进入后备。</EmptyHint>
+        ) : (
+          state.reserve.map((member) => (
+            <article className="rpg-party-card is-reserve" key={member.id}>
+              <Portrait name={member.portrait} size={54} />
+              <div className="rpg-party-main">
+                <header>
+                  <h4>{member.name}</h4>
+                  <span className="rpg-tag">Lv.{member.level}</span>
+                  <span className="rpg-tag">后备</span>
+                </header>
+                <Bar value={member.hp} max={member.maxHp} tone="hp" compact />
+                <Bar value={member.mp} max={member.maxMp} tone="mp" compact />
+                <p className="rpg-muted">
+                  由 {state.party[0]?.name ?? '队长'} 带队；装备与背包共享。
+                </p>
+              </div>
+            </article>
+          ))
+        )}
       </div>
     </div>
   );

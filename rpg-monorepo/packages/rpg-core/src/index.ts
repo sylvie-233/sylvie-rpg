@@ -6,6 +6,7 @@ export * from './dialogue';
 export * from './events';
 export * from './inventory';
 export * from './loot';
+export * from './party';
 export * from './quests';
 export * from './rng';
 export * from './save';

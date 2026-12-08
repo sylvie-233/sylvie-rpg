@@ -1965,7 +1965,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--9078-9501--0-18772"
+                          "$ref": "#/definitions/alias--9135-9558--0-19032"
                         }
                       }
                     },
@@ -1985,7 +1985,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--9078-9501--0-18772"
+                          "$ref": "#/definitions/alias--9135-9558--0-19032"
                         }
                       }
                     },
@@ -2105,6 +2105,10 @@
           "properties": {
             "maxParty": {
               "type": "number"
+            },
+            "maxReserve": {
+              "type": "number",
+              "description": "后备队伍上限，缺省 0（不启用编组）"
             },
             "maxLevel": {
               "type": "number"
@@ -2246,7 +2250,7 @@
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
     },
-    "alias--9078-9501--0-18772": {
+    "alias--9135-9558--0-19032": {
       "anyOf": [
         {
           "type": "object",
@@ -2344,7 +2348,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--9078-9501--0-18772"
+                "$ref": "#/definitions/alias--9135-9558--0-19032"
               }
             }
           },
@@ -2364,7 +2368,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--9078-9501--0-18772"
+                "$ref": "#/definitions/alias--9135-9558--0-19032"
               }
             }
           },

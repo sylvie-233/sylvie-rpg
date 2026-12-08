@@ -324,6 +324,8 @@ export type PlayerFacing = Direction;
 export interface GameState {
   version: number;
   party: PartyMemberState[];
+  /** 后备队伍；不出战、不参与战斗 */
+  reserve: PartyMemberState[];
   inventory: InventoryStack[];
   gold: number;
   flags: Record<string, boolean>;
@@ -418,6 +420,8 @@ export interface RpgEndingConfig {
 
 export interface RpgRules {
   maxParty: number;
+  /** 后备队伍上限，缺省 0（不启用编组） */
+  maxReserve?: number;
   maxLevel: number;
   saveVersion: number;
   expCurve: ExpCurve;
@@ -475,6 +479,7 @@ export type MenuTab =
   | 'inventory'
   | 'skills'
   | 'equipment'
+  | 'party'
   | 'status'
   | 'quests'
   | 'achievements'
@@ -655,6 +660,7 @@ export interface UiState {
   ready: boolean;
   mode: UiMode;
   party: PartyMemberView[];
+  reserve: PartyMemberView[];
   gold: number;
   inventory: InventoryEntryView[];
   quests: QuestView[];
@@ -744,6 +750,8 @@ export interface GameController {
   closeMenu(): void;
   useFieldItem(itemId: string, memberId: string): void;
   equipItem(memberId: string, slot: EquipmentSlot, itemId: string | null): void;
+  swapPartyMember(activeId: string, reserveId: string): void;
+  setPartyLeader(memberId: string): void;
 
   battleAction(action: BattleAction): void;
   battleFinish(): void;

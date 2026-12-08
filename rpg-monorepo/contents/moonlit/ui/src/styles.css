@@ -1572,3 +1572,74 @@ body {
   font-size: 0.8em;
   font-variant-numeric: tabular-nums;
 }
+
+/* 队伍编组 */
+.rpg-party-tab {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 18px;
+}
+
+.rpg-party-column {
+  min-width: 0;
+}
+
+.rpg-party-column .rpg-muted {
+  margin: 0 0 10px;
+}
+
+.rpg-party-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  margin-bottom: 8px;
+  border: 1px solid rgba(201, 162, 74, 0.25);
+  border-radius: 7px;
+  background: rgba(14, 18, 31, 0.72);
+}
+
+.rpg-party-card.is-reserve {
+  border-color: rgba(120, 137, 170, 0.3);
+  background: rgba(12, 16, 27, 0.55);
+}
+
+.rpg-party-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.rpg-party-main header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.rpg-party-main h4 {
+  margin: 0;
+  font-size: 1em;
+}
+
+.rpg-party-main .rpg-bar {
+  margin-bottom: 5px;
+}
+
+.rpg-party-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.rpg-party-actions .rpg-button {
+  padding: 4px 8px;
+  font-size: 0.72em;
+}
+
+@media (max-width: 900px) {
+  .rpg-party-tab {
+    grid-template-columns: 1fr;
+  }
+}

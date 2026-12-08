@@ -28,6 +28,7 @@ import type {
 } from '@sylvie/types';
 
 import {
+  addToParty,
   advanceGameTime,
   advanceQuest as advanceQuestProgress,
   bestiaryProgress,
@@ -42,6 +43,8 @@ import {
   normalizeGameTime,
   normalizeTimeConfig,
   pickWeighted,
+  promotePartyLeader,
+  swapPartyMembers,
   startQuest as startQuestProgress,
   unlockAchievements,
 } from '@sylvie/rpg-core';
@@ -146,6 +149,7 @@ export class RpgSession {
     const state: GameState = {
       version: this.content.rules.saveVersion,
       party,
+      reserve: [],
       inventory: [],
       gold: this.content.initial.gold,
       flags: { ...this.content.initial.flags },
@@ -188,6 +192,7 @@ export class RpgSession {
 
   loadState(state: GameState): void {
     state.time = normalizeGameTime(state.time, this.timeConfig);
+    state.reserve = Array.isArray(state.reserve) ? state.reserve : [];
     this.state = state;
     this.globalSettings = { ...state.settings };
     this.mode = 'explore';
@@ -506,10 +511,10 @@ export class RpgSession {
     if (!this.state) {
       return;
     }
-    if (this.state.party.some((member) => member.id === memberId)) {
-      return;
-    }
-    if (this.state.party.length >= this.content.rules.maxParty) {
+    if (
+      this.state.party.some((member) => member.id === memberId) ||
+      this.state.reserve.some((member) => member.id === memberId)
+    ) {
       return;
     }
     const leaderLevel = this.state.party[0]?.level ?? 1;
@@ -521,11 +526,70 @@ export class RpgSession {
     if (!member) {
       return;
     }
-    this.state.party.push(member);
+    const added = addToParty(
+      { active: this.state.party, reserve: this.state.reserve },
+      member,
+      {
+        maxActive: this.content.rules.maxParty,
+        maxReserve: this.content.rules.maxReserve ?? 0,
+      },
+    );
+    if (!added.placement) {
+      return;
+    }
+    this.state.party = added.roster.active;
+    this.state.reserve = added.roster.reserve;
     this.addEquipmentToInventory(this.state, member.id);
     this.state.flags[`joined_${memberId}`] = true;
     const name = this.content.characters[memberId]?.name ?? memberId;
-    this.notify(`${name} 加入了队伍！`, 'success');
+    this.notify(
+      added.placement === 'active'
+        ? `${name} 加入了队伍！`
+        : `${name} 加入了后备队伍。`,
+      'success',
+    );
+  }
+
+  /** 出战/后备成员互换；在菜单与探索状态可用。 */
+  swapPartyMember(activeId: string, reserveId: string): void {
+    if (!this.state || (this.mode !== 'explore' && this.mode !== 'menu')) {
+      return;
+    }
+    const result = swapPartyMembers(
+      { active: this.state.party, reserve: this.state.reserve },
+      activeId,
+      reserveId,
+    );
+    if (!result.swapped) {
+      return;
+    }
+    this.state.party = result.roster.active;
+    this.state.reserve = result.roster.reserve;
+    this.state.updatedAt = this.now();
+    const activeName =
+      this.content.characters[activeId]?.name ?? activeId;
+    const reserveName =
+      this.content.characters[reserveId]?.name ?? reserveId;
+    this.notify(`${reserveName} 出战，${activeName} 进入后备。`, 'info');
+  }
+
+  /** 将出战成员移到队伍首位，成为队长。 */
+  setPartyLeader(memberId: string): void {
+    if (!this.state || (this.mode !== 'explore' && this.mode !== 'menu')) {
+      return;
+    }
+    const result = promotePartyLeader(
+      { active: this.state.party, reserve: this.state.reserve },
+      memberId,
+    );
+    if (!result.promoted) {
+      return;
+    }
+    this.state.party = result.roster.active;
+    this.state.reserve = result.roster.reserve;
+    this.state.updatedAt = this.now();
+    const name = this.content.characters[memberId]?.name ?? memberId;
+    this.notify(`${name} 成为了队长。`, 'info');
   }
 
   private addEquipmentToInventory(state: GameState, memberId: string): void {
@@ -1013,7 +1077,8 @@ export class RpgSession {
     return {
       ready,
       mode: this.mode,
-      party: state ? this.buildPartyViews() : [],
+      party: state ? this.buildPartyViews(state.party) : [],
+      reserve: state ? this.buildPartyViews(state.reserve) : [],
       gold: state?.gold ?? 0,
       inventory: state ? inventoryEntries(state, this.content) : [],
       quests: state ? this.buildQuestViews() : [],
@@ -1099,11 +1164,11 @@ export class RpgSession {
     });
   }
 
-  private buildPartyViews(): PartyMemberView[] {
+  private buildPartyViews(members: PartyMemberState[]): PartyMemberView[] {
     if (!this.state) {
       return [];
     }
-    return this.state.party.map((member) => {
+    return members.map((member) => {
       const character = this.content.characters[member.id];
       const stats = memberStats(this.content, member);
       return {

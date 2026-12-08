@@ -1,5 +1,6 @@
 import type {
   GameState,
+  PartyMemberState,
   RpgContentPack,
   SavePayload,
   SaveSummary,
@@ -97,19 +98,28 @@ export function normalizeLoadedState(
   if (typeof state.currentMap !== 'string' || !state.currentMap) {
     return null;
   }
+  const isValidMember = (member: unknown): member is PartyMemberState => {
+    if (!member || typeof member !== 'object') {
+      return false;
+    }
+    const value = member as Partial<PartyMemberState>;
+    return (
+      typeof value.id === 'string' &&
+      typeof value.level === 'number' &&
+      Boolean(value.equipment)
+    );
+  };
   for (const member of state.party) {
-    if (
-      !member ||
-      typeof member.id !== 'string' ||
-      typeof member.level !== 'number' ||
-      !member.equipment
-    ) {
+    if (!isValidMember(member)) {
       return null;
     }
   }
   return {
     version: content.rules.saveVersion,
     party: state.party,
+    reserve: Array.isArray(state.reserve)
+      ? state.reserve.filter(isValidMember)
+      : [],
     inventory: Array.isArray(state.inventory) ? state.inventory : [],
     gold: typeof state.gold === 'number' ? Math.max(0, Math.floor(state.gold)) : 0,
     flags: state.flags && typeof state.flags === 'object' ? state.flags : {},

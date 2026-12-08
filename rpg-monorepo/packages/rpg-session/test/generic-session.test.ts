@@ -223,6 +223,26 @@ describe('通用会话引擎（不依赖月影物语内容）', () => {
     expect(snapshot.clock.label).toContain('第 2 天');
   });
 
+  it('出战/后备成员可以互换并提升队长', () => {
+    const session = new RpgSession(CONTENT, { now: () => 1000 });
+    session.newGame();
+    const state = session.getState()!;
+    const leader = state.party[0]!;
+    const reserve = structuredClone(leader);
+    reserve.id = 'reserve_member';
+    state.reserve.push(reserve);
+
+    session.swapPartyMember(leader.id, reserve.id);
+    expect(session.getState()!.party[0]?.id).toBe('reserve_member');
+    expect(session.getState()!.reserve[0]?.id).toBe(leader.id);
+
+    const second = structuredClone(session.getState()!.party[0]!);
+    second.id = 'second_active';
+    session.getState()!.party.push(second);
+    session.setPartyLeader('second_active');
+    expect(session.getState()!.party[0]?.id).toBe('second_active');
+  });
+
   it('旧存档缺少 time 时自动补默认世界时间', () => {
     const session = new RpgSession(CONTENT, { now: () => 1000 });
     session.newGame();
@@ -231,8 +251,10 @@ describe('通用会话引擎（不依赖月影物语内容）', () => {
       unknown
     >;
     delete legacy.time;
+    delete legacy.reserve;
     const normalized = normalizeLoadedState(CONTENT, legacy);
     expect(normalized?.time).toEqual({ day: 1, minuteOfDay: 8 * 60 });
+    expect(normalized?.reserve).toEqual([]);
   });
 
   it('通用 SaveService 可写入/读取任意内容包状态', async () => {

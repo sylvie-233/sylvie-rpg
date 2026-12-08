@@ -228,12 +228,12 @@ python scripts/generate-icons.py
 
 ## 测试
 
-- `@sylvie/rpg-core`：14 项 vitest（属性、经验、背包、任务、对话、事件、成就/图鉴、通用战斗、时间/昼夜）；
-- `@sylvie/content-moonlit`：21 项 vitest（6 项内容引用完整性 + 15 项月影会话集成）；
+- `@sylvie/rpg-core`：17 项 vitest（属性、经验、背包、任务、对话、事件、成就/图鉴、通用战斗、时间/昼夜、队伍编组）；
+- `@sylvie/content-moonlit`：22 项 vitest（6 项内容引用完整性 + 16 项月影会话集成）；
 - `@sylvie/rpg-input`：5 项绑定/手柄测试；
 - `@sylvie/rpg-audio`：6 项混音/SFX/BGM/后端回退测试；
 - `@sylvie/rpg-content-tools`：9 项校验/Schema/DSL/内容引用测试；
-- `@sylvie/rpg-session`：5 项 vitest（通用会话、时间推进、旧档时间补全，不依赖本作内容）；
+- `@sylvie/rpg-session`：6 项 vitest（通用会话、时间推进、队伍互换、旧档补全，不依赖本作内容）；
 - `@sylvie/game`：4 项 vitest（桥接存档/继续、战斗指令、商店、音频设置）；
 - `@sylvie/map-editor`：8 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象、尺寸调整、序列化、对象引用校验）；
 - `@sylvie/dialogue-editor`：8 项 vitest（节点改名/删除、端口连线、校验、自动布局、规范化、条件预览）；
@@ -259,6 +259,7 @@ python scripts/generate-icons.py
 - 地图编辑器支持单 tileset、未压缩图块层与第一个对象层；不支持无限地图、自动图块与多对象层编辑；
 - 对话编辑器使用结构化条件（AND）与自由节点画布；暂不支持 Yarn 任意表达式、节点分组与本地化表；
 - 世界时间/昼夜已接入移动、旅店休息、存档与 HUD；动态光照与环境音钩子待接入；
+- 队伍编组已接入出战/后备、队长与菜单；当前剧情只有 3 名角色且正好占满出战位，后备 UI 主要留给扩展内容；
 - 编辑器之间的新增/改名引用需要刷新页面同步；物品/任务/技能仍由 TypeScript 数据表维护；
 - 单章节完整通关约 20–40 分钟，后续可扩展地图、状态效果、装备强化等。
 
