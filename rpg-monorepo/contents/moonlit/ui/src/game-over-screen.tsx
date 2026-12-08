@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { GameController, UiState } from '@sylvie/types';
 
 import { SaveSlotsPanel } from './save-slots';
-import { Button, formatPlaytime, Modal, Portrait } from './ui-kit';
+import { Button, ConfirmDialog, formatPlaytime, Modal, Portrait } from './ui-kit';
 
 export function GameOverScreen({
   state,
@@ -13,6 +13,7 @@ export function GameOverScreen({
   controller: GameController;
 }) {
   const [showLoad, setShowLoad] = useState(false);
+  const [confirmTitle, setConfirmTitle] = useState(false);
 
   return (
     <div className="rpg-gameover-layer">
@@ -39,7 +40,7 @@ export function GameOverScreen({
           <Button variant="primary" onClick={() => setShowLoad(true)}>
             读取存档
           </Button>
-          <Button variant="ghost" onClick={() => controller.returnToTitle()}>
+          <Button variant="ghost" onClick={() => setConfirmTitle(true)}>
             回到标题
           </Button>
         </div>
@@ -49,6 +50,17 @@ export function GameOverScreen({
         <Modal title="读取存档" onClose={() => setShowLoad(false)} wide>
           <SaveSlotsPanel state={state} controller={controller} mode="load" />
         </Modal>
+      ) : null}
+
+      {confirmTitle ? (
+        <ConfirmDialog
+          message="确定回到标题画面吗？当前战斗进度将会丢失。"
+          onConfirm={() => {
+            setConfirmTitle(false);
+            controller.returnToTitle();
+          }}
+          onCancel={() => setConfirmTitle(false)}
+        />
       ) : null}
     </div>
   );

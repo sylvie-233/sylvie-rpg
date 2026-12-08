@@ -755,10 +755,29 @@ kbd {
   border-bottom: 1px solid rgba(201, 162, 74, 0.2);
 }
 
+.rpg-battle-actor-block {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
 .rpg-battle-actor {
   color: var(--gold-bright);
   font-size: 0.95em;
   letter-spacing: 0.08em;
+}
+
+.rpg-battle-actor-vitals,
+.rpg-command-mp {
+  color: var(--muted);
+  font-size: 0.72em;
+  font-variant-numeric: tabular-nums;
+}
+
+.rpg-command-mp {
+  margin-right: 8px;
+  margin-left: auto;
 }
 
 .rpg-command-grid {

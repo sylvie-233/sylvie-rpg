@@ -157,9 +157,16 @@ export function BattleCommandPanel({
   return (
     <div className="rpg-battle-command">
       <header className="rpg-battle-command-head">
-        <span className="rpg-battle-actor">
-          {actor ? `${actor.name} 的回合` : '等待行动…'}
-        </span>
+        <div className="rpg-battle-actor-block">
+          <span className="rpg-battle-actor">
+            {actor ? `${actor.name} 的回合` : '等待行动…'}
+          </span>
+          {actor ? (
+            <span className="rpg-battle-actor-vitals">
+              HP {actor.hp}/{actor.maxHp} · MP {actor.mp}/{actor.maxMp}
+            </span>
+          ) : null}
+        </div>
         {battle.canFlee ? null : <span className="rpg-tag is-main">无法逃跑</span>}
       </header>
 
@@ -196,6 +203,11 @@ export function BattleCommandPanel({
         <div className="rpg-command-list">
           <header>
             <strong>选择技能</strong>
+            {actor ? (
+              <span className="rpg-command-mp">
+                MP {actor.mp}/{actor.maxMp}
+              </span>
+            ) : null}
             <Button variant="ghost" onClick={() => setSubmenu('root')}>
               返回
             </Button>
@@ -306,6 +318,8 @@ export function BattleCommandPanel({
                     <strong>{member.name}</strong>
                     <span>
                       HP {member.hp}/{member.maxHp}
+                      <br />
+                      MP {member.mp}/{member.maxMp}
                       {!member.alive ? ' · 倒下' : ''}
                     </span>
                   </button>

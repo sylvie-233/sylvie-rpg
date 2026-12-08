@@ -17,6 +17,7 @@ export function TitleScreen({
 }) {
   const [modal, setModal] = useState<TitleModal>(null);
   const [confirmNewGame, setConfirmNewGame] = useState(false);
+  const [confirmExit, setConfirmExit] = useState(false);
 
   const startNewGame = (): void => {
     setConfirmNewGame(false);
@@ -80,7 +81,7 @@ export function TitleScreen({
           <Button
             variant="ghost"
             className="rpg-title-button"
-            onClick={() => window.close()}
+            onClick={() => setConfirmExit(true)}
           >
             退出游戏
           </Button>
@@ -111,6 +112,17 @@ export function TitleScreen({
           confirmLabel="启程"
           onConfirm={startNewGame}
           onCancel={() => setConfirmNewGame(false)}
+        />
+      ) : null}
+      {confirmExit ? (
+        <ConfirmDialog
+          message="确定要退出游戏吗？"
+          confirmLabel="退出"
+          onConfirm={() => {
+            setConfirmExit(false);
+            window.close();
+          }}
+          onCancel={() => setConfirmExit(false)}
         />
       ) : null}
     </div>

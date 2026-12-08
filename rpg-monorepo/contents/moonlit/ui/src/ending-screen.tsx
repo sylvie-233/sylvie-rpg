@@ -1,6 +1,8 @@
+import { useState } from 'react';
+
 import type { GameController, UiState } from '@sylvie/types';
 
-import { Button, formatPlaytime, Icon } from './ui-kit';
+import { Button, ConfirmDialog, formatPlaytime, Icon } from './ui-kit';
 
 export function EndingScreen({
   state,
@@ -9,6 +11,7 @@ export function EndingScreen({
   state: UiState;
   controller: GameController;
 }) {
+  const [confirmTitle, setConfirmTitle] = useState(false);
   const ending = state.ending;
   if (!ending) {
     return null;
@@ -47,10 +50,21 @@ export function EndingScreen({
             <strong>Lv.{ending.stats.leaderLevel}</strong>
           </div>
         </div>
-        <Button variant="primary" onClick={() => controller.returnToTitle()}>
+        <Button variant="primary" onClick={() => setConfirmTitle(true)}>
           回到标题
         </Button>
       </div>
+
+      {confirmTitle ? (
+        <ConfirmDialog
+          message="确定回到标题画面吗？"
+          onConfirm={() => {
+            setConfirmTitle(false);
+            controller.returnToTitle();
+          }}
+          onCancel={() => setConfirmTitle(false)}
+        />
+      ) : null}
     </div>
   );
 }

@@ -11,6 +11,8 @@ export interface SaveSlotsPanelProps {
   onSave?: (slot: number) => void;
   onDelete?: (slot: number) => void;
   autoSlotLabel?: string;
+  /** 读取存档会替换当前进度，默认要求二次确认 */
+  confirmLoad?: boolean;
 }
 
 interface PendingConfirm {
@@ -37,8 +39,23 @@ export function SaveSlotsPanel({
   onSave,
   onDelete,
   autoSlotLabel = '自动存档',
+  confirmLoad = true,
 }: SaveSlotsPanelProps) {
   const [confirm, setConfirm] = useState<PendingConfirm | null>(null);
+
+  const load = (slot: number): void => {
+    if (!confirmLoad) {
+      onLoad(slot);
+      return;
+    }
+    setConfirm({
+      message: `读取${slotLabel(slot, autoSlotLabel)}会替换当前冒险进度，确定读取吗？`,
+      action: () => {
+        onLoad(slot);
+        setConfirm(null);
+      },
+    });
+  };
 
   const save = (slot: number): void => {
     if (!onSave) {
@@ -95,7 +112,7 @@ export function SaveSlotsPanel({
               <p className="rpg-save-sub">{slot.mainQuestTitle}</p>
               <div className="rpg-save-actions">
                 {mode === 'load' ? (
-                  <Button variant="primary" onClick={() => onLoad(slot.slot)}>
+                  <Button variant="primary" onClick={() => load(slot.slot)}>
                     读取
                   </Button>
                 ) : slot.slot > 0 && onSave ? (

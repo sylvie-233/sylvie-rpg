@@ -284,7 +284,7 @@ function ItemDetail({
                 <Portrait name={member.portrait} size={26} />
                 {member.name}
                 <small>
-                  HP {member.hp}/{member.maxHp}
+                  HP {member.hp}/{member.maxHp} · MP {member.mp}/{member.maxMp}
                 </small>
               </Button>
             ))}
@@ -341,6 +341,12 @@ function SkillsTab({ state }: { state: UiState }) {
           </Button>
         ))}
       </div>
+      {member ? (
+        <div className="rpg-member-vitals">
+          <span>HP {member.hp}/{member.maxHp}</span>
+          <span>MP {member.mp}/{member.maxMp}</span>
+        </div>
+      ) : null}
       {!member ? (
         <EmptyHint>队伍中还没有角色。</EmptyHint>
       ) : (

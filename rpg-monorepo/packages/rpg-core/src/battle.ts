@@ -1047,7 +1047,7 @@ export class TurnBattle {
       element: skill.element,
     });
     this.log(
-      `${actor.name} 对 ${target.name} 造成 ${amount} 点伤害${crit ? '（暴击！）' : ''}。`,
+      `${actor.name} 攻击 ${target.name}，造成 ${amount} 点伤害${crit ? '（暴击！）' : ''}。`,
       'damage',
     );
     if (!target.alive) {

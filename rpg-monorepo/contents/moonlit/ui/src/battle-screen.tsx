@@ -27,9 +27,20 @@ export function BattleScreen({
   }
 
   const actorId = view.actorId;
+  const latestLog = view.log[view.log.length - 1];
 
   return (
     <div className="rpg-battle-layer">
+      {latestLog ? (
+        <div
+          key={latestLog.id}
+          className={`rpg-battle-callout rpg-log-${latestLog.tone}`}
+          role="status"
+          aria-live="polite"
+        >
+          {latestLog.text}
+        </div>
+      ) : null}
       <div className="rpg-battle-top">
         <div className="rpg-battle-log" ref={logRef}>
           {view.log.map((entry) => (
@@ -163,6 +174,10 @@ function PartyCard({ member, active }: { member: BattlePartyView; active: boolea
         </header>
         <Bar value={member.hp} max={member.maxHp} tone="hp" compact />
         <Bar value={member.mp} max={member.maxMp} tone="mp" compact />
+        <div className="rpg-battle-party-vitals">
+          <span>HP {member.hp}/{member.maxHp}</span>
+          <span>MP {member.mp}/{member.maxMp}</span>
+        </div>
       </div>
     </article>
   );
