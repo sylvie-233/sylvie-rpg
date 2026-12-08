@@ -9,7 +9,7 @@
 - [x] `@sylvie/rpg-react`：资源注入、UI 原语、对话框、存档/设置面板、战斗指令面板
 - [x] 本作内容/配接层与框架层分离
 - [x] 成就、魔物图鉴实际接入
-- [x] 99 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
+- [x] 105 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
 
 ---
 
@@ -27,7 +27,7 @@
 - [x] 内容包引用完整性测试（角色/物品/技能/敌人/地图/对话/任务/商店）
 - [x] 文档更新为“新游戏 = 新内容包 + 场景/主题适配”
 
-实现结果：`content-moonlit` 23 项测试（含会话集成），`rpg-session` 6 项纯通用会话测试；具体内容与集成测试已迁移到 `contents/moonlit/`，框架包不再依赖示例内容。
+实现结果：`content-moonlit` 23 项测试（含会话集成），`rpg-session` 8 项纯通用会话测试；具体内容与集成测试已迁移到 `contents/moonlit/`，框架包不再依赖示例内容。
 
 **验收**：删除/替换 `content-moonlit` 后，`rpg-session` / `rpg-phaser` / `rpg-react` 代码零改动即可编译。
 

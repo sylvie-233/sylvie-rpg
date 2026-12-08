@@ -243,6 +243,85 @@ describe('通用会话引擎（不依赖月影物语内容）', () => {
     expect(session.getState()!.party[0]?.id).toBe('second_active');
   });
 
+  it('装备按角色隔离，并允许后备成员换装', () => {
+    const weapon: ItemDef = {
+      id: 'test-sword',
+      name: '测试剑',
+      description: '',
+      kind: 'weapon',
+      icon: 'iron-sword',
+      price: 100,
+      stats: { attack: 5 },
+    };
+    const ally: CharacterDef = {
+      ...hero,
+      id: 'ally',
+      name: '测试同伴',
+      initialEquipment: {},
+    };
+    const equipmentContent: RpgContentPack = {
+      ...CONTENT,
+      characters: { ...CONTENT.characters, ally },
+      items: { ...CONTENT.items, [weapon.id]: weapon },
+      initial: {
+        ...CONTENT.initial,
+        party: [
+          { characterId: 'hero', level: 1 },
+          { characterId: 'ally', level: 1 },
+        ],
+        inventory: [{ itemId: weapon.id, count: 1 }],
+      },
+    };
+    const session = new RpgSession(equipmentContent, { now: () => 1000 });
+    session.newGame();
+    const state = session.getState()!;
+
+    session.equipItem('hero', 'weapon', weapon.id);
+    expect(state.party[0]?.equipment.weapon).toBe(weapon.id);
+    expect(state.party[1]?.equipment.weapon).toBeNull();
+    const snapshot = session.buildSnapshot(false, [], false);
+    expect(snapshot.party[0]?.stats.attack).toBe(STATS.attack + 5);
+    expect(snapshot.party[1]?.stats.attack).toBe(STATS.attack);
+
+    // 只有一把剑时，其他角色不能重复装备
+    session.equipItem('ally', 'weapon', weapon.id);
+    expect(state.party[1]?.equipment.weapon).toBeNull();
+
+    // 后备成员也可以单独换装
+    session.equipItem('hero', 'weapon', null);
+    const reserve = state.party.pop()!;
+    state.reserve.push(reserve);
+    session.equipItem('ally', 'weapon', weapon.id);
+    expect(state.reserve[0]?.equipment.weapon).toBe(weapon.id);
+  });
+
+  it('战斗外解毒类道具没有实际效果时不消耗', () => {
+    const antidote: ItemDef = {
+      ...item,
+      id: 'antidote',
+      name: '解毒草',
+      curePoison: true,
+      healHp: undefined,
+      healMp: undefined,
+      price: 25,
+    };
+    const content: RpgContentPack = {
+      ...CONTENT,
+      items: { ...CONTENT.items, antidote },
+      initial: {
+        ...CONTENT.initial,
+        inventory: [{ itemId: 'antidote', count: 1 }],
+      },
+    };
+    const session = new RpgSession(content, { now: () => 1000 });
+    session.newGame();
+    session.useFieldItem('antidote', 'hero');
+    expect(
+      session.getState()!.inventory.find((entry) => entry.itemId === 'antidote')
+        ?.count,
+    ).toBe(1);
+  });
+
   it('旧存档缺少 time 时自动补默认世界时间', () => {
     const session = new RpgSession(CONTENT, { now: () => 1000 });
     session.newGame();
@@ -252,9 +331,26 @@ describe('通用会话引擎（不依赖月影物语内容）', () => {
     >;
     delete legacy.time;
     delete legacy.reserve;
+    legacy.playerX = 999;
+    legacy.playerY = 999;
+    const missingMap = structuredClone(legacy);
+    missingMap.currentMap = 'removed-map';
+    expect(normalizeLoadedState(CONTENT, missingMap)).toBeNull();
+    const legacyParty = legacy.party as Record<string, unknown>[];
+    delete legacyParty[0]!.hp;
+    delete legacyParty[0]!.mp;
+    delete legacyParty[0]!.equipment;
     const normalized = normalizeLoadedState(CONTENT, legacy);
     expect(normalized?.time).toEqual({ day: 1, minuteOfDay: 8 * 60 });
     expect(normalized?.reserve).toEqual([]);
+    expect(normalized?.party[0]?.hp).toBe(1);
+    expect(normalized?.party[0]?.equipment).toEqual({
+      weapon: null,
+      armor: null,
+      accessory: null,
+    });
+    expect(normalized?.playerX).toBe(9);
+    expect(normalized?.playerY).toBe(9);
   });
 
   it('通用 SaveService 可写入/读取任意内容包状态', async () => {

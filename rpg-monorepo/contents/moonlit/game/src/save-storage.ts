@@ -43,7 +43,8 @@ class DesktopSaveStorage implements SaveStorage {
 class LocalStorageSaveStorage implements SaveStorage {
   async read(slot: number): Promise<string | null> {
     try {
-      return globalThis.localStorage?.getItem(`${SAVE_PREFIX}${slot}`) ?? null;
+      const storage = globalThis.localStorage;
+      return storage ? storage.getItem(`${SAVE_PREFIX}${slot}`) : null;
     } catch {
       return null;
     }
@@ -51,7 +52,11 @@ class LocalStorageSaveStorage implements SaveStorage {
 
   async write(slot: number, data: string): Promise<boolean> {
     try {
-      globalThis.localStorage?.setItem(`${SAVE_PREFIX}${slot}`, data);
+      const storage = globalThis.localStorage;
+      if (!storage) {
+        return false;
+      }
+      storage.setItem(`${SAVE_PREFIX}${slot}`, data);
       return true;
     } catch {
       return false;
@@ -60,7 +65,11 @@ class LocalStorageSaveStorage implements SaveStorage {
 
   async remove(slot: number): Promise<boolean> {
     try {
-      globalThis.localStorage?.removeItem(`${SAVE_PREFIX}${slot}`);
+      const storage = globalThis.localStorage;
+      if (!storage) {
+        return false;
+      }
+      storage.removeItem(`${SAVE_PREFIX}${slot}`);
       return true;
     } catch {
       return false;

@@ -160,6 +160,14 @@ function indexOf(list: BattleCombatant[], target: BattleCombatant | null): numbe
   return target ? list.indexOf(target) : -1;
 }
 
+function validTargetIndex(
+  list: BattleCombatant[],
+  target: BattleCombatant | null,
+): number | null {
+  const index = indexOf(list, target);
+  return index >= 0 ? index : null;
+}
+
 /**
  * 通用回合制战斗引擎。
  *
@@ -617,7 +625,10 @@ export class TurnBattle {
     const allies = this.alliesOf(actor);
     const opponents = this.opponentsOf(actor);
     if (skill.target === 'enemy') {
-      return indexOf(opponents, this.resolveOpponentTarget(actor, targetIndex ?? 0));
+      return validTargetIndex(
+        opponents,
+        this.resolveOpponentTarget(actor, targetIndex ?? 0),
+      );
     }
     if (skill.target === 'ally') {
       const candidate = targetIndex === undefined ? undefined : allies[targetIndex];
@@ -627,10 +638,10 @@ export class TurnBattle {
           : candidate?.alive
             ? candidate
             : firstAlive(allies);
-      return indexOf(allies, target);
+      return validTargetIndex(allies, target);
     }
     if (skill.target === 'self') {
-      return indexOf(allies, actor);
+      return validTargetIndex(allies, actor);
     }
     return null;
   }
@@ -642,10 +653,13 @@ export class TurnBattle {
   ): number | null {
     if (item.damage !== undefined) {
       const opponents = this.opponentsOf(actor);
-      return indexOf(opponents, this.resolveOpponentTarget(actor, targetIndex ?? 0));
+      return validTargetIndex(
+        opponents,
+        this.resolveOpponentTarget(actor, targetIndex ?? 0),
+      );
     }
     const allies = this.alliesOf(actor);
-    return indexOf(allies, this.chooseItemTarget(actor, item, targetIndex));
+    return validTargetIndex(allies, this.chooseItemTarget(actor, item, targetIndex));
   }
 
   private chooseItemTarget(
@@ -939,6 +953,7 @@ export class TurnBattle {
       if (!target) {
         continue;
       }
+      let hit = true;
       if (skill.kind === 'heal') {
         this.healTarget(actor, target, skill);
       } else if (skill.kind === 'revive') {
@@ -952,9 +967,11 @@ export class TurnBattle {
           status: 'defend',
         });
       } else {
-        this.dealDamage(actor, target, skill);
+        hit = this.dealDamage(actor, target, skill);
       }
-      this.applySkillStatuses(actor, target, skill);
+      if (hit) {
+        this.applySkillStatuses(actor, target, skill);
+      }
     }
   }
 
@@ -992,9 +1009,9 @@ export class TurnBattle {
     }
   }
 
-  private dealDamage(actor: BattleCombatant, target: BattleCombatant, skill: SkillDef): void {
+  private dealDamage(actor: BattleCombatant, target: BattleCombatant, skill: SkillDef): boolean {
     if (!target.alive) {
-      return;
+      return false;
     }
     const accuracy = skill.accuracy ?? 0.95;
     if (this.rng() > accuracy) {
@@ -1008,7 +1025,7 @@ export class TurnBattle {
         element: skill.element,
       });
       this.log(`${target.name} 闪避了 ${actor.name} 的攻击。`, 'info');
-      return;
+      return false;
     }
     const actorStats = this.combatantStats(actor);
     const targetStats = this.combatantStats(target);
@@ -1054,6 +1071,7 @@ export class TurnBattle {
       this.log(`${target.name} 倒下了。`, 'system');
       this.emit({ type: 'defeat', targetId: target.id });
     }
+    return true;
   }
 
   private healTarget(actor: BattleCombatant, target: BattleCombatant, skill: SkillDef): void {

@@ -156,6 +156,33 @@ describe('通用对话运行时', () => {
     expect(effects).toContain('setFlag');
     expect(runner.active).toBe(false);
   });
+
+  it('空文本节点在跳转前执行效果', () => {
+    const def: DialogueDef = {
+      id: 'effect-route',
+      entry: 'apply',
+      nodes: {
+        apply: {
+          text: '',
+          effects: [{ type: 'setFlag', flag: 'routed' }],
+          next: 'line',
+        },
+        line: { text: '到达' },
+      },
+    };
+    const flags: Record<string, boolean> = {};
+    const runner = new DialogueRunner({
+      checkCondition: () => true,
+      applyEffects: (list) => {
+        for (const effect of list) {
+          if (effect.type === 'setFlag') flags[effect.flag] = true;
+        }
+      },
+    });
+    expect(runner.start(def)).toBe(true);
+    expect(flags.routed).toBe(true);
+    expect(runner.current?.nodeId).toBe('line');
+  });
 });
 
 describe('通用事件与战斗', () => {
@@ -323,5 +350,156 @@ describe('通用事件与战斗', () => {
     battle.choose({ type: 'skill', skillId: 'stun_slash', targetIndex: 0 });
     const view = battle.getView();
     expect(view.enemies[0]?.statuses.some((status) => status.id === 'stun')).toBe(true);
+  });
+
+  it('未命中的伤害技能不会附加状态', () => {
+    const skill = {
+      id: 'miss_stun',
+      name: '落空麻痹',
+      description: '',
+      mpCost: 0,
+      target: 'enemy' as const,
+      kind: 'physical' as const,
+      element: 'physical' as const,
+      power: 1,
+      accuracy: 0,
+      inflicts: [{ statusId: 'stun', chance: 1, duration: 1 }],
+      icon: 'physical',
+    };
+    const content: BattleContent = {
+      getSkill: (id) => (id === skill.id ? skill : undefined),
+      getItem: () => undefined,
+      getEnemy: (id) =>
+        id === 'dummy'
+          ? {
+              id: 'dummy',
+              name: '木桩',
+              description: '',
+              sprite: 'dummy',
+              stats: { ...BASE, maxHp: 999 },
+              element: 'physical',
+              exp: 0,
+              gold: 0,
+              actions: [],
+            }
+          : undefined,
+      getStatusEffect: (id) =>
+        id === 'stun'
+          ? {
+              id: 'stun',
+              name: '麻痹',
+              description: '',
+              icon: 'thunder',
+              duration: 1,
+              preventsAction: true,
+            }
+          : undefined,
+    };
+    const party: BattlePartyMember[] = [
+      {
+        id: 'hero',
+        name: '英雄',
+        portrait: 'hero',
+        sprite: 'hero',
+        level: 1,
+        stats: BASE,
+        hp: BASE.maxHp,
+        mp: BASE.maxMp,
+        skills: [skill],
+      },
+    ];
+    const battle = new TurnBattle({
+      encounter: { id: 'miss-test', enemies: ['dummy'], background: 'plains' },
+      party,
+      seed: 3,
+      content,
+      hooks: {
+        countItem: () => 0,
+        consumeItem: () => false,
+        refundItem: () => undefined,
+        addGold: () => undefined,
+        recordKill: () => undefined,
+        grantDrop: () => undefined,
+        grantExperience: () => ({ party, levelUps: [] }),
+        syncParty: () => undefined,
+        applyEffects: () => undefined,
+        setFlag: () => undefined,
+        notify: () => undefined,
+      },
+    });
+    battle.choose({ type: 'skill', skillId: skill.id, targetIndex: 0 });
+    expect(battle.getView().enemies[0]?.statuses).toHaveLength(0);
+  });
+
+  it('没有合法目标时不会消耗战斗道具', () => {
+    let consumed = false;
+    const content: BattleContent = {
+      getSkill: () => undefined,
+      getItem: (id) =>
+        id === 'revive'
+          ? {
+              id: 'revive',
+              name: '复活草',
+              description: '',
+              kind: 'consumable',
+              icon: 'herb',
+              price: 10,
+              reviveRatio: 1,
+              usableInBattle: true,
+            }
+          : undefined,
+      getEnemy: (id) =>
+        id === 'dummy'
+          ? {
+              id: 'dummy',
+              name: '木桩',
+              description: '',
+              sprite: 'dummy',
+              stats: { ...BASE, maxHp: 30 },
+              element: 'physical',
+              exp: 0,
+              gold: 0,
+              actions: [],
+            }
+          : undefined,
+    };
+    const party: BattlePartyMember[] = [
+      {
+        id: 'hero',
+        name: '英雄',
+        portrait: 'hero',
+        sprite: 'hero',
+        level: 1,
+        stats: BASE,
+        hp: BASE.maxHp,
+        mp: BASE.maxMp,
+        skills: [],
+      },
+    ];
+    const battle = new TurnBattle({
+      encounter: { id: 'item-target-test', enemies: ['dummy'], background: 'plains' },
+      party,
+      seed: 3,
+      content,
+      hooks: {
+        countItem: () => 1,
+        consumeItem: () => {
+          consumed = true;
+          return true;
+        },
+        refundItem: () => undefined,
+        addGold: () => undefined,
+        recordKill: () => undefined,
+        grantDrop: () => undefined,
+        grantExperience: () => ({ party, levelUps: [] }),
+        syncParty: () => undefined,
+        applyEffects: () => undefined,
+        setFlag: () => undefined,
+        notify: () => undefined,
+      },
+    });
+    battle.choose({ type: 'item', itemId: 'revive' });
+    expect(consumed).toBe(false);
+    expect(battle.battle.commands.size).toBe(0);
   });
 });

@@ -275,19 +275,23 @@ function ItemDetail({
         <div className="rpg-item-actions">
           <h4>对谁使用？</h4>
           <div className="rpg-member-buttons">
-            {state.party.map((member) => (
-              <Button
-                key={member.id}
-                variant="ghost"
-                onClick={() => controller.useFieldItem(item.id, member.id)}
-              >
-                <Portrait name={member.portrait} size={26} />
-                {member.name}
-                <small>
-                  HP {member.hp}/{member.maxHp} · MP {member.mp}/{member.maxMp}
-                </small>
-              </Button>
-            ))}
+            {[...state.party, ...state.reserve].map((member) => {
+              const reserve = state.reserve.some((entry) => entry.id === member.id);
+              return (
+                <Button
+                  key={member.id}
+                  variant="ghost"
+                  onClick={() => controller.useFieldItem(item.id, member.id)}
+                >
+                  <Portrait name={member.portrait} size={26} />
+                  {member.name}
+                  {reserve ? ' · 后备' : ''}
+                  <small>
+                    HP {member.hp}/{member.maxHp} · MP {member.mp}/{member.maxMp}
+                  </small>
+                </Button>
+              );
+            })}
           </div>
         </div>
       ) : null}
@@ -296,9 +300,10 @@ function ItemDetail({
         <div className="rpg-item-actions">
           <h4>装备给谁？</h4>
           <div className="rpg-member-buttons">
-            {state.party.map((member) => {
+            {[...state.party, ...state.reserve].map((member) => {
               const current = member.equipment[slot] === item.id;
               const disabled = !current && free <= 0;
+              const reserve = state.reserve.some((entry) => entry.id === member.id);
               return (
                 <Button
                   key={member.id}
@@ -308,7 +313,12 @@ function ItemDetail({
                 >
                   <Portrait name={member.portrait} size={26} />
                   {member.name}
-                  <small>{current ? '已装备' : `当前：${member.equipment[slot] ? '有装备' : '无'}`}</small>
+                  {reserve ? ' · 后备' : ''}
+                  <small>
+                    {current
+                      ? '已装备此物品'
+                      : `当前：${memberEquipmentName(member, slot, state)}`}
+                  </small>
                 </Button>
               );
             })}
@@ -380,7 +390,8 @@ function EquipmentTab({
 }) {
   const [memberId, setMemberId] = useState(state.party[0]?.id ?? '');
   const [slotChoice, setSlotChoice] = useState<EquipmentSlot>('weapon');
-  const member = state.party.find((entry) => entry.id === memberId) ?? state.party[0];
+  const members = [...state.party, ...state.reserve];
+  const member = members.find((entry) => entry.id === memberId) ?? members[0];
   const available = useMemo(
     () =>
       state.inventory.filter((entry) => {
@@ -397,16 +408,20 @@ function EquipmentTab({
   return (
     <div className="rpg-equipment-tab">
       <div className="rpg-member-tabs">
-        {state.party.map((entry) => (
-          <Button
-            key={entry.id}
-            variant={member.id === entry.id ? 'primary' : 'ghost'}
-            onClick={() => setMemberId(entry.id)}
-          >
-            <Portrait name={entry.portrait} size={28} />
-            {entry.name}
-          </Button>
-        ))}
+        {members.map((entry) => {
+          const reserve = state.reserve.some((memberEntry) => memberEntry.id === entry.id);
+          return (
+            <Button
+              key={entry.id}
+              variant={member.id === entry.id ? 'primary' : 'ghost'}
+              onClick={() => setMemberId(entry.id)}
+            >
+              <Portrait name={entry.portrait} size={28} />
+              {entry.name}
+              {reserve ? ' · 后备' : ''}
+            </Button>
+          );
+        })}
       </div>
 
       <div className="rpg-equip-layout">
@@ -439,6 +454,9 @@ function EquipmentTab({
           {available.map((entry) => {
             const current = member.equipment[slotChoice] === entry.item.id;
             const free = entry.count - entry.equippedCount;
+            const holders = [...state.party, ...state.reserve]
+              .filter((owner) => owner.equipment[slotChoice] === entry.item.id)
+              .map((owner) => owner.name);
             return (
               <div className="rpg-equip-row" key={entry.item.id}>
                 <Icon name={entry.item.icon} size={34} />
@@ -446,13 +464,16 @@ function EquipmentTab({
                   <strong>{entry.item.name}</strong>
                   <small>{statBonuses(entry.item.stats) || '无属性加成'}</small>
                   <small>持有 {entry.count} · 可用 {Math.max(0, free)}</small>
+                  {holders.length > 0 ? (
+                    <small>装备中：{holders.join('、')}</small>
+                  ) : null}
                 </div>
                 <Button
                   variant={current ? 'primary' : 'default'}
                   disabled={!current && free <= 0}
                   onClick={() => controller.equipItem(member.id, slotChoice, entry.item.id)}
                 >
-                  {current ? '已装备' : '装备'}
+                  {current ? '当前装备' : '装备'}
                 </Button>
               </div>
             );

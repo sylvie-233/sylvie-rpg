@@ -130,6 +130,14 @@ export class DialogueRunner {
         continue;
       }
       if (node.text.trim() === '') {
+        // 空文本节点可作为纯效果节点；跳过前先执行其效果
+        const effects = node.effects ?? [];
+        if (effects.length > 0) {
+          this.context.applyEffects(effects);
+          if (this.context.canContinue?.() === false) {
+            return null;
+          }
+        }
         currentId = node.next;
         continue;
       }

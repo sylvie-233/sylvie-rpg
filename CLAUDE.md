@@ -235,13 +235,13 @@ python scripts/generate-icons.py
 
 ## 测试
 
-- `@sylvie/rpg-core`：24 项 vitest（属性、经验、背包、任务、对话、事件、成就/图鉴、通用战斗、时间/昼夜、队伍编组、状态效果、合成）；
+- `@sylvie/rpg-core`：27 项 vitest（属性、经验、背包、任务、对话、事件、成就/图鉴、通用战斗、时间/昼夜、队伍编组、状态效果、合成）；
 - `@sylvie/content-moonlit`：23 项 vitest（6 项内容引用完整性 + 17 项月影会话集成）；
 - `@sylvie/rpg-input`：5 项绑定/手柄测试；
 - `@sylvie/rpg-audio`：6 项混音/SFX/BGM/后端回退测试；
 - `@sylvie/rpg-content-tools`：9 项校验/Schema/DSL/内容引用测试；
-- `@sylvie/rpg-session`：6 项 vitest（通用会话、时间推进、队伍互换、旧档补全，不依赖本作内容）；
-- `@sylvie/game`：5 项 vitest（桥接存档/继续、战斗指令、商店、音频设置、按键绑定）；
+- `@sylvie/rpg-session`：8 项 vitest（通用会话、时间推进、队伍互换、装备隔离与后备换装、旧档补全与净化，不依赖本作内容）；
+- `@sylvie/game`：6 项 vitest（桥接存档/继续、战斗指令、商店、音频设置、按键绑定、无 localStorage 存档失败）；
 - `@sylvie/map-editor`：8 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象、尺寸调整、序列化、对象引用校验）；
 - `@sylvie/dialogue-editor`：8 项 vitest（节点改名/删除、端口连线、校验、自动布局、规范化、条件预览）；
 - `@sylvie/sprite-editor`：5 项 vitest（网格切分、连通区域自动查找、打包与 JSON、唯一帧名/动画分组、统一帧画布 trim）；

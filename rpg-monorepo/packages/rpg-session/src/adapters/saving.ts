@@ -1,4 +1,5 @@
 import type {
+  EquipmentSet,
   GameState,
   PartyMemberState,
   RpgContentPack,
@@ -98,29 +99,66 @@ export function normalizeLoadedState(
   if (typeof state.currentMap !== 'string' || !state.currentMap) {
     return null;
   }
+  const map = content.maps[state.currentMap];
+  if (!map) {
+    return null;
+  }
+  const clampTile = (value: unknown, max: number): number => {
+    const numeric =
+      typeof value === 'number' && Number.isFinite(value) ? Math.floor(value) : 1;
+    return Math.min(Math.max(0, numeric), Math.max(0, max - 1));
+  };
   const isValidMember = (member: unknown): member is PartyMemberState => {
     if (!member || typeof member !== 'object') {
       return false;
     }
     const value = member as Partial<PartyMemberState>;
-    return (
-      typeof value.id === 'string' &&
-      typeof value.level === 'number' &&
-      Boolean(value.equipment)
-    );
+    return typeof value.id === 'string' && typeof value.level === 'number';
   };
-  for (const member of state.party) {
-    if (!isValidMember(member)) {
-      return null;
-    }
+  const normalizeMember = (member: PartyMemberState): PartyMemberState => {
+    const equipment = (member.equipment ?? {}) as Partial<EquipmentSet>;
+    return {
+      ...member,
+      level: Math.min(
+        content.rules.maxLevel,
+        Math.max(1, Math.floor(Number.isFinite(member.level) ? member.level : 1)),
+      ),
+      exp: Math.max(0, Math.floor(Number.isFinite(member.exp) ? member.exp : 0)),
+      hp: Math.max(0, Math.floor(Number.isFinite(member.hp) ? member.hp : 1)),
+      mp: Math.max(0, Math.floor(Number.isFinite(member.mp) ? member.mp : 0)),
+      equipment: {
+        weapon: equipment.weapon ?? null,
+        armor: equipment.armor ?? null,
+        accessory: equipment.accessory ?? null,
+      },
+    };
+  };
+  if (!state.party.some(isValidMember)) {
+    return null;
   }
+  const party = state.party.filter(isValidMember).map(normalizeMember);
+  const reserve = Array.isArray(state.reserve)
+    ? state.reserve.filter(isValidMember).map(normalizeMember)
+    : [];
+  const inventory = Array.isArray(state.inventory)
+    ? state.inventory
+        .filter(
+          (entry) =>
+            entry &&
+            typeof entry === 'object' &&
+            typeof entry.itemId === 'string' &&
+            typeof entry.count === 'number',
+        )
+        .map((entry) => ({
+          itemId: entry.itemId,
+          count: Math.max(1, Math.floor(entry.count)),
+        }))
+    : [];
   return {
     version: content.rules.saveVersion,
-    party: state.party,
-    reserve: Array.isArray(state.reserve)
-      ? state.reserve.filter(isValidMember)
-      : [],
-    inventory: Array.isArray(state.inventory) ? state.inventory : [],
+    party,
+    reserve,
+    inventory,
     gold: typeof state.gold === 'number' ? Math.max(0, Math.floor(state.gold)) : 0,
     flags: state.flags && typeof state.flags === 'object' ? state.flags : {},
     kills: state.kills && typeof state.kills === 'object' ? state.kills : {},
@@ -129,8 +167,8 @@ export function normalizeLoadedState(
       state.achievements && typeof state.achievements === 'object' ? state.achievements : {},
     bestiary: state.bestiary && typeof state.bestiary === 'object' ? state.bestiary : {},
     currentMap: state.currentMap,
-    playerX: typeof state.playerX === 'number' ? state.playerX : content.rules.display.tileSize,
-    playerY: typeof state.playerY === 'number' ? state.playerY : content.rules.display.tileSize,
+    playerX: clampTile(state.playerX, map.width),
+    playerY: clampTile(state.playerY, map.height),
     facing:
       state.facing === 'up' || state.facing === 'left' || state.facing === 'right'
         ? state.facing

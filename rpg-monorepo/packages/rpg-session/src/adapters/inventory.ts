@@ -82,7 +82,10 @@ export function inventoryEntries(
 }
 
 export function findMember(state: GameState, memberId: string): PartyMemberState | undefined {
-  return state.party.find((member) => member.id === memberId);
+  return (
+    state.party.find((member) => member.id === memberId) ??
+    state.reserve?.find((member) => member.id === memberId)
+  );
 }
 
 export function slotOfItem(item: ItemDef): EquipmentSlot | null {

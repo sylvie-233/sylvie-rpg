@@ -31,7 +31,7 @@ export function BattleScreen({
 
   return (
     <div className="rpg-battle-layer">
-      {latestLog ? (
+      {latestLog && view.phase === 'command' ? (
         <div
           key={latestLog.id}
           className={`rpg-battle-callout rpg-log-${latestLog.tone}`}

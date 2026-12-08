@@ -58,6 +58,7 @@ import {
   addItem,
   countItem,
   equip,
+  findMember,
   freeCount,
   hasItem,
   inventoryEntries,
@@ -142,7 +143,6 @@ export class RpgSession {
     if (party.length === 0) {
       return;
     }
-    const tileSize = this.content.rules.display.tileSize;
     const quests: GameState['quests'] = {};
     for (const questId of this.content.initial.quests) {
       if (this.content.quests[questId]) {
@@ -161,8 +161,8 @@ export class RpgSession {
       achievements: {},
       bestiary: {},
       currentMap: this.content.initial.mapId,
-      playerX: tileSize,
-      playerY: tileSize,
+      playerX: 1,
+      playerY: 1,
       facing: 'down',
       time: createGameTime(this.timeConfig),
       playtime: 0,
@@ -344,10 +344,14 @@ export class RpgSession {
       this.startMessage('……', '（对方没有回应。）');
       return;
     }
+    const previousMode = this.mode;
+    this.mode = 'dialogue';
     if (!this.dialogueRunner.start(def)) {
+      if (this.mode === 'dialogue') {
+        this.mode = previousMode;
+      }
       return;
     }
-    this.mode = 'dialogue';
   }
 
   showMessage(speaker: string, text: string): void {
@@ -735,7 +739,7 @@ export class RpgSession {
       return;
     }
     const item = this.content.items[itemId];
-    const member = this.state.party.find((entry) => entry.id === memberId);
+    const member = findMember(this.state, memberId);
     if (!item || !member) {
       return;
     }
@@ -774,10 +778,7 @@ export class RpgSession {
       member.mp = Math.min(stats.maxMp, member.mp + item.healMp);
       changed = true;
     }
-    if (item.curePoison) {
-      // 战斗外没有持续中毒状态，指定为已处理
-      changed = true;
-    }
+    // 战斗外没有持续状态；解毒类道具若没有实际回复效果，不消耗
     if (!changed) {
       this.notify('现在使用没有效果。', 'warning');
       return;
@@ -790,7 +791,7 @@ export class RpgSession {
     if (!this.state) {
       return;
     }
-    const member = this.state.party.find((entry) => entry.id === memberId);
+    const member = findMember(this.state, memberId);
     if (!member) {
       return;
     }

@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { RpgBridge } from '../src/bridge';
+import { createSaveStorage } from '../src/save-storage';
 import type { SaveStorage } from '../src/save-storage';
 
 class MemoryStorage implements SaveStorage {
@@ -110,6 +111,17 @@ describe('RpgBridge', () => {
       'KeyE',
     ]);
     bridge.dispose();
+  });
+
+  it('localStorage 不可用时存档写入失败而不是假成功', async () => {
+    vi.stubGlobal('localStorage', undefined);
+    try {
+      const storage = createSaveStorage();
+      expect(await storage.write(1, '{}')).toBe(false);
+      expect(await storage.remove(1)).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('商店购买会同步金币与背包', async () => {
