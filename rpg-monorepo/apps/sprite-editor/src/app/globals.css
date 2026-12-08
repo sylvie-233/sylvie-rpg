@@ -471,12 +471,74 @@ select:focus-visible {
   font-size: 11px;
 }
 
+.sprite-frame-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+
+.sprite-inline-field {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.sprite-inline-field span {
+  flex: none;
+}
+
+.sprite-inline-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel-soft);
+  color: var(--text);
+  font-size: 10px;
+}
+
+.sprite-inline-field.small {
+  flex: 0 0 58px;
+}
+
+.sprite-inline-field input:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.sprite-selection-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.sprite-selection-bar span {
+  margin-right: auto;
+}
+
 .sprite-frame-list {
   display: flex;
   max-height: 42vh;
   flex-direction: column;
   gap: 3px;
   overflow-y: auto;
+}
+
+.sprite-frame-check {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  accent-color: var(--accent);
+  cursor: pointer;
 }
 
 .sprite-frame-row {

@@ -196,7 +196,7 @@ python scripts/generate-icons.py
 
 **对话编辑器**：`apps/dialogue-editor` 以 React Flow 编辑 `contents/moonlit/content/src/data/dialogues.json`；`dialogues.ts` 只负责导入 JSON；节点坐标写在 `DialogueDef.layout`，运行时忽略；内容包引用校验、自动布局、模拟预览在 `src/lib/dialogue-model.ts` / `@sylvie/rpg-content-tools`，使用说明见 `docs/对话编辑器.md`。
 
-**精灵表编辑器**：`apps/sprite-editor` 的 `src/lib/sprite-model.ts` 提供网格切分、alpha 连通区域自动查找、固定列数打包、动画分组与 TexturePacker JSON Hash 生成；默认把不同尺寸帧归一化到统一 `sourceSize`，并写入 `trimmed`/`spriteSourceSize`，避免 Phaser 默认居中导致动画抖动；默认左上角对齐与 Aseprite 序列帧预览一致，预览带棋盘格与整数缩放；`src/app/api/atlas/route.ts` 将 PNG + JSON 写入 `contents/moonlit/game/assets/atlases`；`@sylvie/rpg-phaser` 的 `AssetManifest.atlases` 与 `AnimationAsset.frames` 负责运行时加载，世界场景用 `GridWorldConfig.playerIdleFrames` 指定 atlas 字符串帧名，使用说明见 `docs/精灵表编辑器.md`。
+**精灵表编辑器**：`apps/sprite-editor` 的 `src/lib/sprite-model.ts` 提供网格切分、alpha 连通区域自动查找、固定列数打包、动画分组与 TexturePacker JSON Hash 生成；支持手动改名、按前缀/起始号顺序编号、上下重排、勾选部分帧导出；导出与保存使用不含选择框的干净画布，制作器按选中帧重新打包；默认把不同尺寸帧归一化到统一 `sourceSize`，并写入 `trimmed`/`spriteSourceSize`，避免 Phaser 默认居中导致动画抖动；默认左上角对齐与 Aseprite 序列帧预览一致，预览带棋盘格与整数缩放；`src/app/api/atlas/route.ts` 将 PNG + JSON 写入 `contents/moonlit/game/assets/atlases`；`@sylvie/rpg-phaser` 的 `AssetManifest.atlases` 与 `AnimationAsset.frames` 负责运行时加载，世界场景用 `GridWorldConfig.playerIdleFrames` 指定 atlas 字符串帧名，使用说明见 `docs/精灵表编辑器.md`。
 
 **编辑器闭环**：地图与对话编辑器共享 `@sylvie/rpg-content-tools` 的 `buildContentReferences`，地图 NPC ↔ 对话可双向跳转（查询参数 `?dialogue=` / `?map=&object=`）；精灵表编辑器写回 `game/assets/atlases` 后由资源清单自动加载；`pnpm validate:content` 同时校验内容包、地图对象与资源；详见 `docs/内容开发闭环.md`。
 

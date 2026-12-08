@@ -126,6 +126,37 @@ function imageDataUrl(image: HTMLImageElement): string {
   return canvas.toDataURL('image/png');
 }
 
+interface AtlasFrameImage {
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  image: HTMLImageElement;
+}
+
+/** 生成不包含选择框/辅助线的干净图集，供导出与保存使用 */
+function renderAtlasCanvas(
+  frames: AtlasFrameImage[],
+  size: { width: number; height: number },
+): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') {
+    return null;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, size.width);
+  canvas.height = Math.max(1, size.height);
+  const context = canvas.getContext('2d');
+  if (!context) {
+    return null;
+  }
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  for (const frame of frames) {
+    context.drawImage(frame.image, frame.x, frame.y);
+  }
+  return canvas;
+}
+
 function loadImageFile(file: File, id: string): Promise<LoadedImage> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
@@ -218,19 +249,10 @@ function AtlasCanvas({
   frames,
   size,
   selected,
-  onReady,
 }: {
-  frames: {
-    name: string;
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    image: HTMLImageElement;
-  }[];
+  frames: AtlasFrameImage[];
   size: { width: number; height: number };
   selected: number;
-  onReady: (canvas: HTMLCanvasElement | null) => void;
 }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
 
@@ -254,8 +276,7 @@ function AtlasCanvas({
         context.strokeRect(frame.x + 1, frame.y + 1, frame.width - 2, frame.height - 2);
       }
     });
-    onReady(canvas);
-  }, [frames, onReady, selected, size.height, size.width]);
+  }, [frames, selected, size.height, size.width]);
 
   return (
     <div className="sprite-preview-wrap">
@@ -375,17 +396,22 @@ export function SpriteEditorApp() {
   const [autoFrames, setAutoFrames] = useState<SpriteFrame[]>([]);
   const [sliceSelected, setSliceSelected] = useState(0);
   const [sliceName, setSliceName] = useState('sprite-atlas');
+  const [sliceOrder, setSliceOrder] = useState<string[] | null>(null);
+  const [sliceNameOverrides, setSliceNameOverrides] = useState<Record<string, string>>({});
+  const [excludedSliceIds, setExcludedSliceIds] = useState<Set<string>>(() => new Set());
   const [fps, setFps] = useState('8');
   const [alignFrames, setAlignFrames] = useState(true);
   const [spriteAnchor, setSpriteAnchor] = useState<SpriteAnchor>('top-left');
   const [previewZoom, setPreviewZoom] = useState('auto');
+  const [numberPrefix, setNumberPrefix] = useState('frame');
+  const [numberStart, setNumberStart] = useState('0');
 
   const [makerFrames, setMakerFrames] = useState<LoadedImage[]>([]);
   const [makerColumns, setMakerColumns] = useState('4');
   const [makerPadding, setMakerPadding] = useState('2');
   const [makerSelected, setMakerSelected] = useState(0);
   const [makerName, setMakerName] = useState('new-atlas');
-  const [atlasCanvas, setAtlasCanvas] = useState<HTMLCanvasElement | null>(null);
+  const [excludedMakerIds, setExcludedMakerIds] = useState<Set<string>>(() => new Set());
 
   const sliceInputRef = useRef<HTMLInputElement | null>(null);
   const makerInputRef = useRef<HTMLInputElement | null>(null);
@@ -417,6 +443,9 @@ export function SpriteEditorApp() {
         setSliceImage(loaded);
         setAutoFrames([]);
         setSliceSelected(0);
+        setSliceOrder(null);
+        setSliceNameOverrides({});
+        setExcludedSliceIds(new Set());
         setSliceName(sanitizeFrameName(file.name));
         showNotice(`已载入 ${file.name}`);
       } catch (error) {
@@ -477,7 +506,7 @@ export function SpriteEditorApp() {
     [grid],
   );
 
-  const sliceFrames = useMemo(() => {
+  const sliceBaseFrames = useMemo(() => {
     if (!sliceImage) {
       return [];
     }
@@ -485,6 +514,37 @@ export function SpriteEditorApp() {
       ? gridFrames(sliceImage.width, sliceImage.height, gridConfig)
       : autoFrames;
   }, [autoFrames, gridConfig, sliceImage, sliceMethod]);
+
+  const orderedSliceFrames = useMemo(() => {
+    if (!sliceOrder) {
+      return sliceBaseFrames;
+    }
+    const byId = new Map(sliceBaseFrames.map((frame) => [frame.id, frame]));
+    const ordered: SpriteFrame[] = [];
+    for (const id of sliceOrder) {
+      const frame = byId.get(id);
+      if (frame) {
+        ordered.push(frame);
+        byId.delete(id);
+      }
+    }
+    for (const frame of sliceBaseFrames) {
+      if (byId.has(frame.id)) {
+        ordered.push(frame);
+        byId.delete(frame.id);
+      }
+    }
+    return ordered;
+  }, [sliceBaseFrames, sliceOrder]);
+
+  const sliceFrames = useMemo(
+    () =>
+      orderedSliceFrames.map((frame) => {
+        const name = sliceNameOverrides[frame.id];
+        return name !== undefined ? { ...frame, name } : frame;
+      }),
+    [orderedSliceFrames, sliceNameOverrides],
+  );
 
   useEffect(() => {
     if (sliceFrames.length === 0) {
@@ -526,8 +586,19 @@ export function SpriteEditorApp() {
     setSliceMethod('auto');
     setAutoFrames(frames);
     setSliceSelected(0);
+    setSliceOrder(null);
+    setSliceNameOverrides({});
+    setExcludedSliceIds(new Set());
     showNotice(frames.length > 0 ? `自动找到 ${frames.length} 个精灵` : '没有找到不透明精灵');
   }, [autoSettings, grid.prefix, showNotice, sliceImage]);
+
+  const switchSliceMethod = useCallback((method: SliceMethod) => {
+    setSliceMethod(method);
+    setSliceSelected(0);
+    setSliceOrder(null);
+    setSliceNameOverrides({});
+    setExcludedSliceIds(new Set());
+  }, []);
 
   const makerPacked = useMemo(() => {
     const columns = Math.max(1, numberValue(makerColumns, 4));
@@ -555,6 +626,45 @@ export function SpriteEditorApp() {
     });
   }, [makerFrames, makerPacked.frames]);
 
+  const selectedSliceFrames = useMemo(
+    () => sliceFrames.filter((frame) => !excludedSliceIds.has(frame.id)),
+    [excludedSliceIds, sliceFrames],
+  );
+
+  const selectedMakerFrames = useMemo(
+    () => makerFrames.filter((frame) => !excludedMakerIds.has(frame.id)),
+    [excludedMakerIds, makerFrames],
+  );
+
+  const makerExportPacked = useMemo(() => {
+    const columns = Math.max(
+      1,
+      Math.min(numberValue(makerColumns, 4), selectedMakerFrames.length || 1),
+    );
+    const padding = Math.max(0, numberValue(makerPadding, 2));
+    const names = uniqueFrameNames(selectedMakerFrames.map((frame) => frame.name));
+    return packFrames(
+      selectedMakerFrames.map((frame, index) => ({
+        id: frame.id,
+        name: names[index] ?? `frame_${index}`,
+        width: frame.width,
+        height: frame.height,
+      })),
+      columns,
+      padding,
+    );
+  }, [makerColumns, makerPadding, selectedMakerFrames]);
+
+  const makerExportAtlasFrames = useMemo(() => {
+    return makerExportPacked.frames.flatMap((frame) => {
+      const image = makerFrames.find((entry) => entry.id === frame.id)?.image;
+      if (!image) {
+        return [];
+      }
+      return [{ ...frame, image }];
+    });
+  }, [makerExportPacked.frames, makerFrames]);
+
   useEffect(() => {
     if (makerFrames.length === 0) {
       setMakerSelected(0);
@@ -563,63 +673,78 @@ export function SpriteEditorApp() {
     }
   }, [makerFrames.length]);
 
+  const sliceExportFrames = useMemo(() => {
+    const names = uniqueFrameNames(selectedSliceFrames.map((frame) => frame.name));
+    return selectedSliceFrames.map((frame, index) => ({
+      ...frame,
+      name: names[index] ?? frame.name,
+    }));
+  }, [selectedSliceFrames]);
+
   const sliceAtlasFrames = useMemo(
     () =>
-      sliceFrames.map((frame) => ({
+      sliceExportFrames.map((frame) => ({
         name: frame.name,
         x: frame.rect.x,
         y: frame.rect.y,
         w: frame.rect.w,
         h: frame.rect.h,
       })),
-    [sliceFrames],
+    [sliceExportFrames],
   );
 
   const makerAtlasJsonFrames = useMemo(
     () =>
-      makerPacked.frames.map((frame) => ({
+      makerExportPacked.frames.map((frame) => ({
         name: frame.name,
         x: frame.x,
         y: frame.y,
         w: frame.width,
         h: frame.height,
       })),
-    [makerPacked.frames],
+    [makerExportPacked.frames],
   );
 
   const sliceJson = useMemo(
     () =>
-      sliceImage
+      sliceImage && sliceExportFrames.length > 0
         ? buildAtlasJson(
             sliceAtlasFrames,
             `${sanitizeFrameName(sliceName)}.png`,
             sliceImage.width,
             sliceImage.height,
-            groupAnimations(sliceFrames.map((frame) => frame.name)),
+            groupAnimations(sliceExportFrames.map((frame) => frame.name)),
             { align: alignFrames, anchor: spriteAnchor },
           )
         : null,
-    [alignFrames, sliceAtlasFrames, sliceFrames, sliceImage, sliceName, spriteAnchor],
+    [
+      alignFrames,
+      sliceAtlasFrames,
+      sliceExportFrames,
+      sliceImage,
+      sliceName,
+      spriteAnchor,
+    ],
   );
 
   const makerJson = useMemo(
     () =>
-      makerFrames.length > 0
+      makerExportAtlasFrames.length > 0
         ? buildAtlasJson(
             makerAtlasJsonFrames,
             `${sanitizeFrameName(makerName)}.png`,
-            makerPacked.width,
-            makerPacked.height,
-            groupAnimations(makerPacked.frames.map((frame) => frame.name)),
+            makerExportPacked.width,
+            makerExportPacked.height,
+            groupAnimations(makerExportPacked.frames.map((frame) => frame.name)),
             { align: alignFrames, anchor: spriteAnchor },
           )
         : null,
     [
       alignFrames,
       makerAtlasJsonFrames,
-      makerFrames.length,
+      makerExportAtlasFrames.length,
+      makerExportPacked,
       makerName,
-      makerPacked,
       spriteAnchor,
     ],
   );
@@ -660,43 +785,222 @@ export function SpriteEditorApp() {
         )
       : Math.max(1, Math.round(numberValue(previewZoom, 2)));
 
-  const animationSource =
-    mode === 'slice' ? sliceImage?.image ?? null : atlasCanvas;
+  const makerAnimationSource = useMemo(
+    () =>
+      renderAtlasCanvas(makerAtlasFrames, {
+        width: makerPacked.width,
+        height: makerPacked.height,
+      }),
+    [makerAtlasFrames, makerPacked.height, makerPacked.width],
+  );
 
-  const exportFramesZip = useCallback(() => {
-    if (!sliceImage || sliceFrames.length === 0) {
-      showNotice('没有可导出的帧。');
+  const animationSource =
+    mode === 'slice' ? sliceImage?.image ?? null : makerAnimationSource;
+
+  const totalFrameCount = mode === 'slice' ? sliceFrames.length : makerFrames.length;
+  const selectedFrameCount =
+    mode === 'slice' ? selectedSliceFrames.length : selectedMakerFrames.length;
+  const selectedFrame =
+    mode === 'slice' ? sliceFrames[sliceSelected] : makerFrames[makerSelected];
+  const selectedFrameName = selectedFrame?.name ?? '';
+
+  const renameSelectedFrame = useCallback(
+    (value: string) => {
+      if (mode === 'slice') {
+        const frame = sliceFrames[sliceSelected];
+        if (!frame) {
+          return;
+        }
+        setSliceNameOverrides((previous) => ({ ...previous, [frame.id]: value }));
+        return;
+      }
+      const frame = makerFrames[makerSelected];
+      if (!frame) {
+        return;
+      }
+      setMakerFrames((previous) =>
+        previous.map((entry) => (entry.id === frame.id ? { ...entry, name: value } : entry)),
+      );
+    },
+    [makerFrames, makerSelected, mode, sliceFrames, sliceSelected],
+  );
+
+  const renumberFrames = useCallback(() => {
+    const frames = mode === 'slice' ? sliceFrames : makerFrames;
+    if (frames.length === 0) {
+      showNotice('没有可编号的帧。');
       return;
     }
-    const files: Record<string, Uint8Array> = {};
-    for (const frame of sliceFrames) {
-      const canvas = document.createElement('canvas');
-      canvas.width = frame.rect.w;
-      canvas.height = frame.rect.h;
-      const context = canvas.getContext('2d');
-      if (!context) {
-        continue;
+    const prefix = sanitizeFrameName(numberPrefix) || 'frame';
+    const start = Math.max(0, Math.floor(numberValue(numberStart, 0)));
+    const names = frames.map(
+      (_, index) => `${prefix}_${String(start + index).padStart(3, '0')}`,
+    );
+    if (mode === 'slice') {
+      setSliceNameOverrides((previous) => {
+        const next = { ...previous };
+        sliceFrames.forEach((frame, index) => {
+          next[frame.id] = names[index] ?? frame.name;
+        });
+        return next;
+      });
+    } else {
+      setMakerFrames((previous) =>
+        previous.map((frame, index) => ({ ...frame, name: names[index] ?? frame.name })),
+      );
+    }
+    showNotice(`已按顺序编号 ${frames.length} 帧`);
+  }, [makerFrames, mode, numberPrefix, numberStart, showNotice, sliceFrames]);
+
+  const moveSliceFrame = useCallback(
+    (index: number, delta: number) => {
+      const target = index + delta;
+      if (target < 0 || target >= sliceFrames.length) {
+        return;
       }
-      context.drawImage(
-        sliceImage.image,
-        frame.rect.x,
-        frame.rect.y,
-        frame.rect.w,
-        frame.rect.h,
-        0,
-        0,
-        frame.rect.w,
-        frame.rect.h,
-      );
-      files[`${frame.name}.png`] = bytesFromDataUrl(canvas.toDataURL('image/png'));
+      const ids = sliceFrames.map((frame) => frame.id);
+      [ids[index], ids[target]] = [ids[target]!, ids[index]!];
+      setSliceOrder(ids);
+      setSliceSelected(target);
+    },
+    [sliceFrames],
+  );
+
+  const moveMakerFrame = useCallback(
+    (index: number, delta: number) => {
+      const target = index + delta;
+      if (target < 0 || target >= makerFrames.length) {
+        return;
+      }
+      const next = [...makerFrames];
+      [next[index], next[target]] = [next[target]!, next[index]!];
+      setMakerFrames(next);
+      setMakerSelected(target);
+    },
+    [makerFrames],
+  );
+
+  const toggleSliceExport = useCallback((id: string) => {
+    setExcludedSliceIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }, []);
+
+  const toggleMakerExport = useCallback((id: string) => {
+    setExcludedMakerIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }, []);
+
+  const selectAllFrames = useCallback(() => {
+    if (mode === 'slice') {
+      setExcludedSliceIds(new Set());
+    } else {
+      setExcludedMakerIds(new Set());
     }
-    if (sliceJson) {
-      files[`${sanitizeFrameName(sliceName)}.json`] = strToU8(
-        `${JSON.stringify(sliceJson, null, 2)}\n`,
-      );
+  }, [mode]);
+
+  const clearAllFrames = useCallback(() => {
+    if (mode === 'slice') {
+      setExcludedSliceIds(new Set(sliceFrames.map((frame) => frame.id)));
+    } else {
+      setExcludedMakerIds(new Set(makerFrames.map((frame) => frame.id)));
     }
-    downloadBlob(zipSync(files, { level: 6 }), `${sanitizeFrameName(sliceName)}-frames.zip`);
-  }, [showNotice, sliceFrames, sliceImage, sliceJson, sliceName]);
+  }, [makerFrames, mode, sliceFrames]);
+
+  const selectOnlyCurrentFrame = useCallback(() => {
+    if (mode === 'slice') {
+      const current = sliceFrames[sliceSelected];
+      setExcludedSliceIds(
+        new Set(
+          sliceFrames
+            .filter((frame) => frame.id !== current?.id)
+            .map((frame) => frame.id),
+        ),
+      );
+      return;
+    }
+    const current = makerFrames[makerSelected];
+    setExcludedMakerIds(
+      new Set(
+        makerFrames
+          .filter((frame) => frame.id !== current?.id)
+          .map((frame) => frame.id),
+      ),
+    );
+  }, [makerFrames, makerSelected, mode, sliceFrames, sliceSelected]);
+
+  const exportFramesZip = useCallback(() => {
+    if (selectedFrameCount === 0) {
+      showNotice('请至少选择一帧用于导出。');
+      return;
+    }
+    const name = sanitizeFrameName(mode === 'slice' ? sliceName : makerName);
+    const files: Record<string, Uint8Array> = {};
+    if (mode === 'slice') {
+      if (!sliceImage) {
+        showNotice('没有可导出的帧。');
+        return;
+      }
+      for (const frame of sliceExportFrames) {
+        const canvas = document.createElement('canvas');
+        canvas.width = frame.rect.w;
+        canvas.height = frame.rect.h;
+        const context = canvas.getContext('2d');
+        if (!context) {
+          continue;
+        }
+        context.drawImage(
+          sliceImage.image,
+          frame.rect.x,
+          frame.rect.y,
+          frame.rect.w,
+          frame.rect.h,
+          0,
+          0,
+          frame.rect.w,
+          frame.rect.h,
+        );
+        files[`${frame.name}.png`] = bytesFromDataUrl(canvas.toDataURL('image/png'));
+      }
+      if (sliceJson) {
+        files[`${name}.json`] = strToU8(`${JSON.stringify(sliceJson, null, 2)}\n`);
+      }
+    } else {
+      for (const frame of makerExportAtlasFrames) {
+        files[`${frame.name}.png`] = bytesFromDataUrl(
+          imageDataUrl(frame.image),
+        );
+      }
+      if (makerJson) {
+        files[`${name}.json`] = strToU8(`${JSON.stringify(makerJson, null, 2)}\n`);
+      }
+    }
+    downloadBlob(zipSync(files, { level: 6 }), `${name}-frames.zip`);
+  }, [
+    makerExportAtlasFrames,
+    makerJson,
+    makerName,
+    mode,
+    selectedFrameCount,
+    showNotice,
+    sliceExportFrames,
+    sliceImage,
+    sliceJson,
+    sliceName,
+  ]);
 
   const downloadAtlasZip = useCallback(() => {
     const json = mode === 'slice' ? sliceJson : makerJson;
@@ -705,27 +1009,31 @@ export function SpriteEditorApp() {
       return;
     }
     const name = sanitizeFrameName(mode === 'slice' ? sliceName : makerName);
-    let imageDataUrl = '';
+    let atlasImage = '';
     if (mode === 'slice' && sliceImage) {
-      imageDataUrl = imageDataUrlFromElement(sliceImage.image);
-    } else if (mode === 'make' && atlasCanvas) {
-      imageDataUrl = atlasCanvas.toDataURL('image/png');
+      atlasImage = imageDataUrlFromElement(sliceImage.image);
+    } else if (mode === 'make') {
+      const canvas = renderAtlasCanvas(makerExportAtlasFrames, {
+        width: makerExportPacked.width,
+        height: makerExportPacked.height,
+      });
+      atlasImage = canvas?.toDataURL('image/png') ?? '';
     }
-    if (!imageDataUrl) {
+    if (!atlasImage) {
       showNotice('图集图片尚未生成。');
       return;
     }
     const files: Record<string, Uint8Array> = {
-      [`${name}.png`]: bytesFromDataUrl(imageDataUrl),
+      [`${name}.png`]: bytesFromDataUrl(atlasImage),
       [`${name}.json`]: strToU8(`${JSON.stringify(json, null, 2)}\n`),
     };
-    if (mode === 'slice') {
-      for (const frame of sliceFrames) {
+    if (mode === 'slice' && sliceImage) {
+      for (const frame of sliceExportFrames) {
         const canvas = document.createElement('canvas');
         canvas.width = frame.rect.w;
         canvas.height = frame.rect.h;
         const context = canvas.getContext('2d');
-        if (!context || !sliceImage) {
+        if (!context) {
           continue;
         }
         context.drawImage(
@@ -744,12 +1052,14 @@ export function SpriteEditorApp() {
     }
     downloadBlob(zipSync(files, { level: 6 }), `${name}.zip`);
   }, [
-    atlasCanvas,
+    makerExportAtlasFrames,
+    makerExportPacked.height,
+    makerExportPacked.width,
     makerJson,
     makerName,
     mode,
     showNotice,
-    sliceFrames,
+    sliceExportFrames,
     sliceImage,
     sliceJson,
     sliceName,
@@ -765,8 +1075,12 @@ export function SpriteEditorApp() {
     let imageData = '';
     if (mode === 'slice' && sliceImage) {
       imageData = imageDataUrlFromElement(sliceImage.image);
-    } else if (mode === 'make' && atlasCanvas) {
-      imageData = atlasCanvas.toDataURL('image/png');
+    } else if (mode === 'make') {
+      const canvas = renderAtlasCanvas(makerExportAtlasFrames, {
+        width: makerExportPacked.width,
+        height: makerExportPacked.height,
+      });
+      imageData = canvas?.toDataURL('image/png') ?? '';
     }
     if (!imageData) {
       showNotice('图集图片尚未生成。');
@@ -789,7 +1103,18 @@ export function SpriteEditorApp() {
     } finally {
       setSaving(false);
     }
-  }, [atlasCanvas, makerJson, makerName, mode, showNotice, sliceImage, sliceJson, sliceName]);
+  }, [
+    makerExportAtlasFrames,
+    makerExportPacked.height,
+    makerExportPacked.width,
+    makerJson,
+    makerName,
+    mode,
+    showNotice,
+    sliceImage,
+    sliceJson,
+    sliceName,
+  ]);
 
   const handleDrop = (event: DragEvent<HTMLDivElement>): void => {
     event.preventDefault();
@@ -890,14 +1215,14 @@ export function SpriteEditorApp() {
                     <button
                       type="button"
                       className={sliceMethod === 'grid' ? 'active' : ''}
-                      onClick={() => setSliceMethod('grid')}
+                      onClick={() => switchSliceMethod('grid')}
                     >
                       网格
                     </button>
                     <button
                       type="button"
                       className={sliceMethod === 'auto' ? 'active' : ''}
-                      onClick={() => setSliceMethod('auto')}
+                      onClick={() => switchSliceMethod('auto')}
                     >
                       自动查找
                     </button>
@@ -953,13 +1278,13 @@ export function SpriteEditorApp() {
                   />
                 </label>
                 <p className="sprite-hint">
-                  当前 {sliceFrames.length} 帧
+                  当前 {sliceFrames.length} 帧 · 导出 {selectedSliceFrames.length} 帧
                   {sliceMethod === 'grid' && sliceImage
                     ? ` · ${gridConfig.frameWidth} × ${gridConfig.frameHeight}`
                     : ''}
                 </p>
                 <button type="button" className="sprite-button wide" onClick={exportFramesZip}>
-                  下载逐帧 PNG ZIP
+                  下载选中帧 PNG ZIP
                 </button>
               </section>
             </>
@@ -1000,8 +1325,12 @@ export function SpriteEditorApp() {
                   <input value={makerName} onChange={(event) => setMakerName(event.target.value)} />
                 </label>
                 <p className="sprite-hint">
-                  {makerFrames.length} 帧 · 输出 {makerPacked.width} × {makerPacked.height}
+                  {makerFrames.length} 帧 · 导出 {selectedMakerFrames.length} 帧 · 输出{' '}
+                  {makerExportPacked.width} × {makerExportPacked.height}
                 </p>
+                <button type="button" className="sprite-button wide" onClick={exportFramesZip}>
+                  下载选中帧 PNG ZIP
+                </button>
               </section>
             </>
           )}
@@ -1032,7 +1361,6 @@ export function SpriteEditorApp() {
                 frames={makerAtlasFrames}
                 size={{ width: makerPacked.width, height: makerPacked.height }}
                 selected={makerSelected}
-                onReady={setAtlasCanvas}
               />
               <div className="sprite-stage-caption">
                 {makerFrame
@@ -1049,30 +1377,104 @@ export function SpriteEditorApp() {
           <section className="sprite-section">
             <div className="sprite-section-head">
               <h2>帧列表</h2>
-              <span className="sprite-count">
-                {mode === 'slice' ? sliceFrames.length : makerFrames.length}
+              <span className="sprite-count">{totalFrameCount} 帧</span>
+            </div>
+            <div className="sprite-frame-tools">
+              <label className="sprite-inline-field">
+                <span>当前帧名</span>
+                <input
+                  value={selectedFrameName}
+                  disabled={!selectedFrame}
+                  placeholder="选择一帧后编辑名称"
+                  onChange={(event) => renameSelectedFrame(event.target.value)}
+                />
+              </label>
+            </div>
+            <div className="sprite-frame-tools">
+              <label className="sprite-inline-field compact">
+                <span>编号前缀</span>
+                <input
+                  value={numberPrefix}
+                  placeholder="frame"
+                  onChange={(event) => setNumberPrefix(event.target.value)}
+                />
+              </label>
+              <label className="sprite-inline-field small">
+                <span>起始</span>
+                <input
+                  value={numberStart}
+                  placeholder="0"
+                  onChange={(event) => setNumberStart(event.target.value)}
+                />
+              </label>
+              <button type="button" className="tiny-button" onClick={renumberFrames}>
+                顺序编号
+              </button>
+            </div>
+            <div className="sprite-selection-bar">
+              <span>
+                导出 {selectedFrameCount} / {totalFrameCount} 帧
               </span>
+              <button type="button" className="tiny-button" onClick={selectAllFrames}>
+                全选
+              </button>
+              <button type="button" className="tiny-button" onClick={clearAllFrames}>
+                清空
+              </button>
+              <button type="button" className="tiny-button" onClick={selectOnlyCurrentFrame}>
+                仅选当前
+              </button>
             </div>
             <div className="sprite-frame-list">
               {mode === 'slice'
                 ? sliceFrames.map((frame, index) => (
-                    <button
-                      type="button"
+                    <div
                       key={frame.id}
                       className={`sprite-frame-row${index === sliceSelected ? ' active' : ''}`}
-                      onClick={() => setSliceSelected(index)}
                     >
-                      <span>{frame.name}</span>
-                      <small>
-                        {frame.rect.w}×{frame.rect.h} @ {frame.rect.x},{frame.rect.y}
-                      </small>
-                    </button>
+                      <input
+                        type="checkbox"
+                        className="sprite-frame-check"
+                        checked={!excludedSliceIds.has(frame.id)}
+                        title="导出此帧"
+                        onChange={() => toggleSliceExport(frame.id)}
+                      />
+                      <button type="button" onClick={() => setSliceSelected(index)}>
+                        <span>{frame.name}</span>
+                        <small>
+                          {frame.rect.w}×{frame.rect.h} @ {frame.rect.x},{frame.rect.y}
+                        </small>
+                      </button>
+                      <div className="sprite-frame-row-actions">
+                        <button
+                          type="button"
+                          disabled={index === 0}
+                          onClick={() => moveSliceFrame(index, -1)}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          disabled={index === sliceFrames.length - 1}
+                          onClick={() => moveSliceFrame(index, 1)}
+                        >
+                          ↓
+                        </button>
+                      </div>
+                    </div>
                   ))
                 : makerFrames.map((frame, index) => (
                     <div
                       className={`sprite-frame-row${index === makerSelected ? ' active' : ''}`}
                       key={frame.id}
                     >
+                      <input
+                        type="checkbox"
+                        className="sprite-frame-check"
+                        checked={!excludedMakerIds.has(frame.id)}
+                        title="导出此帧"
+                        onChange={() => toggleMakerExport(frame.id)}
+                      />
                       <button type="button" onClick={() => setMakerSelected(index)}>
                         <span>{frame.name}</span>
                         <small>
@@ -1083,24 +1485,14 @@ export function SpriteEditorApp() {
                         <button
                           type="button"
                           disabled={index === 0}
-                          onClick={() => {
-                            const next = [...makerFrames];
-                            [next[index - 1], next[index]] = [next[index]!, next[index - 1]!];
-                            setMakerFrames(next);
-                            setMakerSelected(index - 1);
-                          }}
+                          onClick={() => moveMakerFrame(index, -1)}
                         >
                           ↑
                         </button>
                         <button
                           type="button"
                           disabled={index === makerFrames.length - 1}
-                          onClick={() => {
-                            const next = [...makerFrames];
-                            [next[index], next[index + 1]] = [next[index + 1]!, next[index]!];
-                            setMakerFrames(next);
-                            setMakerSelected(index + 1);
-                          }}
+                          onClick={() => moveMakerFrame(index, 1)}
                         >
                           ↓
                         </button>
@@ -1110,7 +1502,14 @@ export function SpriteEditorApp() {
                           onClick={() => {
                             URL.revokeObjectURL(frame.url);
                             urlsRef.current.delete(frame.url);
-                            setMakerFrames(makerFrames.filter((entry) => entry.id !== frame.id));
+                            setExcludedMakerIds((previous) => {
+                              const next = new Set(previous);
+                              next.delete(frame.id);
+                              return next;
+                            });
+                            setMakerFrames((previous) =>
+                              previous.filter((entry) => entry.id !== frame.id),
+                            );
                           }}
                         >
                           ×
@@ -1118,9 +1517,7 @@ export function SpriteEditorApp() {
                       </div>
                     </div>
                   ))}
-              {(mode === 'slice' ? sliceFrames.length : makerFrames.length) === 0 ? (
-                <p className="sprite-hint">暂无帧。</p>
-              ) : null}
+              {totalFrameCount === 0 ? <p className="sprite-hint">暂无帧。</p> : null}
             </div>
           </section>
 
