@@ -179,9 +179,10 @@ python scripts/generate-icons.py
   - `rpg-monorepo/contents/moonlit/content/src/data/maps.json`
   - `docs/screenshots/maps/`
 - 通用世界控制：`@sylvie/rpg-phaser` 的 `GridWorldController`；
+- 通用世界贴图：`@sylvie/rpg-phaser` 的 `world-sprite` 提供 `readWorldVisual` / `createWorldEntitySprite`，支持外部大图按 `scale`、`displayHeight` 等比缩放，以及 `originY`/`offsetY` 锚点；`GridWorldConfig.playerSizing` 可调整玩家精灵；
 - 本作对象解析：`contents/moonlit/game/src/world-adapter.ts`（`parseGameWorldObjects` / `createGameEntitySprite`）；
 - 地图对象类型：`spawn` / `transition` / `npc` / `chest` / `sign` / `savepoint` / `spring`；
-- NPC 属性：`dialogue` / `sprite` / `hideFlag` / `solid` / `name`；图集 NPC 可加 `animation`（如 `future-visitor-idle`）与 `scale`；BOSS 使用 `enemy:<id>` 贴图；
+- NPC 属性：`dialogue` / `sprite` / `hideFlag` / `solid` / `name`；图集 NPC 可加 `animation`、`scale` / `displayHeight`、`originY`、`offsetY`（如未来人 `displayHeight: 31, originY: 1, offsetY: 16`）；BOSS 使用 `enemy:<id>` 贴图；
 - 传送属性：`targetMap` / `targetSpawn` / `requiresFlag` / `blockedText`；
 - 碰撞来自隐藏 `collision` 图层 + Tiled tile property `collides`；NPC 阻挡由通用控制器维护。
 

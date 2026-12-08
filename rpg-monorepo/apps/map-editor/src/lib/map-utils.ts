@@ -42,6 +42,11 @@ const NPC_FIELDS: ObjectFieldDef[] = [
   },
   { key: 'solid', label: '阻挡玩家', kind: 'bool' },
   { key: 'hideFlag', label: '隐藏旗帜', kind: 'text', placeholder: '可选' },
+  { key: 'animation', label: '动画 key', kind: 'text', placeholder: 'future-visitor-idle' },
+  { key: 'displayHeight', label: '显示高度 px', kind: 'number', min: 0, max: 4096, step: 1 },
+  { key: 'scale', label: '缩放（优先）', kind: 'number', min: 0, max: 10, step: 0.01 },
+  { key: 'originY', label: '原点 Y', kind: 'number', min: 0, max: 1, step: 0.1 },
+  { key: 'offsetY', label: 'Y 偏移 px', kind: 'number', min: -512, max: 512, step: 1 },
 ];
 
 const TRANSITION_FIELDS: ObjectFieldDef[] = [
@@ -424,7 +429,13 @@ export function setObjectProperty(
   const properties = object.properties ?? [];
   object.properties = properties;
   const type: TiledProperty['type'] =
-    typeof value === 'boolean' ? 'bool' : typeof value === 'number' ? 'int' : 'string';
+    typeof value === 'boolean'
+      ? 'bool'
+      : typeof value === 'number'
+        ? Number.isInteger(value)
+          ? 'int'
+          : 'float'
+        : 'string';
   const existing = properties.find((entry) => entry.name === name);
   if (existing) {
     existing.type = type;

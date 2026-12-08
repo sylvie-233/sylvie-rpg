@@ -7,6 +7,7 @@
 - `asset-manifest`：声明式加载图片、图集、Tiled 地图与动画
 - `scene-router`：统一停止/启动场景
 - `grid-world`：通用 Tilemap 网格世界（碰撞、移动、交互、传送、遇敌、相机，使用 `@sylvie/rpg-input` 绑定）
+- `world-sprite`：通用实体贴图（图集帧/动画、scale/displayHeight 等比缩放、origin/offset 锚点、可选深度）
 - `action-keys`：动作绑定 → Phaser Key，冲突/重绑定由输入模块负责
 - `battle-stage`：战斗背景、站位、伤害飘字、受击/倒下/升级演出
 - `object-properties`：Tiled 对象属性读取

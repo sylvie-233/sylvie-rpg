@@ -10,6 +10,8 @@ import {
   isActionJustDown,
 } from './action-keys';
 import type { ActionKeyMap } from './action-keys';
+import { applyWorldSpriteSizing, createWorldEntitySprite } from './world-sprite';
+import type { WorldSpriteSizing, WorldVisual } from './world-sprite';
 
 export interface RawWorldProperty {
   name: string;
@@ -50,6 +52,8 @@ export interface WorldEntity {
   hideFlag?: string;
   payload?: unknown;
   transition?: WorldTransition;
+  /** 通用贴图描述；未提供 createEntitySprite 时由框架默认工厂创建 */
+  visual?: WorldVisual;
 }
 
 export interface ParsedWorld {
@@ -89,6 +93,8 @@ export interface GridWorldConfig {
    * 需显式提供（例如 `hero-walk-down-0`）；留空则按行列计算数字帧。
    */
   playerIdleFrames?: Partial<Record<Direction, string | number>>;
+  /** 玩家大图的缩放/显示尺寸/原点；行走图尺寸不一定是 32px */
+  playerSizing?: WorldSpriteSizing;
   walkDuration?: number;
   encounterGraceSteps?: number;
   fadeDuration?: number;
@@ -398,21 +404,20 @@ export class GridWorldController {
       }
       this.interactables.set(key, entity);
 
-      if (this.config.createEntitySprite) {
-        const sprite = this.config.createEntitySprite(
-          this.scene,
-          entity,
-          this.offsetX + entity.tileX * this.tileSize + this.tileSize / 2,
-          this.offsetY + entity.tileY * this.tileSize + this.tileSize / 2,
-        );
-        if (sprite && entity.hideFlag) {
-          this.bindings.push({
-            sprite,
-            hideFlag: entity.hideFlag,
-            tileKey: key,
-            removed: false,
-          });
-        }
+      const createSprite = this.config.createEntitySprite ?? createWorldEntitySprite;
+      const sprite = createSprite(
+        this.scene,
+        entity,
+        this.offsetX + entity.tileX * this.tileSize + this.tileSize / 2,
+        this.offsetY + entity.tileY * this.tileSize + this.tileSize / 2,
+      );
+      if (sprite && entity.hideFlag) {
+        this.bindings.push({
+          sprite,
+          hideFlag: entity.hideFlag,
+          tileKey: key,
+          removed: false,
+        });
       }
     }
   }
@@ -425,9 +430,15 @@ export class GridWorldController {
 
     const x = this.offsetX + this.playerTileX * this.tileSize + this.tileSize / 2;
     const y = this.offsetY + this.playerTileY * this.tileSize + this.tileSize / 2;
-    this.player = this.scene.add
+    const player = this.scene.add
       .sprite(x, y, this.config.playerTexture, this.idleFrame(this.facing))
       .setDepth(100 + y);
+    const sizing = this.config.playerSizing;
+    if (sizing?.originX !== undefined || sizing?.originY !== undefined) {
+      player.setOrigin(sizing.originX ?? 0.5, sizing.originY ?? 0.5);
+    }
+    applyWorldSpriteSizing(player, sizing);
+    this.player = player;
     this.prompt = this.scene.add
       .image(0, 0, this.config.promptTexture)
       .setDepth(9000)
