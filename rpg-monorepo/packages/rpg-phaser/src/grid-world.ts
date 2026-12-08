@@ -342,6 +342,18 @@ export class GridWorldController {
     this.transitions.length = 0;
   }
 
+  /** 运行时更新按键绑定；正在按住旧键的输入会失效。 */
+  setInputBindings(bindings: InputBindings): void {
+    const keyboard = this.scene.input.keyboard;
+    for (const keys of this.actionKeys.values()) {
+      for (const key of keys) {
+        keyboard?.removeKey(key);
+      }
+    }
+    this.inputBindings = bindings;
+    this.actionKeys = createActionKeyMap(this.scene, bindings);
+  }
+
   // ------------------------------------------------------------------
   // 构建
   // ------------------------------------------------------------------

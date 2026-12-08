@@ -135,6 +135,7 @@ python scripts/generate-icons.py
 - `InputBindings`：动作 → 键码数组、重绑定、冲突检测、JSON 序列化；
 - `DEFAULT_RPG_BINDINGS`：方向/确认/取消/菜单默认绑定；
 - `resolveGamepadActions`：标准手柄按钮与左摇杆解析；
+- `@sylvie/rpg-react` 的 `KeyBindingPanel` 与 `RpgBridge` 负责键盘重映射 UI、冲突提示、持久化与 Phaser 运行时热更新；
 - `@sylvie/rpg-phaser` 的 `action-keys` 将绑定转换为 Phaser Key，`GridWorldController` 默认使用它。
 
 ### 复用运行时（`packages/rpg-core/src/`）
@@ -160,7 +161,7 @@ python scripts/generate-icons.py
 - 桌面端：`apps/desktop/src/main.ts` 的 `save:read/write/delete` IPC，写入 `app.getPath('userData')/saves/slot-N.json`；
 - 浏览器回退：`contents/moonlit/game/src/save-storage.ts` 使用 `localStorage` 的 `sylvie.save.N`；
 - 序列化/校验/摘要：`packages/rpg-session/src/adapters/saving.ts` 的 `createSaveCodec(content)` + `rpg-core` 的 `SaveService`；
-- 设置：`sylvie.settings`；
+- 设置：`sylvie.settings`；按键绑定：`sylvie.bindings`；
 - 自动存档：地图切换（`WorldScene` 的 `markMapEntered`）与 BOSS 战胜利后（`RpgBridge.battleFinish`）。
 - 存档结构版本号在内容包 `rules.saveVersion`；修改结构时需做兼容与旧档默认字段补全。
 
@@ -234,7 +235,7 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-audio`：6 项混音/SFX/BGM/后端回退测试；
 - `@sylvie/rpg-content-tools`：9 项校验/Schema/DSL/内容引用测试；
 - `@sylvie/rpg-session`：6 项 vitest（通用会话、时间推进、队伍互换、旧档补全，不依赖本作内容）；
-- `@sylvie/game`：4 项 vitest（桥接存档/继续、战斗指令、商店、音频设置）；
+- `@sylvie/game`：5 项 vitest（桥接存档/继续、战斗指令、商店、音频设置、按键绑定）；
 - `@sylvie/map-editor`：8 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象、尺寸调整、序列化、对象引用校验）；
 - `@sylvie/dialogue-editor`：8 项 vitest（节点改名/删除、端口连线、校验、自动布局、规范化、条件预览）；
 - 渲染层建议用真实构建产物做 Playwright 冒烟：标题 → 新游戏 → 移动/传送 → 对话 → 商店 → 战斗 → 存档 → 继续；
@@ -254,7 +255,7 @@ python scripts/generate-icons.py
 ## 已知范围
 
 - 音频为程序化 WebAudio 合成，无外部 BGM/语音文件；
-- 手柄映射纯逻辑已提供；UI 手柄导航/按键重映射界面待接入；无多语言、云存档；
+- 键盘按键重映射已接入设置与 Phaser 热更新；手柄映射纯逻辑已提供，手柄 UI 导航待接入；无多语言、云存档；
 - 成就/图鉴已接入菜单与存档；内容包与通用会话已拆分；
 - 地图编辑器支持单 tileset、未压缩图块层与第一个对象层；不支持无限地图、自动图块与多对象层编辑；
 - 对话编辑器使用结构化条件（AND）与自由节点画布；暂不支持 Yarn 任意表达式、节点分组与本地化表；

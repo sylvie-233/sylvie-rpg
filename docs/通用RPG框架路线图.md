@@ -60,7 +60,8 @@
 - [x] 音频模块 `@sylvie/rpg-audio`：程序化 BGM/音效、音量分组、淡入淡出、静音、WebAudio 解锁
 - [ ] 外部 BGM/语音文件与音量设置持久化扩展
 - [x] 输入模块 `@sylvie/rpg-input`：动作绑定/冲突检测/序列化/手柄解析 + Phaser 网格世界接入
-- [ ] 按键重映射 UI 与完整手柄 UI 导航
+- [x] 键盘按键重映射 UI（`KeyBindingPanel`、冲突提示、持久化、Phaser 运行时热更新）
+- [ ] 完整手柄 UI 导航
 - [ ] 本地化模块 `@sylvie/rpg-i18n`：文本 key、回退语言、字体切换
 - [x] 时间/昼夜模块：`@sylvie/rpg-core/clock` 游戏时钟、跨天推进、昼夜阶段；已接入会话移动/旅店休息、存档与 HUD
 - [x] 队伍管理模块：`@sylvie/rpg-core/party` 出战/后备编组、替补互换、队长提升；已接入会话、存档与菜单

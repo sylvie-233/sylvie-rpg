@@ -21,6 +21,7 @@ export class WorldScene extends Phaser.Scene {
   private controller: GridWorldController | null = null;
   private initialMapId: string | null = null;
   private initialSpawn: string | undefined;
+  private unsubscribeBindings: (() => void) | null = null;
 
   constructor() {
     super('world');
@@ -50,7 +51,13 @@ export class WorldScene extends Phaser.Scene {
       },
     });
 
+    this.unsubscribeBindings = this.bridge.subscribeInputBindings(() => {
+      this.controller?.setInputBindings(this.bridge.getInputBindings());
+    });
+
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.unsubscribeBindings?.();
+      this.unsubscribeBindings = null;
       this.controller?.destroy();
       this.controller = null;
     });
@@ -123,6 +130,7 @@ export class WorldScene extends Phaser.Scene {
       playerAnimationPrefix: 'hero',
       promptTexture: 'prompt',
       tileSize: MOONLIT_CONTENT.rules.display.tileSize,
+      inputBindings: this.bridge.getInputBindings(),
       walkDuration: 150,
       encounterGraceSteps: 2,
       fadeDuration: 180,

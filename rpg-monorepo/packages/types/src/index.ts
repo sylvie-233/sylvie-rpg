@@ -733,6 +733,16 @@ export interface EndingView {
 
 export type AudioGroup = 'master' | 'bgm' | 'sfx' | 'voice';
 
+export interface InputBindingConflict {
+  key: string;
+  actions: string[];
+}
+
+export interface InputBindingView {
+  actions: Record<string, string[]>;
+  conflicts: InputBindingConflict[];
+}
+
 export interface SettingsView {
   textSpeed: TextSpeed;
   battleSpeed: BattleSpeed;
@@ -766,6 +776,8 @@ export interface UiState {
   ending: EndingView | null;
   hasSaves: boolean;
   menuTab: MenuTab;
+  /** 由桥接层补充；会话引擎本身不依赖输入模块 */
+  bindings?: InputBindingView;
 }
 
 /* ------------------------------------------------------------------ */
@@ -841,6 +853,8 @@ export interface GameController {
   craftItem(recipeId: string): void;
   swapPartyMember(activeId: string, reserveId: string): void;
   setPartyLeader(memberId: string): void;
+  setInputBinding(action: string, keys: string[]): void;
+  resetInputBindings(): void;
 
   battleAction(action: BattleAction): void;
   battleFinish(): void;

@@ -8,7 +8,8 @@
 - `ui-kit`：按钮、面板、文字条、弹窗、Toast、属性表
 - `DialogueBox`：打字机、立绘、选项、键盘
 - `SaveSlotsPanel`：读/存/删/覆盖确认
-- `SettingsPanel`：文字/战斗速度
+- `SettingsPanel`：文字/战斗速度，可注入音频/输入设置
+- `KeyBindingPanel`：按键重映射、冲突提示与恢复默认
 - `BattleCommandPanel`：攻击/技能/道具/防御/逃跑与目标选择
 - `useGameController`：订阅 `GameController` 快照
 

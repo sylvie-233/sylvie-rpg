@@ -1,4 +1,7 @@
-import { SettingsPanel as FrameworkSettingsPanel } from '@sylvie/rpg-react';
+import {
+  KeyBindingPanel,
+  SettingsPanel as FrameworkSettingsPanel,
+} from '@sylvie/rpg-react';
 
 import type { AudioGroup, GameController, UiState } from '@sylvie/types';
 
@@ -71,6 +74,16 @@ export function SettingsPanel({
       onTextSpeed={(speed) => controller.setTextSpeed(speed)}
       onBattleSpeed={(speed) => controller.setBattleSpeed(speed)}
       audioSlot={<AudioSettings state={state} controller={controller} />}
+      inputSlot={
+        state.bindings ? (
+          <KeyBindingPanel
+            bindings={state.bindings.actions}
+            conflicts={state.bindings.conflicts}
+            onChange={(action, keys) => controller.setInputBinding(action, keys)}
+            onReset={() => controller.resetInputBindings()}
+          />
+        ) : null
+      }
     />
   );
 }

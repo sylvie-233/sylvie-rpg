@@ -22,6 +22,7 @@ import type {
 import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
 import { createAudioManager, normalizeAudioSettings } from '@sylvie/rpg-audio';
 import type { AudioService } from '@sylvie/rpg-audio';
+import { InputBindings } from '@sylvie/rpg-input';
 import { emptySaveSummary } from '@sylvie/rpg-core';
 import type { SaveService } from '@sylvie/rpg-core';
 import {
@@ -34,6 +35,7 @@ import {
 import { createSaveStorage, SAVE_SLOTS, type SaveStorage } from './save-storage';
 
 const SETTINGS_KEY = 'sylvie.settings';
+const BINDINGS_KEY = 'sylvie.bindings';
 const NOTIFICATION_MS = 3200;
 const PLAYTIME_TICK_MS = 10000;
 
@@ -42,6 +44,18 @@ export interface RpgBridgeOptions {
   now?: () => number;
   playtimeIntervalMs?: number;
   audio?: AudioService;
+}
+
+function readStoredBindings(): InputBindings {
+  try {
+    const raw = globalThis.localStorage?.getItem(BINDINGS_KEY);
+    if (!raw) {
+      return new InputBindings();
+    }
+    return InputBindings.fromJSON(JSON.parse(raw));
+  } catch {
+    return new InputBindings();
+  }
 }
 
 function readStoredSettings(): Partial<Settings> {
@@ -80,6 +94,8 @@ export class RpgBridge implements GameController {
   private readonly listeners = new Set<() => void>();
   private readonly gameListeners = new Set<GameEventListener>();
   private readonly battleListeners = new Set<BattleEventListener>();
+  private readonly bindingListeners = new Set<() => void>();
+  private readonly inputBindings: InputBindings;
   private readonly now: () => number;
   private saveSlots: SaveSummary[] = SAVE_SLOTS.map((slot) => emptySaveSummary(slot));
   private state: UiState;
@@ -92,6 +108,7 @@ export class RpgBridge implements GameController {
   constructor(options: RpgBridgeOptions = {}) {
     this.now = options.now ?? Date.now;
     this.storage = options.storage ?? createSaveStorage();
+    this.inputBindings = readStoredBindings();
     this.saveService = createGameSaveService(MOONLIT_CONTENT, this.storage, this.now);
     this.engine = new RpgSession(MOONLIT_CONTENT, {
       now: this.now,
@@ -127,6 +144,7 @@ export class RpgBridge implements GameController {
     this.listeners.clear();
     this.gameListeners.clear();
     this.battleListeners.clear();
+    this.bindingListeners.clear();
     this.audio.dispose();
   }
 
@@ -267,6 +285,46 @@ export class RpgBridge implements GameController {
     this.engine.setPartyLeader(memberId);
     this.playSfx('confirm');
     this.rebuild();
+  }
+
+  getInputBindings(): InputBindings {
+    return this.inputBindings;
+  }
+
+  subscribeInputBindings(listener: () => void): () => void {
+    this.bindingListeners.add(listener);
+    return () => {
+      this.bindingListeners.delete(listener);
+    };
+  }
+
+  setInputBinding(action: string, keys: string[]): void {
+    const conflicts = this.inputBindings.setActionKeys(action, keys);
+    this.persistBindings();
+    if (conflicts.length > 0) {
+      this.engine.notify(
+        `按键冲突：${conflicts
+          .map((conflict) => `${conflict.key} → ${conflict.actions.join('/')}`)
+          .join('；')}`,
+        'warning',
+      );
+    } else {
+      this.engine.notify('按键绑定已更新。', 'success');
+    }
+    this.rebuild();
+    for (const listener of this.bindingListeners) {
+      listener();
+    }
+  }
+
+  resetInputBindings(): void {
+    this.inputBindings.reset();
+    this.persistBindings();
+    this.engine.notify('按键绑定已恢复默认。', 'success');
+    this.rebuild();
+    for (const listener of this.bindingListeners) {
+      listener();
+    }
   }
 
   battleAction(action: BattleAction): void {
@@ -450,7 +508,13 @@ export class RpgBridge implements GameController {
       this.saveSlots,
       this.saveSlots.some((slot) => slot.exists),
     );
-    this.state = snapshot;
+    this.state = {
+      ...snapshot,
+      bindings: {
+        actions: this.inputBindings.getActions(),
+        conflicts: this.inputBindings.findConflicts(),
+      },
+    };
     this.syncAudio(snapshot);
     this.handleNotification(snapshot.notification);
     this.flushEvents();
@@ -576,6 +640,17 @@ export class RpgBridge implements GameController {
     await this.refreshSaves(false);
     this.engine.notify('已自动存档。', 'success');
     this.rebuild();
+  }
+
+  private persistBindings(): void {
+    try {
+      globalThis.localStorage?.setItem(
+        BINDINGS_KEY,
+        JSON.stringify(this.inputBindings.toJSON()),
+      );
+    } catch {
+      // 存储失败不影响游戏
+    }
   }
 
   private persistSettings(): void {

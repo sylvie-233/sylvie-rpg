@@ -17,6 +17,8 @@ export interface SettingsPanelProps {
   onBattleSpeed: (speed: BattleSpeed) => void;
   /** 替换“音频”行；不同项目可注入自己的音频设置 */
   audioSlot?: ReactNode;
+  /** 注入按键重映射等输入设置 */
+  inputSlot?: ReactNode;
 }
 
 /** 通用文字/战斗演出速度设置 */
@@ -26,6 +28,7 @@ export function SettingsPanel({
   onTextSpeed,
   onBattleSpeed,
   audioSlot,
+  inputSlot,
 }: SettingsPanelProps) {
   return (
     <div className="rpg-settings">
@@ -72,6 +75,7 @@ export function SettingsPanel({
           <span className="rpg-tag">可扩展</span>
         </div>
       )}
+      {inputSlot}
     </div>
   );
 }

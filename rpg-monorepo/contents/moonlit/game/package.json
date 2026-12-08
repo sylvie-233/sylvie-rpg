@@ -26,6 +26,7 @@
     "@sylvie/types": "workspace:*",
     "phaser": "^4.2.1",
     "@sylvie/rpg-core": "workspace:*",
+    "@sylvie/rpg-input": "workspace:*",
     "@sylvie/rpg-phaser": "workspace:*",
     "@sylvie/content-moonlit": "workspace:*",
     "@sylvie/rpg-session": "workspace:*",

@@ -231,6 +231,9 @@ importers:
       '@sylvie/rpg-core':
         specifier: workspace:*
         version: link:../../../packages/rpg-core
+      '@sylvie/rpg-input':
+        specifier: workspace:*
+        version: link:../../../packages/rpg-input
       '@sylvie/rpg-phaser':
         specifier: workspace:*
         version: link:../../../packages/rpg-phaser
@@ -456,6 +459,9 @@ importers:
 
   packages/rpg-react:
     dependencies:
+      '@sylvie/rpg-input':
+        specifier: workspace:*
+        version: link:../rpg-input
       '@sylvie/types':
         specifier: workspace:*
         version: link:../types

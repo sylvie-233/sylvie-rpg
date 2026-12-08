@@ -91,6 +91,27 @@ describe('RpgBridge', () => {
     bridge.dispose();
   });
 
+  it('按键绑定会写入快照并检测冲突', async () => {
+    const { bridge } = await createBridge();
+    bridge.newGame();
+    bridge.setInputBinding('confirm', ['KeyQ']);
+    expect(bridge.getInputBindings().getKeys('confirm')).toEqual(['KeyQ']);
+    expect(bridge.getState().bindings?.actions.confirm).toEqual(['KeyQ']);
+
+    bridge.setInputBinding('cancel', ['KeyW']);
+    expect(bridge.getState().bindings?.conflicts).toEqual([
+      { key: 'KeyW', actions: ['up', 'cancel'] },
+    ]);
+
+    bridge.resetInputBindings();
+    expect(bridge.getInputBindings().getKeys('confirm')).toEqual([
+      'Space',
+      'Enter',
+      'KeyE',
+    ]);
+    bridge.dispose();
+  });
+
   it('商店购买会同步金币与背包', async () => {
     const { bridge } = await createBridge();
     bridge.newGame();
