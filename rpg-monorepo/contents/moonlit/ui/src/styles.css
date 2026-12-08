@@ -225,8 +225,14 @@ body {
 }
 
 .rpg-hud-time {
-  color: var(--muted);
+  color: var(--gold-bright);
   font-size: 0.82em;
+  font-variant-numeric: tabular-nums;
+}
+
+.rpg-hud-playtime {
+  color: var(--muted);
+  font-size: 0.72em;
   font-variant-numeric: tabular-nums;
 }
 

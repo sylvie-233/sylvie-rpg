@@ -1965,7 +1965,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--8180-8603--0-17822"
+                          "$ref": "#/definitions/alias--9078-9501--0-18772"
                         }
                       }
                     },
@@ -1985,7 +1985,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--8180-8603--0-17822"
+                          "$ref": "#/definitions/alias--9078-9501--0-18772"
                         }
                       }
                     },
@@ -2170,6 +2170,33 @@
                 "additionalProperties": false
               }
             },
+            "time": {
+              "type": "object",
+              "properties": {
+                "startDay": {
+                  "type": "number"
+                },
+                "startHour": {
+                  "type": "number"
+                },
+                "startMinute": {
+                  "type": "number"
+                },
+                "minutesPerStep": {
+                  "type": "number",
+                  "description": "每移动一格推进的分钟数，缺省 1"
+                },
+                "dayStartHour": {
+                  "type": "number",
+                  "description": "白天开始小时，缺省 6"
+                },
+                "nightStartHour": {
+                  "type": "number",
+                  "description": "夜晚开始小时，缺省 18"
+                }
+              },
+              "additionalProperties": false
+            },
             "ending": {
               "type": "object",
               "properties": {
@@ -2219,7 +2246,7 @@
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
     },
-    "alias--8180-8603--0-17822": {
+    "alias--9078-9501--0-18772": {
       "anyOf": [
         {
           "type": "object",
@@ -2317,7 +2344,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--8180-8603--0-17822"
+                "$ref": "#/definitions/alias--9078-9501--0-18772"
               }
             }
           },
@@ -2337,7 +2364,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--8180-8603--0-17822"
+                "$ref": "#/definitions/alias--9078-9501--0-18772"
               }
             }
           },

@@ -52,6 +52,14 @@ export const MOONLIT_CONTENT: RpgContentPack = {
       selene: { minLevel: 2, levelOffset: 0 },
       gareth: { minLevel: 4, levelOffset: 0 },
     },
+    time: {
+      startDay: 1,
+      startHour: 8,
+      startMinute: 0,
+      minutesPerStep: 1,
+      dayStartHour: 6,
+      nightStartHour: 18,
+    },
     ending: {
       title: '月之泪 · 完',
       paragraphs: [

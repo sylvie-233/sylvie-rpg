@@ -39,7 +39,12 @@ export function ExploreHud({
             <Icon name="silver-coin" size={20} />
             {state.gold} G
           </span>
-          <span className="rpg-hud-time">{formatPlaytime(state.playtime)}</span>
+          <span className="rpg-hud-time" title="游戏时间">
+            {state.clock.label}
+          </span>
+          <span className="rpg-hud-playtime" title="游玩时间">
+            {formatPlaytime(state.playtime)}
+          </span>
           <Button
             variant="ghost"
             className="rpg-hud-menu"

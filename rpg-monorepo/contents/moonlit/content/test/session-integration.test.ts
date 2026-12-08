@@ -58,6 +58,7 @@ function makeBattleState(party: PartyMemberState[], gold = 0): GameState {
     playerX: 1,
     playerY: 1,
     facing: 'down',
+    time: { day: 1, minuteOfDay: 8 * 60 },
     playtime: 0,
     settings: { ...DEFAULT_SETTINGS },
     createdAt: 1,
@@ -183,6 +184,7 @@ describe('对话、任务与商店', () => {
     expect(hero.hp).toBe(memberStats(CONTENT, hero).maxHp);
     expect(hero.mp).toBe(memberStats(CONTENT, hero).maxMp);
     expect(engine.getState()!.gold).toBe(40);
+    expect(engine.getState()!.time.minuteOfDay).toBe(16 * 60);
   });
 });
 

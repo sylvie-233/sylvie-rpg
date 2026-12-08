@@ -28,14 +28,19 @@ import type {
 } from '@sylvie/types';
 
 import {
+  advanceGameTime,
   advanceQuest as advanceQuestProgress,
   bestiaryProgress,
   buildAchievementViews as buildAchievementViewsFrom,
+  clockView,
   completeQuest as completeQuestProgress,
+  createGameTime,
   createRng,
   DialogueRunner,
   expToNext,
   markEnemySeen,
+  normalizeGameTime,
+  normalizeTimeConfig,
   pickWeighted,
   startQuest as startQuestProgress,
   unlockAchievements,
@@ -101,10 +106,12 @@ export class RpgSession {
   private globalSettings: Settings;
   private mapDirty = false;
   private readonly now: () => number;
+  private readonly timeConfig: ReturnType<typeof normalizeTimeConfig>;
 
   constructor(content: RpgContentPack, options: RpgSessionOptions = {}) {
     this.content = content;
     this.now = options.now ?? Date.now;
+    this.timeConfig = normalizeTimeConfig(content.rules.time);
     this.globalSettings = { ...DEFAULT_SETTINGS, ...options.settings };
     this.dialogueRunner = new DialogueRunner({
       checkCondition: (condition) => this.checkCondition(condition),
@@ -150,6 +157,7 @@ export class RpgSession {
       playerX: tileSize,
       playerY: tileSize,
       facing: 'down',
+      time: createGameTime(this.timeConfig),
       playtime: 0,
       settings: { ...this.globalSettings },
       createdAt: now,
@@ -179,6 +187,7 @@ export class RpgSession {
   }
 
   loadState(state: GameState): void {
+    state.time = normalizeGameTime(state.time, this.timeConfig);
     this.state = state;
     this.globalSettings = { ...state.settings };
     this.mode = 'explore';
@@ -213,13 +222,26 @@ export class RpgSession {
     this.state.playtime += seconds;
   }
 
+  /** 推进世界时间；供脚本、休息、场景或事件调用。 */
+  advanceTime(minutes: number): void {
+    if (!this.state || this.mode === 'title' || minutes <= 0) {
+      return;
+    }
+    this.state.time = advanceGameTime(this.state.time, minutes);
+    this.state.updatedAt = this.now();
+  }
+
   setPosition(x: number, y: number, facing: GameState['facing']): void {
     if (!this.state) {
       return;
     }
+    const moved = this.state.playerX !== x || this.state.playerY !== y;
     this.state.playerX = x;
     this.state.playerY = y;
     this.state.facing = facing;
+    if (moved && this.mode === 'explore' && this.timeConfig.minutesPerStep > 0) {
+      this.advanceTime(this.timeConfig.minutesPerStep);
+    }
   }
 
   travel(mapId: string): void {
@@ -619,6 +641,7 @@ export class RpgSession {
     for (const member of this.state.party) {
       fullHealMember(this.content, member);
     }
+    this.advanceTime(8 * 60);
     this.notify('好好休息了一晚，队伍完全恢复了。', 'success');
   }
 
@@ -997,6 +1020,10 @@ export class RpgSession {
       achievements: state ? this.buildAchievementViews() : [],
       bestiary: state ? this.buildBestiaryViews() : [],
       locationName: state ? this.content.maps[state.currentMap]?.name ?? state.currentMap : '',
+      clock: clockView(
+        state?.time ?? createGameTime(this.timeConfig),
+        this.timeConfig,
+      ),
       playtime: state?.playtime ?? 0,
       dialogue: this.buildDialogueView(),
       battle: this.battleSystem?.getView() ?? null,

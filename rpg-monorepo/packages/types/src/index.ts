@@ -17,6 +17,40 @@ export type StatKey =
 
 export type Stats = Record<StatKey, number>;
 
+/* ------------------------------------------------------------------ */
+/* 游戏时间 / 昼夜                                                     */
+/* ------------------------------------------------------------------ */
+
+export interface GameTime {
+  /** 从第 1 天开始 */
+  day: number;
+  /** 当天 0:00 起的分钟数，0–1439 */
+  minuteOfDay: number;
+}
+
+export type DayPhase = 'dawn' | 'day' | 'dusk' | 'night';
+
+export interface TimeOfDayConfig {
+  startDay?: number;
+  startHour?: number;
+  startMinute?: number;
+  /** 每移动一格推进的分钟数，缺省 1 */
+  minutesPerStep?: number;
+  /** 白天开始小时，缺省 6 */
+  dayStartHour?: number;
+  /** 夜晚开始小时，缺省 18 */
+  nightStartHour?: number;
+}
+
+export interface GameClockView extends GameTime {
+  hour: number;
+  minute: number;
+  phase: DayPhase;
+  isNight: boolean;
+  /** 例如“第 2 天 08:35” */
+  label: string;
+}
+
 export type EquipmentSlot = 'weapon' | 'armor' | 'accessory';
 
 export interface EquipmentSet {
@@ -305,6 +339,8 @@ export interface GameState {
   playerX: number;
   playerY: number;
   facing: PlayerFacing;
+  /** 世界内时间；旧存档默认第 1 天 08:00 */
+  time: GameTime;
   playtime: number;
   settings: Settings;
   createdAt: number;
@@ -388,6 +424,7 @@ export interface RpgRules {
   mainQuestId?: string;
   display: RpgDisplayConfig;
   joinRules?: Record<string, PartyJoinRule>;
+  time?: TimeOfDayConfig;
   ending?: RpgEndingConfig;
 }
 
@@ -624,6 +661,7 @@ export interface UiState {
   achievements: AchievementView[];
   bestiary: BestiaryView[];
   locationName: string;
+  clock: GameClockView;
   playtime: number;
   dialogue: DialogueView | null;
   battle: BattleView | null;

@@ -12,7 +12,7 @@ import type {
   Stats,
 } from '@sylvie/types';
 
-import { createGameSaveService, RpgSession } from '../src';
+import { createGameSaveService, normalizeLoadedState, RpgSession } from '../src';
 import type { SaveStorage } from '@sylvie/rpg-core';
 
 const STATS: Stats = {
@@ -207,6 +207,32 @@ describe('通用会话引擎（不依赖月影物语内容）', () => {
       session.battleAction({ type: 'attack', targetIndex: 0 });
     }
     expect(state.bestiary.slime?.defeated).toBe(1);
+  });
+
+  it('世界时间随移动推进、可跨天并进入 UI 快照', () => {
+    const session = new RpgSession(CONTENT, { now: () => 1000 });
+    session.newGame();
+    const state = session.getState()!;
+    expect(state.time).toEqual({ day: 1, minuteOfDay: 8 * 60 });
+    session.setPosition(state.playerX + 1, state.playerY, 'right');
+    expect(state.time.minuteOfDay).toBe(8 * 60 + 1);
+    session.advanceTime(24 * 60);
+    expect(state.time.day).toBe(2);
+    const snapshot = session.buildSnapshot(true, [], false);
+    expect(snapshot.clock.day).toBe(2);
+    expect(snapshot.clock.label).toContain('第 2 天');
+  });
+
+  it('旧存档缺少 time 时自动补默认世界时间', () => {
+    const session = new RpgSession(CONTENT, { now: () => 1000 });
+    session.newGame();
+    const legacy = structuredClone(session.getState()!) as unknown as Record<
+      string,
+      unknown
+    >;
+    delete legacy.time;
+    const normalized = normalizeLoadedState(CONTENT, legacy);
+    expect(normalized?.time).toEqual({ day: 1, minuteOfDay: 8 * 60 });
   });
 
   it('通用 SaveService 可写入/读取任意内容包状态', async () => {

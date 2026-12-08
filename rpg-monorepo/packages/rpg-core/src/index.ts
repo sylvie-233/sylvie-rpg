@@ -1,6 +1,7 @@
 export * from './achievements';
 export * from './battle';
 export * from './bestiary';
+export * from './clock';
 export * from './dialogue';
 export * from './events';
 export * from './inventory';
