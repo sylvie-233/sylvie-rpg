@@ -12,6 +12,7 @@ import { RECIPES } from './data/recipes';
 import { SHOPS } from './data/shops';
 import { SKILLS } from './data/skills';
 import { STATUS_EFFECTS } from './data/statusEffects';
+import { WEATHER_RULES } from './data/weathers';
 
 /**
  * 《月影物语》内容包。
@@ -65,6 +66,7 @@ export const MOONLIT_CONTENT: RpgContentPack = {
       dayStartHour: 6,
       nightStartHour: 18,
     },
+    weather: WEATHER_RULES,
     ending: {
       title: '月之泪 · 完',
       paragraphs: [

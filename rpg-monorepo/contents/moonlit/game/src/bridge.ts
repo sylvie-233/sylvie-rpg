@@ -426,7 +426,11 @@ export class RpgBridge implements GameController {
   }
 
   updatePosition(x: number, y: number, facing: Direction): void {
+    const previousWeather = this.engine.getState()?.weather?.id;
     this.engine.setPosition(x, y, facing);
+    if (this.engine.getState()?.weather?.id !== previousWeather) {
+      this.rebuild();
+    }
   }
 
   travel(mapId: string): void {
@@ -457,7 +461,9 @@ export class RpgBridge implements GameController {
     if (!meta || meta.safe || this.engine.getMode() !== 'explore') {
       return false;
     }
-    if (Math.random() >= meta.encounterRate) {
+    const weatherRate = this.engine.getWeatherEncounterMultiplier();
+    const encounterRate = Math.min(1, Math.max(0, meta.encounterRate * weatherRate));
+    if (Math.random() >= encounterRate) {
       return false;
     }
     const started = this.engine.startRandomEncounter(mapId);

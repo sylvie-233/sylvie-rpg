@@ -1636,6 +1636,31 @@ def draw_icon(name: str) -> Image.Image:
     if name == 'thunder':
         draw.polygon([(18, 2), (8, 18), (15, 18), (12, 30), (24, 12), (17, 12)], fill=rgba('#f5d06f'), outline=rgba('#8f6a20'))
         return img
+    if name == 'weather-clear':
+        draw.ellipse((8, 8, 24, 24), fill=rgba('#f5d06f'), outline=rgba('#c9a24a'))
+        for angle in range(0, 360, 45):
+            rad = math.radians(angle)
+            draw.line((16, 16, 16 + int(13 * math.cos(rad)), 16 + int(13 * math.sin(rad))), fill=rgba('#f5e6a8'), width=2)
+        return img
+    if name in ('weather-rain', 'weather-storm', 'weather-fog'):
+        draw.ellipse((5, 8, 21, 20), fill=rgba('#aeb8c8'), outline=rgba('#5f6b7d'))
+        draw.ellipse((12, 4, 26, 18), fill=rgba('#c8d2e0'), outline=rgba('#5f6b7d'))
+        if name == 'weather-fog':
+            for y in (20, 24, 28):
+                draw.line((5, y, 27, y), fill=rgba('#bfc9d8'), width=2)
+        elif name == 'weather-storm':
+            draw.polygon([(17, 16), (11, 25), (15, 25), (13, 31), (22, 21), (17, 21)], fill=rgba('#f5d06f'), outline=rgba('#8f6a20'))
+        else:
+            for x in (9, 15, 21):
+                draw.line((x, 21, x - 2, 28), fill=rgba('#8fc4ef'), width=2)
+        return img
+    if name == 'weather-snow':
+        for angle in range(0, 360, 60):
+            rad = math.radians(angle)
+            draw.line((16, 16, 16 + int(12 * math.cos(rad)), 16 + int(12 * math.sin(rad))), fill=rgba('#d8ecff'), width=2)
+            px(draw, 16 + int(8 * math.cos(rad)), 16 + int(8 * math.sin(rad)), rgba('#f4f7fa'))
+        draw.ellipse((13, 13, 19, 19), fill=rgba('#e8f4ff'), outline=rgba('#8fc4ef'))
+        return img
     if name == 'holy':
         rect(draw, 14, 4, 4, 24, rgba('#f5e6a8'))
         rect(draw, 6, 12, 20, 4, rgba('#f5e6a8'))

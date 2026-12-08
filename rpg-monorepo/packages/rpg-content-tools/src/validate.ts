@@ -192,6 +192,58 @@ export function validateContentPack(
     error('rules.mainQuest', 'rules.mainQuestId', `主任务不存在：${rules.mainQuestId}`);
   }
 
+  const weatherRules = rules.weather;
+  if (weatherRules) {
+    const weatherIds = Object.keys(weatherRules.weathers);
+    if (weatherIds.length === 0) {
+      error('weather.empty', 'rules.weather.weathers', '天气定义不能为空');
+    }
+    for (const [key, weather] of Object.entries(weatherRules.weathers)) {
+      if (weather.id !== key) {
+        warn('weather.id', `rules.weather.weathers.${key}.id`, '键名与天气 id 不一致');
+      }
+      if (!weather.name) {
+        error('weather.name', `rules.weather.weathers.${key}.name`, '天气名称不能为空');
+      }
+      if (!weather.icon) {
+        error('weather.icon', `rules.weather.weathers.${key}.icon`, '天气图标不能为空');
+      } else if (options.assets?.iconExists && !options.assets.iconExists(weather.icon)) {
+        warn('asset.icon', `rules.weather.weathers.${key}.icon`, `缺少天气图标：${weather.icon}`);
+      }
+      if (
+        weather.encounterMultiplier !== undefined &&
+        (!Number.isFinite(weather.encounterMultiplier) || weather.encounterMultiplier < 0)
+      ) {
+        error(
+          'weather.multiplier',
+          `rules.weather.weathers.${key}.encounterMultiplier`,
+          '遇敌倍率必须是非负有限数',
+        );
+      }
+    }
+    if (weatherRules.initial && !weatherRules.weathers[weatherRules.initial]) {
+      error('weather.initial', 'rules.weather.initial', `初始天气不存在：${weatherRules.initial}`);
+    }
+    for (const id of weatherRules.cycle ?? []) {
+      if (!weatherRules.weathers[id]) {
+        error('weather.cycle', 'rules.weather.cycle', `轮换天气不存在：${id}`);
+      }
+    }
+    if (
+      weatherRules.minDurationMinutes !== undefined &&
+      weatherRules.minDurationMinutes <= 0
+    ) {
+      error('weather.duration', 'rules.weather.minDurationMinutes', '最短持续时间必须大于 0');
+    }
+    if (
+      weatherRules.maxDurationMinutes !== undefined &&
+      weatherRules.minDurationMinutes !== undefined &&
+      weatherRules.maxDurationMinutes < weatherRules.minDurationMinutes
+    ) {
+      error('weather.duration', 'rules.weather.maxDurationMinutes', '最长持续时间不能小于最短持续时间');
+    }
+  }
+
   if (initial.party.length === 0) {
     error('initial.party', 'initial.party', '初始队伍不能为空');
   }

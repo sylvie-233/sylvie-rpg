@@ -423,6 +423,8 @@ export interface GameState {
   facing: PlayerFacing;
   /** 世界内时间；旧存档默认第 1 天 08:00 */
   time: GameTime;
+  /** 当前天气；内容包未启用天气时缺省 */
+  weather?: WeatherState;
   playtime: number;
   settings: Settings;
   createdAt: number;
@@ -498,6 +500,46 @@ export interface RpgEndingConfig {
   paragraphs: string[];
 }
 
+export type WeatherEffect = 'clear' | 'rain' | 'snow' | 'fog' | 'storm';
+
+export interface WeatherDef {
+  id: string;
+  name: string;
+  /** UI 图标名 */
+  icon: string;
+  /** 视觉层类型 */
+  effect: WeatherEffect;
+  description?: string;
+  /** 遇敌率倍率，缺省 1 */
+  encounterMultiplier?: number;
+}
+
+export interface WeatherRules {
+  weathers: Record<string, WeatherDef>;
+  /** 初始天气；缺省使用第一个定义 */
+  initial?: string;
+  minDurationMinutes?: number;
+  maxDurationMinutes?: number;
+  /** 固定轮换顺序；提供时优先于 weights */
+  cycle?: string[];
+  /** 随机天气权重 */
+  weights?: Record<string, number>;
+}
+
+export interface WeatherState {
+  id: string;
+  remainingMinutes: number;
+}
+
+export interface WeatherView {
+  id: string;
+  name: string;
+  icon: string;
+  effect: WeatherEffect;
+  description?: string;
+  remainingMinutes: number;
+}
+
 export interface RpgRules {
   maxParty: number;
   /** 后备队伍上限，缺省 0（不启用编组） */
@@ -509,6 +551,7 @@ export interface RpgRules {
   display: RpgDisplayConfig;
   joinRules?: Record<string, PartyJoinRule>;
   time?: TimeOfDayConfig;
+  weather?: WeatherRules;
   ending?: RpgEndingConfig;
 }
 
@@ -766,6 +809,8 @@ export interface UiState {
   bestiary: BestiaryView[];
   locationName: string;
   clock: GameClockView;
+  /** 当前天气视图；未启用天气时为 null/缺省 */
+  weather?: WeatherView | null;
   playtime: number;
   dialogue: DialogueView | null;
   battle: BattleView | null;

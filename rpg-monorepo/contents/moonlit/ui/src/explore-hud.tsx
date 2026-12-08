@@ -42,6 +42,15 @@ export function ExploreHud({
           <span className="rpg-hud-time" title="游戏时间">
             {state.clock.label}
           </span>
+          {state.weather ? (
+            <span
+              className="rpg-hud-weather"
+              title={state.weather.description ?? state.weather.name}
+            >
+              <Icon name={state.weather.icon} size={18} />
+              {state.weather.name}
+            </span>
+          ) : null}
           <span className="rpg-hud-playtime" title="游玩时间">
             {formatPlaytime(state.playtime)}
           </span>

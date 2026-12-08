@@ -32,6 +32,7 @@ import {
   addToParty,
   advanceGameTime,
   advanceQuest as advanceQuestProgress,
+  advanceWeatherState,
   bestiaryProgress,
   buildAchievementViews as buildAchievementViewsFrom,
   checkCrafting,
@@ -40,16 +41,21 @@ import {
   craftRecipe,
   createGameTime,
   createRng,
+  createWeatherState,
   DialogueRunner,
   expToNext,
   markEnemySeen,
   normalizeGameTime,
   normalizeTimeConfig,
+  normalizeWeatherState,
   pickWeighted,
   promotePartyLeader,
   swapPartyMembers,
   startQuest as startQuestProgress,
   unlockAchievements,
+  weatherDef,
+  weatherEncounterMultiplier as weatherMultiplier,
+  weatherView,
 } from '@sylvie/rpg-core';
 
 import { DEFAULT_SETTINGS } from './constants';
@@ -165,6 +171,11 @@ export class RpgSession {
       playerY: 1,
       facing: 'down',
       time: createGameTime(this.timeConfig),
+      weather:
+        createWeatherState(
+          this.content.rules.weather,
+          createRng((now ^ hashString(this.content.initial.mapId)) >>> 0),
+        ) ?? undefined,
       playtime: 0,
       settings: { ...this.globalSettings },
       createdAt: now,
@@ -196,6 +207,11 @@ export class RpgSession {
   loadState(state: GameState): void {
     state.time = normalizeGameTime(state.time, this.timeConfig);
     state.reserve = Array.isArray(state.reserve) ? state.reserve : [];
+    state.weather = normalizeWeatherState(
+      state.weather,
+      this.content.rules.weather,
+      createRng((this.now() ^ hashString(state.currentMap)) >>> 0),
+    );
     this.state = state;
     this.globalSettings = { ...state.settings };
     this.mode = 'explore';
@@ -236,7 +252,51 @@ export class RpgSession {
       return;
     }
     this.state.time = advanceGameTime(this.state.time, minutes);
+    this.advanceWeather(minutes);
     this.state.updatedAt = this.now();
+  }
+
+  /** 当前天气对遇敌率的倍率；未启用天气或无效定义时为 1。 */
+  getWeatherEncounterMultiplier(): number {
+    const rules = this.content.rules.weather;
+    const state = this.state?.weather;
+    if (!rules || !state) {
+      return 1;
+    }
+    return weatherMultiplier(weatherDef(rules, state.id));
+  }
+
+  private advanceWeather(minutes: number): void {
+    if (!this.state) {
+      return;
+    }
+    const rules = this.content.rules.weather;
+    if (!rules) {
+      return;
+    }
+    const previousId = this.state.weather?.id;
+    const seed =
+      ((this.state.time.day * 1440 +
+        this.state.time.minuteOfDay +
+        Math.floor(this.state.playtime)) ^
+        hashString(`${this.state.currentMap}:${previousId ?? 'none'}`)) >>>
+      0;
+    const next = advanceWeatherState(
+      this.state.weather,
+      rules,
+      minutes,
+      createRng(seed),
+    );
+    if (!next) {
+      return;
+    }
+    this.state.weather = next;
+    if (previousId && next.id !== previousId) {
+      const def = weatherDef(rules, next.id);
+      if (def) {
+        this.notify(`天气转为「${def.name}」。`, 'info');
+      }
+    }
   }
 
   setPosition(x: number, y: number, facing: GameState['facing']): void {
@@ -1137,6 +1197,9 @@ export class RpgSession {
         state?.time ?? createGameTime(this.timeConfig),
         this.timeConfig,
       ),
+      weather: state
+        ? weatherView(state.weather, this.content.rules.weather)
+        : null,
       playtime: state?.playtime ?? 0,
       dialogue: this.buildDialogueView(),
       battle: this.battleSystem?.getView() ?? null,

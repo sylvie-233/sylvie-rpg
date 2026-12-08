@@ -7,7 +7,12 @@ import type {
   SaveSummary,
   Settings,
 } from '@sylvie/types';
-import { emptySaveSummary, normalizeGameTime, SaveService } from '@sylvie/rpg-core';
+import {
+  emptySaveSummary,
+  normalizeGameTime,
+  normalizeWeatherState,
+  SaveService,
+} from '@sylvie/rpg-core';
 import type { SaveCodec, SaveStorage } from '@sylvie/rpg-core';
 
 import { DEFAULT_SETTINGS, SAVE_SLOTS } from '../constants';
@@ -174,6 +179,7 @@ export function normalizeLoadedState(
         ? state.facing
         : 'down',
     time: normalizeGameTime(state.time, content.rules.time),
+    weather: normalizeWeatherState(state.weather, content.rules.weather),
     playtime: typeof state.playtime === 'number' ? Math.max(0, state.playtime) : 0,
     settings: normalizeSettings(state.settings),
     createdAt: typeof state.createdAt === 'number' ? state.createdAt : Date.now(),

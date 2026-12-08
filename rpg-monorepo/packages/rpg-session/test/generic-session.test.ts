@@ -10,6 +10,7 @@ import type {
   RpgContentPack,
   SkillDef,
   Stats,
+  WeatherRules,
 } from '@sylvie/types';
 
 import { createGameSaveService, normalizeLoadedState, RpgSession } from '../src';
@@ -320,6 +321,41 @@ describe('通用会话引擎（不依赖月影物语内容）', () => {
       session.getState()!.inventory.find((entry) => entry.itemId === 'antidote')
         ?.count,
     ).toBe(1);
+  });
+
+  it('天气随时间推进、进入快照并影响遇敌倍率', () => {
+    const weather: WeatherRules = {
+      weathers: {
+        clear: { id: 'clear', name: '晴朗', icon: 'weather-clear', effect: 'clear' },
+        rain: {
+          id: 'rain',
+          name: '细雨',
+          icon: 'weather-rain',
+          effect: 'rain',
+          encounterMultiplier: 1.25,
+        },
+      },
+      initial: 'clear',
+      minDurationMinutes: 1,
+      maxDurationMinutes: 1,
+      cycle: ['clear', 'rain'],
+    };
+    const content: RpgContentPack = {
+      ...CONTENT,
+      rules: { ...CONTENT.rules, weather },
+    };
+    const session = new RpgSession(content, { now: () => 1000 });
+    session.newGame();
+    expect(session.getState()!.weather?.id).toBe('clear');
+
+    session.advanceTime(1);
+    expect(session.getState()!.weather?.id).toBe('rain');
+    expect(session.buildSnapshot(false, [], false).weather).toMatchObject({
+      id: 'rain',
+      name: '细雨',
+      effect: 'rain',
+    });
+    expect(session.getWeatherEncounterMultiplier()).toBe(1.25);
   });
 
   it('旧存档缺少 time 时自动补默认世界时间', () => {

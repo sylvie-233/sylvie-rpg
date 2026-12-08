@@ -1996,7 +1996,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--11003-11426--0-21195"
+                          "$ref": "#/definitions/alias--11057-11480--0-22539"
                         }
                       }
                     },
@@ -2016,7 +2016,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--11003-11426--0-21195"
+                          "$ref": "#/definitions/alias--11057-11480--0-22539"
                         }
                       }
                     },
@@ -2389,6 +2389,82 @@
               },
               "additionalProperties": false
             },
+            "weather": {
+              "type": "object",
+              "properties": {
+                "weathers": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": "string",
+                        "description": "UI 图标名"
+                      },
+                      "effect": {
+                        "type": "string",
+                        "enum": [
+                          "clear",
+                          "rain",
+                          "snow",
+                          "fog",
+                          "storm"
+                        ],
+                        "description": "视觉层类型"
+                      },
+                      "description": {
+                        "type": "string"
+                      },
+                      "encounterMultiplier": {
+                        "type": "number",
+                        "description": "遇敌率倍率，缺省 1"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "icon",
+                      "effect"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "initial": {
+                  "type": "string",
+                  "description": "初始天气；缺省使用第一个定义"
+                },
+                "minDurationMinutes": {
+                  "type": "number"
+                },
+                "maxDurationMinutes": {
+                  "type": "number"
+                },
+                "cycle": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "固定轮换顺序；提供时优先于 weights"
+                },
+                "weights": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "number"
+                  },
+                  "description": "随机天气权重"
+                }
+              },
+              "required": [
+                "weathers"
+              ],
+              "additionalProperties": false
+            },
             "ending": {
               "type": "object",
               "properties": {
@@ -2438,7 +2514,7 @@
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
     },
-    "alias--11003-11426--0-21195": {
+    "alias--11057-11480--0-22539": {
       "anyOf": [
         {
           "type": "object",
@@ -2536,7 +2612,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--11003-11426--0-21195"
+                "$ref": "#/definitions/alias--11057-11480--0-22539"
               }
             }
           },
@@ -2556,7 +2632,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--11003-11426--0-21195"
+                "$ref": "#/definitions/alias--11057-11480--0-22539"
               }
             }
           },

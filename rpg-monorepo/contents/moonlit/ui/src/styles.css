@@ -211,8 +211,10 @@ body {
 
 .rpg-hud-resources {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
+  justify-content: flex-end;
+  gap: 8px 14px;
   padding: 8px 12px;
 }
 
@@ -228,6 +230,14 @@ body {
   color: var(--gold-bright);
   font-size: 0.82em;
   font-variant-numeric: tabular-nums;
+}
+
+.rpg-hud-weather {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #bfd2e8;
+  font-size: 0.78em;
 }
 
 .rpg-hud-playtime {

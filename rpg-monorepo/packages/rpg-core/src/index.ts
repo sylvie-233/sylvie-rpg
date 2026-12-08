@@ -13,3 +13,4 @@ export * from './rng';
 export * from './save';
 export * from './stats';
 export * from './status';
+export * from './weather';
