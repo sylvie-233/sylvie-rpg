@@ -180,6 +180,7 @@ python scripts/generate-icons.py
   - `rpg-monorepo/contents/moonlit/ui/assets/`
   - `rpg-monorepo/contents/moonlit/content/src/data/maps.json`
   - `docs/screenshots/maps/`
+  - 默认保留已存在地图文件（含地图编辑器修改），只生成缺失地图；`--force-maps` 才按 `mapgen.py` 重建内置地图；小地图与地图预览统一从最终 Tiled JSON 生成
 - 通用世界控制：`@sylvie/rpg-phaser` 的 `GridWorldController`；
 - 通用世界贴图：`@sylvie/rpg-phaser` 的 `world-sprite` 提供 `readWorldVisual` / `createWorldEntitySprite`，支持外部大图按 `scale`、`displayHeight` 等比缩放，以及 `originY`/`offsetY` 锚点；`GridWorldConfig.playerSizing` 可调整玩家精灵；
 - 本作对象解析：`contents/moonlit/game/src/world-adapter.ts`（`parseGameWorldObjects` / `createGameEntitySprite`）；
@@ -238,7 +239,7 @@ python scripts/generate-icons.py
 ## 测试
 
 - `@sylvie/rpg-core`：33 项 vitest（属性、经验、背包、任务、对话、事件、成就/图鉴、通用战斗、时间/昼夜、天气、天赋树、队伍编组、状态效果、合成）；
-- `@sylvie/content-moonlit`：24 项 vitest（6 项内容引用完整性 + 18 项月影会话集成）；
+- `@sylvie/content-moonlit`：25 项 vitest（6 项内容引用完整性 + 19 项月影会话集成，含第二章成就）；
 - `@sylvie/rpg-input`：5 项绑定/手柄测试；
 - `@sylvie/rpg-audio`：6 项混音/SFX/BGM/后端回退测试；
 - `@sylvie/rpg-content-tools`：9 项校验/Schema/DSL/内容引用测试；

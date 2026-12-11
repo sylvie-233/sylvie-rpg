@@ -75,4 +75,34 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     description: '完成主线「月之泪」。',
     condition: { type: 'quest', questId: 'main_moon', status: 'completed' },
   },
+  {
+    id: 'star_seer_met',
+    title: '星见之约',
+    description: '在星落湖畔遇见星见者，取得星见石。',
+    condition: { type: 'flag', flag: 'eclipse_stone_found' },
+  },
+  {
+    id: 'eclipse_guardian_defeated',
+    title: '蚀月终结',
+    description: '击败蚀月守卫，让时间的裂痕闭合。',
+    condition: { type: 'flag', flag: 'eclipse_guardian_defeated' },
+  },
+  {
+    id: 'eclipse_savior',
+    title: '跨越蚀月',
+    description: '完成主线「蚀月之章」。',
+    condition: { type: 'quest', questId: 'eclipse_moon', status: 'completed' },
+  },
+  {
+    id: 'two_chapters',
+    title: '双月同辉',
+    description: '完成「月之泪」与「蚀月之章」两条主线。',
+    condition: {
+      type: 'all',
+      conditions: [
+        { type: 'quest', questId: 'main_moon', status: 'completed' },
+        { type: 'quest', questId: 'eclipse_moon', status: 'completed' },
+      ],
+    },
+  },
 ];

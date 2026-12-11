@@ -122,13 +122,8 @@ ICONS = [
 ]
 
 
-def build_minimap_from_tiled(
-    map_path: Path,
-    tileset_path: Path,
-    output: Path,
-    scale: int = 8,
-) -> None:
-    """从现有 Tiled JSON 生成小地图，兼容 Web 编辑器新增地图。"""
+def render_tiled_map(map_path: Path, tileset_path: Path, output: Path, scale: int = 1) -> None:
+    """按可见图块层渲染 Tiled JSON，兼容 Web 编辑器新增地图。"""
     data = json.loads(map_path.read_text(encoding='utf-8'))
     tile_width = int(data.get('tilewidth', pixel_art.TILE))
     tile_height = int(data.get('tileheight', pixel_art.TILE))
@@ -145,6 +140,9 @@ def build_minimap_from_tiled(
     for layer in data.get('layers', []):
         if layer.get('type') != 'tilelayer':
             continue
+        # 碰撞层是隐藏辅助层，内容和可见图块重复，渲染时跳过
+        if layer.get('name') == 'collision' or layer.get('visible') is False:
+            continue
         layer_data = layer.get('data') or []
         for index, gid in enumerate(layer_data):
             if not gid:
@@ -156,10 +154,32 @@ def build_minimap_from_tiled(
             x = (index % width) * tile_width
             y = (index // width) * tile_height
             image.alpha_composite(tile, (x, y))
-    image.resize(
-        (max(1, image.width // scale), max(1, image.height // scale)),
-        Image.NEAREST,
-    ).save(output)
+    if scale > 1:
+        image = image.resize(
+            (max(1, image.width // scale), max(1, image.height // scale)),
+            Image.NEAREST,
+        )
+    output.parent.mkdir(parents=True, exist_ok=True)
+    image.save(output)
+
+
+def build_minimap_from_tiled(
+    map_path: Path,
+    tileset_path: Path,
+    output: Path,
+    scale: int = 8,
+) -> None:
+    """从现有 Tiled JSON 生成小地图，兼容 Web 编辑器新增地图。"""
+    render_tiled_map(map_path, tileset_path, output, scale)
+
+
+def build_map_preview_from_tiled(
+    map_path: Path,
+    tileset_path: Path,
+    output: Path,
+) -> None:
+    """从最终 Tiled JSON 生成全尺寸地图预览。"""
+    render_tiled_map(map_path, tileset_path, output, 1)
 
 
 def build_prompt(output: Path) -> None:
@@ -174,6 +194,7 @@ def build_prompt(output: Path) -> None:
 
 
 def main() -> None:
+    force_maps = '--force-maps' in sys.argv[1:]
     print('生成 tileset ...')
     pixel_art.build_tileset(GAME_ASSETS / 'tilesets' / 'main.png')
     tileset_meta = {
@@ -228,7 +249,14 @@ def main() -> None:
     build_prompt(GAME_ASSETS / 'ui' / 'prompt.png')
 
     print('生成地图 JSON ...')
-    mapgen.generate_maps(GAME_ASSETS, CONTENT_DATA / 'maps.json', PREVIEWS)
+    mapgen.generate_maps(
+        GAME_ASSETS,
+        CONTENT_DATA / 'maps.json',
+        PREVIEWS,
+        overwrite_existing=force_maps,
+    )
+    if not force_maps:
+        print('  已存在地图保持不变（如需按脚本重建，加 --force-maps）')
 
     print('生成小地图 ...')
     minimap_dir = UI_ASSETS / 'minimaps'
@@ -239,6 +267,14 @@ def main() -> None:
             map_file,
             tileset_image_path,
             minimap_dir / f'{map_file.stem}.png',
+        )
+
+    print('生成地图预览 ...')
+    for map_file in sorted((GAME_ASSETS / 'maps').glob('*.json')):
+        build_map_preview_from_tiled(
+            map_file,
+            tileset_image_path,
+            PREVIEWS / f'{map_file.stem}.png',
         )
 
     print('完成：')

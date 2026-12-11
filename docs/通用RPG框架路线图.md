@@ -9,7 +9,7 @@
 - [x] `@sylvie/rpg-react`：资源注入、UI 原语、对话框、存档/设置面板、战斗指令面板
 - [x] 本作内容/配接层与框架层分离
 - [x] 成就、魔物图鉴实际接入
-- [x] 114 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
+- [x] 115 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
 
 ---
 

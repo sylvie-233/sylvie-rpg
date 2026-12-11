@@ -817,7 +817,25 @@ def _preview(m: GameMap, output: Path) -> None:
     image.save(output)
 
 
-def generate_maps(asset_dir: Path, meta_path: Path, preview_dir: Path | None = None) -> None:
+def _tiled_size(path: Path) -> tuple[int, int] | None:
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+        return int(data.get('width', 0)), int(data.get('height', 0))
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def generate_maps(
+    asset_dir: Path,
+    meta_path: Path,
+    preview_dir: Path | None = None,
+    overwrite_existing: bool = False,
+) -> None:
+    """生成内置地图。
+
+    默认保留已存在的地图文件，避免覆盖地图编辑器里的修改；需要按脚本重建时
+    传入 ``overwrite_existing=True``（generate-assets.py 的 ``--force-maps``）。
+    """
     map_dir = asset_dir / 'maps'
     map_dir.mkdir(parents=True, exist_ok=True)
     metas: list[dict[str, object]] = []
@@ -832,12 +850,34 @@ def generate_maps(asset_dir: Path, meta_path: Path, preview_dir: Path | None = N
         except (OSError, ValueError):
             pass
     for map_id, builder in MAP_BUILDERS.items():
+        target = map_dir / f'{map_id}.json'
+        meta = next(item for item in MAP_META if item['id'] == map_id)
+        if target.exists() and not overwrite_existing:
+            # 保留编辑器可能做过的修改，同时沿用已有元数据（含尺寸/遭遇表调整）
+            existing_meta = existing_metas.get(map_id)
+            if existing_meta is not None:
+                metas.append(existing_meta)
+            else:
+                m = builder()
+                size = _tiled_size(target)
+                width, height = (
+                    size if size and size[0] > 0 and size[1] > 0 else (m.width, m.height)
+                )
+                metas.append(
+                    {
+                        'id': meta['id'],
+                        'name': meta['name'],
+                        'width': width,
+                        'height': height,
+                        'safe': meta['safe'],
+                        'encounterRate': meta['encounterRate'],
+                        'encounters': meta['encounters'],
+                    }
+                )
+            continue
         m = builder()
         data = m.to_tiled()
-        (map_dir / f'{map_id}.json').write_text(
-            json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8'
-        )
-        meta = next(item for item in MAP_META if item['id'] == map_id)
+        target.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8')
         metas.append(
             {
                 'id': meta['id'],
@@ -852,9 +892,8 @@ def generate_maps(asset_dir: Path, meta_path: Path, preview_dir: Path | None = N
         if preview_dir is not None:
             _preview(m, preview_dir / f'{map_id}.png')
     # 保留通过 Web 编辑器新增、但不在 MAP_BUILDERS 中的地图元数据
-    generated_ids = set(MAP_BUILDERS)
-    for map_id in sorted(existing_metas):
-        if map_id not in generated_ids:
-            metas.append(existing_metas[map_id])
+    for map_id, meta in existing_metas.items():
+        if map_id not in MAP_BUILDERS:
+            metas.append(meta)
     meta_path.parent.mkdir(parents=True, exist_ok=True)
     meta_path.write_text(json.dumps(metas, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')

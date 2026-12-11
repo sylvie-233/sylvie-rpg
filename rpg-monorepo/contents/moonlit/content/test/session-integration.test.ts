@@ -343,6 +343,33 @@ describe('成就与图鉴', () => {
     expect(snapshot.achievements.length).toBeGreaterThan(0);
     expect(snapshot.bestiary.length).toBeGreaterThan(0);
   });
+
+  it('第二章剧情、BOSS 与双章通关解锁新成就', () => {
+    const engine = new RpgSession(CONTENT, { now: () => 1000 });
+    engine.newGame();
+    const state = engine.getState()!;
+
+    state.flags.eclipse_stone_found = true;
+    engine.checkAchievements();
+    expect(state.achievements.star_seer_met?.unlockedAt).toBe(1000);
+
+    state.party = [strongHero()];
+    state.quests.eclipse_moon = { status: 'active', stage: 2 };
+    engine.startBattle('boss_eclipse_guardian', 5);
+    for (let guard = 0; guard < 200 && engine.getBattlePhase() === 'command'; guard += 1) {
+      engine.battleAction({ type: 'attack', targetIndex: 0 });
+    }
+    expect(engine.getBattlePhase()).toBe('victory');
+    expect(state.flags.eclipse_guardian_defeated).toBe(true);
+    engine.checkAchievements();
+    expect(state.achievements.eclipse_guardian_defeated?.unlockedAt).toBe(1000);
+
+    state.quests.main_moon = { status: 'completed', stage: 5 };
+    state.quests.eclipse_moon = { status: 'completed', stage: 3 };
+    engine.checkAchievements();
+    expect(state.achievements.eclipse_savior?.unlockedAt).toBe(1000);
+    expect(state.achievements.two_chapters?.unlockedAt).toBe(1000);
+  });
 });
 
 describe('存档', () => {
