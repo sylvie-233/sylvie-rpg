@@ -1,3 +1,4 @@
+export { AUDIO_ASSETS, MAP_BGM, createGameAudio } from './audio-assets';
 export { RpgBridge } from './bridge';
 export type { RpgBridgeOptions } from './bridge';
 export { createRpgGame } from './create-game';

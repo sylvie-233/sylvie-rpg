@@ -1,4 +1,4 @@
-import type { AudioService, AudioSettings } from './types';
+import type { AudioDebugState, AudioService, AudioSettings } from './types';
 
 /** 无音频环境 / 测试环境 / 禁用音频时使用 */
 export class SilentAudioManager implements AudioService {
@@ -27,5 +27,9 @@ export class SilentAudioManager implements AudioService {
 
   dispose(): void {
     // 无需释放
+  }
+
+  getDebugState(): AudioDebugState {
+    return { backend: 'silent' };
   }
 }

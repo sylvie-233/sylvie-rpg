@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { RpgBridge, createRpgGame } from '@sylvie/game';
+import { MAP_BGM, RpgBridge, createGameAudio, createRpgGame } from '@sylvie/game';
 import { RpgOverlay } from '@sylvie/ui';
 
 /**
@@ -8,7 +8,13 @@ import { RpgOverlay } from '@sylvie/ui';
  */
 export function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [bridge] = useState(() => new RpgBridge());
+  const [bridge] = useState(
+    () =>
+      new RpgBridge({
+        audio: createGameAudio(),
+        bgmForMap: (mapId) => MAP_BGM[mapId],
+      }),
+  );
 
   useEffect(() => {
     const container = containerRef.current;

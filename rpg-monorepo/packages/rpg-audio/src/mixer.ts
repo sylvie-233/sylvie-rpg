@@ -2,9 +2,9 @@ import type { AudioGroup, AudioSettings } from './types';
 
 export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   muted: false,
-  masterVolume: 0.8,
-  bgmVolume: 0.5,
-  sfxVolume: 0.7,
+  masterVolume: 0.7,
+  bgmVolume: 0.35,
+  sfxVolume: 0.55,
   voiceVolume: 0.7,
 };
 

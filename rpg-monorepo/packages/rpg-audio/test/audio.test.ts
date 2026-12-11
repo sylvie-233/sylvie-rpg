@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
+  AudioBufferStore,
   BGM_DEFS,
   DEFAULT_AUDIO_SETTINGS,
   SFX_DEFS,
@@ -87,11 +88,51 @@ describe('程序化音频资源', () => {
   });
 });
 
+describe('文件音频', () => {
+  it('同一 URL 只下载并解码一次', async () => {
+    const decodeAudioData = vi.fn(async () => ({ duration: 1 }) as AudioBuffer);
+    const context = { decodeAudioData } as unknown as AudioContext;
+    const response = {
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => new ArrayBuffer(8),
+    } as unknown as Response;
+    const fetchImpl = vi.fn(async () => response);
+    const store = new AudioBufferStore(context, fetchImpl as unknown as typeof fetch);
+    const asset = { url: '/audio/title.mp3', volume: 1 };
+
+    const [first, second] = await Promise.all([store.load(asset), store.load(asset)]);
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(decodeAudioData).toHaveBeenCalledTimes(1);
+    expect(first).toBe(second);
+  });
+
+  it('文件加载失败时返回 null 并允许调用方回退', async () => {
+    const context = { decodeAudioData: vi.fn() } as unknown as AudioContext;
+    const response = {
+      ok: false,
+      status: 404,
+      arrayBuffer: async () => new ArrayBuffer(0),
+    } as unknown as Response;
+    const fetchImpl = vi.fn(async () => response);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const store = new AudioBufferStore(context, fetchImpl as unknown as typeof fetch);
+
+    expect(await store.load({ url: '/audio/missing.mp3' })).toBeNull();
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});
+
 describe('后端选择', () => {
   it('无 AudioContext 环境自动回退静默后端', () => {
-    const audio = createAudioManager();
+    const audio = createAudioManager(undefined, {
+      bgm: { title: { url: '/audio/title.mp3', volume: 1 } },
+      sfx: { encounter: { url: '/audio/encounter.wav', volume: 1 } },
+    });
     expect(audio).toBeInstanceOf(SilentAudioManager);
-    expect(() => audio.playSfx('confirm')).not.toThrow();
+    expect(() => audio.playSfx('encounter')).not.toThrow();
     expect(() => audio.playBgm('title')).not.toThrow();
     audio.dispose();
   });

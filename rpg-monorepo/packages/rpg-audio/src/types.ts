@@ -8,6 +8,16 @@ export interface AudioSettings {
   voiceVolume: number;
 }
 
+export interface AudioDebugState {
+  backend: 'webaudio' | 'silent' | 'unknown';
+  contextState?: AudioContextState;
+  currentBgm?: string | null;
+  pendingBgm?: string | null;
+  loadingBgm?: string | null;
+  fileBgm?: boolean;
+  synthBgm?: boolean;
+}
+
 export interface AudioService {
   unlock(): void;
   setSettings(settings: AudioSettings): void;
@@ -15,6 +25,8 @@ export interface AudioService {
   playBgm(name: string): void;
   stopBgm(fadeMs?: number): void;
   dispose(): void;
+  /** 仅用于调试与冒烟测试，不参与游戏逻辑 */
+  getDebugState?(): AudioDebugState;
 }
 
 export type SfxDefinition = (
@@ -34,4 +46,15 @@ export interface BgmDefinition {
   id: string;
   bpm: number;
   tracks: BgmTrack[];
+}
+
+/** 外部音频文件；volume 是相对分组音量的增益，可大于 1 补偿偏小的素材 */
+export interface AudioFileAsset {
+  url: string;
+  volume?: number;
+}
+
+export interface AudioAssetManifest {
+  bgm?: Record<string, AudioFileAsset>;
+  sfx?: Record<string, AudioFileAsset>;
 }

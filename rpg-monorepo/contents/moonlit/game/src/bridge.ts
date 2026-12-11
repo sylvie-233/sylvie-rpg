@@ -21,7 +21,7 @@ import type {
 } from '@sylvie/types';
 import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
 import { createAudioManager, normalizeAudioSettings } from '@sylvie/rpg-audio';
-import type { AudioService } from '@sylvie/rpg-audio';
+import type { AudioDebugState, AudioService } from '@sylvie/rpg-audio';
 import { InputBindings } from '@sylvie/rpg-input';
 import { emptySaveSummary } from '@sylvie/rpg-core';
 import type { SaveService } from '@sylvie/rpg-core';
@@ -36,6 +36,7 @@ import { createSaveStorage, SAVE_SLOTS, type SaveStorage } from './save-storage'
 
 const SETTINGS_KEY = 'sylvie.settings';
 const BINDINGS_KEY = 'sylvie.bindings';
+const SETTINGS_VERSION = 2;
 const NOTIFICATION_MS = 3200;
 const PLAYTIME_TICK_MS = 10000;
 
@@ -44,6 +45,8 @@ export interface RpgBridgeOptions {
   now?: () => number;
   playtimeIntervalMs?: number;
   audio?: AudioService;
+  /** 按地图选择探索 BGM；未提供或返回空时使用通用 field 曲目 */
+  bgmForMap?: (mapId: string) => string | undefined;
 }
 
 function readStoredBindings(): InputBindings {
@@ -64,8 +67,14 @@ function readStoredSettings(): Partial<Settings> {
     if (!raw) {
       return {};
     }
-    const parsed = JSON.parse(raw) as Partial<Settings>;
-    const settings: Partial<Settings> = { ...normalizeAudioSettings(parsed) };
+    const parsed = JSON.parse(raw) as Partial<Settings> & { settingsVersion?: number };
+    const settings: Partial<Settings> = {};
+    if (parsed.settingsVersion === SETTINGS_VERSION) {
+      Object.assign(settings, normalizeAudioSettings(parsed));
+    } else {
+      // 旧版本音量按程序化音效调校；文件 BGM 更响，迁移时回到新的低音量默认值
+      settings.muted = Boolean(parsed.muted);
+    }
     if (parsed.textSpeed === 'slow' || parsed.textSpeed === 'fast' || parsed.textSpeed === 'normal') {
       settings.textSpeed = parsed.textSpeed;
     }
@@ -96,7 +105,9 @@ export class RpgBridge implements GameController {
   private readonly battleListeners = new Set<BattleEventListener>();
   private readonly bindingListeners = new Set<() => void>();
   private readonly inputBindings: InputBindings;
+  private readonly bgmForMap?: (mapId: string) => string | undefined;
   private readonly now: () => number;
+  private wasBattle = false;
   private saveSlots: SaveSummary[] = SAVE_SLOTS.map((slot) => emptySaveSummary(slot));
   private state: UiState;
   private ready = false;
@@ -109,6 +120,7 @@ export class RpgBridge implements GameController {
     this.now = options.now ?? Date.now;
     this.storage = options.storage ?? createSaveStorage();
     this.inputBindings = readStoredBindings();
+    this.bgmForMap = options.bgmForMap;
     this.saveService = createGameSaveService(MOONLIT_CONTENT, this.storage, this.now);
     this.engine = new RpgSession(MOONLIT_CONTENT, {
       now: this.now,
@@ -116,6 +128,7 @@ export class RpgBridge implements GameController {
     });
     this.audio = options.audio ?? createAudioManager();
     this.audio.setSettings(this.engine.getSettings());
+    this.persistSettings();
     this.lastTick = this.now();
     this.state = this.engine.buildSnapshot(false, this.saveSlots, false);
     void this.init();
@@ -188,6 +201,13 @@ export class RpgBridge implements GameController {
       return false;
     }
     this.engine.loadState(file.state);
+    // 音频音量是全局偏好，读档后仍沿用已迁移的本地设置，避免旧存档把音量拉满
+    const preferred: Settings = { ...DEFAULT_SETTINGS, ...readStoredSettings() };
+    this.engine.setMuted(preferred.muted);
+    this.engine.setAudioVolume('master', preferred.masterVolume);
+    this.engine.setAudioVolume('bgm', preferred.bgmVolume);
+    this.engine.setAudioVolume('sfx', preferred.sfxVolume);
+    this.engine.setAudioVolume('voice', preferred.voiceVolume);
     this.lastTick = this.now();
     this.playSfx('start');
     this.rebuild();
@@ -404,6 +424,11 @@ export class RpgBridge implements GameController {
     this.audio.unlock();
   }
 
+  /** 调试钩子：查看当前音频后端、BGM 与加载状态 */
+  getAudioDebugState(): AudioDebugState {
+    return this.audio.getDebugState?.() ?? { backend: 'unknown' };
+  }
+
   // ------------------------------------------------------------------
   // 世界 / 战斗场景 API
   // ------------------------------------------------------------------
@@ -569,10 +594,15 @@ export class RpgBridge implements GameController {
       sfxVolume: settings.sfxVolume,
       voiceVolume: settings.voiceVolume,
     });
+    const inBattle = snapshot.mode === 'battle';
+    if (inBattle && !this.wasBattle) {
+      this.playSfx('encounter');
+    }
+    this.wasBattle = inBattle;
     const bgm =
       snapshot.mode === 'title'
         ? 'title'
-        : snapshot.mode === 'battle'
+        : inBattle
           ? snapshot.battle?.boss
             ? 'boss'
             : 'battle'
@@ -580,7 +610,7 @@ export class RpgBridge implements GameController {
             ? 'gameover'
             : snapshot.mode === 'ending'
               ? 'ending'
-              : 'field';
+              : (snapshot.mapId && this.bgmForMap?.(snapshot.mapId)) || 'field';
     this.audio.playBgm(bgm);
   }
 
@@ -678,7 +708,7 @@ export class RpgBridge implements GameController {
     try {
       globalThis.localStorage?.setItem(
         SETTINGS_KEY,
-        JSON.stringify(this.engine.getSettings()),
+        JSON.stringify({ ...this.engine.getSettings(), settingsVersion: SETTINGS_VERSION }),
       );
     } catch {
       // 存储失败不影响游戏

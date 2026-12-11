@@ -1,4 +1,5 @@
 export * from './create';
+export * from './file';
 export * from './mixer';
 export * from './music';
 export * from './sfx';

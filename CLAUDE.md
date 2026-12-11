@@ -18,7 +18,7 @@
   - `packages/types`：共享类型、UI 快照、`GameController` 契约；
   - `packages/rpg-core`：**可复用**、与渲染无关的 RPG 运行时（成长/背包/任务/对话/战斗/存档/事件/掉落/成就/图鉴/天气/天赋树）；
   - `packages/rpg-input`：**可复用**输入模块（动作绑定、冲突检测、序列化、手柄解析）；
-  - `packages/rpg-audio`：**可复用**音频模块（BGM/SFX/音量分组/程序化合成/WebAudio 解锁）；
+  - `packages/rpg-audio`：**可复用**音频模块（文件 BGM/SFX、程序化合成回退、音量分组/WebAudio 解锁）；
   - `packages/rpg-session`：**可复用**会话引擎（以 `RpgContentPack` 驱动探索/对话/任务/战斗/商店/存档/结局）；
   - `packages/rpg-phaser`：**可复用** Phaser 层（资源清单、场景路由、网格世界控制器、战斗舞台、Shader 效果层、Tiled 属性工具）；
   - `packages/rpg-react`：**可复用** React UI（资源注入、UI 原语、对话框、存档/设置面板、战斗指令面板）；
@@ -128,12 +128,14 @@ python scripts/generate-icons.py
 
 ### 音频（`packages/rpg-audio/src/`）
 
-- `AudioService` / `AudioSettings`：后端契约与音量分组；
+- `AudioService` / `AudioSettings`：后端契约与音量分组，`getDebugState()` 仅供调试/冒烟；
+- `AudioAssetManifest`：外部 BGM/SFX 文件清单（URL + 相对增益）；
+- `AudioBufferStore` / `BufferedMusicPlayer`：按 URL 缓存并解码音频文件，循环 BGM 与淡入淡出；
 - `SFX_DEFS`：程序化音效（光标/确认/攻击/治疗/升级/金币/开门/胜利等）；
-- `BGM_DEFS` + `SynthMusicPlayer`：程序化循环 BGM（title/field/battle/boss/gameover/ending）；
-- `WebAudioManager`：AudioContext、音量节点、淡入淡出、自动播放解锁；
-- `SilentAudioManager` / `createAudioManager`：无浏览器环境回退；
-- `RpgBridge` 负责模式 BGM、战斗事件 SFX 与设置同步。
+- `BGM_DEFS` + `SynthMusicPlayer`：程序化循环 BGM（title/field/battle/boss/gameover/ending），作为文件缺失时的回退；
+- `WebAudioManager`：文件优先、程序化回退、音量节点、自动播放解锁、SFX 预加载；
+- `SilentAudioManager` / `createAudioManager(settings?, assets?)`：无浏览器环境回退；
+- `RpgBridge` 负责模式 BGM、`bgmForMap` 地图曲目、战斗事件 SFX 与设置同步；旧版音量设置会迁移到新默认值。
 
 ### 输入（`packages/rpg-input/src/`）
 
@@ -193,6 +195,8 @@ python scripts/generate-icons.py
 
 **资源清单**：`contents/moonlit/game/src/assets.ts` 使用 Vite glob 自动扫描 characters/enemies/battle/backgrounds/maps/atlases，新增素材无需手改 import；`assets/atlases/<name>.png` + `<name>.json` 会注册为 Phaser atlas，JSON 的 `animations` 展开为 `<atlasKey>-<animationName>` 帧名动画。
 
+**音频资源**：`contents/moonlit/game/assets/audio/{bgm,sfx}` 由 `game/src/audio-assets.ts` 的 Vite glob 注册；`AUDIO_ASSETS` 配置文件 URL 与相对增益，`MAP_BGM` 按地图选择 BGM，`createGameAudio()` 交给 `RpgBridge`。新增/替换音频文件无需改代码，保持同名即可。
+
 **地图 DSL**：`templates/map/` 提供示例；`scripts/generate-map.py` 支持 JSON 布局、ASCII 图例、对象列表与元数据合并。
 
 **地图编辑器**：`apps/map-editor` 读取 `contents/moonlit/game/assets/maps` 与 `contents/moonlit/content/src/data/maps.json`，通过 Next.js Route Handler 保存 Tiled JSON 与地图元数据；图块调色板/名称/阻挡来自 `tilesets/main.json`；对象引用校验在 `validateMapContent`，NPC 对话、宝箱物品、传送目标/出生点、旗帜、遭遇来自 `buildContentReferences`；使用说明见 `docs/地图编辑器.md`。
@@ -241,7 +245,7 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-core`：33 项 vitest（属性、经验、背包、任务、对话、事件、成就/图鉴、通用战斗、时间/昼夜、天气、天赋树、队伍编组、状态效果、合成）；
 - `@sylvie/content-moonlit`：25 项 vitest（6 项内容引用完整性 + 19 项月影会话集成，含第二章成就）；
 - `@sylvie/rpg-input`：5 项绑定/手柄测试；
-- `@sylvie/rpg-audio`：6 项混音/SFX/BGM/后端回退测试；
+- `@sylvie/rpg-audio`：8 项混音/SFX/BGM/文件缓存/后端回退测试；
 - `@sylvie/rpg-content-tools`：9 项校验/Schema/DSL/内容引用测试；
 - `@sylvie/rpg-session`：10 项 vitest（通用会话、时间推进、天气推进、队伍互换、装备隔离与后备换装、天赋点与升级、旧档补全与净化，不依赖本作内容）；
 - `@sylvie/game`：6 项 vitest（桥接存档/继续、战斗指令、商店、音频设置、按键绑定、无 localStorage 存档失败）；
@@ -264,7 +268,7 @@ python scripts/generate-icons.py
 
 ## 已知范围
 
-- 音频为程序化 WebAudio 合成，无外部 BGM/语音文件；
+- 音频已接入 7 个 BGM 与 2 个 SFX 文件，按地图/模式切换并循环；Game Over、菜单交互与多数战斗音效仍为程序化合成，暂无语音文件；
 - 键盘按键重映射已接入设置与 Phaser 热更新；手柄映射纯逻辑已提供，手柄 UI 导航待接入；无多语言、云存档；
 - 成就/图鉴已接入菜单与存档；内容包与通用会话已拆分；
 - 地图编辑器支持单 tileset、未压缩图块层与第一个对象层；不支持无限地图、自动图块与多对象层编辑；

@@ -9,7 +9,7 @@
 - [x] `@sylvie/rpg-react`：资源注入、UI 原语、对话框、存档/设置面板、战斗指令面板
 - [x] 本作内容/配接层与框架层分离
 - [x] 成就、魔物图鉴实际接入
-- [x] 115 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
+- [x] 117 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
 
 ---
 
@@ -57,8 +57,9 @@
 
 **目标**：覆盖主流 2D RPG 常见模块，并保持可选、可插拔。
 
-- [x] 音频模块 `@sylvie/rpg-audio`：程序化 BGM/音效、音量分组、淡入淡出、静音、WebAudio 解锁
-- [ ] 外部 BGM/语音文件与音量设置持久化扩展
+- [x] 音频模块 `@sylvie/rpg-audio`：文件 BGM/音效优先、程序化回退、音量分组、淡入淡出、静音、WebAudio 解锁
+- [x] 外部 BGM/SFX 文件接入与音量设置迁移
+- [ ] 语音文件、更多外部战斗音效与音频预加载策略
 - [x] 输入模块 `@sylvie/rpg-input`：动作绑定/冲突检测/序列化/手柄解析 + Phaser 网格世界接入
 - [x] 键盘按键重映射 UI（`KeyBindingPanel`、冲突提示、持久化、Phaser 运行时热更新）
 - [ ] 完整手柄 UI 导航
