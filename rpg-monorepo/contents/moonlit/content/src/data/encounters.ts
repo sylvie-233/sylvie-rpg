@@ -71,6 +71,50 @@ export const ENCOUNTERS: Record<string, EncounterDef> = {
     enemies: ['skeleton', 'wraith'],
     background: 'cave',
   },
+  lake_wraiths: {
+    id: 'lake_wraiths',
+    enemies: ['wraith'],
+    background: 'forest',
+  },
+  lake_bats: {
+    id: 'lake_bats',
+    enemies: ['bat', 'bat'],
+    background: 'forest',
+  },
+  lake_mixed: {
+    id: 'lake_mixed',
+    enemies: ['wraith', 'bat'],
+    background: 'forest',
+  },
+  ruins_skeletons: {
+    id: 'ruins_skeletons',
+    enemies: ['skeleton'],
+    background: 'cave',
+  },
+  ruins_golems: {
+    id: 'ruins_golems',
+    enemies: ['golem'],
+    background: 'cave',
+  },
+  ruins_mixed: {
+    id: 'ruins_mixed',
+    enemies: ['skeleton', 'wraith'],
+    background: 'cave',
+  },
+  boss_eclipse_guardian: {
+    id: 'boss_eclipse_guardian',
+    enemies: ['eclipse_guardian'],
+    background: 'cave',
+    boss: true,
+    noFlee: true,
+    victoryFlag: 'eclipse_guardian_defeated',
+    intro: '蚀月守卫从星图下抬起了剑。',
+    victoryEffects: [
+      { type: 'setFlag', flag: 'eclipse_guardian_defeated' },
+      { type: 'advanceQuest', questId: 'eclipse_moon' },
+      { type: 'notify', text: '蚀月守卫倒下了，裂痕正在闭合。回风见村向村长报告吧。' },
+    ],
+  },
   boss_treant: {
     id: 'boss_treant',
     enemies: ['treant'],

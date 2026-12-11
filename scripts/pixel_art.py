@@ -973,6 +973,7 @@ CHARACTER_SPECS: dict[str, CharacterSpec] = {
     'girl': CharacterSpec('#d08aa0', '#a86078', '#f4d3b5', '#e8a0b8', '#c07a92', '#f4ead0', '#a86078', '#8f4e5e', dress=True),
     'hunter': CharacterSpec('#5a4a3a', '#3a3028', '#e8c9a8', '#4a6b3a', '#344d28', '#8a6a4a', '#4e3a28', '#2f251a', hood=True, cape='#344d28'),
     'cat': CharacterSpec('#d8a86a', '#b38454', '#f4e0c0', '#d8a86a', '#b38454', '#f4e0c0', '#d8a86a', '#b38454'),
+    'star_seer': CharacterSpec('#d8e4f0', '#8fa8c8', '#efd0b4', '#2f3f6b', '#1e2b4f', '#e8c14a', '#2f3f6b', '#1a2038', cape='#4a5f9e', robe=True, hood=True),
 }
 
 CHARACTER_NAMES = {
@@ -989,6 +990,7 @@ CHARACTER_NAMES = {
     'girl': '小女孩',
     'hunter': '猎人',
     'cat': '小猫',
+    'star_seer': '星见者',
 }
 
 

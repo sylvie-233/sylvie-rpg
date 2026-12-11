@@ -2,27 +2,25 @@
   "elder": {
     "id": "elder",
     "entry": "completed_check",
-    "speaker": "村长",
-    "portrait": "elder",
     "nodes": {
       "completed_check": {
         "text": "",
+        "next": "eclipse_check",
+        "fallback": "golem_check",
         "condition": {
           "flag": "main_completed"
-        },
-        "next": "completed",
-        "fallback": "golem_check"
+        }
       },
       "completed": {
         "text": "月之泪安静地散发着光辉，风见村一切安好。\n愿月光永远照亮你们的旅途。"
       },
       "golem_check": {
         "text": "",
+        "next": "after_golem_1",
+        "fallback": "treant_check",
         "condition": {
           "flag": "golem_defeated"
-        },
-        "next": "after_golem_1",
-        "fallback": "treant_check"
+        }
       },
       "after_golem_1": {
         "text": "月之泪的光芒……回来了。",
@@ -33,7 +31,7 @@
         "next": "after_golem_3"
       },
       "after_golem_3": {
-        "text": "这是村中世代相传的谢礼。收下吧。\n从今往后，你们就是风见村的英雄。",
+        "text": "月之泪恢复了光芒……可就在刚才，星落湖畔出现了一道不属于这个时代的裂痕。\n新的旅程，也许才刚刚开始。去清风平原东侧看看吧。",
         "effects": [
           {
             "type": "completeQuest",
@@ -44,17 +42,26 @@
             "flag": "main_completed"
           },
           {
-            "type": "ending"
+            "type": "startQuest",
+            "questId": "eclipse_moon"
+          },
+          {
+            "type": "advanceQuest",
+            "questId": "eclipse_moon"
+          },
+          {
+            "type": "setFlag",
+            "flag": "eclipse_started"
           }
         ]
       },
       "treant_check": {
         "text": "",
+        "next": "after_treant_1",
+        "fallback": "reminder_check",
         "condition": {
           "flag": "treant_defeated"
-        },
-        "next": "after_treant_1",
-        "fallback": "reminder_check"
+        }
       },
       "after_treant_1": {
         "text": "古老的钥匙……你们击败了森林守护者？",
@@ -65,11 +72,11 @@
       },
       "reminder_check": {
         "text": "",
+        "next": "reminder",
+        "fallback": "first_1",
         "condition": {
           "flag": "met_elder"
-        },
-        "next": "reminder",
-        "fallback": "first_1"
+        }
       },
       "reminder": {
         "text": "塞琳的家在广场东侧。她是我们村里最了解月之泪的人。\n你们一定要小心。"
@@ -103,33 +110,97 @@
             "count": 2
           }
         ]
+      },
+      "eclipse_check": {
+        "text": "",
+        "next": "completed",
+        "fallback": "eclipse_guardian_check",
+        "condition": {
+          "flag": "eclipse_completed"
+        }
+      },
+      "eclipse_guardian_check": {
+        "text": "",
+        "next": "eclipse_return_1",
+        "fallback": "eclipse_started_check",
+        "condition": {
+          "flag": "eclipse_guardian_defeated"
+        }
+      },
+      "eclipse_started_check": {
+        "text": "",
+        "next": "eclipse_reminder",
+        "fallback": "chapter2_intro",
+        "condition": {
+          "flag": "eclipse_started"
+        }
+      },
+      "chapter2_intro": {
+        "text": "月之泪恢复了，但星落湖畔又出现了新的裂痕。\n去清风平原东侧看看吧，那里似乎有人在等你。",
+        "effects": [
+          {
+            "type": "startQuest",
+            "questId": "eclipse_moon"
+          },
+          {
+            "type": "advanceQuest",
+            "questId": "eclipse_moon"
+          },
+          {
+            "type": "setFlag",
+            "flag": "eclipse_started"
+          }
+        ]
+      },
+      "eclipse_reminder": {
+        "text": "星见者还在星落湖畔等你们。\n沿着清风平原东侧的小路去吧。"
+      },
+      "eclipse_return_1": {
+        "text": "你们从蚀月遗迹回来了？那道裂痕……",
+        "next": "eclipse_return_2"
+      },
+      "eclipse_return_2": {
+        "text": "星见者已经告诉我了。蚀月守卫倒下后，湖水恢复了平静。\n这是你们应得的报酬。",
+        "effects": [
+          {
+            "type": "completeQuest",
+            "questId": "eclipse_moon"
+          },
+          {
+            "type": "setFlag",
+            "flag": "eclipse_completed"
+          },
+          {
+            "type": "ending"
+          }
+        ]
       }
-    }
+    },
+    "speaker": "村长",
+    "portrait": "elder"
   },
   "selene": {
     "id": "selene",
     "entry": "elder_check",
-    "speaker": "塞琳",
-    "portrait": "selene",
     "nodes": {
       "elder_check": {
         "text": "",
+        "next": "joined_check",
+        "fallback": "not_yet",
         "condition": {
           "flag": "met_elder"
-        },
-        "next": "joined_check",
-        "fallback": "not_yet"
+        }
       },
       "not_yet": {
         "text": "你是……艾伦？村长正在找你，快去吧。"
       },
       "joined_check": {
         "text": "",
+        "next": "already",
+        "fallback": "join_1",
         "condition": {
           "flag": "joined_selene"
-        },
-        "next": "already",
-        "fallback": "join_1"
+        }
       },
       "already": {
         "text": "月之泪的光辉，就拜托你们了。"
@@ -164,21 +235,21 @@
           }
         ]
       }
-    }
+    },
+    "speaker": "塞琳",
+    "portrait": "selene"
   },
   "gareth": {
     "id": "gareth",
     "entry": "joined_check",
-    "speaker": "加雷斯",
-    "portrait": "gareth",
     "nodes": {
       "joined_check": {
         "text": "",
+        "next": "already",
+        "fallback": "join_1",
         "condition": {
           "flag": "joined_gareth"
-        },
-        "next": "already",
-        "fallback": "join_1"
+        }
       },
       "already": {
         "text": "我的盾，永远为你们而举。"
@@ -208,13 +279,13 @@
           }
         ]
       }
-    }
+    },
+    "speaker": "加雷斯",
+    "portrait": "gareth"
   },
   "merchant": {
     "id": "merchant",
     "entry": "line_1",
-    "speaker": "商人",
-    "portrait": "merchant",
     "nodes": {
       "line_1": {
         "text": "欢迎光临月见道具店！旅行者，准备好药草和装备了吗？",
@@ -225,13 +296,13 @@
           }
         ]
       }
-    }
+    },
+    "speaker": "商人",
+    "portrait": "merchant"
   },
   "innkeeper": {
     "id": "innkeeper",
     "entry": "hello",
-    "speaker": "旅店老板",
-    "portrait": "innkeeper",
     "nodes": {
       "hello": {
         "text": "欢迎来到旅人旅店。要休息一晚吗？20 金币。",
@@ -264,42 +335,42 @@
       "rumor": {
         "text": "听说洞窟里的晶石魔像怕雷。还有，森林守护者好像怕火。\n准备对应的技能会轻松很多。"
       }
-    }
+    },
+    "speaker": "旅店老板",
+    "portrait": "innkeeper"
   },
   "herbalist": {
     "id": "herbalist",
     "entry": "completed_check",
-    "speaker": "草药师",
-    "portrait": "herbalist",
     "nodes": {
       "completed_check": {
         "text": "",
+        "next": "thanks",
+        "fallback": "turnin_check",
         "condition": {
           "questId": "herb_quest",
           "questStatus": "completed"
-        },
-        "next": "thanks",
-        "fallback": "turnin_check"
+        }
       },
       "turnin_check": {
         "text": "",
-        "condition": {
-          "questId": "herb_quest",
-          "questStatus": "active",
-          "itemId": "forest-herb",
-          "minItem": 3
-        },
         "next": "turnin",
-        "fallback": "active_check"
+        "fallback": "active_check",
+        "condition": {
+          "itemId": "forest-herb",
+          "minItem": 3,
+          "questId": "herb_quest",
+          "questStatus": "active"
+        }
       },
       "active_check": {
         "text": "",
+        "next": "progress",
+        "fallback": "offer",
         "condition": {
           "questId": "herb_quest",
           "questStatus": "active"
-        },
-        "next": "progress",
-        "fallback": "offer"
+        }
       },
       "offer": {
         "text": "你是艾伦吧？能帮我个忙吗？我需要 3 株月见草。\n森林里的毒蘑菇身上常常带着这种草。",
@@ -351,41 +422,41 @@
       "thanks": {
         "text": "谢谢！这些药水你拿着，路上小心。"
       }
-    }
+    },
+    "speaker": "草药师",
+    "portrait": "herbalist"
   },
   "girl": {
     "id": "girl",
     "entry": "completed_check",
-    "speaker": "小女孩",
-    "portrait": "girl",
     "nodes": {
       "completed_check": {
         "text": "",
+        "next": "thanks",
+        "fallback": "turnin_check",
         "condition": {
           "questId": "cat_quest",
           "questStatus": "completed"
-        },
-        "next": "thanks",
-        "fallback": "turnin_check"
+        }
       },
       "turnin_check": {
         "text": "",
-        "condition": {
-          "questId": "cat_quest",
-          "questStatus": "active",
-          "flag": "cat_found"
-        },
         "next": "turnin",
-        "fallback": "active_check"
+        "fallback": "active_check",
+        "condition": {
+          "flag": "cat_found",
+          "questId": "cat_quest",
+          "questStatus": "active"
+        }
       },
       "active_check": {
         "text": "",
+        "next": "progress",
+        "fallback": "offer",
         "condition": {
           "questId": "cat_quest",
           "questStatus": "active"
-        },
-        "next": "progress",
-        "fallback": "offer"
+        }
       },
       "offer": {
         "text": "呜……我的小猫不见了。它有橘色的毛，脖子上挂着铃铛。",
@@ -437,42 +508,42 @@
       "thanks": {
         "text": "谢谢你！这个护符送给你，是妈妈给我的幸运符。"
       }
-    }
+    },
+    "speaker": "小女孩",
+    "portrait": "girl"
   },
   "blacksmith": {
     "id": "blacksmith",
     "entry": "completed_check",
-    "speaker": "铁匠",
-    "portrait": "blacksmith",
     "nodes": {
       "completed_check": {
         "text": "",
+        "next": "thanks",
+        "fallback": "turnin_check",
         "condition": {
           "questId": "ore_quest",
           "questStatus": "completed"
-        },
-        "next": "thanks",
-        "fallback": "turnin_check"
+        }
       },
       "turnin_check": {
         "text": "",
-        "condition": {
-          "questId": "ore_quest",
-          "questStatus": "active",
-          "itemId": "iron-ore",
-          "minItem": 1
-        },
         "next": "turnin",
-        "fallback": "active_check"
+        "fallback": "active_check",
+        "condition": {
+          "itemId": "iron-ore",
+          "minItem": 1,
+          "questId": "ore_quest",
+          "questStatus": "active"
+        }
       },
       "active_check": {
         "text": "",
+        "next": "progress",
+        "fallback": "offer",
         "condition": {
           "questId": "ore_quest",
           "questStatus": "active"
-        },
-        "next": "progress",
-        "fallback": "offer"
+        }
       },
       "offer": {
         "text": "艾伦！来得正好。我的炉子还缺一块硬矿石。\n幽晶洞窟里的岩石魔像身上应该有。",
@@ -561,42 +632,42 @@
           }
         ]
       }
-    }
+    },
+    "speaker": "铁匠",
+    "portrait": "blacksmith"
   },
   "hunter": {
     "id": "hunter",
     "entry": "completed_check",
-    "speaker": "猎人",
-    "portrait": "hunter",
     "nodes": {
       "completed_check": {
         "text": "",
+        "next": "thanks",
+        "fallback": "turnin_check",
         "condition": {
           "questId": "wolf_hunt",
           "questStatus": "completed"
-        },
-        "next": "thanks",
-        "fallback": "turnin_check"
+        }
       },
       "turnin_check": {
         "text": "",
+        "next": "turnin",
+        "fallback": "active_check",
         "condition": {
           "questId": "wolf_hunt",
           "questStatus": "active",
           "killEnemyId": "wolf",
           "minKills": 3
-        },
-        "next": "turnin",
-        "fallback": "active_check"
+        }
       },
       "active_check": {
         "text": "",
+        "next": "progress",
+        "fallback": "offer",
         "condition": {
           "questId": "wolf_hunt",
           "questStatus": "active"
-        },
-        "next": "progress",
-        "fallback": "offer"
+        }
       },
       "offer": {
         "text": "最近野狼越来越多了，我一个人对付不过来。\n你能帮我讨伐 3 只吗？",
@@ -643,21 +714,21 @@
       "thanks": {
         "text": "有了你们，平原上的旅人终于能安心赶路了。"
       }
-    }
+    },
+    "speaker": "猎人",
+    "portrait": "hunter"
   },
   "cat": {
     "id": "cat",
     "entry": "found_check",
-    "speaker": "小猫",
-    "portrait": "cat",
     "nodes": {
       "found_check": {
         "text": "",
+        "next": "found",
+        "fallback": "first",
         "condition": {
           "flag": "cat_found"
-        },
-        "next": "found",
-        "fallback": "first"
+        }
       },
       "first": {
         "text": "喵～",
@@ -680,46 +751,46 @@
       "found": {
         "text": "喵？（小猫歪着头看着你，尾巴轻轻摆动）"
       }
-    }
+    },
+    "speaker": "小猫",
+    "portrait": "cat"
   },
   "guard": {
     "id": "guard",
     "entry": "hello",
-    "speaker": "卫兵",
-    "portrait": "guard",
     "nodes": {
       "hello": {
         "text": "出了村子就是清风平原。草丛里会有魔物，别大意。\n往东走可以到月影森林，不过森林深处的路最近被什么东西堵住了。"
       }
-    }
+    },
+    "speaker": "卫兵",
+    "portrait": "guard"
   },
   "villager": {
     "id": "villager",
     "entry": "hello",
-    "speaker": "村民",
-    "portrait": "villager",
     "nodes": {
       "hello": {
         "text": "四栋房子分别是村长家、旅店、道具店和塞琳的家。\n广场的水井是村子的中心，迷路的时候回到这里就好。"
       }
-    }
+    },
+    "speaker": "村民",
+    "portrait": "villager"
   },
   "traveler": {
     "id": "traveler",
     "entry": "hello",
-    "speaker": "旅行者",
-    "portrait": "hunter",
     "nodes": {
       "hello": {
         "text": "哦？你们要去找回月之泪？\n记住：森林守护者怕火，晶石魔像的弱点则是雷。准备对应的技能会轻松很多。"
       }
-    }
+    },
+    "speaker": "旅行者",
+    "portrait": "hunter"
   },
   "treant_boss": {
     "id": "treant_boss",
     "entry": "line_1",
-    "speaker": "森林守护者",
-    "portrait": null,
     "nodes": {
       "line_1": {
         "text": "……闯……入……者……",
@@ -738,13 +809,13 @@
           }
         ]
       }
-    }
+    },
+    "speaker": "森林守护者",
+    "portrait": null
   },
   "crystal_golem_boss": {
     "id": "crystal_golem_boss",
     "entry": "line_1",
-    "speaker": "晶石魔像",
-    "portrait": null,
     "nodes": {
       "line_1": {
         "text": "……月之泪……力量……属于……我……",
@@ -759,21 +830,21 @@
           }
         ]
       }
-    }
+    },
+    "speaker": "晶石魔像",
+    "portrait": null
   },
   "future_visitor": {
     "id": "future_visitor",
     "entry": "met_check",
-    "speaker": "未来人",
-    "portrait": "future_visitor",
     "nodes": {
       "met_check": {
         "text": "",
+        "next": "after",
+        "fallback": "intro_1",
         "condition": {
           "flag": "met_future_visitor"
-        },
-        "next": "after",
-        "fallback": "intro_1"
+        }
       },
       "intro_1": {
         "text": "……哦？你能看见我？\n这个时间点的观测者，居然能注意到时间裂缝。",
@@ -809,6 +880,89 @@
       "after": {
         "text": "时间裂缝快闭合了。下次见面时，也许你还不认识我。"
       }
-    }
+    },
+    "speaker": "未来人",
+    "portrait": "future_visitor"
+  },
+  "star_seer": {
+    "id": "star_seer",
+    "entry": "met_check",
+    "nodes": {
+      "met_check": {
+        "text": "",
+        "next": "after",
+        "fallback": "quest_check",
+        "condition": {
+          "flag": "eclipse_stone_found"
+        }
+      },
+      "quest_check": {
+        "text": "",
+        "next": "intro_1",
+        "fallback": "not_yet",
+        "condition": {
+          "flag": "eclipse_started"
+        }
+      },
+      "not_yet": {
+        "text": "湖水还没有回应你。\n等月之泪真正恢复的那一天，再来找我吧。"
+      },
+      "intro_1": {
+        "text": "你终于来了。我一直在等能看见这道裂痕的人。",
+        "next": "intro_2"
+      },
+      "intro_2": {
+        "text": "蚀月遗迹里有什么东西正在吞噬时间。那只守卫，只是它留下的影子。",
+        "next": "intro_3"
+      },
+      "intro_3": {
+        "text": "拿着这块星见石。它会为你打开遗迹的门。\n记住，进去之后，不要相信倒着走的钟声。",
+        "effects": [
+          {
+            "type": "giveItem",
+            "itemId": "star-stone",
+            "count": 1
+          },
+          {
+            "type": "setFlag",
+            "flag": "eclipse_stone_found"
+          },
+          {
+            "type": "advanceQuest",
+            "questId": "eclipse_moon"
+          }
+        ]
+      },
+      "after": {
+        "text": "星见石会指引你。\n愿星光替你照亮蚀月之下的一小段路。"
+      }
+    },
+    "speaker": "星见者",
+    "portrait": "star_seer"
+  },
+  "eclipse_guardian": {
+    "id": "eclipse_guardian",
+    "entry": "line_1",
+    "nodes": {
+      "line_1": {
+        "text": "……又一个……被星光引来的人……",
+        "next": "line_2"
+      },
+      "line_2": {
+        "text": "这里是……时间的伤口……你不该……进来……",
+        "next": "line_3"
+      },
+      "line_3": {
+        "text": "如果……你能战胜我……就去看看……月亮的背面……",
+        "effects": [
+          {
+            "type": "startBattle",
+            "encounterId": "boss_eclipse_guardian"
+          }
+        ]
+      }
+    },
+    "speaker": "蚀月守卫",
+    "portrait": null
   }
 }

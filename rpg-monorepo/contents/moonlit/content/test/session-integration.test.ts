@@ -204,6 +204,25 @@ describe('合成', () => {
     expect(countItem(state, 'potion')).toBe(2);
     expect(state.gold).toBe(50);
   });
+  it('第二章可从村长对话开启，并衔接到星见者与星见石', () => {
+    const engine = new RpgSession(CONTENT, { now: () => 1000 });
+    engine.newGame();
+    const state = engine.getState()!;
+    state.flags.met_elder = true;
+    state.flags.treant_defeated = true;
+    state.flags.golem_defeated = true;
+    state.quests.main_moon = { status: 'active', stage: 5 };
+
+    runDialogue(engine, 'elder');
+    expect(state.quests.main_moon?.status).toBe('completed');
+    expect(state.quests.eclipse_moon).toMatchObject({ status: 'active', stage: 1 });
+    expect(state.flags.eclipse_started).toBe(true);
+
+    runDialogue(engine, 'star_seer');
+    expect(state.flags.eclipse_stone_found).toBe(true);
+    expect(state.quests.eclipse_moon).toMatchObject({ status: 'active', stage: 2 });
+    expect(countItem(state, 'star-stone')).toBe(1);
+  });
 });
 
 describe('队伍编组', () => {

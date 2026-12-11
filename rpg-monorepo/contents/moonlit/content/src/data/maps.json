@@ -129,5 +129,49 @@
         "weight": 15
       }
     ]
+  },
+  {
+    "id": "starlit_lake",
+    "name": "星落湖畔",
+    "width": 36,
+    "height": 28,
+    "safe": false,
+    "encounterRate": 0.07,
+    "encounters": [
+      {
+        "encounterId": "lake_wraiths",
+        "weight": 45
+      },
+      {
+        "encounterId": "lake_mixed",
+        "weight": 30
+      },
+      {
+        "encounterId": "lake_bats",
+        "weight": 25
+      }
+    ]
+  },
+  {
+    "id": "eclipse_ruins",
+    "name": "蚀月遗迹",
+    "width": 32,
+    "height": 26,
+    "safe": false,
+    "encounterRate": 0.09,
+    "encounters": [
+      {
+        "encounterId": "ruins_skeletons",
+        "weight": 40
+      },
+      {
+        "encounterId": "ruins_mixed",
+        "weight": 35
+      },
+      {
+        "encounterId": "ruins_golems",
+        "weight": 25
+      }
+    ]
   }
 ]

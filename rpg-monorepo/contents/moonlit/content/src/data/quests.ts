@@ -21,6 +21,27 @@ export const QUESTS: Record<string, QuestDef> = {
       items: [{ itemId: 'elixir', count: 2 }],
     },
   }),
+  eclipse_moon: defineQuest({
+    id: 'eclipse_moon',
+    title: '蚀月之章',
+    summary:
+      '月之泪恢复后，星落湖畔出现了一道不属于这个时代的裂痕。循着陌生的星光，查明蚀月遗迹的真相。',
+    kind: 'main',
+    stages: [
+      '与村长交谈',
+      '前往清风平原东侧的星落湖畔，与星见者交谈并取得星见石',
+      '进入蚀月遗迹，击败蚀月守卫',
+      '返回风见村向村长报告',
+    ],
+    rewards: {
+      gold: 1200,
+      exp: 900,
+      items: [
+        { itemId: 'starlight-blade', count: 1 },
+        { itemId: 'eclipse-armor', count: 1 },
+      ],
+    },
+  }),
   herb_quest: defineQuest({
     id: 'herb_quest',
     title: '月光下的药草',

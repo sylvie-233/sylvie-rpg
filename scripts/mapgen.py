@@ -821,6 +821,16 @@ def generate_maps(asset_dir: Path, meta_path: Path, preview_dir: Path | None = N
     map_dir = asset_dir / 'maps'
     map_dir.mkdir(parents=True, exist_ok=True)
     metas: list[dict[str, object]] = []
+    existing_metas: dict[str, dict[str, object]] = {}
+    if meta_path.exists():
+        try:
+            raw_existing = json.loads(meta_path.read_text(encoding='utf-8'))
+            if isinstance(raw_existing, list):
+                for entry in raw_existing:
+                    if isinstance(entry, dict) and isinstance(entry.get('id'), str):
+                        existing_metas[entry['id']] = entry
+        except (OSError, ValueError):
+            pass
     for map_id, builder in MAP_BUILDERS.items():
         m = builder()
         data = m.to_tiled()
@@ -841,5 +851,10 @@ def generate_maps(asset_dir: Path, meta_path: Path, preview_dir: Path | None = N
         )
         if preview_dir is not None:
             _preview(m, preview_dir / f'{map_id}.png')
+    # 保留通过 Web 编辑器新增、但不在 MAP_BUILDERS 中的地图元数据
+    generated_ids = set(MAP_BUILDERS)
+    for map_id in sorted(existing_metas):
+        if map_id not in generated_ids:
+            metas.append(existing_metas[map_id])
     meta_path.parent.mkdir(parents=True, exist_ok=True)
     meta_path.write_text(json.dumps(metas, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')

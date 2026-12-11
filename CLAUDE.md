@@ -238,7 +238,7 @@ python scripts/generate-icons.py
 ## 测试
 
 - `@sylvie/rpg-core`：33 项 vitest（属性、经验、背包、任务、对话、事件、成就/图鉴、通用战斗、时间/昼夜、天气、天赋树、队伍编组、状态效果、合成）；
-- `@sylvie/content-moonlit`：23 项 vitest（6 项内容引用完整性 + 17 项月影会话集成）；
+- `@sylvie/content-moonlit`：24 项 vitest（6 项内容引用完整性 + 18 项月影会话集成）；
 - `@sylvie/rpg-input`：5 项绑定/手柄测试；
 - `@sylvie/rpg-audio`：6 项混音/SFX/BGM/后端回退测试；
 - `@sylvie/rpg-content-tools`：9 项校验/Schema/DSL/内容引用测试；
@@ -274,7 +274,7 @@ python scripts/generate-icons.py
 - 状态效果已支持通用定义、DoT/HoT、属性倍率、行动/技能封锁与战斗 UI；场景外持续状态与图标动画待扩展；
 - 合成工房已接入配方、材料/金币、产物与菜单；暂无装备强化、随机品质与配方解锁；
 - 编辑器之间的新增/改名引用需要刷新页面同步；物品/任务/技能仍由 TypeScript 数据表维护；
-- 单章节完整通关约 20–40 分钟，后续可扩展地图、状态效果、装备强化等。
+- 两章完整通关约 30–60 分钟，后续可扩展地图、状态效果、装备强化等。
 
 ## 重要文档
 

@@ -45,6 +45,7 @@ CHARACTERS = [
     'girl',
     'hunter',
     'cat',
+    'star_seer',
 ]
 
 BATTLE_CHARACTERS = ['hero', 'selene', 'gareth']
@@ -121,6 +122,46 @@ ICONS = [
 ]
 
 
+def build_minimap_from_tiled(
+    map_path: Path,
+    tileset_path: Path,
+    output: Path,
+    scale: int = 8,
+) -> None:
+    """从现有 Tiled JSON 生成小地图，兼容 Web 编辑器新增地图。"""
+    data = json.loads(map_path.read_text(encoding='utf-8'))
+    tile_width = int(data.get('tilewidth', pixel_art.TILE))
+    tile_height = int(data.get('tileheight', pixel_art.TILE))
+    width = int(data.get('width', 0))
+    height = int(data.get('height', 0))
+    if width <= 0 or height <= 0:
+        return
+    columns = 16
+    tilesets = data.get('tilesets') or []
+    if tilesets:
+        columns = int(tilesets[0].get('columns', columns))
+    tileset_image = Image.open(tileset_path).convert('RGBA')
+    image = Image.new('RGBA', (width * tile_width, height * tile_height), (0, 0, 0, 0))
+    for layer in data.get('layers', []):
+        if layer.get('type') != 'tilelayer':
+            continue
+        layer_data = layer.get('data') or []
+        for index, gid in enumerate(layer_data):
+            if not gid:
+                continue
+            tile_index = int(gid) - 1
+            sx = (tile_index % columns) * tile_width
+            sy = (tile_index // columns) * tile_height
+            tile = tileset_image.crop((sx, sy, sx + tile_width, sy + tile_height))
+            x = (index % width) * tile_width
+            y = (index // width) * tile_height
+            image.alpha_composite(tile, (x, y))
+    image.resize(
+        (max(1, image.width // scale), max(1, image.height // scale)),
+        Image.NEAREST,
+    ).save(output)
+
+
 def build_prompt(output: Path) -> None:
     img = pixel_art.canvas(32, 32)
     draw = ImageDraw.Draw(img)
@@ -192,10 +233,13 @@ def main() -> None:
     print('生成小地图 ...')
     minimap_dir = UI_ASSETS / 'minimaps'
     minimap_dir.mkdir(parents=True, exist_ok=True)
-    for preview in sorted(PREVIEWS.glob('*.png')):
-        image = Image.open(preview).convert('RGBA')
-        size = (max(1, image.width // 8), max(1, image.height // 8))
-        image.resize(size, Image.NEAREST).save(minimap_dir / preview.name)
+    tileset_image_path = GAME_ASSETS / 'tilesets' / 'main.png'
+    for map_file in sorted((GAME_ASSETS / 'maps').glob('*.json')):
+        build_minimap_from_tiled(
+            map_file,
+            tileset_image_path,
+            minimap_dir / f'{map_file.stem}.png',
+        )
 
     print('完成：')
     print(f'  游戏素材 -> {GAME_ASSETS}')
