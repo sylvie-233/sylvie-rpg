@@ -58,8 +58,11 @@ describe('月影物语内容包完整性', () => {
 
   it('商店、任务奖励与对话效果引用有效', () => {
     for (const shop of Object.values(MOONLIT_CONTENT.shops)) {
-      for (const itemId of shop.itemIds) {
-        expect(MOONLIT_CONTENT.items[itemId]).toBeDefined();
+      const entries = shop.items?.length
+        ? shop.items
+        : (shop.itemIds ?? []).map((itemId) => ({ itemId }));
+      for (const entry of entries) {
+        expect(MOONLIT_CONTENT.items[entry.itemId]).toBeDefined();
       }
     }
     for (const quest of Object.values(MOONLIT_CONTENT.quests)) {

@@ -201,6 +201,8 @@ export function normalizeLoadedState(
     achievements:
       state.achievements && typeof state.achievements === 'object' ? state.achievements : {},
     bestiary: state.bestiary && typeof state.bestiary === 'object' ? state.bestiary : {},
+    shopStocks:
+      state.shopStocks && typeof state.shopStocks === 'object' ? state.shopStocks : {},
     currentMap: state.currentMap,
     playerX: clampTile(state.playerX, map.width),
     playerY: clampTile(state.playerY, map.height),

@@ -1815,13 +1815,52 @@
                 "type": "array",
                 "items": {
                   "type": "string"
+                },
+                "description": "旧版简单商品列表；与 items 二选一"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "itemId": {
+                      "type": "string"
+                    },
+                    "price": {
+                      "type": "number",
+                      "description": "覆盖物品基础价格"
+                    },
+                    "stock": {
+                      "type": "number",
+                      "description": "每次补货的库存；缺省表示无限"
+                    }
+                  },
+                  "required": [
+                    "itemId"
+                  ],
+                  "additionalProperties": false
                 }
+              },
+              "buyMultiplier": {
+                "type": "number",
+                "description": "购买价格倍率，默认 1"
+              },
+              "sellMultiplier": {
+                "type": "number",
+                "description": "出售价格倍率，默认 0.5"
+              },
+              "restock": {
+                "type": "string",
+                "enum": [
+                  "never",
+                  "daily"
+                ],
+                "description": "补货周期，默认 never"
               }
             },
             "required": [
               "id",
-              "name",
-              "itemIds"
+              "name"
             ],
             "additionalProperties": false
           }
@@ -1996,7 +2035,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--11849-12272--0-23630"
+                          "$ref": "#/definitions/alias--12429-12852--0-24357"
                         }
                       }
                     },
@@ -2016,7 +2055,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--11849-12272--0-23630"
+                          "$ref": "#/definitions/alias--12429-12852--0-24357"
                         }
                       }
                     },
@@ -2642,7 +2681,7 @@
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
     },
-    "alias--11849-12272--0-23630": {
+    "alias--12429-12852--0-24357": {
       "anyOf": [
         {
           "type": "object",
@@ -2740,7 +2779,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--11849-12272--0-23630"
+                "$ref": "#/definitions/alias--12429-12852--0-24357"
               }
             }
           },
@@ -2760,7 +2799,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--11849-12272--0-23630"
+                "$ref": "#/definitions/alias--12429-12852--0-24357"
               }
             }
           },

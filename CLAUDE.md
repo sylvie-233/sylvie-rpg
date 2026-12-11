@@ -242,8 +242,8 @@ python scripts/generate-icons.py
 
 ## 测试
 
-- `@sylvie/rpg-core`：33 项 vitest（属性、经验、背包、任务、对话、事件、成就/图鉴、通用战斗、时间/昼夜、天气、天赋树、队伍编组、状态效果、合成）；
-- `@sylvie/content-moonlit`：25 项 vitest（6 项内容引用完整性 + 19 项月影会话集成，含第二章成就）；
+- `@sylvie/rpg-core`：40 项 vitest（属性、经验、背包、任务、对话、事件、成就/图鉴、通用战斗、时间/昼夜、天气、天赋树、队伍编组、状态效果、合成、商店价格/库存）；
+- `@sylvie/content-moonlit`：26 项 vitest（6 项内容引用完整性 + 20 项月影会话集成，含第二章成就与商店限购）；
 - `@sylvie/rpg-input`：5 项绑定/手柄测试；
 - `@sylvie/rpg-audio`：8 项混音/SFX/BGM/文件缓存/后端回退测试；
 - `@sylvie/rpg-content-tools`：9 项校验/Schema/DSL/内容引用测试；

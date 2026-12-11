@@ -4,6 +4,7 @@ import type {
   GameEffect,
   QuestRequirement,
   RpgContentPack,
+  ShopEntry,
   Stats,
 } from '@sylvie/types';
 
@@ -512,10 +513,30 @@ export function validateContentPack(
     if (shop.id !== key) {
       warn('shop.id', `shops.${key}.id`, '键名与商店 id 不一致');
     }
-    for (const itemId of shop.itemIds) {
-      if (!hasItem(itemId)) {
-        error('shop.item', `shops.${key}.itemIds`, `商品不存在：${itemId}`);
+    const entries: ShopEntry[] = shop.items?.length
+      ? shop.items
+      : (shop.itemIds ?? []).map((itemId) => ({ itemId }));
+    const seen = new Set<string>();
+    for (const entry of entries) {
+      if (!hasItem(entry.itemId)) {
+        error('shop.item', `shops.${key}.items`, `商品不存在：${entry.itemId}`);
       }
+      if (seen.has(entry.itemId)) {
+        warn('shop.item', `shops.${key}.items`, `商品重复：${entry.itemId}`);
+      }
+      seen.add(entry.itemId);
+      if (entry.price !== undefined && entry.price <= 0) {
+        error('shop.price', `shops.${key}.items`, `商品价格必须大于 0：${entry.itemId}`);
+      }
+      if (entry.stock !== undefined && (!Number.isInteger(entry.stock) || entry.stock < 0)) {
+        error('shop.stock', `shops.${key}.items`, `库存必须是非负整数：${entry.itemId}`);
+      }
+    }
+    if (shop.buyMultiplier !== undefined && shop.buyMultiplier <= 0) {
+      error('shop.price', `shops.${key}.buyMultiplier`, '购买价格倍率必须大于 0');
+    }
+    if (shop.sellMultiplier !== undefined && shop.sellMultiplier <= 0) {
+      error('shop.price', `shops.${key}.sellMultiplier`, '出售价格倍率必须大于 0');
     }
   }
 

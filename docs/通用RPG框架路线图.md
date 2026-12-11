@@ -9,7 +9,7 @@
 - [x] `@sylvie/rpg-react`：资源注入、UI 原语、对话框、存档/设置面板、战斗指令面板
 - [x] 本作内容/配接层与框架层分离
 - [x] 成就、魔物图鉴实际接入
-- [x] 117 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
+- [x] 125 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
 
 ---
 
@@ -68,7 +68,8 @@
 - [x] 队伍管理模块：`@sylvie/rpg-core/party` 出战/后备编组、替补互换、队长提升；已接入会话、存档与菜单
 - [x] 天赋树模块：`@sylvie/rpg-core/skill-tree` 天赋点、前置条件、属性加成、提前解锁技能与重置；已接入会话、菜单与存档
 - [x] 合成/锻造模块：`@sylvie/rpg-core/crafting` 配方、材料/金币校验、最多制作次数、产物；已接入内容包、会话与菜单
-- [ ] 商店扩展：价格浮动、限购、特殊货币
+- [x] 商店扩展：`@sylvie/rpg-core/shop` 价格倍率、商品库存、每日补货；缺省兼容旧 `itemIds` 货单
+- [ ] 商店特殊货币与跨商店库存同步
 - [x] 状态效果扩展：`@sylvie/rpg-core/status` 通用状态定义、持续伤害/回复、属性倍率、行动/技能封锁、解除；已接入战斗、技能、道具、UI 与内容包
 - [x] 天气模块：`@sylvie/rpg-core/weather` 晴朗/细雨/薄雾/落雪/雷雨轮换、遇敌倍率、存档与 HUD；`ShaderEffectLayer` GPU 雨雪雾/雷雨视觉层
 - [x] 小地图模块：`@sylvie/rpg-react` Minimap 地图缩略图、玩家/任务/NPC 标记；已接入 HUD

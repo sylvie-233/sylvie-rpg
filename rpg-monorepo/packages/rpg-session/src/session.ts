@@ -45,14 +45,21 @@ import {
   createWeatherState,
   DialogueRunner,
   expToNext,
+  findShopEntry,
   markEnemySeen,
   normalizeGameTime,
   normalizeTimeConfig,
   normalizeWeatherState,
   pickWeighted,
   promotePartyLeader,
+  resolveShopStock,
+  shopBuyPrice,
+  shopEntries,
+  shopSellPrice,
+  shopStockOf,
   swapPartyMembers,
   startQuest as startQuestProgress,
+  takeShopStock,
   unlockAchievements,
   respecSkillTree as respecSkillTreeIn,
   skillTreeSpentPoints,
@@ -170,6 +177,7 @@ export class RpgSession {
       quests,
       achievements: {},
       bestiary: {},
+      shopStocks: {},
       currentMap: this.content.initial.mapId,
       playerX: 1,
       playerY: 1,
@@ -1112,6 +1120,7 @@ export class RpgSession {
     if (!shop) {
       return;
     }
+    this.ensureShopStock(shop.id);
     this.shop = { id: shop.id, name: shop.name };
     this.mode = 'shop';
     this.dialogueRunner.end();
@@ -1131,17 +1140,31 @@ export class RpgSession {
     }
     const shop = this.content.shops[this.shop.id];
     const item = this.content.items[itemId];
-    if (!shop || !item || !shop.itemIds.includes(itemId)) {
+    if (!shop || !item) {
+      return;
+    }
+    const entry = findShopEntry(shop, itemId);
+    if (!entry) {
       return;
     }
     const amount = Math.max(1, Math.min(99, Math.floor(count)));
-    const total = item.price * amount;
+    const stock = this.ensureShopStock(shop.id);
+    const available = shopStockOf(shop, stock, itemId);
+    if (available !== null && amount > available) {
+      this.notify(`「${item.name}」库存不足。`, 'warning');
+      return;
+    }
+    const total = shopBuyPrice(shop, item, entry) * amount;
     if (this.state.gold < total) {
       this.notify('金币不足。', 'warning');
       return;
     }
     this.state.gold -= total;
     addItem(this.state, this.content, itemId, amount);
+    const nextStock = takeShopStock(shop, stock, itemId, amount);
+    if (nextStock && this.state.shopStocks) {
+      this.state.shopStocks[shop.id] = nextStock;
+    }
     this.notify(`购买了「${item.name}」×${amount}。`, 'success');
   }
 
@@ -1149,8 +1172,9 @@ export class RpgSession {
     if (!this.state || !this.shop) {
       return;
     }
+    const shop = this.content.shops[this.shop.id];
     const item = this.content.items[itemId];
-    if (!item || item.sellable === false || item.price <= 0) {
+    if (!shop || !item || item.sellable === false || item.price <= 0) {
       this.notify('该物品无法出售。', 'warning');
       return;
     }
@@ -1162,9 +1186,23 @@ export class RpgSession {
     if (!removeItem(this.state, itemId, amount)) {
       return;
     }
-    const income = Math.max(1, Math.floor(item.price / 2)) * amount;
+    const income = shopSellPrice(shop, item) * amount;
     this.state.gold += income;
     this.notify(`出售了「${item.name}」×${amount}，获得 ${income} 金币。`, 'success');
+  }
+
+  private ensureShopStock(shopId: string) {
+    if (!this.state) {
+      return undefined;
+    }
+    const shop = this.content.shops[shopId];
+    if (!shop) {
+      return undefined;
+    }
+    const stocks = this.state.shopStocks ?? (this.state.shopStocks = {});
+    const stock = resolveShopStock(shop, stocks[shop.id], this.state.time.day);
+    stocks[shop.id] = stock;
+    return stock;
   }
 
   // ------------------------------------------------------------------
@@ -1501,19 +1539,30 @@ export class RpgSession {
     if (!shop) {
       return null;
     }
-    const buy = shop.itemIds
-      .map((itemId) => this.content.items[itemId])
-      .filter((item): item is NonNullable<typeof item> => Boolean(item))
-      .map((item) => ({
-        item,
-        price: item.price,
-        owned: countItem(this.state!, item.id),
-      }));
+    const stock = resolveShopStock(
+      shop,
+      this.state.shopStocks?.[shop.id],
+      this.state.time.day,
+    );
+    const buy = shopEntries(shop).flatMap((entry) => {
+      const item = this.content.items[entry.itemId];
+      if (!item) {
+        return [];
+      }
+      return [
+        {
+          item,
+          price: shopBuyPrice(shop, item, entry),
+          owned: countItem(this.state!, item.id),
+          stock: shopStockOf(shop, stock, item.id) ?? undefined,
+        },
+      ];
+    });
     const sell = inventoryEntries(this.state, this.content)
       .filter((entry) => entry.item.sellable !== false && entry.item.price > 0)
       .map((entry) => ({
         item: entry.item,
-        price: Math.max(1, Math.floor(entry.item.price / 2)),
+        price: shopSellPrice(shop, entry.item),
         owned: freeCount(this.state!, entry.item.id),
       }));
     return {

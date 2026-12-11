@@ -337,10 +337,33 @@ export interface DialogueDef {
   layout?: Record<string, { x: number; y: number }>;
 }
 
+export interface ShopEntry {
+  itemId: string;
+  /** 覆盖物品基础价格 */
+  price?: number;
+  /** 每次补货的库存；缺省表示无限 */
+  stock?: number;
+}
+
+export interface ShopStockState {
+  /** 最近一次补货的游戏天数 */
+  day: number;
+  /** itemId -> 剩余数量；仅记录配置了 stock 的商品 */
+  remaining: Record<string, number>;
+}
+
 export interface ShopDef {
   id: string;
   name: string;
-  itemIds: string[];
+  /** 旧版简单商品列表；与 items 二选一 */
+  itemIds?: string[];
+  items?: ShopEntry[];
+  /** 购买价格倍率，默认 1 */
+  buyMultiplier?: number;
+  /** 出售价格倍率，默认 0.5 */
+  sellMultiplier?: number;
+  /** 补货周期，默认 never */
+  restock?: 'never' | 'daily';
 }
 
 export interface CraftingIngredientDef {
@@ -465,6 +488,8 @@ export interface GameState {
   time: GameTime;
   /** 当前天气；内容包未启用天气时缺省 */
   weather?: WeatherState;
+  /** 商店限购库存；旧存档缺省为空 */
+  shopStocks?: Record<string, ShopStockState>;
   playtime: number;
   settings: Settings;
   createdAt: number;
@@ -792,6 +817,8 @@ export interface ShopItemView {
   item: ItemDef;
   price: number;
   owned: number;
+  /** 剩余库存；缺省表示无限 */
+  stock?: number;
 }
 
 export interface ShopView {

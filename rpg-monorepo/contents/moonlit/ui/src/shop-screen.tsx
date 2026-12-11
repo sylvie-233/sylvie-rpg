@@ -76,6 +76,9 @@ export function ShopScreen({
             ) : (
               shop.buy.map((entry) => {
                 const total = entry.price * quantity;
+                const stock = entry.stock;
+                const soldOut = stock !== undefined && stock <= 0;
+                const notEnoughStock = stock !== undefined && stock < quantity;
                 return (
                   <Panel className="rpg-shop-item" key={entry.item.id}>
                     <div className="rpg-shop-item-main">
@@ -89,14 +92,21 @@ export function ShopScreen({
                         {statBonuses(entry.item.stats) ? (
                           <p className="rpg-item-stats">{statBonuses(entry.item.stats)}</p>
                         ) : null}
-                        <p className="rpg-muted">持有 {entry.owned}</p>
+                        <p className="rpg-muted">
+                          持有 {entry.owned}
+                          {stock === undefined
+                            ? ' · 不限量'
+                            : stock <= 0
+                              ? ' · 今日售罄'
+                              : ` · 库存 ${stock}`}
+                        </p>
                       </div>
                     </div>
                     <div className="rpg-shop-item-buy">
                       <span>{entry.price} G / 件</span>
                       <Button
                         variant="primary"
-                        disabled={shop.gold < total}
+                        disabled={shop.gold < total || soldOut || notEnoughStock}
                         onClick={() => controller.shopBuy(entry.item.id, quantity)}
                       >
                         购买 ×{quantity}

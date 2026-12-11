@@ -175,6 +175,34 @@ describe('对话、任务与商店', () => {
     expect(countItem(engine.getState()!, 'herb')).toBe(4);
   });
 
+  it('商店限购、每日补货与铁匠铺价格倍率', () => {
+    const engine = new RpgSession(CONTENT, { now: () => 1000 });
+    engine.newGame();
+    const state = engine.getState()!;
+    state.gold = 5000;
+
+    const initialPotions = countItem(state, 'potion');
+    engine.openShopById('village_shop');
+    engine.shopBuy('potion', 10);
+    expect(countItem(state, 'potion')).toBe(initialPotions + 10);
+    engine.shopBuy('potion', 1);
+    expect(countItem(state, 'potion')).toBe(initialPotions + 10);
+    expect(state.gold).toBe(5000 - 600);
+    let view = engine.buildSnapshot(true, [], false).shop;
+    expect(view?.buy.find((entry) => entry.item.id === 'potion')?.stock).toBe(0);
+
+    engine.closeShop();
+    state.time.day += 1;
+    engine.openShopById('village_shop');
+    view = engine.buildSnapshot(true, [], false).shop;
+    expect(view?.buy.find((entry) => entry.item.id === 'potion')?.stock).toBe(10);
+
+    engine.closeShop();
+    engine.openShopById('blacksmith_shop');
+    view = engine.buildSnapshot(true, [], false).shop;
+    expect(view?.buy.find((entry) => entry.item.id === 'iron-sword')?.price).toBe(220);
+  });
+
   it('旅店休息恢复队伍并扣费', () => {
     const engine = new RpgSession(CONTENT, { now: () => 1000 });
     engine.newGame();

@@ -11,6 +11,7 @@ export * from './party';
 export * from './quests';
 export * from './rng';
 export * from './save';
+export * from './shop';
 export * from './skill-tree';
 export * from './stats';
 export * from './status';
