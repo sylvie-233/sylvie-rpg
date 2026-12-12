@@ -762,6 +762,9 @@ importers:
 
   packages/rpg-react:
     dependencies:
+      '@sylvie/rpg-input':
+        specifier: workspace:*
+        version: link:../rpg-input
       '@sylvie/types':
         specifier: workspace:*
         version: link:../types

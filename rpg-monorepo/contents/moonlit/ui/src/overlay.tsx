@@ -1,4 +1,4 @@
-import { RpgAssetProvider, Toast } from '@sylvie/rpg-react';
+import { RpgAssetProvider, Toast, useGamepadNavigation } from '@sylvie/rpg-react';
 import type { RpgAssetResolver } from '@sylvie/rpg-react';
 import type { GameController } from '@sylvie/types';
 
@@ -21,6 +21,15 @@ const ASSET_RESOLVER: RpgAssetResolver = { iconUrl, portraitUrl };
  */
 export function RpgOverlay({ controller }: { controller: GameController }) {
   const state = useGameController(controller);
+  useGamepadNavigation({
+    onMenu: () => {
+      if (state.mode === 'menu') {
+        controller.closeMenu();
+      } else if (state.mode === 'explore') {
+        controller.openMenu('inventory');
+      }
+    },
+  });
 
   return (
     <RpgAssetProvider value={ASSET_RESOLVER}>

@@ -7,7 +7,8 @@
 - `InputBindings`：动作 → 键码数组，支持重绑定、冲突检测、JSON 序列化；
 - `normalizeKey` / `keyLabel`：键码归一化与 UI 显示名；
 - `DEFAULT_RPG_BINDINGS`：方向/确认/取消/菜单默认绑定；
-- `resolveGamepadActions`：标准 Gamepad 按钮与左摇杆解析。
+- `resolveGamepadActions`：标准 Gamepad 按钮与左摇杆解析；
+- `pickFocusTarget`：按几何方向选择 UI 焦点目标（供 React 手柄导航使用）。
 
 ## 示例
 

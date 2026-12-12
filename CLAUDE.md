@@ -25,7 +25,7 @@
   - `packages/rpg-status`：**可复用**状态效果（DoT/HoT、属性倍率、行动/技能封锁、解除与场景结算）；
   - `packages/rpg-combat`：**可复用**战斗（回合制战斗、奖励结算、自动战斗策略）；
   - `packages/rpg-core`：**兼容聚合包**，转发以上运行时模块；新代码优先依赖细粒度包；
-  - `packages/rpg-input`：**可复用**输入模块（动作绑定、冲突检测、序列化、手柄解析）；
+  - `packages/rpg-input`：**可复用**输入模块（动作绑定、冲突检测、序列化、手柄解析与方向焦点导航）；
   - `packages/rpg-audio`：**可复用**音频模块（文件 BGM/SFX、程序化合成回退、音量分组/WebAudio 解锁）；
   - `packages/rpg-session`：**可复用**会话引擎（以 `RpgContentPack` 驱动探索/对话/任务/战斗/商店/存档/结局）；
   - `packages/rpg-phaser-world`：**可复用** Phaser 网格世界（移动/碰撞/实体贴图/对象属性/按键）；
@@ -154,6 +154,7 @@ python scripts/generate-icons.py
 - `InputBindings`：动作 → 键码数组、重绑定、冲突检测、JSON 序列化；
 - `DEFAULT_RPG_BINDINGS`：方向/确认/取消/菜单默认绑定；
 - `resolveGamepadActions`：标准手柄按钮与左摇杆解析；
+- `pickFocusTarget`：按几何方向选择 UI 焦点目标；`@sylvie/rpg-react` 的 `useGamepadNavigation` 负责 DOM 焦点移动与 A/B/Start 操作；
 - `@sylvie/rpg-react-settings` 的 `KeyBindingPanel` 与 `RpgBridge` 负责键盘重映射 UI、冲突提示、持久化与 Phaser 运行时热更新；
 - `@sylvie/rpg-phaser-world` 的 `action-keys` 将绑定转换为 Phaser Key，`GridWorldController` 默认使用它。
 
@@ -273,7 +274,7 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-combat`：6 项自动战斗策略测试；
 - `@sylvie/rpg-random` / `@sylvie/rpg-narrative`：由 `rpg-core` 集成测试覆盖；
 - `@sylvie/content-moonlit`：29 项 vitest（6 项内容引用完整性 + 23 项月影会话集成，含第二章成就、商店限购/特殊货币、快捷道具与场景状态）；
-- `@sylvie/rpg-input`：5 项绑定/手柄测试；
+- `@sylvie/rpg-input`：10 项绑定/手柄/焦点导航测试；
 - `@sylvie/rpg-audio`：8 项混音/SFX/BGM/文件缓存/后端回退测试；
 - `@sylvie/rpg-content-tools`：9 项校验/Schema/DSL/内容引用测试；
 - `@sylvie/rpg-session`：10 项 vitest（通用会话、时间推进、天气推进、队伍互换、装备隔离与后备换装、天赋点与升级、旧档补全与净化，不依赖本作内容）；
@@ -298,7 +299,7 @@ python scripts/generate-icons.py
 ## 已知范围
 
 - 音频已接入 7 个 BGM 与 2 个 SFX 文件，按地图/模式切换并循环；Game Over、菜单交互与多数战斗音效仍为程序化合成，暂无语音文件；
-- 键盘按键重映射已接入设置与 Phaser 热更新；手柄映射纯逻辑已提供，手柄 UI 导航待接入；无多语言、云存档；
+- 键盘按键重映射已接入设置与 Phaser 热更新；手柄方向键/A/B/Start 已接入 UI 焦点导航；无多语言、云存档；
 - 成就/图鉴已接入菜单与存档；内容包与通用会话已拆分；
 - 地图编辑器支持单 tileset、未压缩图块层与第一个对象层；不支持无限地图、自动图块与多对象层编辑；
 - 对话编辑器使用结构化条件（AND）与自由节点画布；暂不支持 Yarn 任意表达式、节点分组与本地化表；

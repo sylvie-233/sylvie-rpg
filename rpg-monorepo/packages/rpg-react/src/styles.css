@@ -533,3 +533,9 @@ kbd {
       0 0 200px rgba(245, 230, 168, 0.3);
   }
 }
+
+/* 手柄导航焦点 */
+[data-gamepad-focused='true'] {
+  outline: 2px solid #e5c06a;
+  outline-offset: 2px;
+}

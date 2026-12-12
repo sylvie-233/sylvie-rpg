@@ -17,6 +17,7 @@
 - `RpgAssetProvider`：注入图标/立绘解析器
 - `ui-kit`：按钮、面板、文字条、弹窗、Toast、属性表、图标/立绘
 - `useGameController`：订阅 `GameController` 快照
+- `useGamepadNavigation`：手柄方向键/A/B/Start 的 DOM 焦点导航
 - `styles.css`：所有 UI 子包共用的默认主题
 
 ```tsx

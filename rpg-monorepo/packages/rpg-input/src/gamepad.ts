@@ -1,6 +1,6 @@
 export interface GamepadLike {
-  buttons: { pressed: boolean }[];
-  axes: number[];
+  buttons: readonly { pressed: boolean }[];
+  axes: readonly number[];
 }
 
 export interface GamepadAxisBinding {
