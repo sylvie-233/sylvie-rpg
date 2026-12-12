@@ -9,4 +9,5 @@ export * from '@sylvie/rpg-items';
 export * from '@sylvie/rpg-narrative';
 export * from '@sylvie/rpg-progression';
 export * from '@sylvie/rpg-world';
+export * from '@sylvie/rpg-status';
 export * from '@sylvie/rpg-combat';

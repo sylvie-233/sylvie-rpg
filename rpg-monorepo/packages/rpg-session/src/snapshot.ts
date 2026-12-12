@@ -25,6 +25,7 @@ import {
 } from '@sylvie/rpg-progression';
 import { clockView, createGameTime, weatherView } from '@sylvie/rpg-world';
 import type { NormalizedTimeOfDayConfig } from '@sylvie/rpg-world';
+import { statusViews } from '@sylvie/rpg-status';
 import {
   buildQuickSlots,
   checkCrafting,
@@ -166,6 +167,7 @@ function buildPartyViews(
       portrait: character?.portrait ?? 'hero',
       sprite: character?.sprite ?? 'hero',
       alive: member.hp > 0,
+      statuses: statusViews(member.statuses ?? [], content.statusEffects ?? {}),
     };
   });
 }

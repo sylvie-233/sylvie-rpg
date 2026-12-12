@@ -1,16 +1,12 @@
 import type {
+  ActiveStatusState,
   BattleStatusView,
   StatKey,
   Stats,
   StatusEffectDef,
 } from '@sylvie/types';
 
-/** 战斗/场景中实际挂载的状态实例；可序列化。 */
-export interface ActiveStatusState {
-  id: string;
-  remaining: number;
-  appliedRound: number;
-}
+export type { ActiveStatusState } from '@sylvie/types';
 
 export type StatusRegistry = Record<string, StatusEffectDef>;
 

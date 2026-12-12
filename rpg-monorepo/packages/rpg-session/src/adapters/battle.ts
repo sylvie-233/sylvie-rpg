@@ -1,4 +1,5 @@
 import type {
+  ActiveStatusState,
   BattleAction,
   BattleEvent,
   BattleView,
@@ -141,6 +142,16 @@ export class BattleSystem {
 
   getView(): BattleView {
     return this.turnBattle.getView();
+  }
+
+  /** 战斗结束时导出存活队伍成员的持续状态，供场景继续结算 */
+  getPartyStatuses(): Record<string, ActiveStatusState[]> {
+    return Object.fromEntries(
+      this.battle.party.map((member) => [
+        member.id,
+        member.statuses.map((status) => ({ ...status })),
+      ]),
+    );
   }
 
   /** 兼容旧测试/调用方：用于观察当前状态 */

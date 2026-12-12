@@ -40,6 +40,7 @@ import {
   weatherEncounterMultiplier as weatherMultiplier,
 } from '@sylvie/rpg-world';
 import type { NormalizedTimeOfDayConfig } from '@sylvie/rpg-world';
+import { tickActiveStatuses } from '@sylvie/rpg-status';
 import { createRng, pickWeighted } from '@sylvie/rpg-random';
 import {
   advanceQuest as advanceQuestProgress,
@@ -69,6 +70,7 @@ import {
   addExpToMember,
   createPartyMember,
   fullHealMember,
+  memberStats,
 } from './adapters/stats';
 
 interface ShopRuntime {
@@ -247,7 +249,47 @@ export class RpgSession {
     }
     this.state.time = advanceGameTime(this.state.time, minutes);
     this.advanceWeather(minutes);
+    this.tickFieldStatuses();
     this.state.updatedAt = this.now();
+  }
+
+  private fieldRound(): number {
+    return this.state
+      ? this.state.time.day * 1440 + this.state.time.minuteOfDay
+      : 0;
+  }
+
+  /** 场景时间推进时结算中毒/再生等持续状态；不会把角色打到 0 HP 以下。 */
+  private tickFieldStatuses(): void {
+    if (!this.state) {
+      return;
+    }
+    const registry = this.content.statusEffects ?? {};
+    const round = this.fieldRound();
+    for (const member of [...this.state.party, ...this.state.reserve]) {
+      const statuses = member.statuses;
+      if (!statuses || statuses.length === 0) {
+        continue;
+      }
+      const stats = memberStats(this.content, member);
+      const result = tickActiveStatuses(statuses, registry, round, stats.maxHp);
+      member.statuses = result.statuses.length > 0 ? result.statuses : undefined;
+      if (result.totalDamage > 0 || result.totalHeal > 0) {
+        member.hp = Math.max(
+          1,
+          Math.min(
+            stats.maxHp,
+            member.hp - result.totalDamage + result.totalHeal,
+          ),
+        );
+      }
+    }
+  }
+
+  private clearFieldStatuses(members: PartyMemberState[]): void {
+    for (const member of members) {
+      member.statuses = undefined;
+    }
   }
 
   /** 当前天气对遇敌率的倍率；未启用天气或无效定义时为 1。 */
@@ -366,6 +408,7 @@ export class RpgSession {
         for (const member of this.state.party) {
           fullHealMember(this.content, member);
         }
+        this.clearFieldStatuses(this.state.party);
         this.mode = 'menu';
         this.menuTab = 'save';
         this.notify('存档点：队伍恢复了体力。', 'success');
@@ -374,6 +417,7 @@ export class RpgSession {
         for (const member of this.state.party) {
           fullHealMember(this.content, member);
         }
+        this.clearFieldStatuses(this.state.party);
         this.startMessage('回复之泉', '清澈的泉水映着月光。\n队伍完全恢复了。');
         return;
     }
@@ -534,6 +578,7 @@ export class RpgSession {
           for (const member of this.state.party) {
             fullHealMember(this.content, member);
           }
+          this.clearFieldStatuses(this.state.party);
           this.notify('队伍完全恢复了。', 'success');
           break;
         case 'joinParty':
@@ -776,6 +821,7 @@ export class RpgSession {
     for (const member of this.state.party) {
       fullHealMember(this.content, member);
     }
+    this.clearFieldStatuses(this.state.party);
     this.advanceTime(8 * 60);
     this.notify('好好休息了一晚，队伍完全恢复了。', 'success');
   }
@@ -990,6 +1036,15 @@ export class RpgSession {
     const boss = this.battleSystem.battle.boss;
     const phase = this.battleSystem.battle.phase;
     if (phase === 'victory' || phase === 'fled') {
+      const fieldRound = this.fieldRound();
+      const battleStatuses = this.battleSystem.getPartyStatuses();
+      for (const member of this.state?.party ?? []) {
+        const statuses = battleStatuses[member.id];
+        member.statuses =
+          statuses && statuses.length > 0
+            ? statuses.map((status) => ({ ...status, appliedRound: fieldRound }))
+            : undefined;
+      }
       this.battleSystem = null;
       this.mode = 'explore';
       this.pushGameEvent({ type: 'battle-end', outcome: phase });

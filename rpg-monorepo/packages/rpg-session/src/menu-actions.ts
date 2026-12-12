@@ -70,7 +70,14 @@ export function useFieldItem(
     member.mp = Math.min(stats.maxMp, member.mp + item.healMp);
     changed = true;
   }
-  // 战斗外没有持续状态；解毒类道具若没有实际回复效果，不消耗
+  const cures = item.curesStatuses ?? (item.curePoison ? ['poison'] : []);
+  if (cures.length > 0 && member.statuses && member.statuses.length > 0) {
+    const next = member.statuses.filter((status) => !cures.includes(status.id));
+    if (next.length !== member.statuses.length) {
+      member.statuses = next.length > 0 ? next : undefined;
+      changed = true;
+    }
+  }
   if (!changed) {
     notify('现在使用没有效果。', 'warning');
     return;

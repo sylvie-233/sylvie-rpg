@@ -4,7 +4,7 @@
 
 ## 当前基线（已完成）
 
-- [x] 细粒度运行时：`rpg-random` / `rpg-save` / `rpg-items` / `rpg-narrative` / `rpg-progression` / `rpg-world` / `rpg-combat`，`rpg-core` 作为兼容聚合
+- [x] 细粒度运行时：`rpg-random` / `rpg-save` / `rpg-items` / `rpg-narrative` / `rpg-progression` / `rpg-world` / `rpg-status` / `rpg-combat`，`rpg-core` 作为兼容聚合
 - [x] 细粒度表现层：`rpg-phaser-world/battle/fx` 与 `rpg-react-dialogue/battle/save/settings/hud`，聚合包仅做兼容转发
 - [x] `@sylvie/rpg-core`：兼容聚合入口，保留旧导入路径
 - [x] `@sylvie/rpg-phaser`：资源清单、场景路由、网格世界控制器、战斗舞台、Tiled 属性工具、通用实体贴图缩放/锚点、全屏 Shader 效果层
@@ -12,7 +12,7 @@
 - [x] React 子包：`rpg-react-dialogue` / `rpg-react-battle` / `rpg-react-save` / `rpg-react-settings` / `rpg-react-hud`
 - [x] 本作内容/配接层与框架层分离
 - [x] 成就、魔物图鉴实际接入
-- [x] 143 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
+- [x] 144 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
 
 ---
 
@@ -74,7 +74,7 @@
 - [x] 商店扩展：`@sylvie/rpg-items` 的 `shop` 价格倍率、商品库存、每日补货；缺省兼容旧 `itemIds` 货单
 - [x] 商店特殊货币：`currencyItemId` 支持银币等物品货币，界面显示货币余额与单位
 - [ ] 跨商店库存同步
-- [x] 状态效果扩展：`@sylvie/rpg-combat` 的 `status` 通用状态定义、持续伤害/回复、属性倍率、行动/技能封锁、解除；已接入战斗、技能、道具、UI 与内容包
+- [x] 状态效果扩展：`@sylvie/rpg-status` 的通用状态定义、持续伤害/回复、属性倍率、行动/技能封锁、解除；已接入战斗、技能、道具、UI、场景时间结算与内容包
 - [x] 天气模块：`@sylvie/rpg-world` 的 `weather` 晴朗/细雨/薄雾/落雪/雷雨轮换、遇敌倍率、存档与 HUD；`ShaderEffectLayer` GPU 雨雪雾/雷雨视觉层
 - [x] 小地图模块：`@sylvie/rpg-react-hud` Minimap 地图缩略图、玩家/任务/NPC 标记；已接入 HUD
 - [x] 快捷栏：探索 HUD 自动收集可用道具、数字键/点击使用、自动选择复活/回复目标

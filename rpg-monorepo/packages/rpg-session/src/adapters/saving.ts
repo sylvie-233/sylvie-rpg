@@ -150,6 +150,21 @@ export function normalizeLoadedState(
           ranks,
         }
       : undefined;
+    const statuses = Array.isArray(member.statuses)
+      ? member.statuses
+          .filter(
+            (status) =>
+              status &&
+              typeof status.id === 'string' &&
+              Number.isFinite(status.remaining) &&
+              Number.isFinite(status.appliedRound),
+          )
+          .map((status) => ({
+            id: status.id,
+            remaining: Math.max(1, Math.floor(status.remaining)),
+            appliedRound: Math.max(0, Math.floor(status.appliedRound)),
+          }))
+      : [];
     return {
       ...member,
       level,
@@ -162,6 +177,7 @@ export function normalizeLoadedState(
         accessory: equipment.accessory ?? null,
       },
       ...(skillTree ? { skillTree } : { skillTree: undefined }),
+      ...(statuses.length > 0 ? { statuses } : { statuses: undefined }),
     };
   };
   if (!state.party.some(isValidMember)) {

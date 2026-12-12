@@ -99,11 +99,26 @@ export function ExploreHud({
       {leader ? (
         <div className="rpg-hud-party">
           {state.party.map((member) => (
-            <div className="rpg-hud-party-row" key={member.id}>
-              <Portrait name={member.portrait} size={24} />
-              <span className="rpg-hud-party-name">{member.name}</span>
-              <Bar value={member.hp} max={member.maxHp} tone="hp" compact />
-              <Bar value={member.mp} max={member.maxMp} tone="mp" compact />
+            <div className="rpg-hud-party-entry" key={member.id}>
+              <div className="rpg-hud-party-row">
+                <Portrait name={member.portrait} size={24} />
+                <span className="rpg-hud-party-name">{member.name}</span>
+                <Bar value={member.hp} max={member.maxHp} tone="hp" compact />
+                <Bar value={member.mp} max={member.maxMp} tone="mp" compact />
+              </div>
+              {member.statuses.length > 0 ? (
+                <div className="rpg-hud-statuses">
+                  {member.statuses.map((status) => (
+                    <span
+                      key={status.id}
+                      className="rpg-hud-status"
+                      title={`${status.name}（剩余 ${status.remaining}）`}
+                    >
+                      <Icon name={status.icon} size={13} />
+                    </span>
+                  ))}
+                </div>
+              ) : null}
             </div>
           ))}
         </div>

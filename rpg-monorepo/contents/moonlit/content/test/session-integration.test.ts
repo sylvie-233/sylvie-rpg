@@ -107,6 +107,26 @@ describe('养成与背包', () => {
     expect(dead.hp).toBe(0);
   });
 
+  it('战斗状态在场景中继续结算，解毒草可解除', () => {
+    const engine = new RpgSession(CONTENT, { now: () => 1000 });
+    engine.newGame();
+    const state = engine.getState()!;
+    const hero = state.party[0]!;
+    hero.hp = memberStats(CONTENT, hero).maxHp;
+    hero.statuses = [{ id: 'poison', remaining: 2, appliedRound: 0 }];
+    const before = hero.hp;
+
+    engine.advanceTime(1);
+    expect(hero.hp).toBeLessThan(before);
+    expect(hero.statuses?.[0]?.remaining).toBe(1);
+
+    const damaged = hero.hp;
+    addItem(state, CONTENT, 'antidote', 1);
+    engine.useFieldItem('antidote', hero.id);
+    expect(hero.statuses).toBeUndefined();
+    expect(hero.hp).toBe(damaged);
+  });
+
   it('快捷道具自动选择受伤队友，满血时不消耗', () => {
     const engine = new RpgSession(CONTENT, { now: () => 1000 });
     engine.newGame();

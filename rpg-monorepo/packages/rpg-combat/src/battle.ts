@@ -31,8 +31,8 @@ import {
   statusPreventsSkills,
   statusViews,
   tickActiveStatuses,
-} from './status';
-import type { ActiveStatusState, StatusRegistry } from './status';
+} from '@sylvie/rpg-status';
+import type { ActiveStatusState, StatusRegistry } from '@sylvie/rpg-status';
 
 export type BattleTone = 'info' | 'success' | 'warning';
 

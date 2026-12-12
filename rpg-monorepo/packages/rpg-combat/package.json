@@ -24,7 +24,8 @@
   "dependencies": {
     "@sylvie/types": "workspace:*",
     "@sylvie/rpg-random": "workspace:*",
-    "@sylvie/rpg-items": "workspace:*"
+    "@sylvie/rpg-items": "workspace:*",
+    "@sylvie/rpg-status": "workspace:*"
   },
   "devDependencies": {
     "@sylvie/eslint-config": "workspace:*",

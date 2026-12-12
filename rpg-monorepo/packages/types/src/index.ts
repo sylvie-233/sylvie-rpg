@@ -86,6 +86,13 @@ export interface StatusEffectDef {
   preventsSkills?: boolean;
 }
 
+/** 战斗或场景中实际挂载的状态实例；可序列化 */
+export interface ActiveStatusState {
+  id: string;
+  remaining: number;
+  appliedRound: number;
+}
+
 export interface BattleStatusView {
   id: string;
   name: string;
@@ -457,6 +464,8 @@ export interface PartyMemberState {
   mp: number;
   equipment: EquipmentSet;
   skillTree?: SkillTreeState;
+  /** 战斗结束后保留、在场景中继续结算的状态 */
+  statuses?: ActiveStatusState[];
 }
 
 export interface InventoryStack {
@@ -706,6 +715,8 @@ export interface PartyMemberView {
   portrait: string;
   sprite: string;
   alive: boolean;
+  /** 场景中持续的状态 */
+  statuses: BattleStatusView[];
 }
 
 export interface InventoryEntryView {

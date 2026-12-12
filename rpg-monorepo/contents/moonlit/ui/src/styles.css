@@ -1911,3 +1911,26 @@ body {
 .rpg-shop-currency strong {
   color: var(--gold-bright);
 }
+
+.rpg-hud-party-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rpg-hud-statuses {
+  display: flex;
+  gap: 4px;
+  padding-left: 31px;
+}
+
+.rpg-hud-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgba(201, 162, 74, 0.28);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.35);
+}
