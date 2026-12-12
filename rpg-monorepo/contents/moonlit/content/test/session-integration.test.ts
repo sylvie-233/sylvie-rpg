@@ -284,6 +284,19 @@ describe('养成与背包', () => {
     expect(battle?.modifiers?.accuracyModifier).toBe(-0.05);
   });
 
+  it('二周目战斗按规则缩放敌人属性与奖励', () => {
+    const session = new RpgSession(CONTENT);
+    session.newGame();
+    session.newGamePlus();
+    const state = session.getState();
+    expect(state?.flags.new_game_plus).toBe(true);
+    session.startBattle('plains_slimes', 1);
+    const battle = session.buildSnapshot(true, [], false).battle;
+    const base = CONTENT.enemies.slime?.stats.maxHp ?? 0;
+    expect(battle?.enemies[0]?.maxHp).toBe(Math.round(base * 1.25));
+    expect(battle?.enemies[0]?.maxHp).toBeGreaterThan(base);
+  });
+
   it('升级时增加上限并回复差额，死亡成员不因升级复活', () => {
     const alive = createPartyMember(CONTENT, 'hero', 1)!;
     const before = memberStats(CONTENT, alive);

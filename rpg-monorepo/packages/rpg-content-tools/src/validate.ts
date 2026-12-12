@@ -205,6 +205,14 @@ export function validateContentPack(
   if (rules.expCurve.maxLevel !== rules.maxLevel) {
     warn('rules.expCurve.maxLevel', 'rules.expCurve.maxLevel', '经验曲线上限与 rules.maxLevel 不一致');
   }
+  if (rules.newGamePlus) {
+    for (const key of ['enemyStatsMultiplier', 'expMultiplier', 'goldMultiplier'] as const) {
+      const value = rules.newGamePlus[key];
+      if (value !== undefined && (!Number.isFinite(value) || value <= 0)) {
+        error('rules.newGamePlus', `rules.newGamePlus.${key}`, '二周目倍率必须大于 0');
+      }
+    }
+  }
   for (const key of ['width', 'height', 'tileSize'] as const) {
     if (rules.display[key] <= 0) {
       error('rules.display', `rules.display.${key}`, `${key} 必须大于 0`);

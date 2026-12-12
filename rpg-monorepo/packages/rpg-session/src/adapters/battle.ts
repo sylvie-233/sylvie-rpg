@@ -5,9 +5,11 @@ import type {
   BattleEvent,
   BattleView,
   EncounterDef,
+  EnemyDef,
   GameEffect,
   GameState,
   RpgContentPack,
+  Stats,
 } from '@sylvie/types';
 import {
   activeCompanionDef,
@@ -26,12 +28,46 @@ import type {
 import { addItem, countItem, removeItem } from './inventory';
 import { addExpToMember, getLearnedSkills, memberStats } from './stats';
 
+export interface BattleContentOptions {
+  /** 二周目等场景下的敌人属性倍率 */
+  enemyStatsMultiplier?: number;
+  expMultiplier?: number;
+  goldMultiplier?: number;
+}
+
+function scaledEnemy(def: EnemyDef, options: BattleContentOptions): EnemyDef {
+  const statMultiplier = options.enemyStatsMultiplier ?? 1;
+  const expMultiplier = options.expMultiplier ?? 1;
+  const goldMultiplier = options.goldMultiplier ?? 1;
+  if (statMultiplier === 1 && expMultiplier === 1 && goldMultiplier === 1) {
+    return def;
+  }
+  const stats = { ...def.stats } as Stats;
+  for (const key of Object.keys(stats) as (keyof Stats)[]) {
+    if (statMultiplier !== 1) {
+      stats[key] = Math.max(0, Math.round(stats[key] * statMultiplier));
+    }
+  }
+  return {
+    ...def,
+    stats,
+    exp: Math.max(0, Math.round(def.exp * expMultiplier)),
+    gold: Math.max(0, Math.round(def.gold * goldMultiplier)),
+  };
+}
+
 /** 把内容包映射为通用战斗内容表 */
-export function createBattleContent(content: RpgContentPack): BattleContent {
+export function createBattleContent(
+  content: RpgContentPack,
+  options: BattleContentOptions = {},
+): BattleContent {
   return {
     getSkill: (id: string) => content.skills[id],
     getItem: (id: string) => content.items[id],
-    getEnemy: (id: string) => content.enemies[id],
+    getEnemy: (id: string) => {
+      const def = content.enemies[id];
+      return def ? scaledEnemy(def, options) : undefined;
+    },
     getStatusEffect: (id: string) => content.statusEffects?.[id],
   };
 }
@@ -110,6 +146,7 @@ export class BattleSystem {
 
   constructor(private readonly options: BattleSystemOptions) {
     const { content, state } = options;
+    const ngPlus = state.flags.new_game_plus ? content.rules.newGamePlus : undefined;
     const hooks: BattleHooks = {
       countItem: (itemId) => countItem(state, itemId),
       consumeItem: (itemId) => removeItem(state, itemId, 1),
@@ -164,7 +201,11 @@ export class BattleSystem {
       encounter: options.encounter,
       party: buildBattleParty(content, state),
       seed: options.seed,
-      content: createBattleContent(content),
+      content: createBattleContent(content, {
+        enemyStatsMultiplier: ngPlus?.enemyStatsMultiplier,
+        expMultiplier: ngPlus?.expMultiplier,
+        goldMultiplier: ngPlus?.goldMultiplier,
+      }),
       hooks,
       modifiers: options.modifiers,
     });

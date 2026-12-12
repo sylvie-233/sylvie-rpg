@@ -2253,7 +2253,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--15557-15980--0-32024"
+                          "$ref": "#/definitions/alias--15557-15980--0-32319"
                         }
                       }
                     },
@@ -2273,7 +2273,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--15557-15980--0-32024"
+                          "$ref": "#/definitions/alias--15557-15980--0-32319"
                         }
                       }
                     },
@@ -3347,6 +3347,25 @@
                 "paragraphs"
               ],
               "additionalProperties": false
+            },
+            "newGamePlus": {
+              "type": "object",
+              "properties": {
+                "enemyStatsMultiplier": {
+                  "type": "number",
+                  "description": "敌人 HP/攻防等属性倍率，缺省 1"
+                },
+                "expMultiplier": {
+                  "type": "number",
+                  "description": "经验倍率，缺省 1"
+                },
+                "goldMultiplier": {
+                  "type": "number",
+                  "description": "金币倍率，缺省 1"
+                }
+              },
+              "additionalProperties": false,
+              "description": "二周目缩放；仅在 new_game_plus 旗帜生效时应用"
             }
           },
           "required": [
@@ -3378,7 +3397,7 @@
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
     },
-    "alias--15557-15980--0-32024": {
+    "alias--15557-15980--0-32319": {
       "anyOf": [
         {
           "type": "object",
@@ -3476,7 +3495,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--15557-15980--0-32024"
+                "$ref": "#/definitions/alias--15557-15980--0-32319"
               }
             }
           },
@@ -3496,7 +3515,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--15557-15980--0-32024"
+                "$ref": "#/definitions/alias--15557-15980--0-32319"
               }
             }
           },

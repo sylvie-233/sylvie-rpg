@@ -763,6 +763,16 @@ export interface WeatherView {
   remainingMinutes: number;
 }
 
+/** 二周目敌方与奖励缩放 */
+export interface NewGamePlusRules {
+  /** 敌人 HP/攻防等属性倍率，缺省 1 */
+  enemyStatsMultiplier?: number;
+  /** 经验倍率，缺省 1 */
+  expMultiplier?: number;
+  /** 金币倍率，缺省 1 */
+  goldMultiplier?: number;
+}
+
 export interface RpgRules {
   maxParty: number;
   /** 后备队伍上限，缺省 0（不启用编组） */
@@ -777,6 +787,8 @@ export interface RpgRules {
   weather?: WeatherRules;
   skillTree?: SkillTreeRules;
   ending?: RpgEndingConfig;
+  /** 二周目缩放；仅在 new_game_plus 旗帜生效时应用 */
+  newGamePlus?: NewGamePlusRules;
 }
 
 export interface RpgInitialConfig {

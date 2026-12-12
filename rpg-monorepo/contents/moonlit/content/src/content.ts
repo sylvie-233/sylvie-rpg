@@ -78,6 +78,7 @@ export const MOONLIT_CONTENT: RpgContentPack = {
     },
     weather: WEATHER_RULES,
     skillTree: { pointsPerLevel: 1, initialPoints: 1 },
+    newGamePlus: { enemyStatsMultiplier: 1.25, expMultiplier: 1.2, goldMultiplier: 1.2 },
     ending: {
       title: '月之泪 · 完',
       paragraphs: [
