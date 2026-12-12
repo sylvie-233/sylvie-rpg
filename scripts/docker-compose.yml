@@ -3,13 +3,14 @@
 #   map-editor (Next.js) + dialogue-editor (Next.js + React Flow)
 #   + sprite-editor (Next.js 精灵表) + quest-editor (Next.js 任务编辑)
 #   + data-editor (Next.js 数据表编辑 / CSV)
+#   + achievement-editor (Next.js 图鉴 / 成就编辑)
 #
 # 启动：
 #   docker compose -f scripts/docker-compose.yml up -d --build
 # 停止：
 #   docker compose -f scripts/docker-compose.yml down
 #
-# 五个容器共享同一个镜像与宿主内容目录：
+# 六个容器共享同一个镜像与宿主内容目录：
 #   ../rpg-monorepo/contents -> /app/contents
 # 编辑器会把地图、对话、地图元数据与精灵图集直接写回该目录。
 #
@@ -121,6 +122,24 @@ services:
         - node
         - -e
         - "fetch('http://127.0.0.1:5179/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  achievement-editor:
+    <<: *editor-common
+    build: *editor-build
+    container_name: sylvie-achievement-editor
+    command: ['pnpm', '--filter', '@sylvie/achievement-editor', 'start']
+    ports:
+      - '${ACHIEVEMENT_EDITOR_PORT:-5180}:5180'
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:5180/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
       interval: 10s
       timeout: 5s
       retries: 12
