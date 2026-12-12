@@ -1,12 +1,14 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { app, BrowserWindow, ipcMain, Menu, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, safeStorage, shell } from 'electron';
 
 const APP_TITLE = '月影物语 · Moonlit Tale';
 const WINDOW_WIDTH = 1280;
 const WINDOW_HEIGHT = 720;
 const MAX_SAVE_BYTES = 5 * 1024 * 1024;
+const MAX_SAVE_FILE_BYTES = MAX_SAVE_BYTES * 2;
+const SAVE_PREFIX = 'ENC1:';
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -26,6 +28,34 @@ async function ensureSaveDirectory(): Promise<void> {
   await fs.mkdir(saveDirectory(), { recursive: true });
 }
 
+function canEncryptSaves(): boolean {
+  try {
+    return safeStorage.isEncryptionAvailable();
+  } catch {
+    return false;
+  }
+}
+
+function encryptSave(data: string): string {
+  if (!canEncryptSaves()) {
+    return data;
+  }
+  return `${SAVE_PREFIX}${safeStorage.encryptString(data).toString('base64')}`;
+}
+
+function decryptSave(raw: string): string {
+  if (!raw.startsWith(SAVE_PREFIX)) {
+    // 旧版本明文存档直接兼容；下次保存时自动转为加密格式
+    return raw;
+  }
+  if (!canEncryptSaves()) {
+    throw new Error('系统加密不可用');
+  }
+  return safeStorage.decryptString(
+    Buffer.from(raw.slice(SAVE_PREFIX.length), 'base64'),
+  );
+}
+
 async function readSave(slot: unknown): Promise<string | null> {
   if (!isValidSlot(slot)) {
     return null;
@@ -33,10 +63,10 @@ async function readSave(slot: unknown): Promise<string | null> {
   try {
     const file = savePath(slot);
     const stat = await fs.stat(file);
-    if (stat.size > MAX_SAVE_BYTES) {
+    if (stat.size > MAX_SAVE_FILE_BYTES) {
       return null;
     }
-    return await fs.readFile(file, 'utf8');
+    return decryptSave(await fs.readFile(file, 'utf8'));
   } catch {
     return null;
   }
@@ -49,7 +79,7 @@ async function writeSave(slot: unknown, data: unknown): Promise<boolean> {
   try {
     await ensureSaveDirectory();
     // 存档文件很小，直接覆盖写入；Windows 下 rename 覆盖已有文件并不可靠
-    await fs.writeFile(savePath(slot), data, 'utf8');
+    await fs.writeFile(savePath(slot), encryptSave(data), 'utf8');
     return true;
   } catch {
     return false;

@@ -191,6 +191,8 @@ python scripts/generate-icons.py
 - 序列化/校验/摘要：`packages/rpg-session/src/adapters/saving.ts` 的 `createSaveCodec(content)` + `rpg-save` 的 `SaveService`；
 - 存档校验和：`rpg-save` 的 `saveChecksum` 写入 `checksum`，读取时校验；旧存档无校验和仍可读取；
 - 存档缩略图：桌面端通过 `bridge.setThumbnailProvider` 注入 Phaser 截图，`SaveService.write(slot, state, { thumbnail })` 写入 `SaveSummary.thumbnail`；
+- 存档加密：Electron 主进程使用 `safeStorage` 加密写入（`ENC1:` 前缀），读取时解密；旧明文存档兼容；
+- 云存档：`@sylvie/rpg-save` 的 `createHttpSaveStorage` 提供 GET/PUT/DELETE REST 适配；
 - 设置：`sylvie.settings`；按键绑定：`sylvie.bindings`；
 - 自动存档：地图切换（`WorldScene` 的 `markMapEntered`）与 BOSS 战胜利后（`RpgBridge.battleFinish`）。
 - 存档结构版本号在内容包 `rules.saveVersion`；修改结构时需做兼容与旧档默认字段补全。
@@ -266,7 +268,7 @@ python scripts/generate-icons.py
 ## 测试
 
 - `@sylvie/rpg-core`：13 项跨包集成测试（属性/背包、任务/成就、对话、事件/战斗）；
-- `@sylvie/rpg-save`：4 项存档槽位/校验和/缩略图测试；
+- `@sylvie/rpg-save`：8 项存档槽位/校验和/缩略图/加密存储/HTTP 云存档测试；
 - `@sylvie/rpg-items`：20 项背包/合成/商店/强化/快捷栏测试；
 - `@sylvie/rpg-progression`：10 项队伍/天赋树/羁绊测试；
 - `@sylvie/rpg-world`：8 项游戏时钟/天气测试；

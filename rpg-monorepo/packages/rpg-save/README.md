@@ -7,3 +7,5 @@
 - `saveChecksum`：FNV-1a 校验和，读取时校验损坏/篡改
 - `SaveSummary.thumbnail`：可选的场景缩略图 data URL
 - 旧存档没有校验和时仍兼容读取
+- `createEncryptedSaveStorage`：在任意 `SaveStorage` 外层加解密
+- `createHttpSaveStorage`：REST 云存档后端适配

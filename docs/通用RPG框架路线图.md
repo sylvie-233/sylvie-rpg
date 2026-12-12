@@ -12,7 +12,7 @@
 - [x] React 子包：`rpg-react-dialogue` / `rpg-react-battle` / `rpg-react-save` / `rpg-react-settings` / `rpg-react-hud`
 - [x] 本作内容/配接层与框架层分离
 - [x] 成就、魔物图鉴实际接入
-- [x] 159 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
+- [x] 163 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
 
 ---
 
@@ -80,7 +80,8 @@
 - [x] 小地图模块：`@sylvie/rpg-react-hud` Minimap 地图缩略图、玩家/任务/NPC 标记；已接入 HUD
 - [x] 快捷栏：探索 HUD 自动收集可用道具、数字键/点击使用、自动选择复活/回复目标
 - [x] 存档扩展：场景截图缩略图、存档校验和、旧存档兼容
-- [ ] 云存档接口与存档加密
+- [x] 云存档接口：`createHttpSaveStorage` REST 后端适配
+- [x] 存档加密：桌面端 Electron safeStorage 系统密钥加密，旧明文存档兼容
 
 **验收**：每个模块独立包或独立目录，能单独开启/关闭，并有最小示例与测试。
 
