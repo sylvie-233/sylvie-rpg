@@ -2253,7 +2253,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--15557-15980--0-31607"
+                          "$ref": "#/definitions/alias--15557-15980--0-32024"
                         }
                       }
                     },
@@ -2273,7 +2273,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--15557-15980--0-31607"
+                          "$ref": "#/definitions/alias--15557-15980--0-32024"
                         }
                       }
                     },
@@ -3202,6 +3202,42 @@
                       "encounterMultiplier": {
                         "type": "number",
                         "description": "遇敌率倍率，缺省 1"
+                      },
+                      "battle": {
+                        "type": "object",
+                        "properties": {
+                          "elementDamage": {
+                            "type": "object",
+                            "properties": {
+                              "physical": {
+                                "type": "number"
+                              },
+                              "fire": {
+                                "type": "number"
+                              },
+                              "ice": {
+                                "type": "number"
+                              },
+                              "thunder": {
+                                "type": "number"
+                              },
+                              "holy": {
+                                "type": "number"
+                              },
+                              "dark": {
+                                "type": "number"
+                              }
+                            },
+                            "additionalProperties": false,
+                            "description": "指定元素的伤害倍率；缺省 1"
+                          },
+                          "accuracyModifier": {
+                            "type": "number",
+                            "description": "命中率修正（-0.2 ~ 0.2）"
+                          }
+                        },
+                        "additionalProperties": false,
+                        "description": "战斗环境修正"
                       }
                     },
                     "required": [
@@ -3342,7 +3378,7 @@
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
     },
-    "alias--15557-15980--0-31607": {
+    "alias--15557-15980--0-32024": {
       "anyOf": [
         {
           "type": "object",
@@ -3440,7 +3476,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--15557-15980--0-31607"
+                "$ref": "#/definitions/alias--15557-15980--0-32024"
               }
             }
           },
@@ -3460,7 +3496,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--15557-15980--0-31607"
+                "$ref": "#/definitions/alias--15557-15980--0-32024"
               }
             }
           },

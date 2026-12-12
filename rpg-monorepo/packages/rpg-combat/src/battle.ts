@@ -4,6 +4,7 @@ import type {
   BattleEvent,
   BattleLogEntry,
   BattleLogTone,
+  BattleModifiers,
   BattlePartyView,
   BattlePhase,
   BattleRewardView,
@@ -88,6 +89,8 @@ export interface TurnBattleOptions {
   seed: number;
   content: BattleContent;
   hooks: BattleHooks;
+  /** 天气等环境修正 */
+  modifiers?: BattleModifiers;
 }
 
 export interface BattleCombatant {
@@ -193,6 +196,7 @@ export class TurnBattle {
   private readonly rng: () => number;
   private readonly content: BattleContent;
   private readonly hooks: BattleHooks;
+  private readonly modifiers: BattleModifiers;
   private readonly pendingItems = new Map<string, string>();
   private readonly statusRegistry: StatusRegistry = {};
   private events: BattleEvent[] = [];
@@ -201,6 +205,7 @@ export class TurnBattle {
     this.rng = createRng(options.seed >>> 0);
     this.content = options.content;
     this.hooks = options.hooks;
+    this.modifiers = options.modifiers ?? {};
 
     const party = this.buildParty(options.party);
     const enemies = this.buildEnemies(options.encounter);
@@ -473,6 +478,7 @@ export class TurnBattle {
       canFlee: this.battle.canFlee,
       boss: this.battle.boss,
       rewards: this.battle.rewards,
+      modifiers: this.modifiers,
     };
   }
 
@@ -1088,7 +1094,10 @@ export class TurnBattle {
     if (!target.alive) {
       return false;
     }
-    const accuracy = skill.accuracy ?? 0.95;
+    const accuracy = Math.max(
+      0.05,
+      Math.min(1, (skill.accuracy ?? 0.95) + (this.modifiers.accuracyModifier ?? 0)),
+    );
     if (this.rng() > accuracy) {
       this.emit({
         type: 'attack',
@@ -1117,6 +1126,7 @@ export class TurnBattle {
     raw = Math.max(1, raw);
     raw *= variance;
     raw *= this.elementMultiplier(target, skill.element);
+    raw *= this.environmentElementMultiplier(skill.element);
     raw *= statusDamageMultiplier(target.statuses, this.statusRegistry);
     if (target.defending) {
       raw *= 0.5;
@@ -1287,6 +1297,10 @@ export class TurnBattle {
         this.log(`${target.name} 的「${this.statusDef(statusId).name}」状态解除了。`, 'heal');
       }
     }
+  }
+
+  private environmentElementMultiplier(element: Element): number {
+    return Math.max(0, this.modifiers.elementDamage?.[element] ?? 1);
   }
 
   private elementMultiplier(target: BattleCombatant, element: Element): number {

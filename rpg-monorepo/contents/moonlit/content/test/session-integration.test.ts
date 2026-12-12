@@ -270,6 +270,20 @@ describe('养成与背包', () => {
     expect(state.party[0]!.hp).toBeGreaterThan(1);
   });
 
+  it('天气修正会注入战斗', () => {
+    const session = new RpgSession(CONTENT);
+    session.newGame();
+    const state = session.getState();
+    if (!state) {
+      throw new Error('缺少游戏状态');
+    }
+    state.weather = { id: 'storm', remainingMinutes: 100 };
+    session.startBattle('plains_slimes', 1);
+    const battle = session.buildSnapshot(true, [], false).battle;
+    expect(battle?.modifiers?.elementDamage?.thunder).toBe(1.35);
+    expect(battle?.modifiers?.accuracyModifier).toBe(-0.05);
+  });
+
   it('升级时增加上限并回复差额，死亡成员不因升级复活', () => {
     const alive = createPartyMember(CONTENT, 'hero', 1)!;
     const before = memberStats(CONTENT, alive);

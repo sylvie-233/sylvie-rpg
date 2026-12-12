@@ -1331,6 +1331,9 @@ export class RpgSession {
       markEnemySeen(this.state.bestiary, enemyId, this.now());
     }
     const battleSeed = seed ?? ((this.now() ^ hashString(encounterId)) >>> 0);
+    const weather = this.state.weather
+      ? this.content.rules.weather?.weathers[this.state.weather.id]
+      : undefined;
     this.battleSystem = new BattleSystem({
       content: this.content,
       state: this.state,
@@ -1338,6 +1341,7 @@ export class RpgSession {
       seed: battleSeed,
       applyEffects: (effects) => this.applyEffects(effects),
       notify: (text, tone) => this.notify(text, tone),
+      modifiers: weather?.battle,
     });
     this.mode = 'battle';
     this.dialogueRunner.end();

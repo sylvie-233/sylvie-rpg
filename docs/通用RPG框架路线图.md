@@ -12,7 +12,7 @@
 - [x] React 子包：`rpg-react-dialogue` / `rpg-react-battle` / `rpg-react-save` / `rpg-react-settings` / `rpg-react-hud`
 - [x] 本作内容/配接层与框架层分离
 - [x] 成就、魔物图鉴实际接入
-- [x] 244 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
+- [x] 247 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
 
 ---
 
@@ -78,7 +78,7 @@
 - [x] 跨商店库存同步：`stockGroup` 让同组商店共享库存，价格倍率仍可独立
 - [x] 敌人战术阶段：`@sylvie/rpg-combat` 的 `phases` 按 HP 阈值切换行动表、弱点/抗性与阶段提示；已接入 BOSS 与数据表编辑器
 - [x] 状态效果扩展：`@sylvie/rpg-status` 的通用状态定义、持续伤害/回复、属性倍率、行动/技能封锁、解除；已接入战斗、技能、道具、UI、场景时间结算与内容包
-- [x] 天气模块：`@sylvie/rpg-world` 的 `weather` 晴朗/细雨/薄雾/落雪/雷雨轮换、遇敌倍率、存档与 HUD；`ShaderEffectLayer` GPU 雨雪雾/雷雨视觉层
+- [x] 天气模块：`@sylvie/rpg-world` 的 `weather` 晴朗/细雨/薄雾/落雪/雷雨轮换、遇敌倍率、元素/命中战斗修正、存档与 HUD；`ShaderEffectLayer` GPU 雨雪雾/雷雨视觉层
 - [x] 小地图模块：`@sylvie/rpg-react-hud` Minimap 地图缩略图、玩家/任务/NPC 标记；已接入 HUD
 - [x] 快捷栏：探索 HUD 自动收集可用道具、数字键/点击使用、自动选择复活/回复目标
 - [x] 存档扩展：场景截图缩略图、存档校验和、旧存档兼容

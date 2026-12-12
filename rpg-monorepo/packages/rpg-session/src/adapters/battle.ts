@@ -1,6 +1,7 @@
 import type {
   ActiveStatusState,
   BattleAction,
+  BattleModifiers,
   BattleEvent,
   BattleView,
   EncounterDef,
@@ -97,6 +98,7 @@ export interface BattleSystemOptions {
   seed: number;
   applyEffects?: (effects: GameEffect[]) => void;
   notify?: (text: string, tone?: 'info' | 'success' | 'warning') => void;
+  modifiers?: BattleModifiers;
 }
 
 /**
@@ -164,6 +166,7 @@ export class BattleSystem {
       seed: options.seed,
       content: createBattleContent(content),
       hooks,
+      modifiers: options.modifiers,
     });
   }
 

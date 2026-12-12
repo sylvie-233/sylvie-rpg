@@ -14,6 +14,7 @@ export const WEATHERS: Record<string, WeatherDef> = {
     icon: 'weather-rain',
     effect: 'rain',
     encounterMultiplier: 1.2,
+    battle: { elementDamage: { thunder: 1.2 }, accuracyModifier: -0.03 },
     description: '细雨打湿了道路，魔物更容易靠近。',
   },
   fog: {
@@ -22,6 +23,7 @@ export const WEATHERS: Record<string, WeatherDef> = {
     icon: 'weather-fog',
     effect: 'fog',
     encounterMultiplier: 1.15,
+    battle: { accuracyModifier: -0.1 },
     description: '雾气笼罩着原野，能见度下降。',
   },
   snow: {
@@ -30,6 +32,7 @@ export const WEATHERS: Record<string, WeatherDef> = {
     icon: 'weather-snow',
     effect: 'snow',
     encounterMultiplier: 1.1,
+    battle: { elementDamage: { ice: 1.2 } },
     description: '细雪落在肩头，脚步声变得清晰。',
   },
   storm: {
@@ -38,6 +41,7 @@ export const WEATHERS: Record<string, WeatherDef> = {
     icon: 'weather-storm',
     effect: 'storm',
     encounterMultiplier: 1.4,
+    battle: { elementDamage: { thunder: 1.35 }, accuracyModifier: -0.05 },
     description: '雷声在云层深处滚动，魔物蠢蠢欲动。',
   },
 };

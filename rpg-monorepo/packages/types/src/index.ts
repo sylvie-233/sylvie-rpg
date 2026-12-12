@@ -715,6 +715,14 @@ export interface RpgEndingConfig {
 
 export type WeatherEffect = 'clear' | 'rain' | 'snow' | 'fog' | 'storm';
 
+/** 战斗环境修正；由天气等来源注入 */
+export interface BattleModifiers {
+  /** 指定元素的伤害倍率；缺省 1 */
+  elementDamage?: Partial<Record<Element, number>>;
+  /** 命中率修正（-0.2 ~ 0.2） */
+  accuracyModifier?: number;
+}
+
 export interface WeatherDef {
   id: string;
   name: string;
@@ -725,6 +733,8 @@ export interface WeatherDef {
   description?: string;
   /** 遇敌率倍率，缺省 1 */
   encounterMultiplier?: number;
+  /** 战斗环境修正 */
+  battle?: BattleModifiers;
 }
 
 export interface WeatherRules {
@@ -1064,6 +1074,8 @@ export interface BattleView {
   canFlee: boolean;
   boss: boolean;
   rewards: BattleRewardView | null;
+  /** 天气等环境修正 */
+  modifiers?: BattleModifiers;
 }
 
 export interface ShopItemView {

@@ -232,6 +232,17 @@ export function validateContentPack(
       } else if (options.assets?.iconExists && !options.assets.iconExists(weather.icon)) {
         warn('asset.icon', `rules.weather.weathers.${key}.icon`, `缺少天气图标：${weather.icon}`);
       }
+      if (weather.battle) {
+        for (const [element, value] of Object.entries(weather.battle.elementDamage ?? {})) {
+          if (value !== undefined && (!Number.isFinite(value) || value < 0 || value > 3)) {
+            error('weather.battle.element', `rules.weather.weathers.${key}.battle.elementDamage.${element}`, '天气元素倍率必须在 0-3 之间');
+          }
+        }
+        const accuracy = weather.battle.accuracyModifier;
+        if (accuracy !== undefined && (!Number.isFinite(accuracy) || accuracy < -0.5 || accuracy > 0.5)) {
+          error('weather.battle.accuracy', `rules.weather.weathers.${key}.battle.accuracyModifier`, '天气命中修正必须在 -0.5 到 0.5 之间');
+        }
+      }
       if (
         weather.encounterMultiplier !== undefined &&
         (!Number.isFinite(weather.encounterMultiplier) || weather.encounterMultiplier < 0)

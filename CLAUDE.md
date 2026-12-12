@@ -183,7 +183,7 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-world`：`clock` / `weather` / `events`；
 - `@sylvie/rpg-status`：`status` 状态定义、持续结算、属性倍率与封锁；
 - `@sylvie/rpg-puzzle`：`puzzle` 开关状态、组合完成与视图；
-- `@sylvie/rpg-combat`：`battle` / `auto-battle`；
+- `@sylvie/rpg-combat`：`battle` / `auto-battle`（含天气等 `BattleModifiers`）；
 - `@sylvie/rpg-core`：仅作为兼容聚合包转发以上模块，新代码优先依赖具体领域包；
 - 不依赖 Phaser / DOM / 本作数据，全部可单测。
 
@@ -294,9 +294,9 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-world`：8 项游戏时钟/天气测试；
 - `@sylvie/rpg-status`：3 项状态效果测试；
 - `@sylvie/rpg-puzzle`：4 项机关开关/完成/视图测试；
-- `@sylvie/rpg-combat`：11 项自动战斗/敌人阶段/伙伴参战测试；
+- `@sylvie/rpg-combat`：13 项自动战斗/敌人阶段/伙伴参战/环境修正测试；
 - `@sylvie/rpg-random` / `@sylvie/rpg-narrative`：由 `rpg-core` 集成测试覆盖；
-- `@sylvie/content-moonlit`：43 项 vitest（6 项内容引用完整性 + 37 项月影会话集成，含第二章成就、商店限购/特殊货币、快捷道具、场景状态、套装、伙伴与二周目继承）；
+- `@sylvie/content-moonlit`：44 项 vitest（6 项内容引用完整性 + 38 项月影会话集成，含第二章成就、商店限购/特殊货币、快捷道具、场景状态、套装、伙伴与二周目继承）；
 - `@sylvie/rpg-input`：10 项绑定/手柄/焦点导航测试；
 - `@sylvie/rpg-audio`：8 项混音/SFX/BGM/文件缓存/后端回退测试；
 - `@sylvie/rpg-content-tools`：15 项校验/Schema/DSL/内容引用/资源清单/PNG 占位图/套装/伙伴校验测试；
@@ -330,7 +330,7 @@ python scripts/generate-icons.py
 - 地图编辑器支持单 tileset、未压缩图块层与第一个对象层；不支持无限地图、自动图块与多对象层编辑；
 - 对话编辑器使用结构化条件（AND）与自由节点画布；暂不支持 Yarn 任意表达式、节点分组与本地化表；
 - 精灵表编辑器支持单图集与固定网格打包；暂不支持九宫格、手动 Trim 边界、紧密装箱、旋转或多图集；
-- 世界时间/昼夜/天气已接入移动、旅店休息、存档、HUD、遇敌倍率与 GPU Shader 天气层；动态光照与环境音钩子待接入；
+- 世界时间/昼夜/天气已接入移动、旅店休息、存档、HUD、遇敌倍率、元素/命中战斗修正与 GPU Shader 天气层；动态光照与环境音钩子待接入；
 - 队伍编组已接入出战/后备、队长与菜单；当前剧情只有 3 名角色且正好占满出战位，后备 UI 主要留给扩展内容；
 - 状态效果已支持通用定义、DoT/HoT、属性倍率、行动/技能封锁、战斗 UI、场景时间结算与 HUD 图标；状态动画待扩展；
 - 合成工房与装备强化已接入配方、材料/金币、产物、配方解锁与菜单；装备套装按件数累计属性并显示在状态页；伙伴提供全队属性光环、好感喂食、主动技能与可选自动参战；暂无随机品质与独立召唤技能；
