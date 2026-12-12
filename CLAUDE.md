@@ -62,6 +62,8 @@ pnpm dev:achievement-editor      # Next.js 图鉴/成就编辑器 http://localho
 pnpm typecheck                   # 全仓 tsc --noEmit
 pnpm test                        # 全仓 vitest
 pnpm validate:content            # 校验内容包引用与资源
+pnpm assets:check                # 汇总内容资源清单并报告缺失
+pnpm assets:placeholders         # 为缺失的图片资源生成占位 PNG
 pnpm generate:schema             # 由 types 生成内容包 JSON Schema
 pnpm new:content <name> "显示名"  # 从模板创建新内容包
 python ../scripts/generate-map.py <layout.json> --check   # 校验地图 DSL
@@ -293,7 +295,7 @@ python scripts/generate-icons.py
 - `@sylvie/content-moonlit`：36 项 vitest（6 项内容引用完整性 + 24 项月影会话集成，含第二章成就、商店限购/特殊货币、快捷道具、场景状态与二周目继承）；
 - `@sylvie/rpg-input`：10 项绑定/手柄/焦点导航测试；
 - `@sylvie/rpg-audio`：8 项混音/SFX/BGM/文件缓存/后端回退测试；
-- `@sylvie/rpg-content-tools`：9 项校验/Schema/DSL/内容引用测试；
+- `@sylvie/rpg-content-tools`：12 项校验/Schema/DSL/内容引用/资源清单与 PNG 占位图测试；
 - `@sylvie/rpg-session`：10 项 vitest（通用会话、时间推进、天气推进、队伍互换、装备隔离与后备换装、天赋点与升级、旧档补全与净化，不依赖本作内容）；
 - `@sylvie/game`：7 项 vitest（桥接存档/继续、战斗指令、商店、音频设置、按键绑定、无 localStorage 存档失败、调试动作）；
 - `@sylvie/map-editor`：8 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象、尺寸调整、序列化、对象引用校验）；

@@ -34,7 +34,9 @@
     "clean": "turbo run clean",
     "validate:content": "pnpm --filter @sylvie/content-moonlit validate",
     "new:content": "node ../scripts/scaffold-content.mjs",
-    "generate:schema": "pnpm --filter @sylvie/rpg-content-tools generate:schema"
+    "generate:schema": "pnpm --filter @sylvie/rpg-content-tools generate:schema",
+    "assets:check": "pnpm --filter @sylvie/content-moonlit assets:check",
+    "assets:placeholders": "pnpm --filter @sylvie/content-moonlit assets:placeholders"
   },
   "devDependencies": {
     "prettier": "^3.4.2",

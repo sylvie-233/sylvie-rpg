@@ -13,6 +13,9 @@ import type {
 
 import {
   buildContentReferences,
+  collectContentAssets,
+  contentAssetPath,
+  isPlaceholderAsset,
   defineDialogue,
   defineQuest,
   questStage,
@@ -20,6 +23,7 @@ import {
   validateContentPack,
   validateDialogueReferences,
 } from '../src';
+import { createPlaceholderPng } from '../src/png';
 import { parseContentPack, validateContentPackShape } from '../src/schema';
 
 const STATS: Stats = {
@@ -306,5 +310,77 @@ describe('JSON Schema 内容校验', () => {
     const parsed = parseContentPack({ id: 'broken' });
     expect(parsed.content).toBeNull();
     expect(parsed.issues.some((issue) => issue.code === 'schema')).toBe(true);
+  });
+});
+
+
+describe('资源清单与占位图', () => {
+  it('收集图标、立绘、角色、敌人、背景与地图并去重来源', () => {
+    const content = makeContent();
+    content.items.herb2 = { ...content.items.herb!, id: 'herb2', name: '药草 2' };
+    content.dialogues.hello!.nodes.start!.portrait = 'guard';
+    content.statusEffects = {
+      poison: { id: 'poison', name: '中毒', description: '', icon: 'poison', duration: 3 },
+    };
+    content.skillTrees = {
+      hero: {
+        id: 'hero',
+        name: '勇者',
+        nodes: {
+          power: {
+            id: 'power',
+            name: '力量',
+            description: '',
+            icon: 'power',
+            cost: 1,
+            maxRank: 1,
+          },
+        },
+      },
+    };
+
+    const assets = collectContentAssets(content);
+    const herb = assets.filter((asset) => asset.kind === 'icon' && asset.name === 'herb');
+    expect(herb).toHaveLength(1);
+    expect(herb[0]?.path).toBe('moonlit/ui/assets/icons/herb.png');
+    expect(herb[0]?.sources).toEqual(
+      expect.arrayContaining(['items.herb.icon', 'items.herb2.icon']),
+    );
+
+    expect(assets.some((asset) => asset.kind === 'icon' && asset.name === 'poison')).toBe(true);
+    expect(assets.some((asset) => asset.kind === 'icon' && asset.name === 'power')).toBe(true);
+    expect(
+      assets.find((asset) => asset.kind === 'portrait' && asset.name === 'guard')?.sources,
+    ).toEqual(expect.arrayContaining(['dialogues.hello.nodes.start.portrait']));
+    expect(
+      assets.find((asset) => asset.kind === 'enemy-sprite' && asset.name === 'slime')?.path,
+    ).toBe('moonlit/game/assets/enemies/slime.png');
+    expect(
+      assets.find((asset) => asset.kind === 'background' && asset.name === 'plains')?.path,
+    ).toBe('moonlit/game/assets/backgrounds/plains.png');
+    expect(
+      assets.find((asset) => asset.kind === 'map' && asset.name === 'village')?.path,
+    ).toBe('moonlit/game/assets/maps/village.json');
+  });
+
+  it('区分可生成占位图的图片资源与地图 JSON', () => {
+    expect(contentAssetPath('icon', 'herb')).toBe('moonlit/ui/assets/icons/herb.png');
+    expect(contentAssetPath('map', 'village')).toBe('moonlit/game/assets/maps/village.json');
+    expect(isPlaceholderAsset('icon')).toBe(true);
+    expect(isPlaceholderAsset('map')).toBe(false);
+  });
+
+  it('生成带正确尺寸与签名的 PNG 占位图', () => {
+    const icon = createPlaceholderPng('icon', 'missing-icon');
+    expect(icon.subarray(0, 8)).toEqual(
+      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    );
+    expect(icon.readUInt32BE(16)).toBe(32);
+    expect(icon.readUInt32BE(20)).toBe(32);
+    expect(icon.equals(createPlaceholderPng('icon', 'missing-icon'))).toBe(true);
+
+    const background = createPlaceholderPng('background', 'missing-bg');
+    expect(background.readUInt32BE(16)).toBe(960);
+    expect(background.readUInt32BE(20)).toBe(540);
   });
 });

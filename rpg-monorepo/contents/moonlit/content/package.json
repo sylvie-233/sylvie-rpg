@@ -20,7 +20,9 @@
     "typecheck": "tsc --noEmit",
     "clean": "rimraf .turbo",
     "lint": "eslint . --max-warnings 0",
-    "validate": "tsx scripts/validate.ts"
+    "validate": "tsx scripts/validate.ts",
+    "assets:check": "tsx scripts/placeholders.ts",
+    "assets:placeholders": "tsx scripts/placeholders.ts --generate"
   },
   "dependencies": {
     "@sylvie/types": "workspace:*",
