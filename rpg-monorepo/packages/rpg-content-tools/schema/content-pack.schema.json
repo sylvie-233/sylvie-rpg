@@ -870,6 +870,27 @@
                       "properties": {
                         "type": {
                           "type": "string",
+                          "const": "affinity"
+                        },
+                        "memberId": {
+                          "type": "string"
+                        },
+                        "amount": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "memberId",
+                        "amount"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
                           "const": "notify"
                         },
                         "text": {
@@ -1396,6 +1417,27 @@
                             "properties": {
                               "type": {
                                 "type": "string",
+                                "const": "affinity"
+                              },
+                              "memberId": {
+                                "type": "string"
+                              },
+                              "amount": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "memberId",
+                              "amount"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
                                 "const": "notify"
                               },
                               "text": {
@@ -1731,6 +1773,27 @@
                                   "properties": {
                                     "type": {
                                       "type": "string",
+                                      "const": "affinity"
+                                    },
+                                    "memberId": {
+                                      "type": "string"
+                                    },
+                                    "amount": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "memberId",
+                                    "amount"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
                                       "const": "notify"
                                     },
                                     "text": {
@@ -1856,6 +1919,10 @@
                   "daily"
                 ],
                 "description": "补货周期，默认 never"
+              },
+              "currencyItemId": {
+                "type": "string",
+                "description": "特殊货币物品；缺省使用金币"
               }
             },
             "required": [
@@ -2035,7 +2102,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--12429-12852--0-24357"
+                          "$ref": "#/definitions/alias--13335-13758--0-26262"
                         }
                       }
                     },
@@ -2055,7 +2122,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--12429-12852--0-24357"
+                          "$ref": "#/definitions/alias--13335-13758--0-26262"
                         }
                       }
                     },
@@ -2160,6 +2227,61 @@
             "additionalProperties": false
           },
           "description": "可选合成配方"
+        },
+        "enhancements": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "sourceItemId": {
+                "type": "string"
+              },
+              "resultItemId": {
+                "type": "string"
+              },
+              "materials": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "itemId": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "itemId",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "gold": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "description",
+              "sourceItemId",
+              "resultItemId",
+              "materials"
+            ],
+            "additionalProperties": false
+          },
+          "description": "装备升级/强化：消耗源装备与材料得到结果装备"
         },
         "statusEffects": {
           "type": "object",
@@ -2681,7 +2803,7 @@
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
     },
-    "alias--12429-12852--0-24357": {
+    "alias--13335-13758--0-26262": {
       "anyOf": [
         {
           "type": "object",
@@ -2779,7 +2901,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--12429-12852--0-24357"
+                "$ref": "#/definitions/alias--13335-13758--0-26262"
               }
             }
           },
@@ -2799,7 +2921,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--12429-12852--0-24357"
+                "$ref": "#/definitions/alias--13335-13758--0-26262"
               }
             }
           },

@@ -381,6 +381,16 @@ export interface CraftingIngredientDef {
   count: number;
 }
 
+export interface EnhancementDef {
+  id: string;
+  name: string;
+  description: string;
+  sourceItemId: string;
+  resultItemId: string;
+  materials: CraftingIngredientDef[];
+  gold?: number;
+}
+
 export interface CraftingRecipeDef {
   id: string;
   name: string;
@@ -408,6 +418,19 @@ export interface CraftingRecipeView {
   materials: CraftingMaterialView[];
   canCraft: boolean;
   maxCrafts: number;
+}
+
+export interface EnhancementView {
+  id: string;
+  name: string;
+  description: string;
+  source: ItemDef;
+  result: ItemDef;
+  sourceOwned: number;
+  gold: number;
+  materials: CraftingMaterialView[];
+  canEnhance: boolean;
+  maxTimes: number;
 }
 
 /* ------------------------------------------------------------------ */
@@ -664,6 +687,8 @@ export interface RpgContentPack {
   achievements: AchievementDef[];
   /** 可选合成配方 */
   recipes?: Record<string, CraftingRecipeDef>;
+  /** 装备升级/强化：消耗源装备与材料得到结果装备 */
+  enhancements?: Record<string, EnhancementDef>;
   /** 可选状态效果表；技能/道具通过 statusId 引用 */
   statusEffects?: Record<string, StatusEffectDef>;
   /** 按角色 id 索引的天赋树 */
@@ -693,6 +718,7 @@ export type MenuTab =
   | 'equipment'
   | 'party'
   | 'crafting'
+  | 'enhancement'
   | 'status'
   | 'quests'
   | 'achievements'
@@ -921,6 +947,7 @@ export interface UiState {
   quickSlots?: QuickSlotView[];
   skillTrees?: Record<string, SkillTreeDef>;
   crafting: CraftingRecipeView[];
+  enhancements?: EnhancementView[];
   quests: QuestView[];
   affinities?: AffinityView[];
   achievements: AchievementView[];
@@ -1026,6 +1053,7 @@ export interface GameController {
   unlockSkillNode(memberId: string, nodeId: string): void;
   respecSkillTree(memberId: string): void;
   craftItem(recipeId: string): void;
+  enhanceItem(enhancementId: string): void;
   swapPartyMember(activeId: string, reserveId: string): void;
   setPartyLeader(memberId: string): void;
   setInputBinding(action: string, keys: string[]): void;

@@ -4,6 +4,7 @@ import { ACHIEVEMENTS } from './data/achievements';
 import { CHARACTERS } from './data/characters';
 import { DIALOGUES } from './data/dialogues';
 import { ENCOUNTERS } from './data/encounters';
+import { ENHANCEMENTS } from './data/enhancements';
 import { ENEMIES } from './data/enemies';
 import { ITEMS } from './data/items';
 import { MAPS } from './data/maps';
@@ -34,6 +35,7 @@ export const MOONLIT_CONTENT: RpgContentPack = {
   maps: MAPS,
   achievements: ACHIEVEMENTS,
   recipes: RECIPES,
+  enhancements: ENHANCEMENTS,
   statusEffects: STATUS_EFFECTS,
   skillTrees: SKILL_TREES,
   initial: {

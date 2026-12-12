@@ -3,6 +3,7 @@ import {
   chooseQuickItemTarget,
   craftRecipe,
 } from '@sylvie/rpg-items';
+import type { CraftingContext } from '@sylvie/rpg-items';
 import {
   createSkillTreeState,
   respecSkillTree,
@@ -15,6 +16,7 @@ import {
   countItem,
   equip,
   findMember,
+  freeCount,
   removeItem,
 } from './adapters/inventory';
 import { memberStats } from './adapters/stats';
@@ -188,16 +190,14 @@ export function respecMemberSkill(
   notify(`已重置天赋，返还 ${refunded} 点。`, 'info');
 }
 
-export function craftFromRecipe(
-  input: MenuActionInput & { recipeId: string; now: number },
-): void {
-  const { content, state, recipeId, notify, now } = input;
-  const recipe = content.recipes?.[recipeId];
-  if (!recipe) {
-    return;
-  }
-  const result = craftRecipe(recipe, {
+/** 合成/强化共用的背包与金币上下文 */
+export function craftingContext(
+  content: RpgContentPack,
+  state: GameState,
+): CraftingContext {
+  return {
     countItem: (itemId) => countItem(state, itemId),
+    freeCount: (itemId) => freeCount(state, itemId),
     addItem: (itemId, count) => addItem(state, content, itemId, count),
     removeItem: (itemId, count) => removeItem(state, itemId, count),
     getGold: () => state.gold,
@@ -211,7 +211,18 @@ export function craftFromRecipe(
     addGold: (amount) => {
       state.gold += amount;
     },
-  });
+  };
+}
+
+export function craftFromRecipe(
+  input: MenuActionInput & { recipeId: string; now: number },
+): void {
+  const { content, state, recipeId, notify, now } = input;
+  const recipe = content.recipes?.[recipeId];
+  if (!recipe) {
+    return;
+  }
+  const result = craftRecipe(recipe, craftingContext(content, state));
   if (!result.ok) {
     notify(
       result.failure === 'gold' ? '金币不足，无法制作。' : '材料不足，无法制作。',

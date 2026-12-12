@@ -49,12 +49,14 @@ import {
   DialogueRunner,
   startQuest as startQuestProgress,
 } from '@sylvie/rpg-narrative';
+import { applyEnhancement, checkEnhancement } from '@sylvie/rpg-items';
 import { DEFAULT_SETTINGS } from './constants';
 import { buildEndingView, buildUiSnapshot } from './snapshot';
 import { createNewGamePlusState } from './new-game-plus';
 import { buyFromShop, ensureShopStock, sellToShop } from './shop-actions';
 import {
   craftFromRecipe,
+  craftingContext,
   equipFieldItem,
   respecMemberSkill,
   unlockMemberSkill,
@@ -961,6 +963,40 @@ export class RpgSession {
       now: this.now(),
       notify: (text, tone) => this.notify(text, tone),
     });
+  }
+
+  /** 装备升级：消耗源装备、材料与金币，得到结果装备 */
+  enhanceItem(enhancementId: string): void {
+    if (!this.state) {
+      return;
+    }
+    const def = this.content.enhancements?.[enhancementId];
+    if (!def) {
+      return;
+    }
+    const context = craftingContext(this.content, this.state);
+    const check = checkEnhancement(def, context);
+    if (!check.ok) {
+      const message =
+        check.failure === 'source'
+          ? '缺少需要升级的装备。'
+          : check.failure === 'materials'
+            ? '材料不足，无法强化。'
+            : '金币不足，无法强化。';
+      this.notify(message, 'warning');
+      return;
+    }
+    if (!applyEnhancement(def, context)) {
+      this.notify('强化失败。', 'warning');
+      return;
+    }
+    const source = this.content.items[def.sourceItemId];
+    const result = this.content.items[def.resultItemId];
+    this.state.updatedAt = this.now();
+    this.notify(
+      `将「${source?.name ?? def.sourceItemId}」强化为「${result?.name ?? def.resultItemId}」。`,
+      'success',
+    );
   }
 
   setTextSpeed(speed: Settings['textSpeed']): void {

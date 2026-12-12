@@ -1940,3 +1940,15 @@ body {
   align-items: center;
   gap: 12px;
 }
+
+.rpg-enhance-flow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rpg-enhance-arrow {
+  color: var(--gold-bright);
+  font-size: 1.1em;
+}

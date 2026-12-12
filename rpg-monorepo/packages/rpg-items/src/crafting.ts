@@ -3,6 +3,8 @@ import type { CraftingRecipeDef } from '@sylvie/types';
 /** 合成逻辑的宿主注入点，便于复用背包/货币实现。 */
 export interface CraftingContext {
   countItem(itemId: string): number;
+  /** 可选：排除已装备物品的可用数量；强化源装备时应提供 */
+  freeCount?(itemId: string): number;
   addItem(itemId: string, count: number): boolean;
   removeItem(itemId: string, count: number): boolean;
   getGold(): number;

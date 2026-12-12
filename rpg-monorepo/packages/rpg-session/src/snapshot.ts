@@ -4,6 +4,7 @@ import type {
   BestiaryView,
   CraftingRecipeView,
   DialogueView,
+  EnhancementView,
   EndingView,
   GameState,
   MenuTab,
@@ -30,6 +31,7 @@ import { statusViews } from '@sylvie/rpg-status';
 import {
   buildQuickSlots,
   checkCrafting,
+  checkEnhancement,
   resolveShopStock,
   shopBuyPrice,
   shopEntries,
@@ -76,6 +78,7 @@ export function buildUiSnapshot(input: SnapshotInput): UiState {
       : [],
     skillTrees: content.skillTrees,
     crafting: state ? buildCraftingViews(content, state) : [],
+    enhancements: state ? buildEnhancementViews(content, state) : [],
     quests: state ? buildQuestViews(content, state) : [],
     affinities: state
       ? buildAffinityViews(
@@ -290,6 +293,57 @@ function buildCraftingViews(
           materials,
           canCraft: check.ok,
           maxCrafts: check.maxCrafts,
+        },
+      ];
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+}
+
+function buildEnhancementViews(
+  content: RpgContentPack,
+  state: GameState,
+): EnhancementView[] {
+  if (!content.enhancements) {
+    return [];
+  }
+  const context = {
+    countItem: (itemId: string) => countItem(state, itemId),
+    freeCount: (itemId: string) => freeCount(state, itemId),
+    addItem: () => true,
+    removeItem: () => true,
+    getGold: () => state.gold,
+    spendGold: () => true,
+    addGold: () => undefined,
+  };
+  return Object.values(content.enhancements)
+    .flatMap((def) => {
+      const source = content.items[def.sourceItemId];
+      const result = content.items[def.resultItemId];
+      if (!source || !result) {
+        return [];
+      }
+      const check = checkEnhancement(def, context);
+      const materials = def.materials.flatMap((material) => {
+        const item = content.items[material.itemId];
+        if (!item) {
+          return [];
+        }
+        const required = Math.max(1, Math.round(material.count));
+        const owned = countItem(state, material.itemId);
+        return [{ item, required, owned, enough: owned >= required }];
+      });
+      return [
+        {
+          id: def.id,
+          name: def.name,
+          description: def.description,
+          source,
+          result,
+          sourceOwned: check.sourceOwned,
+          gold: Math.max(0, def.gold ?? 0),
+          materials,
+          canEnhance: check.ok,
+          maxTimes: check.maxTimes,
         },
       ];
     })

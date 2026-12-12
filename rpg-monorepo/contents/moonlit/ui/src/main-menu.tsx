@@ -33,6 +33,7 @@ const TABS: { id: MenuTab; label: string; icon: string }[] = [
   { id: 'equipment', label: '装备', icon: 'iron-sword' },
   { id: 'party', label: '队伍', icon: 'buff' },
   { id: 'crafting', label: '合成', icon: 'iron-ore' },
+  { id: 'enhancement', label: '强化', icon: 'silver-sword' },
   { id: 'status', label: '状态', icon: 'life-amulet' },
   { id: 'quests', label: '任务', icon: 'quest' },
   { id: 'achievements', label: '成就', icon: 'quest' },
@@ -138,6 +139,9 @@ export function MainMenu({
             {tab === 'party' ? <PartyTab state={state} controller={controller} /> : null}
             {tab === 'crafting' ? (
               <CraftingTab state={state} controller={controller} />
+            ) : null}
+            {tab === 'enhancement' ? (
+              <EnhancementsTab state={state} controller={controller} />
             ) : null}
             {tab === 'status' ? <StatusTab state={state} /> : null}
             {tab === 'quests' ? <QuestsTab state={state} /> : null}
@@ -756,6 +760,77 @@ function CraftingTab({
                   onClick={() => controller.craftItem(recipe.id)}
                 >
                   制作
+                </Button>
+              </footer>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EnhancementsTab({
+  state,
+  controller,
+}: {
+  state: UiState;
+  controller: GameController;
+}) {
+  const enhancements = state.enhancements ?? [];
+  return (
+    <div className="rpg-crafting">
+      <header className="rpg-collection-head">
+        <h3>装备强化</h3>
+        <span className="rpg-muted">
+          <Icon name="silver-coin" size={16} /> {state.gold} G
+        </span>
+      </header>
+      {enhancements.length === 0 ? (
+        <EmptyHint>当前没有可用的强化方案。</EmptyHint>
+      ) : (
+        <div className="rpg-recipe-grid">
+          {enhancements.map((entry) => (
+            <article className="rpg-recipe-card" key={entry.id}>
+              <header>
+                <Icon name={entry.source.icon} size={42} />
+                <div>
+                  <h4>{entry.name}</h4>
+                  <p className="rpg-muted">{entry.description}</p>
+                </div>
+              </header>
+              <div className="rpg-enhance-flow">
+                <span className={entry.sourceOwned > 0 ? 'rpg-tag' : 'rpg-tag is-missing'}>
+                  {entry.source.name} ×{entry.sourceOwned}
+                </span>
+                <span className="rpg-enhance-arrow">→</span>
+                <span className="rpg-tag is-main">{entry.result.name}</span>
+                <Icon name={entry.result.icon} size={28} />
+              </div>
+              <div className="rpg-recipe-materials">
+                {entry.materials.map((material) => (
+                  <span
+                    className={material.enough ? 'rpg-tag' : 'rpg-tag is-missing'}
+                    key={material.item.id}
+                    title={material.item.name}
+                  >
+                    {material.item.name} {material.owned}/{material.required}
+                  </span>
+                ))}
+                {entry.gold > 0 ? (
+                  <span className={state.gold >= entry.gold ? 'rpg-tag' : 'rpg-tag is-missing'}>
+                    {entry.gold} G
+                  </span>
+                ) : null}
+              </div>
+              <footer>
+                <span className="rpg-muted">最多可强化 {entry.maxTimes} 次</span>
+                <Button
+                  variant="primary"
+                  disabled={!entry.canEnhance}
+                  onClick={() => controller.enhanceItem(entry.id)}
+                >
+                  强化
                 </Button>
               </footer>
             </article>

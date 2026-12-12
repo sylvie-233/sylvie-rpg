@@ -120,7 +120,7 @@ python scripts/generate-icons.py
 
 - `characters.ts`：角色基础/成长属性、初始装备、等级技能；
 - `skills.ts`：玩家/敌方技能；
-- `items.ts`：消耗品、装备、关键道具、素材；
+- `items.ts`：消耗品、装备、关键道具、素材；`enhancements.ts`：装备升级方案；
 - `enemies.ts`：敌人属性、技能权重、弱点/抗性、掉落；
 - `encounters.ts`：普通遭遇与 BOSS，含 `victoryEffects`；
 - `quests.ts`：主线与支线阶段、奖励；
@@ -176,7 +176,7 @@ python scripts/generate-icons.py
 - `session.ts`：新游戏 / 读档 / 回标题、探索/对话/战斗/任务状态流转、通知与结局；
 - `snapshot.ts`：纯函数构建 `UiState`（队伍、任务、成就、图鉴、商店、对话等视图）；
 - `shop-actions.ts`：商店库存刷新、购买/出售；
-- `menu-actions.ts`：场景道具、快捷使用、装备、天赋与合成；
+- `menu-actions.ts`：场景道具、快捷使用、装备、天赋、合成与强化；
 - 地图交互、宝箱、告示牌、存档点、回复之泉；
 - 对话运行时：使用 `DialogueRunner`（条件路由/选项/效果由内容包/会话注入）；
 - 任务推进与奖励：使用 `rpg-narrative` 的任务状态机；
@@ -267,13 +267,13 @@ python scripts/generate-icons.py
 
 - `@sylvie/rpg-core`：13 项跨包集成测试（属性/背包、任务/成就、对话、事件/战斗）；
 - `@sylvie/rpg-save`：4 项存档槽位/校验和/缩略图测试；
-- `@sylvie/rpg-items`：16 项背包/合成/商店/快捷栏测试；
+- `@sylvie/rpg-items`：20 项背包/合成/商店/强化/快捷栏测试；
 - `@sylvie/rpg-progression`：10 项队伍/天赋树/羁绊测试；
 - `@sylvie/rpg-world`：8 项游戏时钟/天气测试；
 - `@sylvie/rpg-status`：3 项状态效果测试；
 - `@sylvie/rpg-combat`：6 项自动战斗策略测试；
 - `@sylvie/rpg-random` / `@sylvie/rpg-narrative`：由 `rpg-core` 集成测试覆盖；
-- `@sylvie/content-moonlit`：30 项 vitest（6 项内容引用完整性 + 24 项月影会话集成，含第二章成就、商店限购/特殊货币、快捷道具、场景状态与二周目继承）；
+- `@sylvie/content-moonlit`：31 项 vitest（6 项内容引用完整性 + 24 项月影会话集成，含第二章成就、商店限购/特殊货币、快捷道具、场景状态与二周目继承）；
 - `@sylvie/rpg-input`：10 项绑定/手柄/焦点导航测试；
 - `@sylvie/rpg-audio`：8 项混音/SFX/BGM/文件缓存/后端回退测试；
 - `@sylvie/rpg-content-tools`：9 项校验/Schema/DSL/内容引用测试；
@@ -307,9 +307,9 @@ python scripts/generate-icons.py
 - 世界时间/昼夜/天气已接入移动、旅店休息、存档、HUD、遇敌倍率与 GPU Shader 天气层；动态光照与环境音钩子待接入；
 - 队伍编组已接入出战/后备、队长与菜单；当前剧情只有 3 名角色且正好占满出战位，后备 UI 主要留给扩展内容；
 - 状态效果已支持通用定义、DoT/HoT、属性倍率、行动/技能封锁、战斗 UI、场景时间结算与 HUD 图标；状态动画待扩展；
-- 合成工房已接入配方、材料/金币、产物与菜单；暂无装备强化、随机品质与配方解锁；
+- 合成工房与装备强化已接入配方、材料/金币、产物与菜单；暂无随机品质与配方解锁；
 - 编辑器之间的新增/改名引用需要刷新页面同步；物品/任务/技能仍由 TypeScript 数据表维护；
-- 两章完整通关约 30–60 分钟，后续可扩展地图、状态效果、装备强化等。
+- 两章完整通关约 30–60 分钟，后续可扩展地图、随机品质装备、更多状态等。
 
 ## 重要文档
 

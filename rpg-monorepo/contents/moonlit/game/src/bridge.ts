@@ -336,6 +336,12 @@ export class RpgBridge implements GameController {
     this.rebuild();
   }
 
+  enhanceItem(enhancementId: string): void {
+    this.engine.enhanceItem(enhancementId);
+    this.playSfx('item');
+    this.rebuild();
+  }
+
   swapPartyMember(activeId: string, reserveId: string): void {
     this.engine.swapPartyMember(activeId, reserveId);
     this.playSfx('confirm');

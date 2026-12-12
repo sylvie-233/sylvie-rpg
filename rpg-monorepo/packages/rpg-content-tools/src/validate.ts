@@ -579,6 +579,45 @@ export function validateContentPack(
     }
   }
 
+  for (const [key, def] of Object.entries(content.enhancements ?? {})) {
+    if (def.id !== key) {
+      warn('enhancement.id', `enhancements.${key}.id`, '键名与强化 id 不一致');
+    }
+    if (!hasItem(def.sourceItemId)) {
+      error(
+        'enhancement.source',
+        `enhancements.${key}.sourceItemId`,
+        `源装备不存在：${def.sourceItemId}`,
+      );
+    }
+    if (!hasItem(def.resultItemId)) {
+      error(
+        'enhancement.result',
+        `enhancements.${key}.resultItemId`,
+        `结果装备不存在：${def.resultItemId}`,
+      );
+    }
+    if ((def.gold ?? 0) < 0) {
+      error('enhancement.gold', `enhancements.${key}.gold`, '强化金币消耗不能为负数');
+    }
+    for (const [index, material] of def.materials.entries()) {
+      if (!hasItem(material.itemId)) {
+        error(
+          'enhancement.material',
+          `enhancements.${key}.materials[${index}]`,
+          `材料不存在：${material.itemId}`,
+        );
+      }
+      if (material.count <= 0) {
+        error(
+          'enhancement.material.count',
+          `enhancements.${key}.materials[${index}]`,
+          '材料数量必须大于 0',
+        );
+      }
+    }
+  }
+
   // ---------------- 对话 / 成就 ----------------
 
   for (const [key, dialogue] of Object.entries(content.dialogues)) {

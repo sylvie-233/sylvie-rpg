@@ -127,6 +127,26 @@ describe('养成与背包', () => {
     expect(hero.hp).toBe(damaged);
   });
 
+  it('装备强化消耗源装备、材料与金币', () => {
+    const engine = new RpgSession(CONTENT, { now: () => 1000 });
+    engine.newGame();
+    const state = engine.getState()!;
+    state.gold = 100;
+    const initialWooden = countItem(state, 'wooden-sword');
+    addItem(state, CONTENT, 'wooden-sword', 1);
+    addItem(state, CONTENT, 'iron-ore', 2);
+
+    const before = engine.buildSnapshot(true, [], false).enhancements;
+    expect(before?.find((entry) => entry.id === 'wooden-to-iron')?.canEnhance).toBe(true);
+
+    engine.enhanceItem('wooden-to-iron');
+    expect(countItem(state, 'wooden-sword')).toBe(initialWooden);
+    expect(countItem(state, 'iron-ore')).toBe(0);
+    expect(countItem(state, 'iron-sword')).toBe(1);
+    expect(state.gold).toBe(20);
+    expect(engine.buildSnapshot(true, [], false).notification?.text).toContain('强化');
+  });
+
   it('快捷道具自动选择受伤队友，满血时不消耗', () => {
     const engine = new RpgSession(CONTENT, { now: () => 1000 });
     engine.newGame();
