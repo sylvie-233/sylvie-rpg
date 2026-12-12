@@ -18,6 +18,31 @@ export interface SaveFile<TState> {
   savedAt: number;
   state: TState;
   summary: SaveSummary;
+  /** 旧存档没有校验和，读取时跳过校验 */
+  checksum?: string;
+}
+
+export interface SaveWriteOptions {
+  /** 存档截图/data URL；面板可直接展示 */
+  thumbnail?: string;
+}
+
+/** 稳定的存档校验和（FNV-1a 32 位），用于发现截断或篡改 */
+export function saveChecksum(
+  file: Pick<SaveFile<unknown>, 'version' | 'savedAt' | 'state' | 'summary'>,
+): string {
+  const text = JSON.stringify({
+    version: file.version,
+    savedAt: file.savedAt,
+    state: file.state,
+    summary: file.summary,
+  });
+  let hash = 2166136261;
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
 export interface SaveServiceOptions<TState> {
@@ -72,28 +97,52 @@ export class SaveService<TState> {
         return null;
       }
       const savedAt = typeof parsed.savedAt === 'number' ? parsed.savedAt : this.now();
+      const summary = this.options.codec.summarize(state, slot, savedAt);
+      if (typeof parsed.summary?.thumbnail === 'string') {
+        summary.thumbnail = parsed.summary.thumbnail;
+      }
+      if (typeof parsed.checksum === 'string') {
+        const expected = saveChecksum({
+          version: parsed.version,
+          savedAt,
+          state: parsed.state,
+          summary: parsed.summary ?? summary,
+        });
+        if (expected !== parsed.checksum) {
+          return null;
+        }
+      }
       return {
         version: this.options.codec.version,
         savedAt,
         state,
-        summary: this.options.codec.summarize(state, slot, savedAt),
+        summary,
       };
     } catch {
       return null;
     }
   }
 
-  async write(slot: number, state: TState): Promise<boolean> {
+  async write(
+    slot: number,
+    state: TState,
+    options: SaveWriteOptions = {},
+  ): Promise<boolean> {
     if (!this.options.slots.includes(slot)) {
       return false;
     }
     const savedAt = this.now();
+    const summary = this.options.codec.summarize(state, slot, savedAt);
+    if (options.thumbnail) {
+      summary.thumbnail = options.thumbnail;
+    }
     const file: SaveFile<TState> = {
       version: this.options.codec.version,
       savedAt,
       state,
-      summary: this.options.codec.summarize(state, slot, savedAt),
+      summary,
     };
+    file.checksum = saveChecksum(file);
     return this.options.storage.write(slot, JSON.stringify(file)).catch(() => false);
   }
 

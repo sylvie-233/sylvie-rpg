@@ -40,6 +40,8 @@ const SETTINGS_VERSION = 2;
 const NOTIFICATION_MS = 3200;
 const PLAYTIME_TICK_MS = 10000;
 
+export type ThumbnailProvider = () => Promise<string | null>;
+
 export interface RpgBridgeOptions {
   storage?: SaveStorage;
   now?: () => number;
@@ -47,6 +49,8 @@ export interface RpgBridgeOptions {
   audio?: AudioService;
   /** 按地图选择探索 BGM；未提供或返回空时使用通用 field 曲目 */
   bgmForMap?: (mapId: string) => string | undefined;
+  /** 存档截图提供者；返回 data URL */
+  thumbnailProvider?: ThumbnailProvider;
 }
 
 function readStoredBindings(): InputBindings {
@@ -107,6 +111,7 @@ export class RpgBridge implements GameController {
   private readonly inputBindings: InputBindings;
   private readonly bgmForMap?: (mapId: string) => string | undefined;
   private readonly now: () => number;
+  private thumbnailProvider?: ThumbnailProvider;
   private wasBattle = false;
   private saveSlots: SaveSummary[] = SAVE_SLOTS.map((slot) => emptySaveSummary(slot));
   private state: UiState;
@@ -121,6 +126,7 @@ export class RpgBridge implements GameController {
     this.storage = options.storage ?? createSaveStorage();
     this.inputBindings = readStoredBindings();
     this.bgmForMap = options.bgmForMap;
+    this.thumbnailProvider = options.thumbnailProvider;
     this.saveService = createGameSaveService(MOONLIT_CONTENT, this.storage, this.now);
     this.engine = new RpgSession(MOONLIT_CONTENT, {
       now: this.now,
@@ -222,7 +228,8 @@ export class RpgBridge implements GameController {
     if (!state) {
       return false;
     }
-    const ok = await this.saveService.write(slot, state);
+    const thumbnail = await this.captureThumbnail();
+    const ok = await this.saveService.write(slot, state, { thumbnail });
     if (!ok) {
       this.engine.notify('存档写入失败。', 'warning');
       this.rebuild();
@@ -287,6 +294,11 @@ export class RpgBridge implements GameController {
     this.engine.useQuickItem(itemId);
     this.playSfx('item');
     this.rebuild();
+  }
+
+  /** 场景创建后注入截图能力；销毁时传 null 解除 */
+  setThumbnailProvider(provider: ThumbnailProvider | null): void {
+    this.thumbnailProvider = provider ?? undefined;
   }
 
   equipItem(memberId: string, slot: EquipmentSlot, itemId: string | null): void {
@@ -685,12 +697,24 @@ export class RpgBridge implements GameController {
     this.rebuild();
   }
 
+  private async captureThumbnail(): Promise<string | undefined> {
+    if (!this.thumbnailProvider) {
+      return undefined;
+    }
+    try {
+      return (await this.thumbnailProvider()) ?? undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   private async autoSave(): Promise<void> {
     const state = this.engine.getState();
     if (!state) {
       return;
     }
-    const ok = await this.saveService.write(AUTO_SAVE_SLOT, state);
+    const thumbnail = await this.captureThumbnail();
+    const ok = await this.saveService.write(AUTO_SAVE_SLOT, state, { thumbnail });
     if (!ok) {
       return;
     }

@@ -44,9 +44,12 @@ describe('RpgBridge', () => {
     const state = bridge.getGameState();
     expect(state).not.toBeNull();
     state!.gold = 321;
+    bridge.setThumbnailProvider(async () => 'data:image/jpeg;base64,thumb');
 
     expect(await bridge.saveGame(1)).toBe(true);
-    expect(bridge.getState().saveSlots.find((slot) => slot.slot === 1)?.exists).toBe(true);
+    const savedSlot = bridge.getState().saveSlots.find((slot) => slot.slot === 1);
+    expect(savedSlot?.exists).toBe(true);
+    expect(savedSlot?.thumbnail).toBe('data:image/jpeg;base64,thumb');
 
     bridge.returnToTitle();
     expect(bridge.getState().mode).toBe('title');

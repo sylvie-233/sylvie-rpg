@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { MAP_BGM, RpgBridge, createGameAudio, createRpgGame } from '@sylvie/game';
+import {
+  MAP_BGM,
+  RpgBridge,
+  captureGameThumbnail,
+  createGameAudio,
+  createRpgGame,
+} from '@sylvie/game';
 import { RpgOverlay } from '@sylvie/ui';
 
 /**
@@ -22,7 +28,9 @@ export function App() {
       return undefined;
     }
     const game = createRpgGame(container, bridge);
+    bridge.setThumbnailProvider(() => captureGameThumbnail(game));
     return () => {
+      bridge.setThumbnailProvider(null);
       game.destroy(true);
     };
   }, [bridge]);

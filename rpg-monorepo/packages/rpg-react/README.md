@@ -7,7 +7,7 @@
 - `RpgAssetProvider`：注入图标/立绘解析器
 - `ui-kit`：按钮、面板、文字条、弹窗、Toast、属性表
 - `DialogueBox`：打字机、立绘、选项、键盘
-- `SaveSlotsPanel`：读/存/删确认，读取前提示替换当前进度
+- `SaveSlotsPanel`：读/存/删确认，读取前提示替换当前进度，支持场景缩略图
 - `SettingsPanel`：文字/战斗速度，可注入音频/输入设置
 - `KeyBindingPanel`：按键重映射、冲突提示与恢复默认
 - `BattleCommandPanel`：攻击/技能/道具/防御/逃跑、目标选择、行动角色与目标 MP 显示

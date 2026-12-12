@@ -104,6 +104,9 @@ export function SaveSlotsPanel({
           </header>
           {slot.exists ? (
             <>
+              {slot.thumbnail ? (
+                <img className="rpg-save-thumb" src={slot.thumbnail} alt="" draggable={false} />
+              ) : null}
               <p className="rpg-save-main">{slotDescription(slot)}</p>
               <p className="rpg-save-sub">队伍：{slot.partyNames.join('、')}</p>
               <p className="rpg-save-sub">

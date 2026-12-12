@@ -168,6 +168,8 @@ python scripts/generate-icons.py
 - 桌面端：`apps/desktop/src/main.ts` 的 `save:read/write/delete` IPC，写入 `app.getPath('userData')/saves/slot-N.json`；
 - 浏览器回退：`contents/moonlit/game/src/save-storage.ts` 使用 `localStorage` 的 `sylvie.save.N`；
 - 序列化/校验/摘要：`packages/rpg-session/src/adapters/saving.ts` 的 `createSaveCodec(content)` + `rpg-core` 的 `SaveService`；
+- 存档校验和：`rpg-core` 的 `saveChecksum` 写入 `checksum`，读取时校验；旧存档无校验和仍可读取；
+- 存档缩略图：桌面端通过 `bridge.setThumbnailProvider` 注入 Phaser 截图，`SaveService.write(slot, state, { thumbnail })` 写入 `SaveSummary.thumbnail`；
 - 设置：`sylvie.settings`；按键绑定：`sylvie.bindings`；
 - 自动存档：地图切换（`WorldScene` 的 `markMapEntered`）与 BOSS 战胜利后（`RpgBridge.battleFinish`）。
 - 存档结构版本号在内容包 `rules.saveVersion`；修改结构时需做兼容与旧档默认字段补全。
@@ -242,7 +244,7 @@ python scripts/generate-icons.py
 
 ## 测试
 
-- `@sylvie/rpg-core`：46 项 vitest（属性、经验、背包、任务、对话、事件、成就/图鉴、通用战斗、时间/昼夜、天气、天赋树、队伍编组、状态效果、合成、商店价格/库存、快捷栏）；
+- `@sylvie/rpg-core`：50 项 vitest（属性、经验、背包、任务、对话、事件、成就/图鉴、通用战斗、时间/昼夜、天气、天赋树、队伍编组、状态效果、合成、商店价格/库存、快捷栏、存档校验和/缩略图）；
 - `@sylvie/content-moonlit`：27 项 vitest（6 项内容引用完整性 + 21 项月影会话集成，含第二章成就、商店限购与快捷道具）；
 - `@sylvie/rpg-input`：5 项绑定/手柄测试；
 - `@sylvie/rpg-audio`：8 项混音/SFX/BGM/文件缓存/后端回退测试；

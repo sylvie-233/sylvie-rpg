@@ -506,6 +506,8 @@ export interface SaveSummary {
   playtime: number;
   savedAt: number;
   mainQuestTitle: string;
+  /** 存档截图 data URL；旧存档缺省 */
+  thumbnail?: string;
 }
 
 export interface SavePayload {
