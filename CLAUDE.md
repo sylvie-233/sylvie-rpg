@@ -16,7 +16,7 @@
   - `apps/dialogue-editor`：Next.js 16 + React Flow Web 端对话编辑器（Yarn Spinner 风格节点图、条件/效果、内容包引用校验、模拟预览，读写 `dialogues.json`）；
   - `apps/sprite-editor`：Next.js 16 Web 端精灵表编辑器（网格/连通区域切分、多帧打包、统一帧画布/trim 对齐、TexturePacker JSON Hash、动画预览，直接写入 `game/assets/atlases`）；
   - `apps/quest-editor`：Next.js 16 Web 端任务编辑器（阶段、旗帜/物品/击杀条件、金币/经验/物品奖励，直接读写 `quests.json`）；
-  - `apps/data-editor`：Next.js 16 Web 端数据表编辑器（物品 / 技能 / 敌人属性与效果、跨表引用校验、CSV 导入导出，直接读写 `items.json` / `skills.json` / `enemies.json`）；
+  - `apps/data-editor`：Next.js 16 Web 端数据表编辑器（物品 / 技能 / 敌人属性与效果、跨表引用校验、CSV 导入导出、用未保存数值跑自动战斗预览，直接读写 `items.json` / `skills.json` / `enemies.json`）；
   - `apps/achievement-editor`：Next.js 16 Web 端图鉴/成就编辑器（AND/OR 嵌套条件树、任务/物品/敌人/旗帜引用校验、魔物图鉴预览，直接读写 `achievements.json`）；
   - `packages/types`：共享类型、UI 快照、`GameController` 契约；
   - `packages/rpg-random`：**可复用**随机模块（确定性 RNG、权重选择）；
@@ -300,7 +300,7 @@ python scripts/generate-icons.py
 - `@sylvie/dialogue-editor`：8 项 vitest（节点改名/删除、端口连线、校验、自动布局、规范化、条件预览）；
 - `@sylvie/sprite-editor`：5 项 vitest（网格切分、连通区域自动查找、打包与 JSON、唯一帧名/动画分组、统一帧画布 trim）；
 - `@sylvie/quest-editor`：5 项 vitest（新建/规范化/引用校验/阶段移动/条件类型）；
-- `@sylvie/data-editor`：9 项 vitest（默认值、规范化、物品/技能/敌人引用校验、CSV 往返与重复 ID）；
+- `@sylvie/data-editor`：14 项 vitest（默认值、规范化、引用校验、CSV 往返、自动战斗、确定性种子、未保存数值覆盖）；
 - `@sylvie/achievement-editor`：7 项 vitest（默认值、规范化、嵌套条件校验、深度限制、摘要与敌人引用索引）；
 - 渲染层建议用真实构建产物做 Playwright 冒烟：标题 → 新游戏 → 移动/传送 → 对话 → 商店 → 战斗 → 存档 → 继续；
 - 打包后的 Electron 已通过 Playwright `_electron` 验证窗口、资源与 IPC 存档文件。
@@ -340,7 +340,7 @@ python scripts/generate-icons.py
 - `docs/对话编辑器.md`：Yarn Spinner 风格节点图、条件/效果、校验、模拟预览与数据格式；
 - `docs/精灵表编辑器.md`：切分/自动查找/打包、TexturePacker JSON 格式、动画与游戏运行时接入；
 - `docs/任务编辑器.md`：任务 JSON、阶段/条件/奖励编辑、校验与 API；
-- `docs/数据表编辑器.md`：物品/技能/敌人 JSON、字段说明、CSV 列格式、校验与 API；
+- `docs/数据表编辑器.md`：物品/技能/敌人 JSON、字段说明、CSV 列格式、自动战斗预览、校验与 API；
 - `docs/成就编辑器.md`：成就 JSON、AND/OR 条件树、图鉴预览、校验与 API；
 - `docs/内容开发闭环.md`：内容引用、双向跳转、地图/对话/对象校验与游戏联调流程；
 - `scripts/README.md`：六个编辑器的 Docker Compose 部署、内容挂载与运维说明；

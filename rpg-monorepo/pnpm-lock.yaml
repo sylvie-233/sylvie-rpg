@@ -69,6 +69,12 @@ importers:
       '@sylvie/content-moonlit':
         specifier: workspace:*
         version: link:../../contents/moonlit/content
+      '@sylvie/rpg-combat':
+        specifier: workspace:*
+        version: link:../../packages/rpg-combat
+      '@sylvie/rpg-session':
+        specifier: workspace:*
+        version: link:../../packages/rpg-session
       '@sylvie/types':
         specifier: workspace:*
         version: link:../../packages/types

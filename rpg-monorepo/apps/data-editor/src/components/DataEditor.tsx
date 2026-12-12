@@ -31,6 +31,7 @@ import {
   validateTables,
   withFieldValue,
 } from '@/lib/table-model';
+import { BattlePreviewPanel } from '@/components/BattlePreviewPanel';
 import type {
   DataReferences,
   DataTables,
@@ -86,6 +87,7 @@ export function DataEditor({ initialTables, references }: DataEditorProps) {
     () => initialTables as unknown as MutableTables,
   );
   const [kind, setKind] = useState<TableKind>('items');
+  const [view, setView] = useState<'table' | 'battle'>('table');
   const [selected, setSelected] = useState<string>(
     Object.keys(initialTables.items)[0] ?? '',
   );
@@ -143,6 +145,7 @@ export function DataEditor({ initialTables, references }: DataEditorProps) {
 
   const switchKind = (next: TableKind): void => {
     setKind(next);
+    setView('table');
     setSearch('');
     const first = Object.keys(tables[next])[0] ?? '';
     setSelected(first);
@@ -544,33 +547,37 @@ export function DataEditor({ initialTables, references }: DataEditorProps) {
           <p className="editor-kicker">DATA TABLE EDITOR</p>
           <h1>数据表编辑器</h1>
           <p className="editor-muted">
-            直接读写 items.json / skills.json / enemies.json · 支持 CSV 导入导出
+            直接读写 items.json / skills.json / enemies.json · CSV 导入导出 · 自动战斗预览
           </p>
         </div>
         <div className="editor-actions">
           {dirty ? <span className="editor-dirty">未保存更改</span> : null}
           {notice ? <span className="editor-saved">{notice}</span> : null}
-          <button type="button" className="editor-button" onClick={addEntry}>
-            新建{TABLE_LABELS[kind]}
-          </button>
-          <button type="button" className="editor-button" onClick={exportCsv}>
-            导出 CSV
-          </button>
-          <label className="editor-button editor-file">
-            导入 CSV
-            <input
-              ref={fileInput}
-              type="file"
-              accept=".csv,text/csv"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = '';
-                if (file) {
-                  void importCsv(file);
-                }
-              }}
-            />
-          </label>
+          {view === 'table' ? (
+            <>
+              <button type="button" className="editor-button" onClick={addEntry}>
+                新建{TABLE_LABELS[kind]}
+              </button>
+              <button type="button" className="editor-button" onClick={exportCsv}>
+                导出 CSV
+              </button>
+              <label className="editor-button editor-file">
+                导入 CSV
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    if (file) {
+                      void importCsv(file);
+                    }
+                  }}
+                />
+              </label>
+            </>
+          ) : null}
           <button
             type="button"
             className="editor-button is-primary"
@@ -587,13 +594,25 @@ export function DataEditor({ initialTables, references }: DataEditorProps) {
           <button
             key={candidate}
             type="button"
-            className={`editor-tab${candidate === kind ? ' is-active' : ''}`}
+            className={`editor-tab${view === 'table' && candidate === kind ? ' is-active' : ''}`}
             onClick={() => switchKind(candidate)}
           >
             {TABLE_LABELS[candidate]}
             <span className="editor-tab-count">{Object.keys(tables[candidate]).length}</span>
           </button>
         ))}
+        <button
+          type="button"
+          className={`editor-tab${view === 'battle' ? ' is-active' : ''}`}
+          onClick={() => {
+            setView('battle');
+            setSearch('');
+            setIssues([]);
+            setNotice('');
+          }}
+        >
+          战斗预览
+        </button>
       </nav>
 
       {shownIssues.length > 0 ? (
@@ -610,6 +629,9 @@ export function DataEditor({ initialTables, references }: DataEditorProps) {
 
       {notice && !dirty ? <div className="editor-notice">{notice}</div> : null}
 
+      {view === 'battle' ? (
+        <BattlePreviewPanel tables={tables} />
+      ) : (
       <div className="editor-body">
         <aside className="editor-list">
           <div className="editor-list-search">
@@ -942,6 +964,7 @@ export function DataEditor({ initialTables, references }: DataEditorProps) {
           )}
         </section>
       </div>
+      )}
     </div>
   );
 }

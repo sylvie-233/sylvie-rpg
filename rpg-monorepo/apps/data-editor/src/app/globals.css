@@ -472,3 +472,188 @@ textarea.editor-input {
     align-items: flex-start;
   }
 }
+
+/* ---------------- 战斗预览 ---------------- */
+
+.battle-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.battle-selections {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.battle-selection {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.battle-selection label,
+.battle-options label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 0.78em;
+}
+
+.battle-selection label:first-child {
+  min-width: 220px;
+}
+
+.battle-selection .is-narrow {
+  flex: 0 0 78px;
+}
+
+.battle-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.battle-options label {
+  flex: 0 0 120px;
+}
+
+.battle-options .editor-button {
+  margin-left: auto;
+}
+
+.battle-outcome.is-victory {
+  color: var(--green);
+}
+
+.battle-outcome.is-defeat {
+  color: var(--danger);
+}
+
+.battle-outcome.is-fled,
+.battle-outcome.is-command {
+  color: var(--gold);
+}
+
+.battle-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.battle-rewards span {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--gold-bright);
+  font-size: 0.78em;
+}
+
+.battle-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.battle-sides h3 {
+  margin: 0 0 8px;
+  color: var(--gold);
+  font-size: 0.86em;
+  font-weight: 500;
+}
+
+.battle-unit {
+  margin-bottom: 8px;
+}
+
+.battle-unit-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 0.76em;
+}
+
+.battle-unit-head span {
+  color: var(--muted);
+  font-size: 0.92em;
+}
+
+.battle-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.battle-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #5f9f6b, #7fc98b);
+  transition: width 0.2s ease;
+}
+
+.battle-bar.is-enemy span {
+  background: linear-gradient(90deg, #9f5f5f, #d66a6a);
+}
+
+.battle-bar.is-down {
+  opacity: 0.35;
+}
+
+.battle-log {
+  max-height: 360px;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.22);
+  font-size: 0.8em;
+  line-height: 1.7;
+}
+
+.battle-log-line span {
+  display: inline-block;
+  min-width: 26px;
+  margin-right: 8px;
+  color: rgba(141, 150, 178, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+
+.battle-log-line.is-damage {
+  color: #e9b0a0;
+}
+
+.battle-log-line.is-heal {
+  color: #a8d8b0;
+}
+
+.battle-log-line.is-system {
+  color: var(--gold);
+}
+
+.battle-log-line.is-reward {
+  color: var(--gold-bright);
+}
+
+@media (max-width: 900px) {
+  .battle-sides {
+    grid-template-columns: 1fr;
+  }
+
+  .battle-options .editor-button {
+    margin-left: 0;
+  }
+}

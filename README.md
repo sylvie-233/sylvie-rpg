@@ -82,7 +82,7 @@
 - **Yarn Spinner 风格对话编辑器**：Next.js + React Flow 节点图、端口连线、选项/条件/效果编辑、自动布局、实时校验与模拟运行预览，直接读写 `dialogues.json`。
 - **精灵表编辑器**：Next.js Web 端，按网格或 alpha 连通区域自动切分精灵表、手动改名/顺序编号、重排帧、勾选部分帧导出、干净图集输出、逐帧 ZIP、多帧打包、统一帧画布与左上角/Aseprite 对齐、棋盘格透明预览与整数缩放、TexturePacker JSON Hash，并直接保存到 `game/assets/atlases` 供 Phaser 自动加载。
 - **任务编辑器**：Next.js Web 端，直接读写 `quests.json`，编辑任务阶段、旗帜/物品/击杀条件与金币/经验/物品奖励，保存前做引用校验。
-- **数据表编辑器**：Next.js Web 端，直接读写 `items.json` / `skills.json` / `enemies.json`，编辑物品效果与装备属性、技能目标/倍率/附加状态、敌人属性/行动/掉落，支持 CSV 导入导出与跨表引用校验。
+- **数据表编辑器**：Next.js Web 端，直接读写 `items.json` / `skills.json` / `enemies.json`，编辑物品效果与装备属性、技能目标/倍率/附加状态、敌人属性/行动/掉落，支持 CSV 导入导出、跨表引用校验与自动战斗预览。
 - **图鉴/成就编辑器**：Next.js Web 端，直接读写 `achievements.json`，支持 AND/OR 嵌套条件树、旗帜/任务/物品/击杀/自定义键、引用校验，并提供魔物图鉴预览与相关成就提示。
 - **二周目继承**：结局画面可继承等级、装备、背包、金币、成就与图鉴重开剧情，旗帜/任务/地图/时间重置。
 - **未来人彩蛋**：风见村西南池塘边出现一位戴墨镜、持射线枪的未来访客；首次对话可获得 2 瓶未来能量饮、2 瓶魔力药与 500 金币，之后只会留下意味深长的提醒。
@@ -153,7 +153,7 @@ pnpm dev:data-editor    # http://localhost:5179
 pnpm build:data-editor
 ```
 
-数据表编辑器直接读写 `items.json` / `skills.json` / `enemies.json`，支持物品 / 技能 / 敌人编辑、CSV 导入导出与引用校验，详细说明见 [docs/数据表编辑器.md](docs/数据表编辑器.md)。
+数据表编辑器直接读写 `items.json` / `skills.json` / `enemies.json`，支持物品 / 技能 / 敌人编辑、CSV 导入导出、引用校验与自动战斗预览，详细说明见 [docs/数据表编辑器.md](docs/数据表编辑器.md)。
 
 图鉴/成就编辑器（Next.js Web 端）：
 
