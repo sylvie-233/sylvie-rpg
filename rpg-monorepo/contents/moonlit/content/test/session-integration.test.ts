@@ -226,6 +226,32 @@ describe('对话、任务与商店', () => {
     expect(view?.buy.find((entry) => entry.item.id === 'iron-sword')?.price).toBe(220);
   });
 
+  it('特殊货币商店使用银币购买且不影响金币', () => {
+    const engine = new RpgSession(CONTENT, { now: () => 1000 });
+    engine.newGame();
+    const state = engine.getState()!;
+    state.gold = 0;
+    addItem(state, CONTENT, 'silver-coin', 10);
+
+    engine.openShopById('traveler_shop');
+    const view = engine.buildSnapshot(true, [], false).shop;
+    expect(view?.currency).toMatchObject({ itemId: 'silver-coin', owned: 10 });
+
+    engine.shopBuy('flame-blade', 1);
+    expect(countItem(state, 'silver-coin')).toBe(2);
+    expect(countItem(state, 'flame-blade')).toBe(1);
+    expect(state.gold).toBe(0);
+
+    engine.shopBuy('flame-blade', 1);
+    expect(countItem(state, 'flame-blade')).toBe(1);
+    expect(countItem(state, 'silver-coin')).toBe(2);
+
+    addItem(state, CONTENT, 'silver-coin', 10);
+    engine.shopBuy('elixir', 3);
+    expect(countItem(state, 'elixir')).toBe(3);
+    expect(countItem(state, 'silver-coin')).toBe(6);
+  });
+
   it('旅店休息恢复队伍并扣费', () => {
     const engine = new RpgSession(CONTENT, { now: () => 1000 });
     engine.newGame();

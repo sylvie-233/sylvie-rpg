@@ -64,6 +64,9 @@ describe('月影物语内容包完整性', () => {
       for (const entry of entries) {
         expect(MOONLIT_CONTENT.items[entry.itemId]).toBeDefined();
       }
+      if (shop.currencyItemId) {
+        expect(MOONLIT_CONTENT.items[shop.currencyItemId]).toBeDefined();
+      }
     }
     for (const quest of Object.values(MOONLIT_CONTENT.quests)) {
       for (const item of quest.rewards?.items ?? []) {

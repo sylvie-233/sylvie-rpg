@@ -35,6 +35,17 @@ export const SHOPS: Record<string, ShopDef> = {
       { itemId: 'speed-boots' },
     ],
   },
+  traveler_shop: {
+    id: 'traveler_shop',
+    name: '旅行者的珍藏',
+    currencyItemId: 'silver-coin',
+    items: [
+      { itemId: 'flame-blade', price: 8, stock: 1 },
+      { itemId: 'moon-robe', price: 6, stock: 1 },
+      { itemId: 'crystal-staff', price: 8, stock: 1 },
+      { itemId: 'elixir', price: 2, stock: 3 },
+    ],
+  },
 };
 
 export function getShop(id: string): ShopDef | undefined {

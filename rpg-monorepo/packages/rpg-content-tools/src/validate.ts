@@ -538,6 +538,9 @@ export function validateContentPack(
     if (shop.sellMultiplier !== undefined && shop.sellMultiplier <= 0) {
       error('shop.price', `shops.${key}.sellMultiplier`, '出售价格倍率必须大于 0');
     }
+    if (shop.currencyItemId && !hasItem(shop.currencyItemId)) {
+      error('shop.currency', `shops.${key}.currencyItemId`, `货币物品不存在：${shop.currencyItemId}`);
+    }
   }
 
   for (const [key, recipe] of Object.entries(content.recipes ?? {})) {

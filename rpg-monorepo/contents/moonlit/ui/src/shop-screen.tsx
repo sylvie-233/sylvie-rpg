@@ -40,6 +40,12 @@ export function ShopScreen({
           <div className="rpg-shop-gold">
             <Icon name="silver-coin" size={22} />
             持有金币 <strong>{shop.gold} G</strong>
+            {shop.currency ? (
+              <span className="rpg-shop-currency">
+                <Icon name={shop.currency.icon} size={20} />
+                {shop.currency.name} <strong>{shop.currency.owned}</strong>
+              </span>
+            ) : null}
           </div>
           <Button variant="ghost" onClick={() => controller.closeShop()}>
             离开商店 <kbd>Esc</kbd>
@@ -79,6 +85,10 @@ export function ShopScreen({
                 const stock = entry.stock;
                 const soldOut = stock !== undefined && stock <= 0;
                 const notEnoughStock = stock !== undefined && stock < quantity;
+                const unit = shop.currency?.name ?? 'G';
+                const affordable = shop.currency
+                  ? shop.currency.owned >= total
+                  : shop.gold >= total;
                 return (
                   <Panel className="rpg-shop-item" key={entry.item.id}>
                     <div className="rpg-shop-item-main">
@@ -103,14 +113,18 @@ export function ShopScreen({
                       </div>
                     </div>
                     <div className="rpg-shop-item-buy">
-                      <span>{entry.price} G / 件</span>
+                      <span>
+                        {entry.price} {unit} / 件
+                      </span>
                       <Button
                         variant="primary"
-                        disabled={shop.gold < total || soldOut || notEnoughStock}
+                        disabled={!affordable || soldOut || notEnoughStock}
                         onClick={() => controller.shopBuy(entry.item.id, quantity)}
                       >
                         购买 ×{quantity}
-                        <small>{total} G</small>
+                        <small>
+                          {total} {unit}
+                        </small>
                       </Button>
                     </div>
                   </Panel>

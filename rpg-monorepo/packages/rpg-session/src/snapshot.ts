@@ -342,11 +342,22 @@ function buildShopView(
       price: shopSellPrice(shop, entry.item),
       owned: freeCount(state, entry.item.id),
     }));
+  const currencyItem = shop.currencyItemId
+    ? content.items[shop.currencyItemId]
+    : undefined;
   return {
     id: shop.id,
     name: shop.name,
     buy,
     sell,
     gold: state.gold,
+    currency: currencyItem
+      ? {
+          itemId: currencyItem.id,
+          name: currencyItem.name,
+          icon: currencyItem.icon,
+          owned: countItem(state, currencyItem.id),
+        }
+      : null,
   };
 }

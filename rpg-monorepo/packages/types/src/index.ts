@@ -364,6 +364,8 @@ export interface ShopDef {
   sellMultiplier?: number;
   /** 补货周期，默认 never */
   restock?: 'never' | 'daily';
+  /** 特殊货币物品；缺省使用金币 */
+  currencyItemId?: string;
 }
 
 export interface CraftingIngredientDef {
@@ -828,12 +830,21 @@ export interface ShopItemView {
   stock?: number;
 }
 
+export interface ShopCurrencyView {
+  itemId: string;
+  name: string;
+  icon: string;
+  owned: number;
+}
+
 export interface ShopView {
   id: string;
   name: string;
   buy: ShopItemView[];
   sell: ShopItemView[];
   gold: number;
+  /** 特殊货币；缺省表示金币商店 */
+  currency?: ShopCurrencyView | null;
 }
 
 export interface NotificationView {

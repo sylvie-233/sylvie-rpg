@@ -8,7 +8,7 @@ import {
   takeShopStock,
 } from '@sylvie/rpg-items';
 
-import { addItem, freeCount, removeItem } from './adapters/inventory';
+import { addItem, countItem, freeCount, removeItem } from './adapters/inventory';
 
 export type SessionNotify = (
   text: string,
@@ -59,11 +59,23 @@ export function buyFromShop(
     return false;
   }
   const total = shopBuyPrice(shop, item, entry) * amount;
-  if (state.gold < total) {
-    notify('金币不足。', 'warning');
-    return false;
+  if (shop.currencyItemId) {
+    const currency = content.items[shop.currencyItemId];
+    if (!currency) {
+      return false;
+    }
+    if (countItem(state, currency.id) < total) {
+      notify(`「${currency.name}」不足。`, 'warning');
+      return false;
+    }
+    removeItem(state, currency.id, total);
+  } else {
+    if (state.gold < total) {
+      notify('金币不足。', 'warning');
+      return false;
+    }
+    state.gold -= total;
   }
-  state.gold -= total;
   addItem(state, content, itemId, amount);
   const nextStock = takeShopStock(shop, stock, itemId, amount);
   if (nextStock && state.shopStocks) {
