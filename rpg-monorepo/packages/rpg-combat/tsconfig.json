@@ -1,0 +1,7 @@
+{
+  "extends": "@sylvie/tsconfig/base.json",
+  "include": [
+    "src",
+    "test"
+  ]
+}

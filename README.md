@@ -184,11 +184,21 @@ rpg-monorepo/
     sprite-editor              Next.js Web 精灵表切分 / 打包 / 动画预览
   packages/                    可复用 RPG 框架（不含本作剧情与贴图）
     types                      共享类型、RpgContentPack 与 GameController 契约
-    rpg-core                   运行时：成长/背包/任务/对话/战斗/存档/成就/图鉴
+    rpg-random                 确定性 RNG、权重选择
+    rpg-save                   存档槽位、校验、摘要、缩略图、校验和
+    rpg-items                  背包、掉落、商店、合成、快捷栏
+    rpg-narrative              任务状态机、对话运行器
+    rpg-progression            属性成长、队伍、天赋树、成就、图鉴
+    rpg-world                  游戏时钟、天气、事件总线
+    rpg-combat                 回合制战斗、状态效果
+    rpg-core                   兼容聚合包，转发以上运行时模块
     rpg-input                  动作绑定/冲突检测/序列化/手柄解析
     rpg-audio                  BGM/SFX/音量分组/文件音频与程序化回退
     rpg-session                以 RpgContentPack 驱动探索/对话/任务/战斗/商店/存档/结局
-    rpg-phaser                 资源清单/场景路由/网格世界/战斗舞台
+    rpg-phaser-world           网格世界、实体贴图、Tiled 对象属性、按键
+    rpg-phaser-battle          战斗舞台与战斗演出
+    rpg-phaser-fx              全屏 Shader 天气/暗角效果层
+    rpg-phaser                 兼容聚合包，保留资源清单与场景路由
     rpg-react                  UI 原语/对话/存档/设置/战斗指令
     rpg-content-tools          引用校验、对话/任务 DSL、资源检查
     tsconfig / eslint-config   共享配置
@@ -210,11 +220,21 @@ docs                           功能清单、截图、架构与复用指南
 
 | 层 | 包 | 说明 |
 | --- | --- | --- |
-| 运行时 | `@sylvie/rpg-core` | 属性、背包、任务、对话、回合制战斗、存档、事件、掉落、成就、图鉴 |
+| 基础 | `@sylvie/rpg-random` | 确定性随机源、权重选择 |
+| 基础 | `@sylvie/rpg-save` | 存档槽位、序列化、校验和、摘要与缩略图 |
+| 玩法 | `@sylvie/rpg-items` | 背包、掉落、商店价格/库存、合成、快捷栏 |
+| 玩法 | `@sylvie/rpg-narrative` | 任务状态机、对话运行器 |
+| 玩法 | `@sylvie/rpg-progression` | 属性、队伍、天赋树、成就、图鉴 |
+| 玩法 | `@sylvie/rpg-world` | 游戏时钟、天气、事件总线 |
+| 玩法 | `@sylvie/rpg-combat` | 回合制战斗、状态效果与奖励结算 |
+| 聚合 | `@sylvie/rpg-core` | 兼容入口，按需换用上面的细粒度包 |
 | 输入 | `@sylvie/rpg-input` | 动作按键绑定、冲突检测、JSON 序列化、手柄映射 |
 | 音频 | `@sylvie/rpg-audio` | 文件 BGM/SFX 优先、程序化合成回退、音量分组/静音/淡入淡出 |
 | 会话 | `@sylvie/rpg-session` | 以内容包驱动探索/对话/任务/战斗/商店/存档/结局 |
-| Phaser | `@sylvie/rpg-phaser` | 资源清单、场景路由、网格世界控制器、战斗舞台、Shader 效果层 |
+| Phaser | `@sylvie/rpg-phaser-world` | 网格世界、实体贴图、Tiled 对象属性、按键 |
+| Phaser | `@sylvie/rpg-phaser-battle` | 战斗舞台、伤害飘字与战斗演出 |
+| Phaser | `@sylvie/rpg-phaser-fx` | 全屏 Shader 雨雪雾/雷雨/暗角 |
+| Phaser | `@sylvie/rpg-phaser` | 兼容入口，资源清单与场景路由 |
 | React | `@sylvie/rpg-react` | UI 原语、对话框、存档面板、设置、战斗指令面板、小地图 |
 | 内容工具 | `@sylvie/rpg-content-tools` | 引用完整性校验、JSON Schema、对话/任务 DSL、资源检查 |
 | 本作内容 | `@sylvie/content-moonlit` | 角色/技能/物品/敌人/任务/对话/商店/地图/成就 + 初始状态/规则 |
@@ -239,7 +259,7 @@ python scripts/generate-map.py <layout.json> --force   # 生成 Tiled 地图与�
 
 ## 技术架构
 
-- `@sylvie/rpg-core` / `@sylvie/rpg-session` 不依赖 DOM / Phaser，战斗、养成、任务、对话与存档逻辑均可单测。
+- 运行时领域包与 `@sylvie/rpg-session` 不依赖 DOM / Phaser，战斗、养成、任务、对话与存档逻辑均可单测。
 - Phaser 负责地图、移动、碰撞、NPC 摆放与战斗演出；React 负责全部信息面板与操作。
 - 新会话由 `RpgSession(MOONLIT_CONTENT)` 驱动，世界场景与 UI 通过 `RpgBridge` 通信：UI 只依赖 `@sylvie/types` 的 `GameController` 契约。
 - `FlowDirector` 消费桥接层的流程事件，统一切换 title / world / battle 场景。

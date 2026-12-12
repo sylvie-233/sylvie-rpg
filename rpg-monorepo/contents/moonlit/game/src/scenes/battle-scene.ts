@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 
-import { BattleStage, ShaderEffectLayer } from '@sylvie/rpg-phaser';
+import { BattleStage } from '@sylvie/rpg-phaser-battle';
+import { ShaderEffectLayer } from '@sylvie/rpg-phaser-fx';
 
 import type { RpgBridge } from '../bridge';
 

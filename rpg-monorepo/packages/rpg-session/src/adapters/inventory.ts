@@ -13,7 +13,7 @@ import {
   freeCount as freeStackCount,
   hasItem as hasStack,
   removeItem as removeStack,
-} from '@sylvie/rpg-core';
+} from '@sylvie/rpg-items';
 
 const KIND_ORDER: Record<ItemDef['kind'], number> = {
   consumable: 0,

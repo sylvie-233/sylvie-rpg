@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "可复用 Phaser 表现层：资源清单加载、场景路由、网格世界控制器与战斗舞台",
+  "description": "Phaser 兼容聚合包：资源清单、场景路由，并转发 world / battle / fx 子包",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
@@ -21,10 +21,11 @@
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
-    "@sylvie/rpg-core": "workspace:*",
     "@sylvie/types": "workspace:*",
     "phaser": "^4.2.1",
-    "@sylvie/rpg-input": "workspace:*"
+    "@sylvie/rpg-phaser-world": "workspace:*",
+    "@sylvie/rpg-phaser-battle": "workspace:*",
+    "@sylvie/rpg-phaser-fx": "workspace:*"
   },
   "devDependencies": {
     "@sylvie/eslint-config": "workspace:*",

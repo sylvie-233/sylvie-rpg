@@ -12,7 +12,7 @@ import {
   grantExperience,
   skillTreeGrantedSkills,
   skillTreeStatBonuses,
-} from '@sylvie/rpg-core';
+} from '@sylvie/rpg-progression';
 
 const ZERO_STATS: Stats = {
   maxHp: 0,

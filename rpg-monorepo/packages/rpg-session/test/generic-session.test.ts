@@ -20,7 +20,7 @@ import {
   normalizeLoadedState,
   RpgSession,
 } from '../src';
-import type { SaveStorage } from '@sylvie/rpg-core';
+import type { SaveStorage } from '@sylvie/rpg-save';
 
 const STATS: Stats = {
   maxHp: 30,

@@ -23,8 +23,8 @@ import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
 import { createAudioManager, normalizeAudioSettings } from '@sylvie/rpg-audio';
 import type { AudioDebugState, AudioService } from '@sylvie/rpg-audio';
 import { InputBindings } from '@sylvie/rpg-input';
-import { emptySaveSummary } from '@sylvie/rpg-core';
-import type { SaveService } from '@sylvie/rpg-core';
+import { emptySaveSummary } from '@sylvie/rpg-save';
+import type { SaveService } from '@sylvie/rpg-save';
 import {
   AUTO_SAVE_SLOT,
   DEFAULT_SETTINGS,

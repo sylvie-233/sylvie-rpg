@@ -1,4 +1,4 @@
-import type { SaveStorage } from '@sylvie/rpg-core';
+import type { SaveStorage } from '@sylvie/rpg-save';
 
 const SAVE_PREFIX = 'sylvie.save.';
 const SAVE_SLOTS = [0, 1, 2, 3];

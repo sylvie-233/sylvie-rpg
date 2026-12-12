@@ -16,11 +16,21 @@
   - `apps/dialogue-editor`：Next.js 16 + React Flow Web 端对话编辑器（Yarn Spinner 风格节点图、条件/效果、内容包引用校验、模拟预览，读写 `dialogues.json`）；
   - `apps/sprite-editor`：Next.js 16 Web 端精灵表编辑器（网格/连通区域切分、多帧打包、统一帧画布/trim 对齐、TexturePacker JSON Hash、动画预览，直接写入 `game/assets/atlases`）；
   - `packages/types`：共享类型、UI 快照、`GameController` 契约；
-  - `packages/rpg-core`：**可复用**、与渲染无关的 RPG 运行时（成长/背包/任务/对话/战斗/存档/事件/掉落/成就/图鉴/天气/天赋树）；
+  - `packages/rpg-random`：**可复用**随机模块（确定性 RNG、权重选择）；
+  - `packages/rpg-save`：**可复用**存档模块（槽位、校验和、摘要、缩略图）；
+  - `packages/rpg-items`：**可复用**物品经济（背包、掉落、商店价格/库存、合成、快捷栏）；
+  - `packages/rpg-narrative`：**可复用**叙事（任务状态机、对话运行器）；
+  - `packages/rpg-progression`：**可复用**成长（属性、队伍、天赋树、成就、图鉴）；
+  - `packages/rpg-world`：**可复用**世界（游戏时钟、天气、事件总线）；
+  - `packages/rpg-combat`：**可复用**战斗（回合制战斗、状态效果、奖励结算）；
+  - `packages/rpg-core`：**兼容聚合包**，转发以上运行时模块；新代码优先依赖细粒度包；
   - `packages/rpg-input`：**可复用**输入模块（动作绑定、冲突检测、序列化、手柄解析）；
   - `packages/rpg-audio`：**可复用**音频模块（文件 BGM/SFX、程序化合成回退、音量分组/WebAudio 解锁）；
   - `packages/rpg-session`：**可复用**会话引擎（以 `RpgContentPack` 驱动探索/对话/任务/战斗/商店/存档/结局）；
-  - `packages/rpg-phaser`：**可复用** Phaser 层（资源清单、场景路由、网格世界控制器、战斗舞台、Shader 效果层、Tiled 属性工具）；
+  - `packages/rpg-phaser-world`：**可复用** Phaser 网格世界（移动/碰撞/实体贴图/对象属性/按键）；
+  - `packages/rpg-phaser-battle`：**可复用** Phaser 战斗舞台；
+  - `packages/rpg-phaser-fx`：**可复用** Phaser Shader 效果层；
+  - `packages/rpg-phaser`：**兼容聚合包**（资源清单、场景路由，转发 world/battle/fx）；
   - `packages/rpg-react`：**可复用** React UI（资源注入、UI 原语、对话框、存档/设置面板、战斗指令面板）；
   - `packages/rpg-content-tools`：**内容工具**（引用/数值/资源校验、线性对话 DSL）；
   - `packages/tsconfig` / `packages/eslint-config`：共享配置；
@@ -69,7 +79,7 @@ python scripts/generate-icons.py
 **权威状态**：`@sylvie/rpg-session` 的 `RpgSession` 持有唯一游戏状态（队伍、背包、金币、旗帜、任务、地图坐标、战斗、对话、商店），并通过构造参数注入 `RpgContentPack`。
 
 **框架边界**（详见 `docs/架构与复用.md`）：
-- `rpg-core` / `rpg-session` / `rpg-phaser` / `rpg-react` 不得 import `content-moonlit` / `game` / `ui`，也不得绑定本作数据或贴图；
+- 所有 `rpg-*` 框架包（含 `rpg-random` / `rpg-save` / `rpg-items` / `rpg-narrative` / `rpg-progression` / `rpg-world` / `rpg-combat` / `rpg-phaser-*`）不得 import `content-moonlit` / `game` / `ui`，也不得绑定本作数据或贴图；
 - 框架依赖通过接口、hooks、回调、内容表、资产解析器注入；
 - 内容数据只放在 `contents/moonlit/content/src/data`；
 - `rpg-session` 只接受 `RpgContentPack`，不得直接 import 任何具体内容包；具体内容包的集成测试放在 `contents/moonlit/content/test`；
@@ -121,9 +131,9 @@ python scripts/generate-icons.py
 
 ### 会话适配（`packages/rpg-session/src/adapters/`）
 
-- `stats.ts`：内容包角色/装备 → `rpg-core` 的通用属性成长（函数接收 `RpgContentPack`）；
+- `stats.ts`：内容包角色/装备 → `rpg-progression` 的通用属性成长（函数接收 `RpgContentPack`）；
 - `inventory.ts`：内容包物品校验 + 通用背包；
-- `battle.ts`：`BattlePartyMember` / `BattleContent` / `BattleHooks` 适配器，核心规则在 `rpg-core` 的 `TurnBattle`；
+- `battle.ts`：`BattlePartyMember` / `BattleContent` / `BattleHooks` 适配器，核心规则在 `rpg-combat` 的 `TurnBattle`；
 - `saving.ts`：`createSaveCodec(content)` + 通用 `SaveService`；摘要、旧存档默认字段与内容包绑定。
 
 ### 音频（`packages/rpg-audio/src/`）
@@ -143,20 +153,26 @@ python scripts/generate-icons.py
 - `DEFAULT_RPG_BINDINGS`：方向/确认/取消/菜单默认绑定；
 - `resolveGamepadActions`：标准手柄按钮与左摇杆解析；
 - `@sylvie/rpg-react` 的 `KeyBindingPanel` 与 `RpgBridge` 负责键盘重映射 UI、冲突提示、持久化与 Phaser 运行时热更新；
-- `@sylvie/rpg-phaser` 的 `action-keys` 将绑定转换为 Phaser Key，`GridWorldController` 默认使用它。
+- `@sylvie/rpg-phaser-world` 的 `action-keys` 将绑定转换为 Phaser Key，`GridWorldController` 默认使用它。
 
-### 复用运行时（`packages/rpg-core/src/`）
+### 复用运行时（细粒度领域包）
 
-- `stats` / `inventory` / `quests` / `dialogue` / `battle` / `save` / `events` / `loot` / `rng` / `achievements` / `bestiary` / `weather` / `skill-tree` / `shop` / `quick-slots`；
-- 不依赖 Phaser / DOM / 本作数据，全部可单测；
-- 对外只暴露接口与纯函数/类。
+- `@sylvie/rpg-random`：`rng` 确定性随机与权重选择；
+- `@sylvie/rpg-save`：`save` 槽位、序列化、校验和与缩略图；
+- `@sylvie/rpg-items`：`inventory` / `loot` / `shop` / `crafting` / `quick-slots`；
+- `@sylvie/rpg-narrative`：`quests` / `dialogue`；
+- `@sylvie/rpg-progression`：`stats` / `party` / `skill-tree` / `achievements` / `bestiary`；
+- `@sylvie/rpg-world`：`clock` / `weather` / `events`；
+- `@sylvie/rpg-combat`：`battle` / `status`；
+- `@sylvie/rpg-core`：仅作为兼容聚合包转发以上模块，新代码优先依赖具体领域包；
+- 不依赖 Phaser / DOM / 本作数据，全部可单测。
 
 ### 会话引擎（`packages/rpg-session/src/session.ts`）
 
 - 新游戏 / 读档 / 回标题；
 - 地图交互、宝箱、告示牌、存档点、回复之泉；
 - 对话运行时：使用 `DialogueRunner`（条件路由/选项/效果由内容包/会话注入）；
-- 任务推进与奖励：使用 `rpg-core` 的任务状态机；
+- 任务推进与奖励：使用 `rpg-narrative` 的任务状态机；
 - 入队等级规则、初始状态、主任务、结局文本全部来自 `RpgContentPack`；
 - 商店、旅馆；
 - 战斗开始/指令/结束、失败进入 Game Over、胜利后回到探索；
@@ -167,8 +183,8 @@ python scripts/generate-icons.py
 - 3 个手动槽（1–3）+ 自动槽（0）。
 - 桌面端：`apps/desktop/src/main.ts` 的 `save:read/write/delete` IPC，写入 `app.getPath('userData')/saves/slot-N.json`；
 - 浏览器回退：`contents/moonlit/game/src/save-storage.ts` 使用 `localStorage` 的 `sylvie.save.N`；
-- 序列化/校验/摘要：`packages/rpg-session/src/adapters/saving.ts` 的 `createSaveCodec(content)` + `rpg-core` 的 `SaveService`；
-- 存档校验和：`rpg-core` 的 `saveChecksum` 写入 `checksum`，读取时校验；旧存档无校验和仍可读取；
+- 序列化/校验/摘要：`packages/rpg-session/src/adapters/saving.ts` 的 `createSaveCodec(content)` + `rpg-save` 的 `SaveService`；
+- 存档校验和：`rpg-save` 的 `saveChecksum` 写入 `checksum`，读取时校验；旧存档无校验和仍可读取；
 - 存档缩略图：桌面端通过 `bridge.setThumbnailProvider` 注入 Phaser 截图，`SaveService.write(slot, state, { thumbnail })` 写入 `SaveSummary.thumbnail`；
 - 设置：`sylvie.settings`；按键绑定：`sylvie.bindings`；
 - 自动存档：地图切换（`WorldScene` 的 `markMapEntered`）与 BOSS 战胜利后（`RpgBridge.battleFinish`）。
@@ -185,8 +201,8 @@ python scripts/generate-icons.py
   - `rpg-monorepo/contents/moonlit/content/src/data/maps.json`
   - `docs/screenshots/maps/`
   - 默认保留已存在地图文件（含地图编辑器修改），只生成缺失地图；`--force-maps` 才按 `mapgen.py` 重建内置地图；小地图与地图预览统一从最终 Tiled JSON 生成
-- 通用世界控制：`@sylvie/rpg-phaser` 的 `GridWorldController`；
-- 通用世界贴图：`@sylvie/rpg-phaser` 的 `world-sprite` 提供 `readWorldVisual` / `createWorldEntitySprite`，支持外部大图按 `scale`、`displayHeight` 等比缩放，以及 `originY`/`offsetY` 锚点；`GridWorldConfig.playerSizing` 可调整玩家精灵；
+- 通用世界控制：`@sylvie/rpg-phaser-world` 的 `GridWorldController`；
+- 通用世界贴图：`@sylvie/rpg-phaser-world` 的 `world-sprite` 提供 `readWorldVisual` / `createWorldEntitySprite`，支持外部大图按 `scale`、`displayHeight` 等比缩放，以及 `originY`/`offsetY` 锚点；`GridWorldConfig.playerSizing` 可调整玩家精灵；
 - 本作对象解析：`contents/moonlit/game/src/world-adapter.ts`（`parseGameWorldObjects` / `createGameEntitySprite`）；
 - 地图对象类型：`spawn` / `transition` / `npc` / `chest` / `sign` / `savepoint` / `spring`；
 - NPC 属性：`dialogue` / `sprite` / `hideFlag` / `solid` / `name`；图集 NPC 可加 `animation`、`scale` / `displayHeight`、`originY`、`offsetY`（如未来人 `displayHeight: 31, originY: 1, offsetY: 16`）；BOSS 使用 `enemy:<id>` 贴图；
@@ -219,7 +235,7 @@ python scripts/generate-icons.py
 - Tilemap layer 的返回类型包含 `TilemapGPULayer`，碰撞层在场景中显式断言为 `TilemapLayer`；
 - 网格世界用补间移动（150ms/格），不是 Arcade Physics；碰撞通过 `collisionLayer.getTileAt()` 与 NPC 阻挡集合判断；
 - 对话 / 菜单关闭后有 220ms 输入冷却，防止确认键穿透；
-- 战斗演出由 `@sylvie/rpg-phaser` 的 `BattleStage` 负责，场景只负责订阅事件与切换。
+- 战斗演出由 `@sylvie/rpg-phaser-battle` 的 `BattleStage` 负责，场景只负责订阅事件与切换。
 
 ## React 覆盖层
 
@@ -244,7 +260,13 @@ python scripts/generate-icons.py
 
 ## 测试
 
-- `@sylvie/rpg-core`：50 项 vitest（属性、经验、背包、任务、对话、事件、成就/图鉴、通用战斗、时间/昼夜、天气、天赋树、队伍编组、状态效果、合成、商店价格/库存、快捷栏、存档校验和/缩略图）；
+- `@sylvie/rpg-core`：13 项跨包集成测试（属性/背包、任务/成就、对话、事件/战斗）；
+- `@sylvie/rpg-save`：4 项存档槽位/校验和/缩略图测试；
+- `@sylvie/rpg-items`：16 项背包/合成/商店/快捷栏测试；
+- `@sylvie/rpg-progression`：6 项队伍/天赋树测试；
+- `@sylvie/rpg-world`：8 项游戏时钟/天气测试；
+- `@sylvie/rpg-combat`：3 项状态效果测试；
+- `@sylvie/rpg-random` / `@sylvie/rpg-narrative`：由 `rpg-core` 集成测试覆盖；
 - `@sylvie/content-moonlit`：27 项 vitest（6 项内容引用完整性 + 21 项月影会话集成，含第二章成就、商店限购与快捷道具）；
 - `@sylvie/rpg-input`：5 项绑定/手柄测试；
 - `@sylvie/rpg-audio`：8 项混音/SFX/BGM/文件缓存/后端回退测试；
@@ -266,7 +288,7 @@ python scripts/generate-icons.py
 - 修改共享类型后跑全仓 `pnpm typecheck`；
 - 框架包保持“零本作依赖”；本作适配代码放在 `core` / `game` / `ui`；
 - UI 层禁止直接 import Phaser / 场景；
-- 新增可复用逻辑时优先放进 `rpg-core` / `rpg-phaser` / `rpg-react` 并补测试，本作只写适配。
+- 新增可复用逻辑时按领域优先放进对应的细粒度包（如 `rpg-items` / `rpg-combat` / `rpg-phaser-world`），并补测试；`rpg-core` / `rpg-phaser` 只做兼容聚合。
 
 ## 已知范围
 

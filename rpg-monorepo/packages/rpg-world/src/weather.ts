@@ -5,7 +5,7 @@ import type {
   WeatherView,
 } from '@sylvie/types';
 
-import { pickWeighted } from './rng';
+import { pickWeighted } from '@sylvie/rpg-random';
 
 export const DEFAULT_WEATHER_MIN_DURATION = 120;
 export const DEFAULT_WEATHER_MAX_DURATION = 300;

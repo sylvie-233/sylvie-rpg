@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 
 import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
-import { GridWorldController, ShaderEffectLayer } from '@sylvie/rpg-phaser';
-import type { GridWorldConfig, GridWorldHooks, WorldEntity } from '@sylvie/rpg-phaser';
+import { GridWorldController } from '@sylvie/rpg-phaser-world';
+import type { GridWorldConfig, GridWorldHooks, WorldEntity } from '@sylvie/rpg-phaser-world';
+import { ShaderEffectLayer } from '@sylvie/rpg-phaser-fx';
 import type { Direction } from '@sylvie/types';
 
 import type { RpgBridge } from '../bridge';

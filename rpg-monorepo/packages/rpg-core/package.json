@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "可复用 RPG 运行时：属性成长、背包、任务、对话、回合制战斗、存档、成就与图鉴",
+  "description": "RPG 运行时兼容聚合包：按需依赖 rpg-items / rpg-combat / rpg-narrative 等细粒度模块",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
@@ -20,7 +20,14 @@
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
-    "@sylvie/types": "workspace:*"
+    "@sylvie/types": "workspace:*",
+    "@sylvie/rpg-random": "workspace:*",
+    "@sylvie/rpg-save": "workspace:*",
+    "@sylvie/rpg-items": "workspace:*",
+    "@sylvie/rpg-narrative": "workspace:*",
+    "@sylvie/rpg-progression": "workspace:*",
+    "@sylvie/rpg-world": "workspace:*",
+    "@sylvie/rpg-combat": "workspace:*"
   },
   "devDependencies": {
     "@sylvie/eslint-config": "workspace:*",

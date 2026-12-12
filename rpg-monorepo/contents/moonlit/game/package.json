@@ -25,9 +25,12 @@
   "dependencies": {
     "@sylvie/types": "workspace:*",
     "phaser": "^4.2.1",
-    "@sylvie/rpg-core": "workspace:*",
+    "@sylvie/rpg-save": "workspace:*",
     "@sylvie/rpg-input": "workspace:*",
     "@sylvie/rpg-phaser": "workspace:*",
+    "@sylvie/rpg-phaser-world": "workspace:*",
+    "@sylvie/rpg-phaser-battle": "workspace:*",
+    "@sylvie/rpg-phaser-fx": "workspace:*",
     "@sylvie/content-moonlit": "workspace:*",
     "@sylvie/rpg-session": "workspace:*",
     "@sylvie/rpg-audio": "workspace:*"

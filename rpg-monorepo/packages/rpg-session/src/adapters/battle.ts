@@ -7,13 +7,14 @@ import type {
   GameState,
   RpgContentPack,
 } from '@sylvie/types';
-import { markEnemyDefeated, TurnBattle } from '@sylvie/rpg-core';
+import { TurnBattle } from '@sylvie/rpg-combat';
+import { markEnemyDefeated } from '@sylvie/rpg-progression';
 import type {
   BattleContent,
   BattleHooks,
   BattlePartyMember,
   BattleRuntime,
-} from '@sylvie/rpg-core';
+} from '@sylvie/rpg-combat';
 
 import { addItem, countItem, removeItem } from './inventory';
 import { addExpToMember, getLearnedSkills, memberStats } from './stats';

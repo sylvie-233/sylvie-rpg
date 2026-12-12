@@ -1,8 +1,6 @@
+/** Phaser 兼容聚合包；新项目可按需依赖 world / battle / fx 子包 */
 export * from './asset-manifest';
-export * from './battle-stage';
-export * from './grid-world';
-export * from './world-sprite';
 export * from './scene-router';
-export * from './object-properties';
-export * from './action-keys';
-export * from './shader-effects';
+export * from '@sylvie/rpg-phaser-world';
+export * from '@sylvie/rpg-phaser-battle';
+export * from '@sylvie/rpg-phaser-fx';

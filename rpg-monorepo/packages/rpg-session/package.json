@@ -20,8 +20,14 @@
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
-    "@sylvie/rpg-core": "workspace:*",
-    "@sylvie/types": "workspace:*"
+    "@sylvie/types": "workspace:*",
+    "@sylvie/rpg-random": "workspace:*",
+    "@sylvie/rpg-save": "workspace:*",
+    "@sylvie/rpg-items": "workspace:*",
+    "@sylvie/rpg-narrative": "workspace:*",
+    "@sylvie/rpg-progression": "workspace:*",
+    "@sylvie/rpg-world": "workspace:*",
+    "@sylvie/rpg-combat": "workspace:*"
   },
   "devDependencies": {
     "@sylvie/eslint-config": "workspace:*",

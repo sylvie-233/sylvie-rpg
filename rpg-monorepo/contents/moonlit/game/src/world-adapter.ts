@@ -8,12 +8,12 @@ import {
   getStringProperty,
   objectTile,
   readWorldVisual,
-} from '@sylvie/rpg-phaser';
+} from '@sylvie/rpg-phaser-world';
 import type {
   ParsedWorld,
   RawWorldObject,
   WorldEntity,
-} from '@sylvie/rpg-phaser';
+} from '@sylvie/rpg-phaser-world';
 
 /** 《月影物语》地图对象负载：与通用控制器解耦 */
 export interface GameWorldPayload {

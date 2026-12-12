@@ -271,15 +271,24 @@ importers:
       '@sylvie/rpg-audio':
         specifier: workspace:*
         version: link:../../../packages/rpg-audio
-      '@sylvie/rpg-core':
-        specifier: workspace:*
-        version: link:../../../packages/rpg-core
       '@sylvie/rpg-input':
         specifier: workspace:*
         version: link:../../../packages/rpg-input
       '@sylvie/rpg-phaser':
         specifier: workspace:*
         version: link:../../../packages/rpg-phaser
+      '@sylvie/rpg-phaser-battle':
+        specifier: workspace:*
+        version: link:../../../packages/rpg-phaser-battle
+      '@sylvie/rpg-phaser-fx':
+        specifier: workspace:*
+        version: link:../../../packages/rpg-phaser-fx
+      '@sylvie/rpg-phaser-world':
+        specifier: workspace:*
+        version: link:../../../packages/rpg-phaser-world
+      '@sylvie/rpg-save':
+        specifier: workspace:*
+        version: link:../../../packages/rpg-save
       '@sylvie/rpg-session':
         specifier: workspace:*
         version: link:../../../packages/rpg-session
@@ -392,6 +401,37 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
+  packages/rpg-combat:
+    dependencies:
+      '@sylvie/rpg-items':
+        specifier: workspace:*
+        version: link:../rpg-items
+      '@sylvie/rpg-random':
+        specifier: workspace:*
+        version: link:../rpg-random
+      '@sylvie/types':
+        specifier: workspace:*
+        version: link:../types
+    devDependencies:
+      '@sylvie/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@sylvie/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      eslint:
+        specifier: ^9.18.0
+        version: 9.39.5(jiti@2.7.0)
+      rimraf:
+        specifier: ^6.0.1
+        version: 6.1.4
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
   packages/rpg-content-tools:
     dependencies:
       '@sylvie/types':
@@ -425,6 +465,27 @@ importers:
 
   packages/rpg-core:
     dependencies:
+      '@sylvie/rpg-combat':
+        specifier: workspace:*
+        version: link:../rpg-combat
+      '@sylvie/rpg-items':
+        specifier: workspace:*
+        version: link:../rpg-items
+      '@sylvie/rpg-narrative':
+        specifier: workspace:*
+        version: link:../rpg-narrative
+      '@sylvie/rpg-progression':
+        specifier: workspace:*
+        version: link:../rpg-progression
+      '@sylvie/rpg-random':
+        specifier: workspace:*
+        version: link:../rpg-random
+      '@sylvie/rpg-save':
+        specifier: workspace:*
+        version: link:../rpg-save
+      '@sylvie/rpg-world':
+        specifier: workspace:*
+        version: link:../rpg-world
       '@sylvie/types':
         specifier: workspace:*
         version: link:../types
@@ -469,11 +530,139 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
+  packages/rpg-items:
+    dependencies:
+      '@sylvie/types':
+        specifier: workspace:*
+        version: link:../types
+    devDependencies:
+      '@sylvie/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@sylvie/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      eslint:
+        specifier: ^9.18.0
+        version: 9.39.5(jiti@2.7.0)
+      rimraf:
+        specifier: ^6.0.1
+        version: 6.1.4
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
+  packages/rpg-narrative:
+    dependencies:
+      '@sylvie/types':
+        specifier: workspace:*
+        version: link:../types
+    devDependencies:
+      '@sylvie/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@sylvie/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      eslint:
+        specifier: ^9.18.0
+        version: 9.39.5(jiti@2.7.0)
+      rimraf:
+        specifier: ^6.0.1
+        version: 6.1.4
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+
   packages/rpg-phaser:
     dependencies:
-      '@sylvie/rpg-core':
+      '@sylvie/rpg-phaser-battle':
         specifier: workspace:*
-        version: link:../rpg-core
+        version: link:../rpg-phaser-battle
+      '@sylvie/rpg-phaser-fx':
+        specifier: workspace:*
+        version: link:../rpg-phaser-fx
+      '@sylvie/rpg-phaser-world':
+        specifier: workspace:*
+        version: link:../rpg-phaser-world
+      '@sylvie/types':
+        specifier: workspace:*
+        version: link:../types
+      phaser:
+        specifier: ^4.2.1
+        version: 4.2.1
+    devDependencies:
+      '@sylvie/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@sylvie/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      eslint:
+        specifier: ^9.18.0
+        version: 9.39.5(jiti@2.7.0)
+      rimraf:
+        specifier: ^6.0.1
+        version: 6.1.4
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+
+  packages/rpg-phaser-battle:
+    dependencies:
+      '@sylvie/types':
+        specifier: workspace:*
+        version: link:../types
+      phaser:
+        specifier: ^4.2.1
+        version: 4.2.1
+    devDependencies:
+      '@sylvie/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@sylvie/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      eslint:
+        specifier: ^9.18.0
+        version: 9.39.5(jiti@2.7.0)
+      rimraf:
+        specifier: ^6.0.1
+        version: 6.1.4
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+
+  packages/rpg-phaser-fx:
+    dependencies:
+      '@sylvie/types':
+        specifier: workspace:*
+        version: link:../types
+      phaser:
+        specifier: ^4.2.1
+        version: 4.2.1
+    devDependencies:
+      '@sylvie/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@sylvie/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      eslint:
+        specifier: ^9.18.0
+        version: 9.39.5(jiti@2.7.0)
+      rimraf:
+        specifier: ^6.0.1
+        version: 6.1.4
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+
+  packages/rpg-phaser-world:
+    dependencies:
       '@sylvie/rpg-input':
         specifier: workspace:*
         version: link:../rpg-input
@@ -483,6 +672,53 @@ importers:
       phaser:
         specifier: ^4.2.1
         version: 4.2.1
+    devDependencies:
+      '@sylvie/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@sylvie/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      eslint:
+        specifier: ^9.18.0
+        version: 9.39.5(jiti@2.7.0)
+      rimraf:
+        specifier: ^6.0.1
+        version: 6.1.4
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+
+  packages/rpg-progression:
+    dependencies:
+      '@sylvie/types':
+        specifier: workspace:*
+        version: link:../types
+    devDependencies:
+      '@sylvie/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@sylvie/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      eslint:
+        specifier: ^9.18.0
+        version: 9.39.5(jiti@2.7.0)
+      rimraf:
+        specifier: ^6.0.1
+        version: 6.1.4
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
+  packages/rpg-random:
+    dependencies:
+      '@sylvie/types':
+        specifier: workspace:*
+        version: link:../types
     devDependencies:
       '@sylvie/eslint-config':
         specifier: workspace:*
@@ -531,11 +767,82 @@ importers:
         specifier: ^5.7.3
         version: 5.9.3
 
+  packages/rpg-save:
+    dependencies:
+      '@sylvie/types':
+        specifier: workspace:*
+        version: link:../types
+    devDependencies:
+      '@sylvie/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@sylvie/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      eslint:
+        specifier: ^9.18.0
+        version: 9.39.5(jiti@2.7.0)
+      rimraf:
+        specifier: ^6.0.1
+        version: 6.1.4
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
   packages/rpg-session:
     dependencies:
-      '@sylvie/rpg-core':
+      '@sylvie/rpg-combat':
         specifier: workspace:*
-        version: link:../rpg-core
+        version: link:../rpg-combat
+      '@sylvie/rpg-items':
+        specifier: workspace:*
+        version: link:../rpg-items
+      '@sylvie/rpg-narrative':
+        specifier: workspace:*
+        version: link:../rpg-narrative
+      '@sylvie/rpg-progression':
+        specifier: workspace:*
+        version: link:../rpg-progression
+      '@sylvie/rpg-random':
+        specifier: workspace:*
+        version: link:../rpg-random
+      '@sylvie/rpg-save':
+        specifier: workspace:*
+        version: link:../rpg-save
+      '@sylvie/rpg-world':
+        specifier: workspace:*
+        version: link:../rpg-world
+      '@sylvie/types':
+        specifier: workspace:*
+        version: link:../types
+    devDependencies:
+      '@sylvie/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@sylvie/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      eslint:
+        specifier: ^9.18.0
+        version: 9.39.5(jiti@2.7.0)
+      rimraf:
+        specifier: ^6.0.1
+        version: 6.1.4
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
+  packages/rpg-world:
+    dependencies:
+      '@sylvie/rpg-random':
+        specifier: workspace:*
+        version: link:../rpg-random
       '@sylvie/types':
         specifier: workspace:*
         version: link:../types

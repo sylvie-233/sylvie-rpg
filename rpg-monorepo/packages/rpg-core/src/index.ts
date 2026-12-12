@@ -1,19 +1,12 @@
-export * from './achievements';
-export * from './battle';
-export * from './bestiary';
-export * from './clock';
-export * from './crafting';
-export * from './dialogue';
-export * from './events';
-export * from './inventory';
-export * from './loot';
-export * from './party';
-export * from './quests';
-export * from './quick-slots';
-export * from './rng';
-export * from './save';
-export * from './shop';
-export * from './skill-tree';
-export * from './stats';
-export * from './status';
-export * from './weather';
+/**
+ * @sylvie/rpg-core 兼容聚合包。
+ * 新项目建议按需依赖 @sylvie/rpg-random / rpg-items / rpg-narrative /
+ * rpg-progression / rpg-world / rpg-combat / rpg-save 等细粒度模块。
+ */
+export * from '@sylvie/rpg-random';
+export * from '@sylvie/rpg-save';
+export * from '@sylvie/rpg-items';
+export * from '@sylvie/rpg-narrative';
+export * from '@sylvie/rpg-progression';
+export * from '@sylvie/rpg-world';
+export * from '@sylvie/rpg-combat';

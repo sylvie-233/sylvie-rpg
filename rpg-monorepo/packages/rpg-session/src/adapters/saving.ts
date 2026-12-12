@@ -7,13 +7,9 @@ import type {
   SaveSummary,
   Settings,
 } from '@sylvie/types';
-import {
-  emptySaveSummary,
-  normalizeGameTime,
-  normalizeWeatherState,
-  SaveService,
-} from '@sylvie/rpg-core';
-import type { SaveCodec, SaveStorage } from '@sylvie/rpg-core';
+import { emptySaveSummary, SaveService } from '@sylvie/rpg-save';
+import type { SaveCodec, SaveStorage } from '@sylvie/rpg-save';
+import { normalizeGameTime, normalizeWeatherState } from '@sylvie/rpg-world';
 
 import { DEFAULT_SETTINGS, SAVE_SLOTS } from '../constants';
 

@@ -4,7 +4,8 @@
 
 ## 当前基线（已完成）
 
-- [x] `@sylvie/rpg-core`：属性成长、背包、任务、对话、回合制战斗、存档、事件、掉落、成就、图鉴、RNG
+- [x] 细粒度运行时：`rpg-random` / `rpg-save` / `rpg-items` / `rpg-narrative` / `rpg-progression` / `rpg-world` / `rpg-combat`，`rpg-core` 作为兼容聚合
+- [x] `@sylvie/rpg-core`：兼容聚合入口，保留旧导入路径
 - [x] `@sylvie/rpg-phaser`：资源清单、场景路由、网格世界控制器、战斗舞台、Tiled 属性工具、通用实体贴图缩放/锚点、全屏 Shader 效果层
 - [x] `@sylvie/rpg-react`：资源注入、UI 原语、对话框、存档/设置面板、战斗指令面板
 - [x] 本作内容/配接层与框架层分离
@@ -64,14 +65,14 @@
 - [x] 键盘按键重映射 UI（`KeyBindingPanel`、冲突提示、持久化、Phaser 运行时热更新）
 - [ ] 完整手柄 UI 导航
 - [ ] 本地化模块 `@sylvie/rpg-i18n`：文本 key、回退语言、字体切换
-- [x] 时间/昼夜模块：`@sylvie/rpg-core/clock` 游戏时钟、跨天推进、昼夜阶段；已接入会话移动/旅店休息、存档与 HUD
-- [x] 队伍管理模块：`@sylvie/rpg-core/party` 出战/后备编组、替补互换、队长提升；已接入会话、存档与菜单
-- [x] 天赋树模块：`@sylvie/rpg-core/skill-tree` 天赋点、前置条件、属性加成、提前解锁技能与重置；已接入会话、菜单与存档
-- [x] 合成/锻造模块：`@sylvie/rpg-core/crafting` 配方、材料/金币校验、最多制作次数、产物；已接入内容包、会话与菜单
-- [x] 商店扩展：`@sylvie/rpg-core/shop` 价格倍率、商品库存、每日补货；缺省兼容旧 `itemIds` 货单
+- [x] 时间/昼夜模块：`@sylvie/rpg-world` 的 `clock` 游戏时钟、跨天推进、昼夜阶段；已接入会话移动/旅店休息、存档与 HUD
+- [x] 队伍管理模块：`@sylvie/rpg-progression` 的 `party` 出战/后备编组、替补互换、队长提升；已接入会话、存档与菜单
+- [x] 天赋树模块：`@sylvie/rpg-progression` 的 `skill-tree` 天赋点、前置条件、属性加成、提前解锁技能与重置；已接入会话、菜单与存档
+- [x] 合成/锻造模块：`@sylvie/rpg-items` 的 `crafting` 配方、材料/金币校验、最多制作次数、产物；已接入内容包、会话与菜单
+- [x] 商店扩展：`@sylvie/rpg-items` 的 `shop` 价格倍率、商品库存、每日补货；缺省兼容旧 `itemIds` 货单
 - [ ] 商店特殊货币与跨商店库存同步
-- [x] 状态效果扩展：`@sylvie/rpg-core/status` 通用状态定义、持续伤害/回复、属性倍率、行动/技能封锁、解除；已接入战斗、技能、道具、UI 与内容包
-- [x] 天气模块：`@sylvie/rpg-core/weather` 晴朗/细雨/薄雾/落雪/雷雨轮换、遇敌倍率、存档与 HUD；`ShaderEffectLayer` GPU 雨雪雾/雷雨视觉层
+- [x] 状态效果扩展：`@sylvie/rpg-combat` 的 `status` 通用状态定义、持续伤害/回复、属性倍率、行动/技能封锁、解除；已接入战斗、技能、道具、UI 与内容包
+- [x] 天气模块：`@sylvie/rpg-world` 的 `weather` 晴朗/细雨/薄雾/落雪/雷雨轮换、遇敌倍率、存档与 HUD；`ShaderEffectLayer` GPU 雨雪雾/雷雨视觉层
 - [x] 小地图模块：`@sylvie/rpg-react` Minimap 地图缩略图、玩家/任务/NPC 标记；已接入 HUD
 - [x] 快捷栏：探索 HUD 自动收集可用道具、数字键/点击使用、自动选择复活/回复目标
 - [x] 存档扩展：场景截图缩略图、存档校验和、旧存档兼容

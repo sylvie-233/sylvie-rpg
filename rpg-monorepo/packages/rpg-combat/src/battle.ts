@@ -19,8 +19,8 @@ import type {
   StatusApplicationDef,
 } from '@sylvie/types';
 
-import { rollDrops } from './loot';
-import { createRng, pickWeighted } from './rng';
+import { rollDrops } from '@sylvie/rpg-items';
+import { createRng, pickWeighted } from '@sylvie/rpg-random';
 import {
   applyActiveStatus,
   hasActiveStatus,
