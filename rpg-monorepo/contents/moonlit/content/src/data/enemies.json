@@ -603,5 +603,69 @@
         ]
       }
     ]
+  },
+  "moon_echo": {
+    "id": "moon_echo",
+    "name": "月影回响",
+    "description": "蚀月遗迹深处的月光残响，会模仿曾经挑战者的招式。",
+    "sprite": "wraith",
+    "stats": {
+      "maxHp": 620,
+      "maxMp": 0,
+      "attack": 30,
+      "defense": 24,
+      "magic": 26,
+      "spirit": 20,
+      "speed": 11,
+      "luck": 10
+    },
+    "element": "dark",
+    "weakness": "holy",
+    "resist": "dark",
+    "exp": 500,
+    "gold": 400,
+    "boss": true,
+    "actions": [
+      {
+        "skillId": "shadow_bolt",
+        "weight": 3
+      },
+      {
+        "skillId": "curse",
+        "weight": 2
+      },
+      {
+        "skillId": "life_drain",
+        "weight": 2
+      }
+    ],
+    "phases": [
+      {
+        "id": "echo",
+        "name": "回响",
+        "hpBelow": 0.5,
+        "message": "月影回响分裂出无数残像，暗影在遗迹中回荡！",
+        "actions": [
+          {
+            "skillId": "shadow_bolt",
+            "weight": 4
+          },
+          {
+            "skillId": "curse",
+            "weight": 3
+          },
+          {
+            "skillId": "life_drain",
+            "weight": 2
+          }
+        ]
+      }
+    ],
+    "drops": [
+      {
+        "itemId": "elixir",
+        "chance": 1
+      }
+    ]
   }
 }

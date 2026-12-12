@@ -2718,6 +2718,40 @@
               "value": true
             }
           ]
+        },
+        {
+          "id": 8,
+          "name": "npc_trial_keeper",
+          "type": "npc",
+          "x": 608,
+          "y": 720,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "月影祭司"
+            },
+            {
+              "name": "dialogue",
+              "type": "string",
+              "value": "trial_keeper"
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "star_seer"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            }
+          ]
         }
       ],
       "opacity": 1,

@@ -171,5 +171,14 @@
         }
       ]
     }
+  },
+  {
+    "id": "trial_moon_cleared",
+    "title": "月影回响",
+    "description": "通过月影祭司的试炼，击败月影回响。",
+    "condition": {
+      "type": "flag",
+      "flag": "trial_moon_cleared"
+    }
   }
 ]

@@ -235,6 +235,16 @@ describe('养成与背包', () => {
     expect(parsed?.state.companions?.affection?.luna).toBe(100);
   });
 
+  it('月影试炼对话开启任务与战斗', () => {
+    const session = new RpgSession(CONTENT);
+    session.newGame();
+    runDialogue(session, 'trial_keeper', [0]);
+    expect(session.getMode()).toBe('battle');
+    expect(session.getState()?.quests.trial_moon?.status).toBe('active');
+    expect(CONTENT.enemies.moon_echo?.phases?.[0]?.name).toBe('回响');
+    expect(CONTENT.encounters.trial_moon?.victoryFlag).toBe('trial_moon_cleared');
+  });
+
   it('升级时增加上限并回复差额，死亡成员不因升级复活', () => {
     const alive = createPartyMember(CONTENT, 'hero', 1)!;
     const before = memberStats(CONTENT, alive);

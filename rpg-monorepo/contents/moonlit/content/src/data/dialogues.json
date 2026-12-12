@@ -1110,5 +1110,71 @@
     },
     "speaker": "月蚀符文",
     "portrait": "star_seer"
+  },
+  "trial_keeper": {
+    "id": "trial_keeper",
+    "entry": "route",
+    "speaker": "月影祭司",
+    "portrait": "star_seer",
+    "nodes": {
+      "route": {
+        "text": "",
+        "condition": {
+          "flag": "trial_moon_cleared"
+        },
+        "next": "cleared",
+        "fallback": "intro"
+      },
+      "cleared": {
+        "text": "月影已经记住了你们的步伐。若愿意，试炼随时可以再次开始。",
+        "choices": [
+          {
+            "label": "再次挑战",
+            "effects": [
+              {
+                "type": "startBattle",
+                "encounterId": "trial_moon"
+              }
+            ]
+          },
+          {
+            "label": "离开"
+          }
+        ]
+      },
+      "intro": {
+        "text": "蚀月遗迹深处仍有月光在回响。你们愿意接受月影的试炼吗？",
+        "choices": [
+          {
+            "label": "接受试炼",
+            "effects": [
+              {
+                "type": "startQuest",
+                "questId": "trial_moon"
+              },
+              {
+                "type": "startBattle",
+                "encounterId": "trial_moon"
+              }
+            ],
+            "next": "battle"
+          },
+          {
+            "label": "试炼是什么？",
+            "next": "info"
+          },
+          {
+            "label": "暂时不了"
+          }
+        ]
+      },
+      "info": {
+        "text": "月影回响会记住每一位挑战者的招式。击败它，月影会赐予你结晶与灵药。",
+        "next": "intro"
+      },
+      "battle": {
+        "text": "愿月光见证你们的剑与魔法。"
+      }
+    }
   }
 }

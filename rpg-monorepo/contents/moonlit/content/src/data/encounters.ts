@@ -115,6 +115,20 @@ export const ENCOUNTERS: Record<string, EncounterDef> = {
       { type: 'notify', text: '蚀月守卫倒下了，裂痕正在闭合。回风见村向村长报告吧。' },
     ],
   },
+  trial_moon: {
+    id: 'trial_moon',
+    enemies: ['moon_echo'],
+    background: 'cave',
+    boss: true,
+    noFlee: true,
+    victoryFlag: 'trial_moon_cleared',
+    intro: '月影回响从遗迹深处浮现，回应了你们的挑战。',
+    victoryEffects: [
+      { type: 'setFlag', flag: 'trial_moon_cleared' },
+      { type: 'completeQuest', questId: 'trial_moon' },
+      { type: 'notify', text: '月影回响消散了。月影祭司向你们微微颔首。' },
+    ],
+  },
   boss_treant: {
     id: 'boss_treant',
     enemies: ['treant'],

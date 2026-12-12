@@ -175,5 +175,36 @@
         }
       ]
     }
+  },
+  "trial_moon": {
+    "id": "trial_moon",
+    "title": "月影试炼",
+    "summary": "蚀月遗迹的月影祭司请求你击败月光残响，证明队伍的力量。",
+    "kind": "side",
+    "stages": [
+      {
+        "objective": "击败月影回响",
+        "requirement": {
+          "type": "kill",
+          "enemyId": "moon_echo",
+          "count": 1,
+          "label": "击败月影回响"
+        }
+      }
+    ],
+    "rewards": {
+      "gold": 800,
+      "exp": 600,
+      "items": [
+        {
+          "itemId": "moon-crystal",
+          "count": 1
+        },
+        {
+          "itemId": "elixir",
+          "count": 2
+        }
+      ]
+    }
   }
 }
