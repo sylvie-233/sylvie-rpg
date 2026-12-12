@@ -2043,3 +2043,14 @@ body {
 .rpg-debug-check input {
   width: auto;
 }
+
+.rpg-collection-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+
+.rpg-collection-toolbar .rpg-bar-wrap {
+  flex: 1;
+}

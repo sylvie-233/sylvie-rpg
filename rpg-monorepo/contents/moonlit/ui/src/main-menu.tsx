@@ -955,67 +955,131 @@ function QuestsTab({ state }: { state: UiState }) {
 }
 
 function AchievementsTab({ state }: { state: UiState }) {
+  const [filter, setFilter] = useState<'all' | 'unlocked' | 'locked'>('all');
   const unlocked = state.achievements.filter((entry) => entry.unlocked).length;
+  const total = state.achievements.length;
+  const visible = state.achievements.filter((entry) =>
+    filter === 'all' ? true : filter === 'unlocked' ? entry.unlocked : !entry.unlocked,
+  );
   return (
     <div className="rpg-achievements">
       <header className="rpg-collection-head">
         <h3>成就</h3>
         <span className="rpg-muted">
-          已解锁 {unlocked} / {state.achievements.length}
+          已解锁 {unlocked} / {total}
+          {unlocked === total && total > 0 ? ' · 全收集' : ''}
         </span>
       </header>
-      <div className="rpg-achievement-grid">
-        {state.achievements.map((achievement) => {
-          const hidden = achievement.hidden && !achievement.unlocked;
-          return (
-            <article
-              className={`rpg-achievement-card ${achievement.unlocked ? 'is-unlocked' : ''}`}
-              key={achievement.id}
-            >
-              <Icon name={achievement.unlocked ? 'quest' : 'moon-crystal'} size={38} />
-              <div>
-                <header>
-                  <h4>{hidden ? '？？？' : achievement.title}</h4>
-                  {achievement.unlocked ? <span className="rpg-tag">已解锁</span> : null}
-                </header>
-                <p>{hidden ? '隐藏成就' : achievement.description}</p>
-              </div>
-            </article>
-          );
-        })}
+      <div className="rpg-collection-toolbar">
+        <Bar value={unlocked} max={Math.max(1, total)} tone="quest" compact />
+        <div className="rpg-segmented">
+          <Button variant={filter === 'all' ? 'primary' : 'ghost'} onClick={() => setFilter('all')}>
+            全部
+          </Button>
+          <Button
+            variant={filter === 'unlocked' ? 'primary' : 'ghost'}
+            onClick={() => setFilter('unlocked')}
+          >
+            已解锁
+          </Button>
+          <Button
+            variant={filter === 'locked' ? 'primary' : 'ghost'}
+            onClick={() => setFilter('locked')}
+          >
+            未解锁
+          </Button>
+        </div>
       </div>
+      {visible.length === 0 ? (
+        <EmptyHint>该分类下没有成就。</EmptyHint>
+      ) : (
+        <div className="rpg-achievement-grid">
+          {visible.map((achievement) => {
+            const hidden = achievement.hidden && !achievement.unlocked;
+            return (
+              <article
+                className={`rpg-achievement-card ${achievement.unlocked ? 'is-unlocked' : ''}`}
+                key={achievement.id}
+              >
+                <Icon name={achievement.unlocked ? 'quest' : 'moon-crystal'} size={38} />
+                <div>
+                  <header>
+                    <h4>{hidden ? '？？？' : achievement.title}</h4>
+                    {achievement.unlocked ? <span className="rpg-tag">已解锁</span> : null}
+                  </header>
+                  <p>{hidden ? '隐藏成就' : achievement.description}</p>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
 
 function BestiaryTab({ state }: { state: UiState }) {
+  const [filter, setFilter] = useState<'all' | 'discovered' | 'unknown'>('all');
   const discovered = state.bestiary.filter((entry) => entry.discovered).length;
+  const total = state.bestiary.length;
+  const visible = state.bestiary.filter((entry) =>
+    filter === 'all'
+      ? true
+      : filter === 'discovered'
+        ? entry.discovered
+        : !entry.discovered,
+  );
   return (
     <div className="rpg-bestiary">
       <header className="rpg-collection-head">
         <h3>魔物图鉴</h3>
         <span className="rpg-muted">
-          已发现 {discovered} / {state.bestiary.length}
+          已发现 {discovered} / {total}
+          {discovered === total && total > 0 ? ' · 全收集' : ''}
         </span>
       </header>
-      <div className="rpg-bestiary-grid">
-        {state.bestiary.map((entry) => (
-          <article
-            className={`rpg-bestiary-card ${entry.discovered ? '' : 'is-locked'}`}
-            key={entry.enemyId}
+      <div className="rpg-collection-toolbar">
+        <Bar value={discovered} max={Math.max(1, total)} tone="quest" compact />
+        <div className="rpg-segmented">
+          <Button variant={filter === 'all' ? 'primary' : 'ghost'} onClick={() => setFilter('all')}>
+            全部
+          </Button>
+          <Button
+            variant={filter === 'discovered' ? 'primary' : 'ghost'}
+            onClick={() => setFilter('discovered')}
           >
-            <Icon name={entry.discovered ? 'moon-crystal' : 'dark'} size={36} />
-            <div>
-              <strong>{entry.discovered ? entry.name : '？？？'}</strong>
-              <small>
-                {entry.discovered
-                  ? `遭遇 ${entry.seen} 次 · 击败 ${entry.defeated} 次`
-                  : '尚未遭遇'}
-              </small>
-            </div>
-          </article>
-        ))}
+            已发现
+          </Button>
+          <Button
+            variant={filter === 'unknown' ? 'primary' : 'ghost'}
+            onClick={() => setFilter('unknown')}
+          >
+            未发现
+          </Button>
+        </div>
       </div>
+      {visible.length === 0 ? (
+        <EmptyHint>该分类下没有魔物。</EmptyHint>
+      ) : (
+        <div className="rpg-bestiary-grid">
+          {visible.map((entry) => (
+            <article
+              className={`rpg-bestiary-card ${entry.discovered ? '' : 'is-locked'}`}
+              key={entry.enemyId}
+            >
+              <Icon name={entry.discovered ? 'moon-crystal' : 'dark'} size={36} />
+              <div>
+                <strong>{entry.discovered ? entry.name : '？？？'}</strong>
+                <small>
+                  {entry.discovered
+                    ? `遭遇 ${entry.seen} 次 · 击败 ${entry.defeated} 次`
+                    : '尚未遭遇'}
+                </small>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
