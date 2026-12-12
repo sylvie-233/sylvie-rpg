@@ -6,6 +6,7 @@ import type {
   DropDef,
   EnemyActionDef,
   EnemyDef,
+  EnemyPhaseDef,
   ItemDef,
   SkillDef,
   Stats,
@@ -72,6 +73,47 @@ function entryKindLabel(kind: TableKind, entry: TableEntry): string {
     return `${SKILL_KIND_LABELS[skill.kind] ?? skill.kind} · ${SKILL_TARGET_LABELS[skill.target] ?? skill.target}`;
   }
   return (entry as EnemyDef).boss ? 'BOSS' : '普通';
+}
+
+function EnemyPhasesEditor({
+  initial,
+  onChange,
+}: {
+  initial: EnemyPhaseDef[] | undefined;
+  onChange: (phases: EnemyPhaseDef[] | undefined) => void;
+}) {
+  const [text, setText] = useState(() => JSON.stringify(initial ?? [], null, 2));
+  const [error, setError] = useState('');
+
+  const handleChange = (value: string): void => {
+    setText(value);
+    try {
+      const parsed = JSON.parse(value) as unknown;
+      if (!Array.isArray(parsed)) {
+        setError('必须是 JSON 数组');
+        return;
+      }
+      setError('');
+      onChange(parsed.length > 0 ? (parsed as EnemyPhaseDef[]) : undefined);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'JSON 解析失败');
+    }
+  };
+
+  return (
+    <div>
+      <textarea
+        className="editor-input editor-json"
+        value={text}
+        spellCheck={false}
+        onChange={(event) => handleChange(event.target.value)}
+      />
+      <p className={error ? 'editor-error-text' : 'editor-hint'}>
+        {error ||
+          'JSON 数组：id / name / hpBelow / message / actions / weakness / resist；保存时校验技能引用与阈值。'}
+      </p>
+    </div>
+  );
 }
 
 function numberOrUndefined(raw: string): number | undefined {
@@ -900,6 +942,19 @@ export function DataEditor({ initialTables, references }: DataEditorProps) {
                         <p className="editor-hint">没有主动技能，敌人只会普通攻击。</p>
                       ) : null}
                     </div>
+                  </div>
+
+                  <div className="editor-card">
+                    <div className="editor-card-head">
+                      <h2>战术阶段</h2>
+                    </div>
+                    <EnemyPhasesEditor
+                      key={`${selected}-phases`}
+                      initial={(entry as EnemyDef).phases}
+                      onChange={(phases) =>
+                        replaceEntry(withFieldValue(entry, 'phases', phases))
+                      }
+                    />
                   </div>
 
                   <div className="editor-card">

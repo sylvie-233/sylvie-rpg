@@ -199,6 +199,26 @@ describe('内容包校验', () => {
     expect(codes.has('shop.item')).toBe(true);
   });
 
+  it('能发现敌人阶段 ID、阈值与技能错误', () => {
+    const content = makeContent();
+    content.enemies.slime!.phases = [
+      { id: '', hpBelow: 1.5, actions: [{ skillId: 'missing', weight: 0 }] },
+    ];
+    const codes = new Set(validateContentPack(content).map((issue) => issue.code));
+    expect(codes.has('enemy.phase.id')).toBe(true);
+    expect(codes.has('enemy.phase.hp')).toBe(true);
+    expect(codes.has('enemy.phase.skill')).toBe(true);
+    expect(codes.has('enemy.phase.weight')).toBe(true);
+
+    content.enemies.slime!.phases = [
+      { id: 'low', hpBelow: 0.3 },
+      { id: 'high', hpBelow: 0.6 },
+    ];
+    expect(
+      validateContentPack(content).some((issue) => issue.code === 'enemy.phase.order'),
+    ).toBe(true);
+  });
+
   it('能发现套装成员、档位与属性错误', () => {
     const content = makeContent();
     content.itemSets = {

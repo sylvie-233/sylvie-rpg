@@ -657,3 +657,17 @@ textarea.editor-input {
     margin-left: 0;
   }
 }
+
+.editor-json {
+  min-height: 180px;
+  font-family: 'Cascadia Code', 'Consolas', monospace;
+  font-size: 0.82em;
+  line-height: 1.5;
+  tab-size: 2;
+}
+
+.editor-error-text {
+  margin: 6px 0 0;
+  color: var(--danger);
+  font-size: 0.76em;
+}

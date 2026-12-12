@@ -34,6 +34,8 @@ import {
 } from '@sylvie/rpg-status';
 import type { ActiveStatusState, StatusRegistry } from '@sylvie/rpg-status';
 
+import { enemyPhaseActions, resolveEnemyPhase } from './phases';
+
 export type BattleTone = 'info' | 'success' | 'warning';
 
 /** 进入战斗时的队伍快照；由游戏侧从存档状态构建 */
@@ -105,6 +107,9 @@ export interface BattleCombatant {
   skills: SkillDef[];
   weakness?: Element;
   resist?: Element;
+  /** 当前战术阶段索引；-1 表示尚未进入任何阶段 */
+  phaseIndex?: number;
+  phaseName?: string;
   exp: number;
   gold: number;
 }
@@ -292,6 +297,7 @@ export class TurnBattle {
           .filter((skill): skill is SkillDef => Boolean(skill)),
         weakness: def?.weakness,
         resist: def?.resist,
+        phaseIndex: -1,
         exp: def?.exp ?? 0,
         gold: def?.gold ?? 0,
       };
@@ -431,6 +437,7 @@ export class TurnBattle {
       alive: enemy.alive,
       weakness: enemy.weakness,
       statuses: statusViews(enemy.statuses, this.statusRegistry),
+      phase: enemy.phaseName,
     }));
     const party: BattlePartyView[] = this.battle.party.map((member) => ({
       id: member.id,
@@ -733,6 +740,7 @@ export class TurnBattle {
       return;
     }
     this.log(`—— 第 ${this.battle.round} 回合 ——`, 'system');
+    this.refreshEnemyPhases();
 
     interface OrderedAction {
       actor: BattleCombatant;
@@ -831,9 +839,45 @@ export class TurnBattle {
   // 敌方 AI
   // ------------------------------------------------------------------
 
+  /** 检查敌人是否跨过 HP 阈值，进入新的战术阶段 */
+  private refreshEnemyPhases(): void {
+    for (const enemy of this.battle.enemies) {
+      if (!enemy.alive || !enemy.enemyId) {
+        continue;
+      }
+      const def = this.content.getEnemy(enemy.enemyId);
+      if (!def?.phases || def.phases.length === 0) {
+        continue;
+      }
+      const index = resolveEnemyPhase(
+        def.phases,
+        enemy.hp / Math.max(1, enemy.maxHp),
+      );
+      if (index <= (enemy.phaseIndex ?? -1)) {
+        continue;
+      }
+      const phase = def.phases[index];
+      if (!phase) {
+        continue;
+      }
+      enemy.phaseIndex = index;
+      enemy.phaseName = phase.name;
+      if (phase.weakness) {
+        enemy.weakness = phase.weakness;
+      }
+      if (phase.resist) {
+        enemy.resist = phase.resist;
+      }
+      this.log(
+        phase.message ?? `${enemy.name} 进入了「${phase.name ?? phase.id}」阶段！`,
+        'system',
+      );
+    }
+  }
+
   private chooseEnemyAction(enemy: BattleCombatant): BattleAction {
     const def = enemy.enemyId ? this.content.getEnemy(enemy.enemyId) : undefined;
-    const skillEntries = def?.actions ?? [];
+    const skillEntries = def ? enemyPhaseActions(def, enemy.phaseIndex ?? -1) : [];
     let skill: SkillDef | null = null;
     if (
       skillEntries.length > 0 &&

@@ -204,6 +204,15 @@ describe('CSV 导入导出', () => {
         weakness: 'fire',
         actions: [{ skillId: 'fire', weight: 3 }],
         drops: [{ itemId: 'herb', chance: 0.3 }],
+        phases: [
+          {
+            id: 'rage',
+            name: '狂怒',
+            hpBelow: 0.5,
+            message: '暴怒！',
+            actions: [{ skillId: 'fire', weight: 5 }],
+          },
+        ],
       }),
     );
     const result = fromCsv('enemies', csv);
@@ -212,6 +221,11 @@ describe('CSV 导入导出', () => {
     expect(roundTrip.actions).toEqual([{ skillId: 'fire', weight: 3 }]);
     expect(roundTrip.drops).toEqual([{ itemId: 'herb', chance: 0.3 }]);
     expect(roundTrip.weakness).toBe('fire');
+    expect(roundTrip.phases?.[0]).toMatchObject({
+      id: 'rage',
+      hpBelow: 0.5,
+      actions: [{ skillId: 'fire', weight: 5 }],
+    });
   });
 
   it('支持中文逗号分隔的状态、跳过空 ID 并报告重复 ID', () => {

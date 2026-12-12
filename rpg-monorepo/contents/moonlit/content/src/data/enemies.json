@@ -388,6 +388,28 @@
         "itemId": "elixir",
         "chance": 1
       }
+    ],
+    "phases": [
+      {
+        "id": "enraged",
+        "name": "狂怒",
+        "hpBelow": 0.5,
+        "message": "森林守护者抖落枯叶，根须暴烈地抽打地面！",
+        "actions": [
+          {
+            "skillId": "entangle",
+            "weight": 2
+          },
+          {
+            "skillId": "slam",
+            "weight": 3
+          },
+          {
+            "skillId": "howl",
+            "weight": 2
+          }
+        ]
+      }
     ]
   },
   "crystal_golem": {
@@ -429,6 +451,28 @@
       {
         "itemId": "moon-crystal",
         "chance": 1
+      }
+    ],
+    "phases": [
+      {
+        "id": "overdrive",
+        "name": "超载",
+        "hpBelow": 0.4,
+        "message": "晶石魔像的核心过载，晶光变得刺目！",
+        "actions": [
+          {
+            "skillId": "crystal_beam",
+            "weight": 3
+          },
+          {
+            "skillId": "spark",
+            "weight": 3
+          },
+          {
+            "skillId": "slam",
+            "weight": 2
+          }
+        ]
       }
     ]
   },
@@ -472,6 +516,28 @@
         "itemId": "elixir",
         "chance": 1
       }
+    ],
+    "phases": [
+      {
+        "id": "eclipse",
+        "name": "蚀月",
+        "hpBelow": 0.35,
+        "message": "蚀月守卫的盔甲裂开，暗影从裂隙中涌出！",
+        "actions": [
+          {
+            "skillId": "curse",
+            "weight": 2
+          },
+          {
+            "skillId": "shadow_bolt",
+            "weight": 4
+          },
+          {
+            "skillId": "slam",
+            "weight": 2
+          }
+        ]
+      }
     ]
   },
   "shadow_knight": {
@@ -513,6 +579,28 @@
       {
         "itemId": "elixir",
         "chance": 0.6
+      }
+    ],
+    "phases": [
+      {
+        "id": "shadow",
+        "name": "暗影",
+        "hpBelow": 0.3,
+        "message": "暗影骑士的剑锋被黑暗吞没！",
+        "actions": [
+          {
+            "skillId": "curse",
+            "weight": 3
+          },
+          {
+            "skillId": "slam",
+            "weight": 3
+          },
+          {
+            "skillId": "shadow_bolt",
+            "weight": 2
+          }
+        ]
       }
     ]
   }

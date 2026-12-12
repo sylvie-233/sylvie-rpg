@@ -245,6 +245,22 @@ export interface DropDef {
   chance: number;
 }
 
+export interface EnemyPhaseDef {
+  id: string;
+  /** 阶段名，用于日志与 UI */
+  name?: string;
+  /** 当前 HP 比例低于等于该值时进入；缺省表示任意 HP。多档时取最后一个满足的档位 */
+  hpBelow?: number;
+  /** 进入阶段时写入战斗日志 */
+  message?: string;
+  /** 覆盖敌人的行动技能表 */
+  actions?: EnemyActionDef[];
+  /** 覆盖弱点 */
+  weakness?: Element;
+  /** 覆盖抗性 */
+  resist?: Element;
+}
+
 export interface EnemyDef {
   id: string;
   name: string;
@@ -260,6 +276,8 @@ export interface EnemyDef {
   actions: EnemyActionDef[];
   drops?: DropDef[];
   boss?: boolean;
+  /** 按 HP 阈值切换的战术阶段；按 hpBelow 从高到低配置 */
+  phases?: EnemyPhaseDef[];
 }
 
 export interface CharacterDef {
@@ -936,6 +954,8 @@ export interface BattleEnemyView {
   alive: boolean;
   weakness?: Element;
   statuses: BattleStatusView[];
+  /** 当前战术阶段名 */
+  phase?: string;
 }
 
 export type BattleLogTone = 'info' | 'damage' | 'heal' | 'system' | 'reward';

@@ -549,6 +549,78 @@
               },
               "boss": {
                 "type": "boolean"
+              },
+              "phases": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "阶段名，用于日志与 UI"
+                    },
+                    "hpBelow": {
+                      "type": "number",
+                      "description": "当前 HP 比例低于等于该值时进入；缺省表示任意 HP。多档时取最后一个满足的档位"
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "进入阶段时写入战斗日志"
+                    },
+                    "actions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "skillId": {
+                            "type": "string"
+                          },
+                          "weight": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "skillId",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "覆盖敌人的行动技能表"
+                    },
+                    "weakness": {
+                      "type": "string",
+                      "enum": [
+                        "physical",
+                        "fire",
+                        "ice",
+                        "thunder",
+                        "holy",
+                        "dark"
+                      ],
+                      "description": "覆盖弱点"
+                    },
+                    "resist": {
+                      "type": "string",
+                      "enum": [
+                        "physical",
+                        "fire",
+                        "ice",
+                        "thunder",
+                        "holy",
+                        "dark"
+                      ],
+                      "description": "覆盖抗性"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "按 HP 阈值切换的战术阶段；按 hpBelow 从高到低配置"
               }
             },
             "required": [
@@ -2181,7 +2253,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--15094-15517--0-29134"
+                          "$ref": "#/definitions/alias--15502-15925--0-29579"
                         }
                       }
                     },
@@ -2201,7 +2273,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--15094-15517--0-29134"
+                          "$ref": "#/definitions/alias--15502-15925--0-29579"
                         }
                       }
                     },
@@ -3094,7 +3166,7 @@
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
     },
-    "alias--15094-15517--0-29134": {
+    "alias--15502-15925--0-29579": {
       "anyOf": [
         {
           "type": "object",
@@ -3192,7 +3264,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--15094-15517--0-29134"
+                "$ref": "#/definitions/alias--15502-15925--0-29579"
               }
             }
           },
@@ -3212,7 +3284,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--15094-15517--0-29134"
+                "$ref": "#/definitions/alias--15502-15925--0-29579"
               }
             }
           },

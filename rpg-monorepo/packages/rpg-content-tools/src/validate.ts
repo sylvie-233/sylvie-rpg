@@ -507,6 +507,36 @@ export function validateContentPack(
         error('enemy.skill', `enemies.${key}.actions`, `敌人技能不存在：${action.skillId}`);
       }
     }
+    let previousThreshold: number | undefined;
+    for (const [index, phase] of (enemy.phases ?? []).entries()) {
+      const path = `enemies.${key}.phases[${index}]`;
+      if (!phase.id?.trim()) {
+        error('enemy.phase.id', path, '阶段 id 不能为空');
+      }
+      if (
+        phase.hpBelow !== undefined &&
+        (!Number.isFinite(phase.hpBelow) || phase.hpBelow < 0 || phase.hpBelow > 1)
+      ) {
+        error('enemy.phase.hp', `${path}.hpBelow`, '阶段 HP 阈值必须在 0-1 之间');
+      } else if (
+        phase.hpBelow !== undefined &&
+        previousThreshold !== undefined &&
+        phase.hpBelow >= previousThreshold
+      ) {
+        warn('enemy.phase.order', `${path}.hpBelow`, '阶段 HP 阈值应按从高到低排列');
+      }
+      if (phase.hpBelow !== undefined) {
+        previousThreshold = phase.hpBelow;
+      }
+      for (const action of phase.actions ?? []) {
+        if (!hasSkill(action.skillId)) {
+          error('enemy.phase.skill', `${path}.actions`, `阶段技能不存在：${action.skillId}`);
+        }
+        if (!Number.isFinite(action.weight) || action.weight <= 0) {
+          error('enemy.phase.weight', `${path}.actions`, '阶段技能权重必须大于 0');
+        }
+      }
+    }
     for (const drop of enemy.drops ?? []) {
       if (!hasItem(drop.itemId)) {
         error('enemy.drop', `enemies.${key}.drops`, `掉落物品不存在：${drop.itemId}`);

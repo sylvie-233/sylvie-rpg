@@ -27,7 +27,7 @@
   - `packages/rpg-world`：**可复用**世界（游戏时钟、天气、事件总线）；
   - `packages/rpg-status`：**可复用**状态效果（DoT/HoT、属性倍率、行动/技能封锁、解除与场景结算）；
   - `packages/rpg-puzzle`：**可复用**机关解谜（符文/开关组合、完成旗帜与奖励）；
-  - `packages/rpg-combat`：**可复用**战斗（回合制战斗、奖励结算、自动战斗策略）；
+  - `packages/rpg-combat`：**可复用**战斗（回合制战斗、敌方阶段、奖励结算、自动战斗策略）；
   - `packages/rpg-core`：**兼容聚合包**，转发以上运行时模块；新代码优先依赖细粒度包；
   - `packages/rpg-input`：**可复用**输入模块（动作绑定、冲突检测、序列化、手柄解析与方向焦点导航）；
   - `packages/rpg-audio`：**可复用**音频模块（文件 BGM/SFX、程序化合成回退、音量分组/WebAudio 解锁）；
@@ -134,7 +134,7 @@ python scripts/generate-icons.py
 - `characters.ts`：角色基础/成长属性、初始装备、等级技能；
 - `skills.json` + `skills.ts`：玩家/敌方技能，数据表编辑器直接读写 JSON；
 - `items.json` + `items.ts`：消耗品、装备、关键道具、素材，数据表编辑器直接读写 JSON；`enhancements.ts`：装备升级方案；`itemSets.ts`：装备套装（成员、档位与属性加成）；
-- `enemies.json` + `enemies.ts`：敌人属性、技能权重、弱点/抗性、掉落，数据表编辑器直接读写 JSON；
+- `enemies.json` + `enemies.ts`：敌人属性、技能权重、弱点/抗性、掉落与 HP 阶段，数据表编辑器直接读写 JSON；
 - `encounters.ts`：普通遭遇与 BOSS，含 `victoryEffects`；
 - `quests.json` + `quests.ts`：主线与支线阶段、条件、奖励；任务编辑器直接读写 JSON；
 - `achievements.json` + `achievements.ts`：成就标题、描述、隐藏标记与 AND/OR 解锁条件树；成就编辑器直接读写 JSON；
@@ -290,12 +290,12 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-world`：8 项游戏时钟/天气测试；
 - `@sylvie/rpg-status`：3 项状态效果测试；
 - `@sylvie/rpg-puzzle`：4 项机关开关/完成/视图测试；
-- `@sylvie/rpg-combat`：6 项自动战斗策略测试；
+- `@sylvie/rpg-combat`：10 项自动战斗与敌人阶段测试；
 - `@sylvie/rpg-random` / `@sylvie/rpg-narrative`：由 `rpg-core` 集成测试覆盖；
 - `@sylvie/content-moonlit`：37 项 vitest（6 项内容引用完整性 + 31 项月影会话集成，含第二章成就、商店限购/特殊货币、快捷道具、场景状态、套装与二周目继承）；
 - `@sylvie/rpg-input`：10 项绑定/手柄/焦点导航测试；
 - `@sylvie/rpg-audio`：8 项混音/SFX/BGM/文件缓存/后端回退测试；
-- `@sylvie/rpg-content-tools`：13 项校验/Schema/DSL/内容引用/资源清单/PNG 占位图/套装校验测试；
+- `@sylvie/rpg-content-tools`：14 项校验/Schema/DSL/内容引用/资源清单/PNG 占位图/套装校验测试；
 - `@sylvie/rpg-session`：10 项 vitest（通用会话、时间推进、天气推进、队伍互换、装备隔离与后备换装、天赋点与升级、旧档补全与净化，不依赖本作内容）；
 - `@sylvie/game`：7 项 vitest（桥接存档/继续、战斗指令、商店、音频设置、按键绑定、无 localStorage 存档失败、调试动作）；
 - `@sylvie/map-editor`：8 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象、尺寸调整、序列化、对象引用校验）；

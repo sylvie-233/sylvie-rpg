@@ -486,7 +486,7 @@ export function csvColumns(kind: TableKind): string[] {
     columns.push('inflicts');
   }
   if (kind === 'enemies') {
-    columns.push('actions', 'drops');
+    columns.push('actions', 'drops', 'phases');
   }
   return columns;
 }
@@ -665,7 +665,12 @@ export function fromCsv(
         }
         return;
       }
-      if (column === 'inflicts' || column === 'actions' || column === 'drops') {
+      if (
+        column === 'inflicts' ||
+        column === 'actions' ||
+        column === 'drops' ||
+        column === 'phases'
+      ) {
         const parsed = parseJsonCell(raw);
         if (Array.isArray(parsed)) {
           entry = withFieldValue(entry, column, parsed);
