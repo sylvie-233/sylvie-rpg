@@ -93,6 +93,33 @@ describe('养成与背包', () => {
     expect(getLearnedSkills(CONTENT, hero!).map((skill) => skill.id)).toContain('power_slash');
   });
 
+  it('装备套装按件数提供累计属性加成', () => {
+    const bare = createPartyMember(CONTENT, 'hero', 5)!;
+    bare.equipment = { weapon: null, armor: null, accessory: null };
+    const baseline = memberStats(CONTENT, bare);
+
+    const twoPieces = createPartyMember(CONTENT, 'hero', 5)!;
+    twoPieces.equipment = {
+      weapon: 'knight-lance',
+      armor: 'knight-plate',
+      accessory: null,
+    };
+    const two = memberStats(CONTENT, twoPieces);
+    expect(two.attack - baseline.attack).toBe(16);
+    expect(two.defense - baseline.defense).toBe(32);
+    expect(two.spirit - baseline.spirit).toBe(6);
+
+    const threePieces = createPartyMember(CONTENT, 'hero', 5)!;
+    threePieces.equipment = {
+      weapon: 'knight-lance',
+      armor: 'knight-plate',
+      accessory: 'guard-ring',
+    };
+    const full = memberStats(CONTENT, threePieces);
+    expect(full.defense - baseline.defense).toBe(46);
+    expect(full.maxHp - baseline.maxHp).toBe(40);
+  });
+
   it('升级时增加上限并回复差额，死亡成员不因升级复活', () => {
     const alive = createPartyMember(CONTENT, 'hero', 1)!;
     const before = memberStats(CONTENT, alive);

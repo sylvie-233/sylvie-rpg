@@ -7,6 +7,7 @@ import { ENCOUNTERS } from './data/encounters';
 import { ENHANCEMENTS } from './data/enhancements';
 import { ENEMIES } from './data/enemies';
 import { ITEMS } from './data/items';
+import { ITEM_SETS } from './data/itemSets';
 import { MAPS } from './data/maps';
 import { PUZZLES } from './data/puzzles';
 import { QUESTS } from './data/quests';
@@ -39,6 +40,7 @@ export const MOONLIT_CONTENT: RpgContentPack = {
   enhancements: ENHANCEMENTS,
   puzzles: PUZZLES,
   statusEffects: STATUS_EFFECTS,
+  itemSets: ITEM_SETS,
   skillTrees: SKILL_TREES,
   initial: {
     party: [{ characterId: 'hero', level: 1 }],

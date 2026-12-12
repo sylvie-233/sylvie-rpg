@@ -2181,7 +2181,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--14436-14859--0-28334"
+                          "$ref": "#/definitions/alias--15094-15517--0-29134"
                         }
                       }
                     },
@@ -2201,7 +2201,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--14436-14859--0-28334"
+                          "$ref": "#/definitions/alias--15094-15517--0-29134"
                         }
                       }
                     },
@@ -2658,6 +2658,90 @@
           },
           "description": "按角色 id 索引的天赋树"
         },
+        "itemSets": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "members": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "属于该套装的物品 id"
+              },
+              "bonuses": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "pieces": {
+                      "type": "number",
+                      "description": "需要的套装件数"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "stats": {
+                      "type": "object",
+                      "properties": {
+                        "maxHp": {
+                          "type": "number"
+                        },
+                        "maxMp": {
+                          "type": "number"
+                        },
+                        "attack": {
+                          "type": "number"
+                        },
+                        "defense": {
+                          "type": "number"
+                        },
+                        "magic": {
+                          "type": "number"
+                        },
+                        "spirit": {
+                          "type": "number"
+                        },
+                        "speed": {
+                          "type": "number"
+                        },
+                        "luck": {
+                          "type": "number"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "pieces"
+                  ],
+                  "additionalProperties": false,
+                  "description": "套装档位：装备指定件数后激活的累计属性加成"
+                },
+                "description": "按件数递增的加成档位，可同时激活多个"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "members",
+              "bonuses"
+            ],
+            "additionalProperties": false,
+            "description": "内容包声明的装备套装"
+          },
+          "description": "可选装备套装：按已装备件数提供累计属性加成"
+        },
         "initial": {
           "type": "object",
           "properties": {
@@ -3010,7 +3094,7 @@
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
     },
-    "alias--14436-14859--0-28334": {
+    "alias--15094-15517--0-29134": {
       "anyOf": [
         {
           "type": "object",
@@ -3108,7 +3192,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--14436-14859--0-28334"
+                "$ref": "#/definitions/alias--15094-15517--0-29134"
               }
             }
           },
@@ -3128,7 +3212,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--14436-14859--0-28334"
+                "$ref": "#/definitions/alias--15094-15517--0-29134"
               }
             }
           },

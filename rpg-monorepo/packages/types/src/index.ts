@@ -108,6 +108,36 @@ export interface EquipmentSet {
   accessory: string | null;
 }
 
+/** 套装档位：装备指定件数后激活的累计属性加成 */
+export interface EquipmentSetTierDef {
+  /** 需要的套装件数 */
+  pieces: number;
+  label?: string;
+  stats?: Partial<Stats>;
+}
+
+/** 内容包声明的装备套装 */
+export interface EquipmentSetDef {
+  id: string;
+  name: string;
+  description?: string;
+  /** 属于该套装的物品 id */
+  members: string[];
+  /** 按件数递增的加成档位，可同时激活多个 */
+  bonuses: EquipmentSetTierDef[];
+}
+
+/** UI 快照中的已激活套装信息 */
+export interface EquipmentSetBonusView {
+  setId: string;
+  name: string;
+  pieces: number;
+  totalPieces: number;
+  activeTiers: { pieces: number; label?: string; stats?: Partial<Stats> }[];
+  /** 所有已激活档位的累计属性 */
+  stats: Partial<Stats>;
+}
+
 export interface SkillTreeNodeRequirement {
   nodeId: string;
   rank: number;
@@ -754,6 +784,8 @@ export interface RpgContentPack {
   statusEffects?: Record<string, StatusEffectDef>;
   /** 按角色 id 索引的天赋树 */
   skillTrees?: Record<string, SkillTreeDef>;
+  /** 可选装备套装：按已装备件数提供累计属性加成 */
+  itemSets?: Record<string, EquipmentSetDef>;
   initial: RpgInitialConfig;
   rules: RpgRules;
 }
@@ -807,6 +839,8 @@ export interface PartyMemberView {
   alive: boolean;
   /** 场景中持续的状态 */
   statuses: BattleStatusView[];
+  /** 当前装备触发的套装加成 */
+  setBonuses?: EquipmentSetBonusView[];
 }
 
 export interface InventoryEntryView {

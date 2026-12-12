@@ -199,6 +199,24 @@ describe('内容包校验', () => {
     expect(codes.has('shop.item')).toBe(true);
   });
 
+  it('能发现套装成员、档位与属性错误', () => {
+    const content = makeContent();
+    content.itemSets = {
+      bad: {
+        id: 'bad',
+        name: '',
+        members: ['missing', 'herb'],
+        bonuses: [{ pieces: 3, stats: { defense: -1 } }],
+      },
+    };
+    const codes = new Set(validateContentPack(content).map((issue) => issue.code));
+    expect(codes.has('itemSet.name')).toBe(true);
+    expect(codes.has('itemSet.member')).toBe(true);
+    expect(codes.has('itemSet.member.kind')).toBe(true);
+    expect(codes.has('itemSet.tier.pieces')).toBe(true);
+    expect(codes.has('itemSet.tier.stat')).toBe(true);
+  });
+
   it('资源回调会生成 warning', () => {
     const issues = validateContentPack(makeContent(), {
       assets: {

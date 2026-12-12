@@ -419,6 +419,54 @@ export function validateContentPack(
     }
   }
 
+  for (const [key, set] of Object.entries(content.itemSets ?? {})) {
+    const path = `itemSets.${key}`;
+    if (set.id !== key) {
+      warn('itemSet.id', `${path}.id`, '键名与套装 id 不一致');
+    }
+    if (!set.name.trim()) {
+      error('itemSet.name', `${path}.name`, '套装名称不能为空');
+    }
+    const uniqueMembers = new Set<string>();
+    set.members.forEach((itemId, index) => {
+      const item = content.items[itemId];
+      if (!item) {
+        error('itemSet.member', `${path}.members[${index}]`, `套装引用了不存在的物品：${itemId}`);
+        return;
+      }
+      if (item.kind !== 'weapon' && item.kind !== 'armor' && item.kind !== 'accessory') {
+        error('itemSet.member.kind', `${path}.members[${index}]`, `套装成员不是装备：${itemId}`);
+      }
+      if (uniqueMembers.has(itemId)) {
+        warn('itemSet.member.duplicate', `${path}.members[${index}]`, `套装成员重复：${itemId}`);
+      }
+      uniqueMembers.add(itemId);
+    });
+    if (set.members.length === 0) {
+      error('itemSet.members', `${path}.members`, '套装至少需要一个成员');
+    }
+    if (set.bonuses.length === 0) {
+      error('itemSet.bonuses', `${path}.bonuses`, '套装至少需要一个加成档位');
+    }
+    let lastPieces = 0;
+    for (const [index, tier] of set.bonuses.entries()) {
+      const tierPath = `${path}.bonuses[${index}]`;
+      if (!Number.isFinite(tier.pieces) || tier.pieces < 1) {
+        error('itemSet.tier.pieces', tierPath, '档位件数必须至少为 1');
+      } else if (tier.pieces > uniqueMembers.size) {
+        error('itemSet.tier.pieces', tierPath, '档位件数不能超过套装成员数');
+      } else if (tier.pieces <= lastPieces) {
+        warn('itemSet.tier.order', tierPath, '档位件数应按升序排列且不能重复');
+      }
+      lastPieces = tier.pieces;
+      for (const [statKey, value] of Object.entries(tier.stats ?? {})) {
+        if (value !== undefined && (!Number.isFinite(value) || value < 0)) {
+          error('itemSet.tier.stat', `${tierPath}.stats.${statKey}`, '套装属性加成必须是非负有限数');
+        }
+      }
+    }
+  }
+
   for (const [key, skill] of Object.entries(content.skills)) {
     if (skill.id !== key) {
       warn('skill.id', `skills.${key}.id`, '键名与技能 id 不一致');

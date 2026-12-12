@@ -37,6 +37,7 @@ import {
   shopBuyPrice,
   shopEntries,
   shopSellPrice,
+  equipmentSetBonusViews,
   shopStockKey,
   shopStockOf,
 } from '@sylvie/rpg-items';
@@ -181,6 +182,7 @@ function buildPartyViews(
       sprite: character?.sprite ?? 'hero',
       alive: member.hp > 0,
       statuses: statusViews(member.statuses ?? [], content.statusEffects ?? {}),
+      setBonuses: equipmentSetBonusViews(member.equipment, content.itemSets),
     };
   });
 }

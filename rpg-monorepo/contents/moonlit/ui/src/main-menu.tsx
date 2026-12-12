@@ -890,6 +890,19 @@ function StatusTab({ state }: { state: UiState }) {
             <p>防具：{memberEquipmentName(member, 'armor', state)}</p>
             <p>饰品：{memberEquipmentName(member, 'accessory', state)}</p>
           </div>
+          {member.setBonuses && member.setBonuses.length > 0 ? (
+            <div className="rpg-status-sub">
+              <h4>套装</h4>
+              {member.setBonuses.map((bonus) => (
+                <p key={bonus.setId}>
+                  {bonus.name}（{bonus.pieces}/{bonus.totalPieces}）
+                  {bonus.activeTiers.length > 0
+                    ? ` · ${statBonuses(bonus.stats) || '无属性加成'}`
+                    : ' · 未激活'}
+                </p>
+              ))}
+            </div>
+          ) : null}
           <div className="rpg-status-sub">
             <h4>技能</h4>
             <p>{member.skills.map((skill) => skill.name).join('、') || '无'}</p>

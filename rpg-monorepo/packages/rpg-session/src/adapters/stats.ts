@@ -5,6 +5,7 @@ import type {
   RpgContentPack,
   Stats,
 } from '@sylvie/types';
+import { equipmentSetStatBonuses } from '@sylvie/rpg-items';
 import {
   clamp,
   computeStats,
@@ -47,13 +48,13 @@ function statsForCharacter(
   character: CharacterDef,
   equipment: EquipmentSet,
   level: number,
-  treeBonuses: Partial<Stats>[] = [],
+  extraBonuses: Partial<Stats>[] = [],
 ): Stats {
   return computeStats(
     character.baseStats,
     character.growth,
     level,
-    [...equipmentBonuses(content, equipment), ...treeBonuses],
+    [...equipmentBonuses(content, equipment), ...extraBonuses],
     content.rules.maxLevel,
   );
 }
@@ -78,13 +79,10 @@ function statsForMember(
   if (!character) {
     return { ...ZERO_STATS };
   }
-  return statsForCharacter(
-    content,
-    character,
-    member.equipment,
-    level,
-    memberTreeBonuses(content, member),
-  );
+  return statsForCharacter(content, character, member.equipment, level, [
+    ...equipmentSetStatBonuses(member.equipment, content.itemSets),
+    ...memberTreeBonuses(content, member),
+  ]);
 }
 
 export function memberStats(

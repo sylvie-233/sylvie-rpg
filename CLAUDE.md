@@ -21,7 +21,7 @@
   - `packages/types`：共享类型、UI 快照、`GameController` 契约；
   - `packages/rpg-random`：**可复用**随机模块（确定性 RNG、权重选择）；
   - `packages/rpg-save`：**可复用**存档模块（槽位、校验和、摘要、缩略图）；
-  - `packages/rpg-items`：**可复用**物品经济（背包、掉落、商店价格/库存、合成、快捷栏）；
+  - `packages/rpg-items`：**可复用**物品经济（背包、掉落、商店价格/库存、合成、快捷栏、装备套装加成）；
   - `packages/rpg-narrative`：**可复用**叙事（任务状态机、对话运行器）；
   - `packages/rpg-progression`：**可复用**成长（属性、队伍、天赋树、羁绊、成就、图鉴）；
   - `packages/rpg-world`：**可复用**世界（游戏时钟、天气、事件总线）；
@@ -133,7 +133,7 @@ python scripts/generate-icons.py
 
 - `characters.ts`：角色基础/成长属性、初始装备、等级技能；
 - `skills.json` + `skills.ts`：玩家/敌方技能，数据表编辑器直接读写 JSON；
-- `items.json` + `items.ts`：消耗品、装备、关键道具、素材，数据表编辑器直接读写 JSON；`enhancements.ts`：装备升级方案；
+- `items.json` + `items.ts`：消耗品、装备、关键道具、素材，数据表编辑器直接读写 JSON；`enhancements.ts`：装备升级方案；`itemSets.ts`：装备套装（成员、档位与属性加成）；
 - `enemies.json` + `enemies.ts`：敌人属性、技能权重、弱点/抗性、掉落，数据表编辑器直接读写 JSON；
 - `encounters.ts`：普通遭遇与 BOSS，含 `victoryEffects`；
 - `quests.json` + `quests.ts`：主线与支线阶段、条件、奖励；任务编辑器直接读写 JSON；
@@ -176,7 +176,7 @@ python scripts/generate-icons.py
 
 - `@sylvie/rpg-random`：`rng` 确定性随机与权重选择；
 - `@sylvie/rpg-save`：`save` 槽位、序列化、校验和与缩略图；
-- `@sylvie/rpg-items`：`inventory` / `loot` / `shop` / `crafting` / `quick-slots`；
+- `@sylvie/rpg-items`：`inventory` / `loot` / `shop` / `crafting` / `quick-slots` / `sets`；
 - `@sylvie/rpg-narrative`：`quests` / `dialogue`；
 - `@sylvie/rpg-progression`：`stats` / `party` / `skill-tree` / `affinity` / `achievements` / `bestiary`；
 - `@sylvie/rpg-world`：`clock` / `weather` / `events`；
@@ -285,17 +285,17 @@ python scripts/generate-icons.py
 
 - `@sylvie/rpg-core`：13 项跨包集成测试（属性/背包、任务/成就、对话、事件/战斗）；
 - `@sylvie/rpg-save`：8 项存档槽位/校验和/缩略图/加密存储/HTTP 云存档测试；
-- `@sylvie/rpg-items`：22 项背包/合成/配方解锁/商店/共享库存/强化/快捷栏测试；
+- `@sylvie/rpg-items`：27 项背包/合成/配方解锁/商店/共享库存/强化/快捷栏/装备套装测试；
 - `@sylvie/rpg-progression`：10 项队伍/天赋树/羁绊测试；
 - `@sylvie/rpg-world`：8 项游戏时钟/天气测试；
 - `@sylvie/rpg-status`：3 项状态效果测试；
 - `@sylvie/rpg-puzzle`：4 项机关开关/完成/视图测试；
 - `@sylvie/rpg-combat`：6 项自动战斗策略测试；
 - `@sylvie/rpg-random` / `@sylvie/rpg-narrative`：由 `rpg-core` 集成测试覆盖；
-- `@sylvie/content-moonlit`：36 项 vitest（6 项内容引用完整性 + 24 项月影会话集成，含第二章成就、商店限购/特殊货币、快捷道具、场景状态与二周目继承）；
+- `@sylvie/content-moonlit`：37 项 vitest（6 项内容引用完整性 + 31 项月影会话集成，含第二章成就、商店限购/特殊货币、快捷道具、场景状态、套装与二周目继承）；
 - `@sylvie/rpg-input`：10 项绑定/手柄/焦点导航测试；
 - `@sylvie/rpg-audio`：8 项混音/SFX/BGM/文件缓存/后端回退测试；
-- `@sylvie/rpg-content-tools`：12 项校验/Schema/DSL/内容引用/资源清单与 PNG 占位图测试；
+- `@sylvie/rpg-content-tools`：13 项校验/Schema/DSL/内容引用/资源清单/PNG 占位图/套装校验测试；
 - `@sylvie/rpg-session`：10 项 vitest（通用会话、时间推进、天气推进、队伍互换、装备隔离与后备换装、天赋点与升级、旧档补全与净化，不依赖本作内容）；
 - `@sylvie/game`：7 项 vitest（桥接存档/继续、战斗指令、商店、音频设置、按键绑定、无 localStorage 存档失败、调试动作）；
 - `@sylvie/map-editor`：8 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象、尺寸调整、序列化、对象引用校验）；
@@ -329,7 +329,7 @@ python scripts/generate-icons.py
 - 世界时间/昼夜/天气已接入移动、旅店休息、存档、HUD、遇敌倍率与 GPU Shader 天气层；动态光照与环境音钩子待接入；
 - 队伍编组已接入出战/后备、队长与菜单；当前剧情只有 3 名角色且正好占满出战位，后备 UI 主要留给扩展内容；
 - 状态效果已支持通用定义、DoT/HoT、属性倍率、行动/技能封锁、战斗 UI、场景时间结算与 HUD 图标；状态动画待扩展；
-- 合成工房与装备强化已接入配方、材料/金币、产物、配方解锁与菜单；暂无随机品质；
+- 合成工房与装备强化已接入配方、材料/金币、产物、配方解锁与菜单；装备套装按件数累计属性并显示在状态页；暂无随机品质；
 - 编辑器之间的新增/改名引用需要刷新页面同步；物品/技能/敌人/任务/成就已迁移到 JSON，商店/遭遇/角色/配方仍由 TypeScript 数据表维护；
 - 两章完整通关约 30–60 分钟，后续可扩展地图、随机品质装备、更多状态等。
 
