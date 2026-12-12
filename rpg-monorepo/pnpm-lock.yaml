@@ -451,6 +451,9 @@ importers:
       '@sylvie/rpg-session':
         specifier: workspace:*
         version: link:../../../packages/rpg-session
+      '@sylvie/rpg-world':
+        specifier: workspace:*
+        version: link:../../../packages/rpg-world
       '@sylvie/types':
         specifier: workspace:*
         version: link:../../../packages/types

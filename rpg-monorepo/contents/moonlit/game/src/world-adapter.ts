@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 
 import type { InteractionTarget } from '@sylvie/types';
+import { parseNpcSchedule } from '@sylvie/rpg-world';
 import {
   createWorldEntitySprite,
   getBooleanProperty,
@@ -61,6 +62,7 @@ export function parseGameWorldObjects(objects: RawWorldObject[]): ParsedWorld {
           tileY,
           solid: getBooleanProperty(object, 'solid', true),
           hideFlag: getStringProperty(object, 'hideFlag') || undefined,
+          visiblePhases: parseNpcSchedule(getStringProperty(object, 'schedule')) ?? undefined,
           visual: sprite.startsWith('enemy:')
             ? undefined
             : readWorldVisual(object, { textureProperty: 'sprite' }),

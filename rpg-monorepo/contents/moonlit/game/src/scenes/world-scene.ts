@@ -116,6 +116,7 @@ export class WorldScene extends Phaser.Scene {
     return {
       getMode: () => this.bridge.getMode(),
       hasFlag: (flag) => this.bridge.hasFlag(flag),
+      getDayPhase: () => this.bridge.getState().clock.phase,
       onPosition: (x, y, facing) => this.bridge.updatePosition(x, y, facing),
       onInteract: (entity: WorldEntity) => {
         const payload = entity.payload as GameWorldPayload | undefined;

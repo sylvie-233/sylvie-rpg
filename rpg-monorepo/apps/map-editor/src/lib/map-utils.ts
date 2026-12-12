@@ -42,6 +42,17 @@ const NPC_FIELDS: ObjectFieldDef[] = [
   },
   { key: 'solid', label: '阻挡玩家', kind: 'bool' },
   { key: 'hideFlag', label: '隐藏旗帜', kind: 'text', placeholder: '可选' },
+  {
+    key: 'schedule',
+    label: '出现时段',
+    kind: 'select',
+    options: [
+      { value: 'always', label: '始终出现' },
+      { value: 'day', label: '白天出现' },
+      { value: 'night', label: '夜间出现' },
+      { value: 'dawn,night', label: '黎明与夜晚' },
+    ],
+  },
   { key: 'animation', label: '动画 key', kind: 'text', placeholder: 'future-visitor-idle' },
   { key: 'displayHeight', label: '显示高度 px', kind: 'number', min: 0, max: 4096, step: 1 },
   { key: 'scale', label: '缩放（优先）', kind: 'number', min: 0, max: 10, step: 0.01 },
@@ -70,7 +81,7 @@ export const OBJECT_TYPES: ObjectTypeDef[] = [
     label: 'NPC',
     color: '#79c0ff',
     point: true,
-    defaults: { name: '村民', dialogue: '', sprite: 'villager', solid: true, hideFlag: '' },
+    defaults: { name: '村民', dialogue: '', sprite: 'villager', solid: true, hideFlag: '', schedule: 'always' },
     fields: NPC_FIELDS,
   },
   {
@@ -962,6 +973,17 @@ export function validateMapContent(
       const sprite = getObjectString(object, 'sprite', 'villager');
       if (sprite && !sprites.has(sprite)) {
         add('warning', `NPC 贴图未在角色/敌人素材中登记：${sprite}`);
+      }
+      const schedule = getObjectString(object, 'schedule');
+      if (schedule) {
+        const valid = schedule
+          .split(',')
+          .every((part) =>
+            ['always', 'day', 'night', 'dawn', 'dusk'].includes(part.trim().toLowerCase()),
+          );
+        if (!valid) {
+          add('warning', `NPC 日程无法识别：${schedule}`);
+        }
       }
     } else if (object.type === 'chest') {
       const itemId = getObjectString(object, 'itemId');

@@ -180,7 +180,7 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-items`：`inventory` / `loot` / `shop` / `crafting` / `quick-slots` / `sets`；
 - `@sylvie/rpg-narrative`：`quests` / `dialogue`；
 - `@sylvie/rpg-progression`：`stats` / `party` / `skill-tree` / `affinity` / `achievements` / `bestiary`；
-- `@sylvie/rpg-world`：`clock` / `weather` / `events`；
+- `@sylvie/rpg-world`：`clock` / `weather` / `events` / `schedule`；
 - `@sylvie/rpg-status`：`status` 状态定义、持续结算、属性倍率与封锁；
 - `@sylvie/rpg-puzzle`：`puzzle` 开关状态、组合完成与视图；
 - `@sylvie/rpg-combat`：`battle` / `auto-battle`（含天气等 `BattleModifiers`）；
@@ -229,7 +229,7 @@ python scripts/generate-icons.py
 - 通用世界贴图：`@sylvie/rpg-phaser-world` 的 `world-sprite` 提供 `readWorldVisual` / `createWorldEntitySprite`，支持外部大图按 `scale`、`displayHeight` 等比缩放，以及 `originY`/`offsetY` 锚点；`GridWorldConfig.playerSizing` 可调整玩家精灵；
 - 本作对象解析：`contents/moonlit/game/src/world-adapter.ts`（`parseGameWorldObjects` / `createGameEntitySprite`）；
 - 地图对象类型：`spawn` / `transition` / `npc` / `chest` / `sign` / `savepoint` / `spring`；
-- NPC 属性：`dialogue` / `sprite` / `hideFlag` / `solid` / `name`；图集 NPC 可加 `animation`、`scale` / `displayHeight`、`originY`、`offsetY`（如未来人 `displayHeight: 31, originY: 1, offsetY: 16`）；BOSS 使用 `enemy:<id>` 贴图；
+- NPC 属性：`dialogue` / `sprite` / `hideFlag` / `solid` / `name` / `schedule`（always/day/night）；图集 NPC 可加 `animation`、`scale` / `displayHeight`、`originY`、`offsetY`（如未来人 `displayHeight: 31, originY: 1, offsetY: 16`）；BOSS 使用 `enemy:<id>` 贴图；
 - 传送属性：`targetMap` / `targetSpawn` / `requiresFlag` / `blockedText`；
 - 碰撞来自隐藏 `collision` 图层 + Tiled tile property `collides`；NPC 阻挡由通用控制器维护。
 
@@ -291,7 +291,7 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-items`：27 项背包/合成/配方解锁/商店/共享库存/强化/快捷栏/装备套装测试；
 - `@sylvie/rpg-companion`：11 项伙伴解锁/视图/好感/主动技能测试；
 - `@sylvie/rpg-progression`：10 项队伍/天赋树/羁绊测试；
-- `@sylvie/rpg-world`：8 项游戏时钟/天气测试；
+- `@sylvie/rpg-world`：11 项游戏时钟/天气/NPC 日程测试；
 - `@sylvie/rpg-status`：3 项状态效果测试；
 - `@sylvie/rpg-puzzle`：4 项机关开关/完成/视图测试；
 - `@sylvie/rpg-combat`：13 项自动战斗/敌人阶段/伙伴参战/环境修正测试；
@@ -330,7 +330,7 @@ python scripts/generate-icons.py
 - 地图编辑器支持单 tileset、未压缩图块层与第一个对象层；不支持无限地图、自动图块与多对象层编辑；
 - 对话编辑器使用结构化条件（AND）与自由节点画布；暂不支持 Yarn 任意表达式、节点分组与本地化表；
 - 精灵表编辑器支持单图集与固定网格打包；暂不支持九宫格、手动 Trim 边界、紧密装箱、旋转或多图集；
-- 世界时间/昼夜/天气已接入移动、旅店休息、存档、HUD、遇敌倍率、元素/命中战斗修正与 GPU Shader 天气层；动态光照与环境音钩子待接入；
+- 世界时间/昼夜/天气已接入移动、旅店休息、存档、HUD、遇敌倍率、元素/命中战斗修正、NPC 日程与 GPU Shader 天气层；动态光照与环境音钩子待接入；
 - 队伍编组已接入出战/后备、队长与菜单；当前剧情只有 3 名角色且正好占满出战位，后备 UI 主要留给扩展内容；
 - 状态效果已支持通用定义、DoT/HoT、属性倍率、行动/技能封锁、战斗 UI、场景时间结算与 HUD 图标；状态动画待扩展；
 - 合成工房与装备强化已接入配方、材料/金币、产物、配方解锁与菜单；装备套装按件数累计属性并显示在状态页；伙伴提供全队属性光环、好感喂食、主动技能与可选自动参战；暂无随机品质与独立召唤技能；

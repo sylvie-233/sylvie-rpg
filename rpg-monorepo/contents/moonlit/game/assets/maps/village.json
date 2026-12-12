@@ -3961,6 +3961,11 @@
        "name": "solid",
        "type": "bool",
        "value": true
+      },
+      {
+       "name": "schedule",
+       "type": "string",
+       "value": "day"
       }
      ]
     },
@@ -3995,6 +4000,11 @@
        "name": "solid",
        "type": "bool",
        "value": true
+      },
+      {
+       "name": "schedule",
+       "type": "string",
+       "value": "day"
       }
      ]
     },
@@ -4029,6 +4039,11 @@
        "name": "solid",
        "type": "bool",
        "value": true
+      },
+      {
+       "name": "schedule",
+       "type": "string",
+       "value": "day"
       }
      ]
     },
@@ -4063,6 +4078,11 @@
        "name": "solid",
        "type": "bool",
        "value": true
+      },
+      {
+       "name": "schedule",
+       "type": "string",
+       "value": "day"
       }
      ]
     },

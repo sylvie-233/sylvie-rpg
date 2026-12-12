@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 
 import { InputBindings } from '@sylvie/rpg-input';
-import type { Direction } from '@sylvie/types';
+import type { DayPhase, Direction } from '@sylvie/types';
 
 import {
   consumeAction,
@@ -50,6 +50,8 @@ export interface WorldEntity {
   height?: number;
   solid?: boolean;
   hideFlag?: string;
+  /** 仅在指定昼夜阶段出现；缺省始终可见 */
+  visiblePhases?: DayPhase[];
   payload?: unknown;
   transition?: WorldTransition;
   /** 通用贴图描述；未提供 createEntitySprite 时由框架默认工厂创建 */
@@ -70,6 +72,8 @@ export interface GridWorldEntry {
 export interface GridWorldHooks {
   getMode(): string;
   hasFlag(flag: string): boolean;
+  /** 当前昼夜阶段；未提供时忽略日程 */
+  getDayPhase?(): DayPhase;
   onPosition(x: number, y: number, facing: Direction): void;
   onInteract(entity: WorldEntity): void;
   onMenu(): void;
@@ -121,6 +125,15 @@ interface NpcBinding {
   hideFlag: string;
   tileKey: string;
   removed: boolean;
+}
+
+interface ScheduleBinding {
+  entity: WorldEntity;
+  sprite: Phaser.GameObjects.GameObject & {
+    setVisible(value: boolean): Phaser.GameObjects.GameObject;
+  };
+  tileKey: string;
+  visible: boolean;
 }
 
 interface ActiveTransition {
@@ -190,6 +203,7 @@ export class GridWorldController {
   private readonly transitions: ActiveTransition[] = [];
   private readonly spawns = new Map<string, WorldSpawn>();
   private readonly bindings: NpcBinding[] = [];
+  private readonly scheduleBindings: ScheduleBinding[] = [];
   private pointerHandler: ((pointer: Phaser.Input.Pointer) => void) | null = null;
 
   constructor(
@@ -217,6 +231,7 @@ export class GridWorldController {
     this.transitions.length = 0;
     this.spawns.clear();
     this.bindings.length = 0;
+    this.scheduleBindings.length = 0;
     this.moving = false;
     this.transitioning = false;
     this.steps = 0;
@@ -282,6 +297,7 @@ export class GridWorldController {
     const mode = this.hooks.getMode();
     if (mode === 'explore') {
       this.refreshHiddenEntities();
+      this.refreshScheduleEntities();
     }
     if (mode !== 'explore') {
       this.lastMode = mode;
@@ -348,6 +364,7 @@ export class GridWorldController {
       this.pointerHandler = null;
     }
     this.bindings.length = 0;
+    this.scheduleBindings.length = 0;
     this.blocked.clear();
     this.interactables.clear();
     this.transitions.length = 0;
@@ -399,10 +416,19 @@ export class GridWorldController {
       }
 
       const key = tileKey(entity.tileX, entity.tileY);
-      if (entity.solid) {
-        this.blocked.add(key);
+      const phase = this.hooks.getDayPhase?.();
+      const schedule = entity.visiblePhases;
+      const phaseVisible =
+        !schedule ||
+        schedule.length === 0 ||
+        !phase ||
+        schedule.includes(phase);
+      if (phaseVisible) {
+        if (entity.solid) {
+          this.blocked.add(key);
+        }
+        this.interactables.set(key, entity);
       }
-      this.interactables.set(key, entity);
 
       const createSprite = this.config.createEntitySprite ?? createWorldEntitySprite;
       const sprite = createSprite(
@@ -417,6 +443,16 @@ export class GridWorldController {
           hideFlag: entity.hideFlag,
           tileKey: key,
           removed: false,
+        });
+      }
+      if (sprite && schedule && schedule.length > 0 && !entity.hideFlag) {
+        const scheduleSprite = sprite as ScheduleBinding['sprite'];
+        scheduleSprite.setVisible(phaseVisible);
+        this.scheduleBindings.push({
+          entity,
+          sprite: scheduleSprite,
+          tileKey: key,
+          visible: phaseVisible,
         });
       }
     }
@@ -629,6 +665,32 @@ export class GridWorldController {
       binding.removed = true;
       this.blocked.delete(binding.tileKey);
       this.interactables.delete(binding.tileKey);
+    }
+  }
+
+  private refreshScheduleEntities(): void {
+    const phase = this.hooks.getDayPhase?.();
+    if (!phase) {
+      return;
+    }
+    for (const binding of this.scheduleBindings) {
+      const schedule = binding.entity.visiblePhases;
+      const visible =
+        !schedule || schedule.length === 0 || schedule.includes(phase);
+      if (visible === binding.visible) {
+        continue;
+      }
+      binding.visible = visible;
+      binding.sprite.setVisible(visible);
+      if (visible) {
+        this.interactables.set(binding.tileKey, binding.entity);
+        if (binding.entity.solid) {
+          this.blocked.add(binding.tileKey);
+        }
+      } else {
+        this.interactables.delete(binding.tileKey);
+        this.blocked.delete(binding.tileKey);
+      }
     }
   }
 

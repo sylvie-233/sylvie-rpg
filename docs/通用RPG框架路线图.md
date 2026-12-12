@@ -12,7 +12,7 @@
 - [x] React 子包：`rpg-react-dialogue` / `rpg-react-battle` / `rpg-react-save` / `rpg-react-settings` / `rpg-react-hud`
 - [x] 本作内容/配接层与框架层分离
 - [x] 成就、魔物图鉴实际接入
-- [x] 247 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
+- [x] 250 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
 
 ---
 
@@ -67,7 +67,7 @@
 - [x] 键盘按键重映射 UI（`KeyBindingPanel`、冲突提示、持久化、Phaser 运行时热更新）
 - [x] 完整手柄 UI 导航：方向键焦点移动、A 确认、B 取消、Start 开关菜单
 - [ ] 本地化模块 `@sylvie/rpg-i18n`：文本 key、回退语言、字体切换
-- [x] 时间/昼夜模块：`@sylvie/rpg-world` 的 `clock` 游戏时钟、跨天推进、昼夜阶段；已接入会话移动/旅店休息、存档与 HUD
+- [x] 时间/昼夜模块：`@sylvie/rpg-world` 的 `clock` 游戏时钟、跨天推进、昼夜阶段与 NPC 日程；已接入会话移动/旅店休息、存档、HUD 与地图 NPC 出现时段
 - [x] 队伍管理模块：`@sylvie/rpg-progression` 的 `party` 出战/后备编组、替补互换、队长提升；已接入会话、存档与菜单
 - [x] 天赋树模块：`@sylvie/rpg-progression` 的 `skill-tree` 天赋点、前置条件、属性加成、提前解锁技能与重置；已接入会话、菜单与存档
 - [x] 合成/锻造模块：`@sylvie/rpg-items` 的 `crafting` 配方、材料/金币校验、最多制作次数、产物、旗帜/等级解锁；已接入内容包、会话与菜单
