@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     封装 scripts/docker-compose.yml 的常用操作：构建、启动、停止、重启、日志、状态、
-    打开页面、进入容器、内容校验与内容备份。三个 Next.js 编辑器共用一个 Docker 镜像，
+    打开页面、进入容器、内容校验与内容备份。四个 Next.js 编辑器共用一个 Docker 镜像，
     并将宿主 rpg-monorepo/contents 挂载到容器内 /app/contents。
 
 .PARAMETER Action
@@ -17,13 +17,13 @@
       status    查看容器健康状态与访问地址
       dev       在本机启动目标 Next.js dev server（热更新，不经过 Docker）
       validate  执行 pnpm validate:content
-      backup    打包对话、地图元数据、Tiled 地图与精灵图集到 backups/
+      backup    打包对话、任务、地图元数据、Tiled 地图与精灵图集到 backups/
       open      在浏览器打开目标编辑器
       shell     进入目标编辑器容器
       pull      拉取 Node 基础镜像
 
 .PARAMETER Target
-    map / dialogue / sprite / all，默认 all。
+    map / dialogue / sprite / quest / all，默认 all。
 
 .PARAMETER Force
     build 时禁用 Docker 构建缓存。
@@ -53,6 +53,9 @@
     pwsh ./manage.ps1 up -Target sprite
 
 .EXAMPLE
+    pwsh ./manage.ps1 up -Target quest
+
+.EXAMPLE
     pwsh ./manage.ps1 status
 
 .EXAMPLE
@@ -74,7 +77,7 @@ param(
     [ValidateSet('up', 'down', 'restart', 'build', 'logs', 'status', 'dev', 'validate', 'backup', 'open', 'shell', 'pull')]
     [string]$Action = 'status',
 
-    [ValidateSet('map', 'dialogue', 'sprite', 'all')]
+    [ValidateSet('map', 'dialogue', 'sprite', 'quest', 'all')]
     [string]$Target = 'all',
 
     [switch]$Force,
@@ -106,12 +109,14 @@ $ContainerNames = @{
     'map-editor'      = 'sylvie-map-editor'
     'dialogue-editor' = 'sylvie-dialogue-editor'
     'sprite-editor'   = 'sylvie-sprite-editor'
+    'quest-editor'    = 'sylvie-quest-editor'
 }
 
 $ServiceLabels = @{
     'map-editor'      = '地图编辑器'
     'dialogue-editor' = '对话编辑器'
     'sprite-editor'   = '精灵表编辑器'
+    'quest-editor'    = '任务编辑器'
 }
 
 function Assert-Prerequisites {
@@ -160,7 +165,8 @@ function Get-TargetServices {
         'map' { return @('map-editor') }
         'dialogue' { return @('dialogue-editor') }
         'sprite' { return @('sprite-editor') }
-        default { return @('map-editor', 'dialogue-editor', 'sprite-editor') }
+        'quest' { return @('quest-editor') }
+        default { return @('map-editor', 'dialogue-editor', 'sprite-editor', 'quest-editor') }
     }
 }
 
@@ -185,10 +191,12 @@ function Get-AccessUrls {
     $mapPort = Get-EnvValue -Name 'MAP_EDITOR_PORT' -Default '5175'
     $dialoguePort = Get-EnvValue -Name 'DIALOGUE_EDITOR_PORT' -Default '5176'
     $spritePort = Get-EnvValue -Name 'SPRITE_EDITOR_PORT' -Default '5177'
+    $questPort = Get-EnvValue -Name 'QUEST_EDITOR_PORT' -Default '5178'
     return @{
         'map-editor'      = "http://localhost:$mapPort"
         'dialogue-editor' = "http://localhost:$dialoguePort"
         'sprite-editor'   = "http://localhost:$spritePort"
+        'quest-editor'    = "http://localhost:$questPort"
     }
 }
 
@@ -204,6 +212,9 @@ function Write-AccessUrls {
     }
     if ($Target -in @('sprite', 'all')) {
         Write-Host "  精灵表编辑器 $($urls['sprite-editor'])"
+    }
+    if ($Target -in @('quest', 'all')) {
+        Write-Host "  任务编辑器   $($urls['quest-editor'])"
     }
     Write-Host "  内容目录     $ContentRoot"
 }
@@ -295,6 +306,7 @@ function Invoke-DevMode {
         'map-editor'      = '@sylvie/map-editor'
         'dialogue-editor' = '@sylvie/dialogue-editor'
         'sprite-editor'   = '@sylvie/sprite-editor'
+        'quest-editor'    = '@sylvie/quest-editor'
     }
     foreach ($service in $services) {
         $package = $packageNames[$service]
@@ -320,6 +332,7 @@ function Invoke-Backup {
     $sourceData = Join-Path $ContentRoot 'moonlit/content/src/data'
     Copy-Item -LiteralPath (Join-Path $sourceData 'dialogues.json') -Destination $dataDir -Force
     Copy-Item -LiteralPath (Join-Path $sourceData 'maps.json') -Destination $dataDir -Force
+    Copy-Item -LiteralPath (Join-Path $sourceData 'quests.json') -Destination $dataDir -Force
     Copy-Item -Path (Join-Path $ContentRoot 'moonlit/game/assets/maps/*.json') -Destination $mapsDir -Force
     $sourceAtlases = Join-Path $ContentRoot 'moonlit/game/assets/atlases'
     if (Test-Path -LiteralPath $sourceAtlases) {
@@ -412,7 +425,7 @@ switch ($Action) {
 
     'shell' {
         if ($Target -eq 'all') {
-            throw 'shell 需要 -Target map、-Target dialogue 或 -Target sprite。'
+            throw 'shell 需要 -Target map、-Target dialogue、-Target sprite 或 -Target quest。'
         }
         $service = (Get-TargetServices)[0]
         Invoke-Compose -ComposeArgs @('exec', $service, 'sh')

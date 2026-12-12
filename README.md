@@ -81,10 +81,11 @@
 - **Tiled 风格地图编辑器**：Next.js Web 端，图块调色板、多图层、画笔/矩形/填充、对象放置与属性检查、碰撞自动同步、撤销重做，并直接保存到内容包。
 - **Yarn Spinner 风格对话编辑器**：Next.js + React Flow 节点图、端口连线、选项/条件/效果编辑、自动布局、实时校验与模拟运行预览，直接读写 `dialogues.json`。
 - **精灵表编辑器**：Next.js Web 端，按网格或 alpha 连通区域自动切分精灵表、手动改名/顺序编号、重排帧、勾选部分帧导出、干净图集输出、逐帧 ZIP、多帧打包、统一帧画布与左上角/Aseprite 对齐、棋盘格透明预览与整数缩放、TexturePacker JSON Hash，并直接保存到 `game/assets/atlases` 供 Phaser 自动加载。
+- **任务编辑器**：Next.js Web 端，直接读写 `quests.json`，编辑任务阶段、旗帜/物品/击杀条件与金币/经验/物品奖励，保存前做引用校验。
 - **二周目继承**：结局画面可继承等级、装备、背包、金币、成就与图鉴重开剧情，旗帜/任务/地图/时间重置。
 - **未来人彩蛋**：风见村西南池塘边出现一位戴墨镜、持射线枪的未来访客；首次对话可获得 2 瓶未来能量饮、2 瓶魔力药与 500 金币，之后只会留下意味深长的提醒。
 - **外部大图适配**：地图实体可通过 `WorldVisual` 配置图集动画、`scale` / `displayHeight` 等比缩放、`originY` / `offsetY` 脚底锚点；地图编辑器可直接编辑这些属性，玩家侧也支持 `playerSizing`。
-- **内容开发闭环**：三个编辑器共享内容包与资源目录，NPC 对话/宝箱物品/传送点/旗帜/遭遇自动补全与跨引用校验，地图 ↔ 对话双向跳转，`pnpm validate:content` 统一检查内容包、地图对象与资源。
+- **内容开发闭环**：四个编辑器共享内容包与资源目录，NPC 对话/宝箱物品/传送点/旗帜/遭遇自动补全与跨引用校验，地图 ↔ 对话双向跳转，`pnpm validate:content` 统一检查内容包、地图对象与资源。
 
 ## 快速开始
 
@@ -132,9 +133,19 @@ pnpm build:sprite-editor
 
 精灵表编辑器支持网格/自动连通区域切分、逐帧 PNG ZIP、多帧打包、动画预览，并将 TexturePacker JSON Hash 图集直接写入 `contents/moonlit/game/assets/atlases/`；游戏资源清单会自动识别并注册同名 PNG + JSON，详细说明见 [docs/精灵表编辑器.md](docs/精灵表编辑器.md)。
 
-三个编辑器共享内容包与资源目录，地图 ↔ 对话支持双向跳转，完整内容迭代流程见 [docs/内容开发闭环.md](docs/内容开发闭环.md)。
+任务编辑器（Next.js Web 端）：
 
-### Docker 部署三个编辑器
+```bash
+cd rpg-monorepo
+pnpm dev:quest-editor   # http://localhost:5178
+pnpm build:quest-editor
+```
+
+任务编辑器直接读写 `contents/moonlit/content/src/data/quests.json`，支持阶段、目标条件与奖励编辑，详细说明见 [docs/任务编辑器.md](docs/任务编辑器.md)。
+
+四个编辑器共享内容包与资源目录，地图 ↔ 对话支持双向跳转，完整内容迭代流程见 [docs/内容开发闭环.md](docs/内容开发闭环.md)。
+
+### Docker 部署四个编辑器
 
 ```bash
 # 使用 Compose 直接启动
@@ -187,6 +198,7 @@ rpg-monorepo/
     map-editor                 Next.js Web 地图编辑器
     dialogue-editor            Next.js + React Flow 对话编辑器
     sprite-editor              Next.js Web 精灵表切分 / 打包 / 动画预览
+    quest-editor               Next.js Web 任务阶段 / 条件 / 奖励编辑
   packages/                    可复用 RPG 框架（不含本作剧情与贴图）
     types                      共享类型、RpgContentPack 与 GameController 契约
     rpg-random                 确定性 RNG、权重选择

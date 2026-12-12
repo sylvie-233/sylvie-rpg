@@ -12,7 +12,7 @@
 - [x] React 子包：`rpg-react-dialogue` / `rpg-react-battle` / `rpg-react-save` / `rpg-react-settings` / `rpg-react-hud`
 - [x] 本作内容/配接层与框架层分离
 - [x] 成就、魔物图鉴实际接入
-- [x] 176 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
+- [x] 181 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
 
 ---
 
@@ -94,7 +94,7 @@
 - [x] 地图编辑器（Next.js Web）：Tiled 预设模板、图块/图层/对象编辑、碰撞同步、地图元数据、实时保存到内容包；详见 `docs/地图编辑器.md`
 - [x] 对话编辑器（Next.js + React Flow）：Yarn Spinner 风格节点图、端口连线、选项/条件/效果、自动布局、校验与模拟预览；详见 `docs/对话编辑器.md`
 - [x] 精灵表编辑器（Next.js Web）：网格/alpha 连通区域切分、逐帧 PNG ZIP、多帧打包、统一帧画布/trim 对齐、动画预览、TexturePacker JSON Hash、写回 `game/assets/atlases`，运行时自动注册；详见 `docs/精灵表编辑器.md`
-- [ ] 任务编辑器：阶段、目标、奖励配置
+- [x] 任务编辑器：阶段、目标条件、奖励配置，直接读写 quests.json
 - [ ] 技能/敌人/物品表格编辑器或 CSV 导入
 - [ ] 图鉴/成就配置器
 - [ ] 内容预览器：启动指定地图/对话/战斗
