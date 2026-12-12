@@ -147,7 +147,7 @@ python scripts/generate-icons.py
 
 ### 复用运行时（`packages/rpg-core/src/`）
 
-- `stats` / `inventory` / `quests` / `dialogue` / `battle` / `save` / `events` / `loot` / `rng` / `achievements` / `bestiary` / `weather` / `skill-tree`；
+- `stats` / `inventory` / `quests` / `dialogue` / `battle` / `save` / `events` / `loot` / `rng` / `achievements` / `bestiary` / `weather` / `skill-tree` / `shop` / `quick-slots`；
 - 不依赖 Phaser / DOM / 本作数据，全部可单测；
 - 对外只暴露接口与纯函数/类。
 
@@ -242,8 +242,8 @@ python scripts/generate-icons.py
 
 ## 测试
 
-- `@sylvie/rpg-core`：40 项 vitest（属性、经验、背包、任务、对话、事件、成就/图鉴、通用战斗、时间/昼夜、天气、天赋树、队伍编组、状态效果、合成、商店价格/库存）；
-- `@sylvie/content-moonlit`：26 项 vitest（6 项内容引用完整性 + 20 项月影会话集成，含第二章成就与商店限购）；
+- `@sylvie/rpg-core`：46 项 vitest（属性、经验、背包、任务、对话、事件、成就/图鉴、通用战斗、时间/昼夜、天气、天赋树、队伍编组、状态效果、合成、商店价格/库存、快捷栏）；
+- `@sylvie/content-moonlit`：27 项 vitest（6 项内容引用完整性 + 21 项月影会话集成，含第二章成就、商店限购与快捷道具）；
 - `@sylvie/rpg-input`：5 项绑定/手柄测试；
 - `@sylvie/rpg-audio`：8 项混音/SFX/BGM/文件缓存/后端回退测试；
 - `@sylvie/rpg-content-tools`：9 项校验/Schema/DSL/内容引用测试；

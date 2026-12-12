@@ -283,6 +283,12 @@ export class RpgBridge implements GameController {
     this.rebuild();
   }
 
+  useQuickItem(itemId: string): void {
+    this.engine.useQuickItem(itemId);
+    this.playSfx('item');
+    this.rebuild();
+  }
+
   equipItem(memberId: string, slot: EquipmentSlot, itemId: string | null): void {
     this.engine.equipItem(memberId, slot, itemId);
     this.playSfx('item');

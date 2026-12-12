@@ -710,6 +710,11 @@ export interface InventoryEntryView {
   equippedCount: number;
 }
 
+export interface QuickSlotView {
+  item: ItemDef;
+  count: number;
+}
+
 export interface QuestView {
   id: string;
   title: string;
@@ -875,6 +880,8 @@ export interface UiState {
   reserve: PartyMemberView[];
   gold: number;
   inventory: InventoryEntryView[];
+  /** 场景探索快捷栏；自动取可在场景外使用的消耗品 */
+  quickSlots?: QuickSlotView[];
   skillTrees?: Record<string, SkillTreeDef>;
   crafting: CraftingRecipeView[];
   quests: QuestView[];
@@ -971,6 +978,8 @@ export interface GameController {
   openMenu(tab?: MenuTab): void;
   closeMenu(): void;
   useFieldItem(itemId: string, memberId: string): void;
+  /** 使用快捷道具，自动选择需要回复/复活的队友 */
+  useQuickItem(itemId: string): void;
   equipItem(memberId: string, slot: EquipmentSlot, itemId: string | null): void;
   unlockSkillNode(memberId: string, nodeId: string): void;
   respecSkillTree(memberId: string): void;

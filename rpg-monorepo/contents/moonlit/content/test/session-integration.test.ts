@@ -107,6 +107,29 @@ describe('养成与背包', () => {
     expect(dead.hp).toBe(0);
   });
 
+  it('快捷道具自动选择受伤队友，满血时不消耗', () => {
+    const engine = new RpgSession(CONTENT, { now: () => 1000 });
+    engine.newGame();
+    const state = engine.getState()!;
+    const hero = state.party[0]!;
+    const potionBefore = countItem(state, 'potion');
+    addItem(state, CONTENT, 'potion', 1);
+    hero.hp = 1;
+
+    engine.useQuickItem('potion');
+    expect(hero.hp).toBeGreaterThan(1);
+    expect(countItem(state, 'potion')).toBe(potionBefore);
+
+    const snapshot = engine.buildSnapshot(true, [], false);
+    expect(snapshot.quickSlots?.some((slot) => slot.item.id === 'herb')).toBe(true);
+
+    addItem(state, CONTENT, 'potion', 1);
+    hero.hp = memberStats(CONTENT, hero).maxHp;
+    const before = countItem(state, 'potion');
+    engine.useQuickItem('potion');
+    expect(countItem(state, 'potion')).toBe(before);
+  });
+
   it('装备数量校验与已装备数量', () => {
     const state = makeBattleState([createPartyMember(CONTENT, 'hero', 1)!]);
     addItem(state, CONTENT, 'iron-sword', 1);

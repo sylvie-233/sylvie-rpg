@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+
 import type { GameController, UiState } from '@sylvie/types';
 
 import {
@@ -7,6 +9,7 @@ import {
   Icon,
   Minimap,
   Portrait,
+  QuickBar,
 } from './ui-kit';
 import { minimapUrl } from './assets';
 
@@ -21,6 +24,26 @@ export function ExploreHud({
   const mainQuest = state.quests.find(
     (quest) => quest.kind === 'main' && quest.status === 'active',
   );
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) {
+        return;
+      }
+      const index = Number.parseInt(event.key, 10) - 1;
+      if (!Number.isInteger(index) || index < 0) {
+        return;
+      }
+      const slot = state.quickSlots?.[index];
+      if (!slot) {
+        return;
+      }
+      event.preventDefault();
+      controller.useQuickItem(slot.item.id);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [state.quickSlots, controller]);
 
   return (
     <div className="rpg-hud">
@@ -90,6 +113,14 @@ export function ExploreHud({
             </div>
           ))}
         </div>
+      ) : null}
+
+      {state.quickSlots && state.quickSlots.length > 0 ? (
+        <QuickBar
+          className="rpg-hud-quickbar"
+          slots={state.quickSlots}
+          onUse={(itemId) => controller.useQuickItem(itemId)}
+        />
       ) : null}
 
       {mainQuest ? (

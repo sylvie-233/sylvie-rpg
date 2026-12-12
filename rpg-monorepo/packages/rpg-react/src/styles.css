@@ -1296,3 +1296,54 @@ kbd {
 .rpg-minimap-custom {
   background: #e88932;
 }
+
+/* 快捷道具栏 */
+.rpg-quickbar {
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.rpg-quickbar-slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 1px solid var(--rpg-border, rgba(255, 255, 255, 0.14));
+  border-radius: 8px;
+  background: rgba(10, 14, 26, 0.78);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.rpg-quickbar-slot:hover:not(:disabled) {
+  border-color: var(--rpg-gold, #e5c06a);
+  background: rgba(30, 35, 54, 0.9);
+}
+
+.rpg-quickbar-slot:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.rpg-quickbar-key {
+  position: absolute;
+  top: 2px;
+  left: 5px;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--rpg-muted, #8d96b2);
+}
+
+.rpg-quickbar-count {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--rpg-gold, #e5c06a);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}

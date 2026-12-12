@@ -9,6 +9,7 @@ export * from './inventory';
 export * from './loot';
 export * from './party';
 export * from './quests';
+export * from './quick-slots';
 export * from './rng';
 export * from './save';
 export * from './shop';

@@ -35,7 +35,9 @@ import {
   advanceWeatherState,
   bestiaryProgress,
   buildAchievementViews as buildAchievementViewsFrom,
+  buildQuickSlots,
   checkCrafting,
+  chooseQuickItemTarget,
   clockView,
   completeQuest as completeQuestProgress,
   craftRecipe,
@@ -869,6 +871,31 @@ export class RpgSession {
     this.notify(`使用了「${item.name}」。`, 'success');
   }
 
+  /** 快捷栏使用道具：自动选择需要复活/回复的队友 */
+  useQuickItem(itemId: string): void {
+    if (!this.state) {
+      return;
+    }
+    const item = this.content.items[itemId];
+    if (!item) {
+      return;
+    }
+    const members = [...this.state.party, ...this.state.reserve].map((member) => {
+      const stats = memberStats(this.content, member);
+      return {
+        id: member.id,
+        hp: member.hp,
+        mp: member.mp,
+        maxHp: stats.maxHp,
+        maxMp: stats.maxMp,
+      };
+    });
+    const targetId = chooseQuickItemTarget(members, item);
+    if (targetId) {
+      this.useFieldItem(itemId, targetId);
+    }
+  }
+
   equipItem(memberId: string, slot: EquipmentSlot, itemId: string | null): void {
     if (!this.state) {
       return;
@@ -1291,6 +1318,12 @@ export class RpgSession {
       reserve: state ? this.buildPartyViews(state.reserve) : [],
       gold: state?.gold ?? 0,
       inventory: state ? inventoryEntries(state, this.content) : [],
+      quickSlots: state
+        ? buildQuickSlots(inventoryEntries(state, this.content), 4).map((entry) => ({
+            item: entry.item,
+            count: entry.count,
+          }))
+        : [],
       skillTrees: this.content.skillTrees,
       crafting: state ? this.buildCraftingViews() : [],
       quests: state ? this.buildQuestViews() : [],

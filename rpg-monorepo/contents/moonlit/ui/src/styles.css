@@ -1879,3 +1879,16 @@ body {
   max-width: 190px;
   filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.35));
 }
+
+.rpg-hud-quickbar {
+  position: absolute;
+  left: 50%;
+  bottom: 58px;
+  transform: translateX(-50%);
+  padding: 5px 7px;
+  border: 1px solid rgba(201, 162, 74, 0.3);
+  border-radius: 6px;
+  background: rgba(10, 13, 24, 0.78);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(3px);
+}
