@@ -12,7 +12,9 @@
       "import": "./src/index.ts"
     }
   },
-  "files": ["src"],
+  "files": [
+    "src"
+  ],
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
@@ -29,7 +31,8 @@
     "@sylvie/rpg-world": "workspace:*",
     "@sylvie/rpg-status": "workspace:*",
     "@sylvie/rpg-puzzle": "workspace:*",
-    "@sylvie/rpg-combat": "workspace:*"
+    "@sylvie/rpg-combat": "workspace:*",
+    "@sylvie/rpg-companion": "workspace:*"
   },
   "devDependencies": {
     "@sylvie/eslint-config": "workspace:*",

@@ -53,6 +53,9 @@ import {
 import { applyEnhancement, checkEnhancement } from '@sylvie/rpg-items';
 import { DEFAULT_SETTINGS } from './constants';
 import { buildEndingView, buildUiSnapshot } from './snapshot';
+import { isCompanionUnlocked } from '@sylvie/rpg-companion';
+import type { CompanionUnlockContext } from '@sylvie/rpg-companion';
+
 import { createNewGamePlusState } from './new-game-plus';
 import { buyFromShop, ensureShopStock, sellToShop } from './shop-actions';
 import {
@@ -166,6 +169,7 @@ export class RpgSession {
       quests,
       affinity: {},
       puzzles: {},
+      companions: {},
       achievements: {},
       bestiary: {},
       shopStocks: {},
@@ -843,6 +847,36 @@ export class RpgSession {
     const reserveName =
       this.content.characters[reserveId]?.name ?? reserveId;
     this.notify(`${reserveName} 出战，${activeName} 进入后备。`, 'info');
+  }
+
+  /** 选择同行伙伴；必须已解锁。 */
+  setActiveCompanion(companionId: string): void {
+    if (!this.state || (this.mode !== 'explore' && this.mode !== 'menu')) {
+      return;
+    }
+    const def = this.content.companions?.[companionId];
+    if (!def) {
+      return;
+    }
+    if (!isCompanionUnlocked(def, this.companionContext())) {
+      this.notify(`${def.name} 尚未加入队伍。`, 'warning');
+      return;
+    }
+    if (this.state.companions?.activeId === companionId) {
+      return;
+    }
+    this.state.companions = { ...(this.state.companions ?? {}), activeId: companionId };
+    this.state.updatedAt = this.now();
+    this.notify(`${def.name} 开始与你同行。`, 'success');
+  }
+
+  private companionContext(): CompanionUnlockContext {
+    const state = this.state;
+    return {
+      hasFlag: (flag) => Boolean(state?.flags[flag]),
+      isQuestCompleted: (questId) => state?.quests[questId]?.status === 'completed',
+      countItem: (itemId) => (state ? countItem(state, itemId) : 0),
+    };
   }
 
   /** 将出战成员移到队伍首位，成为队长。 */

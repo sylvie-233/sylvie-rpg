@@ -2126,3 +2126,66 @@ body {
   opacity: 0.62;
   border-style: dashed;
 }
+
+/* Companions --------------------------------------------------------- */
+
+.rpg-hud-companion {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #c9b8f0;
+  font-size: 0.78em;
+}
+
+.rpg-companions-tab .rpg-muted {
+  margin: 0 0 12px;
+}
+
+.rpg-companion-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.rpg-companion-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid rgba(201, 162, 74, 0.25);
+  border-radius: 7px;
+  background: rgba(14, 18, 31, 0.72);
+}
+
+.rpg-companion-card.is-active {
+  border-color: var(--gold);
+  background:
+    radial-gradient(circle at 20% 0%, rgba(229, 192, 106, 0.12), transparent 45%),
+    rgba(14, 18, 31, 0.72);
+}
+
+.rpg-companion-card.is-locked {
+  opacity: 0.65;
+}
+
+.rpg-companion-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.rpg-companion-head h4 {
+  margin: 0;
+  color: var(--gold-bright);
+  font-size: 0.98em;
+}
+
+.rpg-companion-head p {
+  margin: 2px 0 0;
+  font-size: 0.78em;
+  line-height: 1.5;
+}
+
+.rpg-companion-card .rpg-item-stats {
+  margin: 0;
+}

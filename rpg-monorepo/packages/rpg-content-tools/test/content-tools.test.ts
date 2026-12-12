@@ -199,6 +199,28 @@ describe('内容包校验', () => {
     expect(codes.has('shop.item')).toBe(true);
   });
 
+  it('能发现伙伴解锁与属性错误', () => {
+    const content = makeContent();
+    content.companions = {
+      bad: {
+        id: 'bad',
+        name: '',
+        description: '',
+        icon: '',
+        unlockQuestId: 'missing',
+        unlockItemId: 'missing',
+        stats: { attack: -1 },
+      },
+    };
+    const codes = new Set(validateContentPack(content).map((issue) => issue.code));
+    expect(codes.has('companion.name')).toBe(true);
+    expect(codes.has('companion.description')).toBe(true);
+    expect(codes.has('companion.icon')).toBe(true);
+    expect(codes.has('companion.quest')).toBe(true);
+    expect(codes.has('companion.item')).toBe(true);
+    expect(codes.has('companion.stat')).toBe(true);
+  });
+
   it('能发现敌人阶段 ID、阈值与技能错误', () => {
     const content = makeContent();
     content.enemies.slime!.phases = [

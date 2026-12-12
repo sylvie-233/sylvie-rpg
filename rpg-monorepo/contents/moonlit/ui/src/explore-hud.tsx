@@ -18,6 +18,7 @@ export function ExploreHud({
   const mainQuest = state.quests.find(
     (quest) => quest.kind === 'main' && quest.status === 'active',
   );
+  const activeCompanion = state.companions?.find((companion) => companion.active);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -58,6 +59,15 @@ export function ExploreHud({
             <Icon name="silver-coin" size={20} />
             {state.gold} G
           </span>
+          {activeCompanion ? (
+            <span
+              className="rpg-hud-companion"
+              title={activeCompanion.description}
+            >
+              <Icon name={activeCompanion.icon} size={18} />
+              {activeCompanion.name}
+            </span>
+          ) : null}
           <span className="rpg-hud-time" title="游戏时间">
             {state.clock.label}
           </span>

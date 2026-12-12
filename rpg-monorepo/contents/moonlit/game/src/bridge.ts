@@ -367,6 +367,12 @@ export class RpgBridge implements GameController {
     this.rebuild();
   }
 
+  setActiveCompanion(companionId: string): void {
+    this.engine.setActiveCompanion(companionId);
+    this.playSfx('confirm');
+    this.rebuild();
+  }
+
   getInputBindings(): InputBindings {
     return this.inputBindings;
   }

@@ -8,6 +8,7 @@ import type {
   GameState,
   RpgContentPack,
 } from '@sylvie/types';
+import { activeCompanionDef, companionStatBonuses } from '@sylvie/rpg-companion';
 import { TurnBattle } from '@sylvie/rpg-combat';
 import { markEnemyDefeated } from '@sylvie/rpg-progression';
 import type {
@@ -35,6 +36,14 @@ export function buildBattleParty(
   content: RpgContentPack,
   state: GameState,
 ): BattlePartyMember[] {
+  const companionContext = {
+    hasFlag: (flag: string) => Boolean(state.flags[flag]),
+    isQuestCompleted: (questId: string) => state.quests[questId]?.status === 'completed',
+    countItem: (itemId: string) => countItem(state, itemId),
+  };
+  const aura = companionStatBonuses(
+    activeCompanionDef(content.companions, state.companions, companionContext),
+  );
   return state.party.map((member: GameState['party'][number]) => {
     const character = content.characters[member.id];
     return {
@@ -43,7 +52,7 @@ export function buildBattleParty(
       portrait: character?.portrait ?? 'hero',
       sprite: character?.sprite ?? 'hero',
       level: member.level,
-      stats: memberStats(content, member),
+      stats: memberStats(content, member, aura),
       hp: member.hp,
       mp: member.mp,
       skills: getLearnedSkills(content, member),

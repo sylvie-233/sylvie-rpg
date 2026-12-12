@@ -623,6 +623,8 @@ export interface GameState {
   shopStocks?: Record<string, ShopStockState>;
   /** 解谜开关状态；旧存档缺省为空 */
   puzzles?: Record<string, PuzzleState>;
+  /** 伙伴状态；旧存档缺省为空 */
+  companions?: CompanionState;
   playtime: number;
   settings: Settings;
   createdAt: number;
@@ -778,6 +780,39 @@ export interface RpgInitialConfig {
   intro?: string;
 }
 
+/** 伙伴/宠物：按解锁条件加入，提供全队属性光环 */
+export interface CompanionDef {
+  id: string;
+  name: string;
+  description: string;
+  /** UI 图标资源名 */
+  icon: string;
+  /** 解锁条件：旗帜 / 任务完成 / 持有物品；可组合 */
+  unlockFlag?: string;
+  unlockQuestId?: string;
+  unlockItemId?: string;
+  /** 未解锁时展示给玩家的提示 */
+  unlockHint?: string;
+  /** 同行时提供的全队属性加成 */
+  stats?: Partial<Stats>;
+}
+
+export interface CompanionState {
+  /** 当前同行伙伴；未解锁时会被运行时忽略 */
+  activeId?: string;
+}
+
+export interface CompanionView {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  unlocked: boolean;
+  active: boolean;
+  stats?: Partial<Stats>;
+  unlockHint: string;
+}
+
 /** 新 RPG 项目只需要提供这一份内容包 */
 export interface RpgContentPack {
   id: string;
@@ -802,6 +837,8 @@ export interface RpgContentPack {
   statusEffects?: Record<string, StatusEffectDef>;
   /** 按角色 id 索引的天赋树 */
   skillTrees?: Record<string, SkillTreeDef>;
+  /** 可选伙伴/宠物 */
+  companions?: Record<string, CompanionDef>;
   /** 可选装备套装：按已装备件数提供累计属性加成 */
   itemSets?: Record<string, EquipmentSetDef>;
   initial: RpgInitialConfig;
@@ -834,6 +871,7 @@ export type MenuTab =
   | 'quests'
   | 'achievements'
   | 'bestiary'
+  | 'companions'
   | 'save'
   | 'settings';
 
@@ -1070,6 +1108,9 @@ export interface UiState {
   affinities?: AffinityView[];
   achievements: AchievementView[];
   bestiary: BestiaryView[];
+  /** 伙伴列表（含未解锁提示） */
+  companions?: CompanionView[];
+  activeCompanionId?: string;
   locationName: string;
   mapId?: string;
   mapWidth?: number;
@@ -1176,6 +1217,7 @@ export interface GameController {
   enhanceItem(enhancementId: string): void;
   swapPartyMember(activeId: string, reserveId: string): void;
   setPartyLeader(memberId: string): void;
+  setActiveCompanion(companionId: string): void;
   setInputBinding(action: string, keys: string[]): void;
   resetInputBindings(): void;
 

@@ -7,6 +7,7 @@ import type {
   SaveSummary,
   Settings,
 } from '@sylvie/types';
+import { normalizeCompanionState } from '@sylvie/rpg-companion';
 import { emptySaveSummary, SaveService } from '@sylvie/rpg-save';
 import type { SaveCodec, SaveStorage } from '@sylvie/rpg-save';
 import { normalizeGameTime, normalizeWeatherState } from '@sylvie/rpg-world';
@@ -258,6 +259,7 @@ export function normalizeLoadedState(
     shopStocks:
       state.shopStocks && typeof state.shopStocks === 'object' ? state.shopStocks : {},
     puzzles,
+    companions: normalizeCompanionState(state.companions),
     currentMap: state.currentMap,
     playerX: clampTile(state.playerX, map.width),
     playerY: clampTile(state.playerY, map.height),

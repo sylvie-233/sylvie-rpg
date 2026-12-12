@@ -120,6 +120,39 @@ describe('养成与背包', () => {
     expect(full.maxHp - baseline.maxHp).toBe(40);
   });
 
+  it('伙伴解锁后提供全队光环并随存档保存', () => {
+    const session = new RpgSession(CONTENT);
+    session.newGame();
+    const before = session.buildSnapshot(true, [], false);
+    expect(before.activeCompanionId).toBeUndefined();
+
+    session.setActiveCompanion('luna');
+    expect(session.buildSnapshot(true, [], false).activeCompanionId).toBeUndefined();
+
+    session.debugSetFlag('met_elder', true);
+    session.setActiveCompanion('luna');
+    const after = session.buildSnapshot(true, [], false);
+    expect(after.activeCompanionId).toBe('luna');
+    expect(after.companions?.find((companion) => companion.id === 'luna')?.active).toBe(true);
+    expect(after.companions?.find((companion) => companion.id === 'star_cat')?.unlocked).toBe(
+      false,
+    );
+
+    const baseline = before.party[0]!;
+    const boosted = after.party[0]!;
+    expect(boosted.maxMp - baseline.maxMp).toBe(12);
+    expect(boosted.stats.magic - baseline.stats.magic).toBe(3);
+    expect(boosted.stats.spirit - baseline.stats.spirit).toBe(2);
+
+    const state = session.getState();
+    if (!state) {
+      throw new Error('缺少游戏状态');
+    }
+    const raw = serializeSavePayload(createSavePayload(CONTENT, state, 1, 1));
+    const parsed = parseSavePayload(CONTENT, raw);
+    expect(parsed?.state.companions?.activeId).toBe('luna');
+  });
+
   it('升级时增加上限并回复差额，死亡成员不因升级复活', () => {
     const alive = createPartyMember(CONTENT, 'hero', 1)!;
     const before = memberStats(CONTENT, alive);

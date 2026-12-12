@@ -74,6 +74,7 @@ function statsForMember(
   content: RpgContentPack,
   member: PartyMemberState,
   level: number,
+  extraBonuses: Partial<Stats>[] = [],
 ): Stats {
   const character = content.characters[member.id];
   if (!character) {
@@ -82,14 +83,16 @@ function statsForMember(
   return statsForCharacter(content, character, member.equipment, level, [
     ...equipmentSetStatBonuses(member.equipment, content.itemSets),
     ...memberTreeBonuses(content, member),
+    ...extraBonuses,
   ]);
 }
 
 export function memberStats(
   content: RpgContentPack,
   member: PartyMemberState,
+  extraBonuses: Partial<Stats>[] = [],
 ): Stats {
-  return statsForMember(content, member, member.level);
+  return statsForMember(content, member, member.level, extraBonuses);
 }
 
 export function getLearnedSkillIds(

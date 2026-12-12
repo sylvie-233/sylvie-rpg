@@ -2,6 +2,7 @@ import type { RpgContentPack } from '@sylvie/types';
 
 import { ACHIEVEMENTS } from './data/achievements';
 import { CHARACTERS } from './data/characters';
+import { COMPANIONS } from './data/companions';
 import { DIALOGUES } from './data/dialogues';
 import { ENCOUNTERS } from './data/encounters';
 import { ENHANCEMENTS } from './data/enhancements';
@@ -41,6 +42,7 @@ export const MOONLIT_CONTENT: RpgContentPack = {
   puzzles: PUZZLES,
   statusEffects: STATUS_EFFECTS,
   itemSets: ITEM_SETS,
+  companions: COMPANIONS,
   skillTrees: SKILL_TREES,
   initial: {
     party: [{ characterId: 'hero', level: 1 }],

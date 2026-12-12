@@ -494,6 +494,35 @@ export function validateContentPack(
     }
   }
 
+  for (const [key, companion] of Object.entries(content.companions ?? {})) {
+    const path = `companions.${key}`;
+    if (companion.id !== key) {
+      warn('companion.id', `${path}.id`, '键名与伙伴 id 不一致');
+    }
+    if (!companion.name.trim()) {
+      error('companion.name', `${path}.name`, '伙伴名称不能为空');
+    }
+    if (!companion.description.trim()) {
+      error('companion.description', `${path}.description`, '伙伴描述不能为空');
+    }
+    if (!companion.icon.trim()) {
+      error('companion.icon', `${path}.icon`, '伙伴图标不能为空');
+    } else if (options.assets?.iconExists && !options.assets.iconExists(companion.icon)) {
+      warn('asset.icon', `${path}.icon`, `缺少伙伴图标：${companion.icon}`);
+    }
+    if (companion.unlockQuestId && !hasQuest(companion.unlockQuestId)) {
+      error('companion.quest', `${path}.unlockQuestId`, `伙伴解锁任务不存在：${companion.unlockQuestId}`);
+    }
+    if (companion.unlockItemId && !hasItem(companion.unlockItemId)) {
+      error('companion.item', `${path}.unlockItemId`, `伙伴解锁物品不存在：${companion.unlockItemId}`);
+    }
+    for (const [statKey, value] of Object.entries(companion.stats ?? {})) {
+      if (value !== undefined && (!Number.isFinite(value) || value < 0)) {
+        error('companion.stat', `${path}.stats.${statKey}`, '伙伴属性加成必须是非负有限数');
+      }
+    }
+  }
+
   for (const [key, enemy] of Object.entries(content.enemies)) {
     if (enemy.id !== key) {
       warn('enemy.id', `enemies.${key}.id`, '键名与敌人 id 不一致');

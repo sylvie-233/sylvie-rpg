@@ -32,6 +32,7 @@ const TABS: { id: MenuTab; label: string; icon: string }[] = [
   { id: 'skillTree', label: '天赋', icon: 'buff' },
   { id: 'equipment', label: '装备', icon: 'iron-sword' },
   { id: 'party', label: '队伍', icon: 'buff' },
+  { id: 'companions', label: '伙伴', icon: 'moon-crystal' },
   { id: 'crafting', label: '合成', icon: 'iron-ore' },
   { id: 'enhancement', label: '强化', icon: 'silver-sword' },
   { id: 'status', label: '状态', icon: 'life-amulet' },
@@ -137,6 +138,9 @@ export function MainMenu({
             ) : null}
             {tab === 'equipment' ? <EquipmentTab state={state} controller={controller} /> : null}
             {tab === 'party' ? <PartyTab state={state} controller={controller} /> : null}
+            {tab === 'companions' ? (
+              <CompanionsTab state={state} controller={controller} />
+            ) : null}
             {tab === 'crafting' ? (
               <CraftingTab state={state} controller={controller} />
             ) : null}
@@ -910,6 +914,59 @@ function StatusTab({ state }: { state: UiState }) {
         </article>
         );
       })}
+    </div>
+  );
+}
+
+function CompanionsTab({
+  state,
+  controller,
+}: {
+  state: UiState;
+  controller: GameController;
+}) {
+  const companions = state.companions ?? [];
+  return (
+    <div className="rpg-companions-tab">
+      <h3 className="rpg-section-title">伙伴</h3>
+      <p className="rpg-muted">同一时间只有一位伙伴同行，为全队提供属性光环。</p>
+      {companions.length === 0 ? <EmptyHint>当前内容包没有伙伴。</EmptyHint> : null}
+      <div className="rpg-companion-grid">
+        {companions.map((companion) => (
+          <article
+            className={`rpg-companion-card${companion.active ? ' is-active' : ''}${
+              companion.unlocked ? '' : ' is-locked'
+            }`}
+            key={companion.id}
+          >
+            <header className="rpg-companion-head">
+              <Icon name={companion.icon} size={32} />
+              <div>
+                <h4>{companion.unlocked ? companion.name : '？？？'}</h4>
+                <p className="rpg-muted">
+                  {companion.unlocked ? companion.description : companion.unlockHint}
+                </p>
+              </div>
+            </header>
+            {companion.unlocked ? (
+              <>
+                <p className="rpg-item-stats">
+                  {statBonuses(companion.stats) || '无属性加成'}
+                </p>
+                <Button
+                  variant={companion.active ? 'ghost' : 'primary'}
+                  disabled={companion.active}
+                  onClick={() => controller.setActiveCompanion(companion.id)}
+                >
+                  {companion.active ? '同行中' : '选择同行'}
+                </Button>
+              </>
+            ) : (
+              <p className="rpg-muted">{companion.unlockHint}</p>
+            )}
+          </article>
+        ))}
+      </div>
     </div>
   );
 }

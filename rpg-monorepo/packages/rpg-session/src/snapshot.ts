@@ -16,6 +16,7 @@ import type {
   SaveSummary,
   Settings,
   ShopView,
+  Stats,
   UiMode,
   UiState,
 } from '@sylvie/types';
@@ -25,6 +26,7 @@ import {
   buildAffinityViews,
   expToNext,
 } from '@sylvie/rpg-progression';
+import { activeCompanionDef, buildCompanionViews, companionStatBonuses } from '@sylvie/rpg-companion';
 import { clockView, createGameTime, weatherView } from '@sylvie/rpg-world';
 import type { NormalizedTimeOfDayConfig } from '@sylvie/rpg-world';
 import { statusViews } from '@sylvie/rpg-status';
@@ -66,11 +68,21 @@ export interface SnapshotInput {
 /** 从会话状态构建不可变 UI 快照；不修改会话状态 */
 export function buildUiSnapshot(input: SnapshotInput): UiState {
   const { content, state } = input;
+  const companionContext = {
+    hasFlag: (flag: string) => Boolean(state?.flags[flag]),
+    isQuestCompleted: (questId: string) =>
+      state?.quests[questId]?.status === 'completed',
+    countItem: (itemId: string) => (state ? countItem(state, itemId) : 0),
+  };
+  const activeCompanion = state
+    ? activeCompanionDef(content.companions, state.companions, companionContext)
+    : undefined;
+  const companionAura = companionStatBonuses(activeCompanion);
   return {
     ready: input.ready,
     mode: input.mode,
-    party: state ? buildPartyViews(content, state, state.party) : [],
-    reserve: state ? buildPartyViews(content, state, state.reserve) : [],
+    party: state ? buildPartyViews(content, state, state.party, companionAura) : [],
+    reserve: state ? buildPartyViews(content, state, state.reserve, companionAura) : [],
     gold: state?.gold ?? 0,
     inventory: state ? inventoryEntries(state, content) : [],
     quickSlots: state
@@ -92,6 +104,10 @@ export function buildUiSnapshot(input: SnapshotInput): UiState {
       : [],
     achievements: state ? buildAchievementViews(content, state) : [],
     bestiary: state ? buildBestiaryViews(content, state) : [],
+    companions: state
+      ? buildCompanionViews(content.companions, state.companions, companionContext)
+      : [],
+    activeCompanionId: activeCompanion?.id,
     locationName: state ? (content.maps[state.currentMap]?.name ?? state.currentMap) : '',
     mapId: state?.currentMap,
     mapWidth: state ? content.maps[state.currentMap]?.width : undefined,
@@ -153,11 +169,12 @@ function buildPartyViews(
   content: RpgContentPack,
   state: GameState,
   members: PartyMemberState[],
+  aura: Partial<Stats>[] = [],
 ): PartyMemberView[] {
   void state;
   return members.map((member) => {
     const character = content.characters[member.id];
-    const stats = memberStats(content, member);
+    const stats = memberStats(content, member, aura);
     return {
       id: member.id,
       name: character?.name ?? member.id,

@@ -2253,7 +2253,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--15502-15925--0-29579"
+                          "$ref": "#/definitions/alias--15557-15980--0-30519"
                         }
                       }
                     },
@@ -2273,7 +2273,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--15502-15925--0-29579"
+                          "$ref": "#/definitions/alias--15557-15980--0-30519"
                         }
                       }
                     },
@@ -2730,6 +2730,81 @@
           },
           "description": "按角色 id 索引的天赋树"
         },
+        "companions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string",
+                "description": "UI 图标资源名"
+              },
+              "unlockFlag": {
+                "type": "string",
+                "description": "解锁条件：旗帜 / 任务完成 / 持有物品；可组合"
+              },
+              "unlockQuestId": {
+                "type": "string"
+              },
+              "unlockItemId": {
+                "type": "string"
+              },
+              "unlockHint": {
+                "type": "string",
+                "description": "未解锁时展示给玩家的提示"
+              },
+              "stats": {
+                "type": "object",
+                "properties": {
+                  "maxHp": {
+                    "type": "number"
+                  },
+                  "maxMp": {
+                    "type": "number"
+                  },
+                  "attack": {
+                    "type": "number"
+                  },
+                  "defense": {
+                    "type": "number"
+                  },
+                  "magic": {
+                    "type": "number"
+                  },
+                  "spirit": {
+                    "type": "number"
+                  },
+                  "speed": {
+                    "type": "number"
+                  },
+                  "luck": {
+                    "type": "number"
+                  }
+                },
+                "additionalProperties": false,
+                "description": "同行时提供的全队属性加成"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "description",
+              "icon"
+            ],
+            "additionalProperties": false,
+            "description": "伙伴/宠物：按解锁条件加入，提供全队属性光环"
+          },
+          "description": "可选伙伴/宠物"
+        },
         "itemSets": {
           "type": "object",
           "additionalProperties": {
@@ -3166,7 +3241,7 @@
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
     },
-    "alias--15502-15925--0-29579": {
+    "alias--15557-15980--0-30519": {
       "anyOf": [
         {
           "type": "object",
@@ -3264,7 +3339,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--15502-15925--0-29579"
+                "$ref": "#/definitions/alias--15557-15980--0-30519"
               }
             }
           },
@@ -3284,7 +3359,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--15502-15925--0-29579"
+                "$ref": "#/definitions/alias--15557-15980--0-30519"
               }
             }
           },
