@@ -1293,4 +1293,7 @@ export interface GameController {
   debugToggleEncounters(): void;
   debugEnterMap(mapId: string, spawn: string): void;
   debugStartBattle(encounterId: string): void;
+  debugStartDialogue(dialogueId: string): void;
+  debugOpenShop(shopId: string): void;
+  debugTriggerEnding(): void;
 }

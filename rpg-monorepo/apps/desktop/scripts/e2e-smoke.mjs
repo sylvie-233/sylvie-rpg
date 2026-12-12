@@ -54,6 +54,29 @@ try {
   );
 
   await page.evaluate(() =>
+    window.__sylvieBridge.debugStartDialogue('villager'),
+  );
+  await page.waitForSelector('.rpg-dialogue-layer', { timeout: 10000 });
+  assert.equal(
+    await page.evaluate(() => window.__sylvieBridge.getState().mode),
+    'dialogue',
+  );
+
+  await page.evaluate(() =>
+    window.__sylvieBridge.debugOpenShop('village_shop'),
+  );
+  await page.waitForSelector('.rpg-shop-layer', { timeout: 10000 });
+  assert.equal(
+    await page.evaluate(() => window.__sylvieBridge.getState().mode),
+    'shop',
+  );
+  await page.evaluate(() => window.__sylvieBridge.closeShop());
+  assert.equal(
+    await page.evaluate(() => window.__sylvieBridge.getState().mode),
+    'explore',
+  );
+
+  await page.evaluate(() =>
     window.__sylvieBridge.debugStartBattle('plains_slimes'),
   );
   await page.waitForTimeout(600);
@@ -63,7 +86,16 @@ try {
   );
   await page.waitForSelector('.rpg-battle-layer', { timeout: 10000 });
 
-  console.log('E2E 冒烟通过：标题 → 新游戏 → 存档 → 回标题 → 读档 → 战斗');
+  await page.evaluate(() => window.__sylvieBridge.debugTriggerEnding());
+  await page.waitForSelector('.rpg-ending-layer', { timeout: 10000 });
+  assert.equal(
+    await page.evaluate(() => window.__sylvieBridge.getState().mode),
+    'ending',
+  );
+
+  console.log(
+    'E2E 冒烟通过：标题 → 新游戏 → 存档 → 回标题 → 读档 → 对话 → 商店 → 战斗 → 结局',
+  );
 } finally {
   await app?.close().catch(() => undefined);
   fs.rmSync(userData, { recursive: true, force: true });

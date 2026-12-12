@@ -278,6 +278,7 @@ python scripts/generate-icons.py
 - `F2`：游戏内调试面板（传送/开战、物品、金币、等级、旗帜、回满、遇敌开关）；
 - `window.__sylvieBridge`：RpgBridge；
   - `__sylvieBridge.debugStartBattle('plains_slimes')`；
+  - `debugStartDialogue('villager')` / `debugOpenShop('village_shop')` / `debugTriggerEnding()`；
   - `__sylvieBridge.debugEnterMap('forest', 'from_plains')`；
   - `__sylvieBridge.getState()` / `getGameState()`。
 
@@ -307,8 +308,7 @@ python scripts/generate-icons.py
 - `@sylvie/quest-editor`：5 项 vitest（新建/规范化/引用校验/阶段移动/条件类型）；
 - `@sylvie/data-editor`：16 项 vitest（默认值、规范化、引用校验、CSV 往返、自动战斗、确定性种子、未保存数值覆盖）；
 - `@sylvie/achievement-editor`：7 项 vitest（默认值、规范化、嵌套条件校验、深度限制、摘要与敌人引用索引）；
-- `apps/desktop/scripts/e2e-smoke.mjs`：真实打包产物的 Electron Playwright 冒烟（标题 → 新游戏 → 存档 → 回标题 → 读档 → 战斗），使用临时 userData；
-- 完整剧情 E2E（对话 / 商店 / 结局）待补充；
+- `apps/desktop/scripts/e2e-smoke.mjs`：真实打包产物的 Electron Playwright E2E（标题 → 新游戏 → 存档 → 回标题 → 读档 → 对话 → 商店 → 战斗 → 结局），使用临时 userData；
 - 打包后的 Electron 已通过 Playwright `_electron` 验证窗口、资源与 IPC 存档文件。
 
 ## 代码约定

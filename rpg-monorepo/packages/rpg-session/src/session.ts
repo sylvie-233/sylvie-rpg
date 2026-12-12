@@ -499,6 +499,16 @@ export class RpgSession {
     this.notify(disabled ? '已关闭随机遇敌。' : '已开启随机遇敌。', 'info');
   }
 
+  /** 调试钩子：直接进入结局画面（自动化冒烟测试用） */
+  debugTriggerEnding(): void {
+    if (!this.state) {
+      return;
+    }
+    this.mode = 'ending';
+    this.ending = buildEndingView(this.content, this.state);
+    this.dialogueRunner.end();
+  }
+
   // ------------------------------------------------------------------
   // 世界交互
   // ------------------------------------------------------------------

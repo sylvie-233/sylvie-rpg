@@ -623,6 +623,24 @@ export class RpgBridge implements GameController {
     this.rebuild();
   }
 
+  /** 调试钩子：直接开始指定对话（自动化冒烟测试用） */
+  debugStartDialogue(dialogueId: string): void {
+    this.engine.startDialogue(dialogueId);
+    this.rebuild();
+  }
+
+  /** 调试钩子：直接打开指定商店（自动化冒烟测试用） */
+  debugOpenShop(shopId: string): void {
+    this.engine.openShopById(shopId);
+    this.rebuild();
+  }
+
+  /** 调试钩子：直接进入结局画面（自动化冒烟测试用） */
+  debugTriggerEnding(): void {
+    this.engine.debugTriggerEnding();
+    this.rebuild();
+  }
+
   /** 调试钩子：直接切换到指定地图与出生点（自动化冒烟测试用） */
   debugEnterMap(mapId: string, spawn: string): void {
     this.engine.debugWarp(mapId, spawn);
