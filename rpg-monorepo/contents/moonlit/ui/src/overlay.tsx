@@ -1,9 +1,12 @@
+import { useEffect, useState } from 'react';
+
 import { RpgAssetProvider, Toast, useGamepadNavigation } from '@sylvie/rpg-react';
 import type { RpgAssetResolver } from '@sylvie/rpg-react';
 import type { GameController } from '@sylvie/types';
 
 import { iconUrl, portraitUrl } from './assets';
 import { BattleScreen } from './battle-screen';
+import { DebugPanel } from './debug-panel';
 import { DialogueBox } from './dialogue-box';
 import { EndingScreen } from './ending-screen';
 import { ExploreHud } from './explore-hud';
@@ -21,6 +24,20 @@ const ASSET_RESOLVER: RpgAssetResolver = { iconUrl, portraitUrl };
  */
 export function RpgOverlay({ controller }: { controller: GameController }) {
   const state = useGameController(controller);
+  const [debugOpen, setDebugOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'F2' || event.repeat) {
+        return;
+      }
+      event.preventDefault();
+      setDebugOpen((open) => !open);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   useGamepadNavigation({
     onMenu: () => {
       if (state.mode === 'menu') {
@@ -44,6 +61,13 @@ export function RpgOverlay({ controller }: { controller: GameController }) {
         {state.mode === 'ending' ? <EndingScreen state={state} controller={controller} /> : null}
 
         {state.notification ? <Toast notification={state.notification} /> : null}
+        {debugOpen && state.ready && state.mode !== 'title' ? (
+          <DebugPanel
+            state={state}
+            controller={controller}
+            onClose={() => setDebugOpen(false)}
+          />
+        ) : null}
       </div>
     </RpgAssetProvider>
   );

@@ -965,6 +965,8 @@ export interface UiState {
   battle: BattleView | null;
   /** 自动战斗开关；由桥接层维护 */
   autoBattle?: boolean;
+  /** 调试：遇敌是否被关闭 */
+  debugEncountersDisabled?: boolean;
   shop: ShopView | null;
   saveSlots: SaveSummary[];
   settings: SettingsView;
@@ -1075,4 +1077,14 @@ export interface GameController {
 
   /** 浏览器/桌面端首次用户交互时解锁 WebAudio */
   unlockAudio(): void;
+
+  // ---------------- 调试面板 ----------------
+  debugGiveItem(itemId: string, count?: number): void;
+  debugSetGold(amount: number): void;
+  debugSetLevel(memberId: string, level: number): void;
+  debugSetFlag(flag: string, value?: boolean): void;
+  debugHealParty(): void;
+  debugToggleEncounters(): void;
+  debugEnterMap(mapId: string, spawn: string): void;
+  debugStartBattle(encounterId: string): void;
 }

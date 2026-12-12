@@ -1952,3 +1952,94 @@ body {
   color: var(--gold-bright);
   font-size: 1.1em;
 }
+
+/* 调试面板 */
+.rpg-debug-panel {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 200;
+  width: min(390px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid rgba(201, 162, 74, 0.45);
+  border-radius: 6px;
+  background: rgba(8, 11, 22, 0.96);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  color: var(--text);
+  font-size: 0.8em;
+  pointer-events: auto;
+}
+
+.rpg-debug-panel > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid rgba(201, 162, 74, 0.25);
+  color: var(--gold-bright);
+}
+
+.rpg-debug-panel > header span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.rpg-debug-panel section {
+  margin-top: 10px;
+}
+
+.rpg-debug-panel h4 {
+  margin-bottom: 6px;
+  color: var(--gold-bright);
+  font-size: 0.82em;
+}
+
+.rpg-debug-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.rpg-debug-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 90px;
+  color: var(--muted);
+}
+
+.rpg-debug-row label.rpg-debug-narrow {
+  flex: 0 0 58px;
+}
+
+.rpg-debug-row input,
+.rpg-debug-row select {
+  width: 100%;
+  min-width: 0;
+  padding: 5px 6px;
+  border: 1px solid rgba(201, 162, 74, 0.25);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font: inherit;
+}
+
+.rpg-debug-check {
+  flex: 0 0 auto !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 4px !important;
+}
+
+.rpg-debug-check input {
+  width: auto;
+}

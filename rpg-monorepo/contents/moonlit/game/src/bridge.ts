@@ -541,7 +541,12 @@ export class RpgBridge implements GameController {
 
   tryRandomEncounter(mapId: string): boolean {
     const meta = MOONLIT_CONTENT.maps[mapId];
-    if (!meta || meta.safe || this.engine.getMode() !== 'explore') {
+    if (
+      !meta ||
+      meta.safe ||
+      this.engine.getMode() !== 'explore' ||
+      this.engine.hasFlag('debug_no_encounters')
+    ) {
       return false;
     }
     const weatherRate = this.engine.getWeatherEncounterMultiplier();
@@ -569,6 +574,36 @@ export class RpgBridge implements GameController {
   /** 调试钩子：直接切换到指定地图与出生点（自动化冒烟测试用） */
   debugEnterMap(mapId: string, spawn: string): void {
     this.engine.debugWarp(mapId, spawn);
+    this.rebuild();
+  }
+
+  debugGiveItem(itemId: string, count = 1): void {
+    this.engine.debugGiveItem(itemId, count);
+    this.rebuild();
+  }
+
+  debugSetGold(amount: number): void {
+    this.engine.debugSetGold(amount);
+    this.rebuild();
+  }
+
+  debugSetLevel(memberId: string, level: number): void {
+    this.engine.debugSetLevel(memberId, level);
+    this.rebuild();
+  }
+
+  debugSetFlag(flag: string, value = true): void {
+    this.engine.debugSetFlag(flag, value);
+    this.rebuild();
+  }
+
+  debugHealParty(): void {
+    this.engine.debugHealParty();
+    this.rebuild();
+  }
+
+  debugToggleEncounters(): void {
+    this.engine.debugToggleEncounters();
     this.rebuild();
   }
 
@@ -600,6 +635,7 @@ export class RpgBridge implements GameController {
     this.state = {
       ...snapshot,
       autoBattle: this.autoBattle,
+      debugEncountersDisabled: this.engine.hasFlag('debug_no_encounters'),
       bindings: {
         actions: this.inputBindings.getActions(),
         conflicts: this.inputBindings.findConflicts(),

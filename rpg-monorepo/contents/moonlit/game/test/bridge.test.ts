@@ -145,4 +145,22 @@ describe('RpgBridge', () => {
     expect(bridge.getState().mode).toBe('explore');
     bridge.dispose();
   });
+
+  it('调试动作可改物品、金币、等级、旗帜与遇敌开关', async () => {
+    const { bridge } = await createBridge();
+    bridge.newGame();
+    bridge.debugGiveItem('potion', 2);
+    expect(bridge.hasItem('potion', 3)).toBe(true);
+    bridge.debugSetGold(500);
+    expect(bridge.getState().gold).toBe(500);
+    bridge.debugSetLevel('hero', 5);
+    expect(bridge.getState().party[0]?.level).toBe(5);
+    bridge.debugSetFlag('debug_test', true);
+    expect(bridge.getGameState()?.flags.debug_test).toBe(true);
+    bridge.debugToggleEncounters();
+    expect(bridge.getState().debugEncountersDisabled).toBe(true);
+    bridge.debugHealParty();
+    expect(bridge.getState().party[0]?.hp).toBe(bridge.getState().party[0]?.maxHp);
+    bridge.dispose();
+  });
 });

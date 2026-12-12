@@ -413,6 +413,79 @@ export class RpgSession {
     this.pushGameEvent({ type: 'enter-world', mapId, spawn });
   }
 
+  debugGiveItem(itemId: string, count = 1): void {
+    if (!this.state || !this.content.items[itemId]) {
+      return;
+    }
+    const amount = Math.max(1, Math.min(99, Math.floor(count)));
+    addItem(this.state, this.content, itemId, amount);
+    this.state.updatedAt = this.now();
+    this.notify(`获得「${this.content.items[itemId]?.name ?? itemId}」×${amount}。`, 'success');
+  }
+
+  debugSetGold(amount: number): void {
+    if (!this.state) {
+      return;
+    }
+    this.state.gold = Math.max(0, Math.floor(amount));
+    this.state.updatedAt = this.now();
+    this.notify(`金币设为 ${this.state.gold}。`, 'info');
+  }
+
+  debugSetLevel(memberId: string, level: number): void {
+    if (!this.state) {
+      return;
+    }
+    const member = [...this.state.party, ...this.state.reserve].find(
+      (entry) => entry.id === memberId,
+    );
+    if (!member) {
+      return;
+    }
+    const nextLevel = Math.max(
+      1,
+      Math.min(this.content.rules.maxLevel, Math.floor(level)),
+    );
+    member.level = nextLevel;
+    member.exp = 0;
+    const stats = memberStats(this.content, member);
+    member.hp = stats.maxHp;
+    member.mp = stats.maxMp;
+    this.state.updatedAt = this.now();
+    this.notify(`成员等级设为 Lv.${nextLevel}。`, 'info');
+  }
+
+  debugSetFlag(flag: string, value = true): void {
+    if (!this.state || !flag.trim()) {
+      return;
+    }
+    this.state.flags[flag.trim()] = value;
+    this.state.updatedAt = this.now();
+    this.notify(`旗帜 ${flag.trim()} = ${value ? 'true' : 'false'}。`, 'info');
+  }
+
+  debugHealParty(): void {
+    if (!this.state) {
+      return;
+    }
+    for (const member of [...this.state.party, ...this.state.reserve]) {
+      fullHealMember(this.content, member);
+    }
+    this.clearFieldStatuses([...this.state.party, ...this.state.reserve]);
+    this.state.updatedAt = this.now();
+    this.notify('队伍已完全恢复。', 'success');
+  }
+
+  debugToggleEncounters(): void {
+    if (!this.state) {
+      return;
+    }
+    const disabled = !this.state.flags.debug_no_encounters;
+    this.state.flags.debug_no_encounters = disabled;
+    this.state.updatedAt = this.now();
+    this.notify(disabled ? '已关闭随机遇敌。' : '已开启随机遇敌。', 'info');
+  }
+
   // ------------------------------------------------------------------
   // 世界交互
   // ------------------------------------------------------------------
