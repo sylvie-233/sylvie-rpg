@@ -25,6 +25,7 @@
   "dependencies": {
     "@sylvie/types": "workspace:*",
     "phaser": "^4.2.1",
+    "@sylvie/rpg-combat": "workspace:*",
     "@sylvie/rpg-save": "workspace:*",
     "@sylvie/rpg-input": "workspace:*",
     "@sylvie/rpg-phaser": "workspace:*",

@@ -175,3 +175,13 @@
   border-radius: 8px;
   background: rgba(201, 162, 74, 0.35);
 }
+
+.rpg-battle-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rpg-battle-auto {
+  min-width: 64px;
+}

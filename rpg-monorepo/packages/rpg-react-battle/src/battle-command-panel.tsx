@@ -21,6 +21,8 @@ export interface BattleCommandPanelProps {
   battle: BattleView;
   inventory: InventoryEntryView[];
   onAction: (action: BattleAction) => void;
+  auto?: boolean;
+  onToggleAuto?: () => void;
 }
 
 function needsEnemyTarget(pending: Pending | null): boolean {
@@ -75,6 +77,8 @@ export function BattleCommandPanel({
   battle,
   inventory,
   onAction,
+  auto = false,
+  onToggleAuto,
 }: BattleCommandPanelProps) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [submenu, setSubmenu] = useState<Submenu>('root');
@@ -167,7 +171,18 @@ export function BattleCommandPanel({
             </span>
           ) : null}
         </div>
-        {battle.canFlee ? null : <span className="rpg-tag is-main">无法逃跑</span>}
+        <div className="rpg-battle-head-actions">
+          {onToggleAuto ? (
+            <Button
+              variant={auto ? 'primary' : 'ghost'}
+              className="rpg-battle-auto"
+              onClick={onToggleAuto}
+            >
+              {auto ? '自动中' : '自动'}
+            </Button>
+          ) : null}
+          {battle.canFlee ? null : <span className="rpg-tag is-main">无法逃跑</span>}
+        </div>
       </header>
 
       {submenu === 'root' ? (

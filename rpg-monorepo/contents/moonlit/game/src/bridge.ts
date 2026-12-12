@@ -23,6 +23,7 @@ import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
 import { createAudioManager, normalizeAudioSettings } from '@sylvie/rpg-audio';
 import type { AudioDebugState, AudioService } from '@sylvie/rpg-audio';
 import { InputBindings } from '@sylvie/rpg-input';
+import { chooseAutoBattleAction } from '@sylvie/rpg-combat';
 import { emptySaveSummary } from '@sylvie/rpg-save';
 import type { SaveService } from '@sylvie/rpg-save';
 import {
@@ -113,6 +114,8 @@ export class RpgBridge implements GameController {
   private readonly now: () => number;
   private thumbnailProvider?: ThumbnailProvider;
   private wasBattle = false;
+  private autoBattle = false;
+  private autoTimer: ReturnType<typeof setTimeout> | null = null;
   private saveSlots: SaveSummary[] = SAVE_SLOTS.map((slot) => emptySaveSummary(slot));
   private state: UiState;
   private ready = false;
@@ -152,6 +155,7 @@ export class RpgBridge implements GameController {
   }
 
   dispose(): void {
+    this.clearAutoTimer();
     if (this.playtimeTimer) {
       clearInterval(this.playtimeTimer);
       this.playtimeTimer = null;
@@ -382,6 +386,14 @@ export class RpgBridge implements GameController {
     this.rebuild();
   }
 
+  toggleAutoBattle(): void {
+    this.autoBattle = !this.autoBattle;
+    if (!this.autoBattle) {
+      this.clearAutoTimer();
+    }
+    this.rebuild();
+  }
+
   battleFinish(): void {
     const result = this.engine.finishBattle();
     if (result?.outcome === 'victory') {
@@ -574,6 +586,7 @@ export class RpgBridge implements GameController {
     );
     this.state = {
       ...snapshot,
+      autoBattle: this.autoBattle,
       bindings: {
         actions: this.inputBindings.getActions(),
         conflicts: this.inputBindings.findConflicts(),
@@ -582,9 +595,43 @@ export class RpgBridge implements GameController {
     this.syncAudio(snapshot);
     this.handleNotification(snapshot.notification);
     this.flushEvents();
+    this.scheduleAutoBattle();
     for (const listener of this.listeners) {
       listener();
     }
+  }
+
+  private clearAutoTimer(): void {
+    if (this.autoTimer) {
+      clearTimeout(this.autoTimer);
+      this.autoTimer = null;
+    }
+  }
+
+  private scheduleAutoBattle(): void {
+    this.clearAutoTimer();
+    if (!this.autoBattle || this.state.mode !== 'battle') {
+      return;
+    }
+    const battle = this.state.battle;
+    if (!battle || battle.phase !== 'command' || !battle.actorId) {
+      return;
+    }
+    this.autoTimer = setTimeout(() => {
+      this.autoTimer = null;
+      if (!this.autoBattle) {
+        return;
+      }
+      const current = this.state;
+      if (current.mode !== 'battle' || !current.battle) {
+        return;
+      }
+      if (current.battle.phase !== 'command' || !current.battle.actorId) {
+        return;
+      }
+      this.engine.battleAction(chooseAutoBattleAction(current.battle));
+      this.rebuild();
+    }, 420);
   }
 
   private flushEvents(): void {

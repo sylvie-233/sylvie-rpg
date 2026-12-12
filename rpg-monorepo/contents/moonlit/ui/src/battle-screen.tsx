@@ -88,6 +88,8 @@ export function BattleScreen({
             battle={view}
             inventory={state.inventory}
             onAction={(action) => controller.battleAction(action)}
+            auto={state.autoBattle}
+            onToggleAuto={() => controller.toggleAutoBattle()}
           />
         </div>
       ) : null}

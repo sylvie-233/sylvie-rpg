@@ -22,7 +22,7 @@
   - `packages/rpg-narrative`：**可复用**叙事（任务状态机、对话运行器）；
   - `packages/rpg-progression`：**可复用**成长（属性、队伍、天赋树、成就、图鉴）；
   - `packages/rpg-world`：**可复用**世界（游戏时钟、天气、事件总线）；
-  - `packages/rpg-combat`：**可复用**战斗（回合制战斗、状态效果、奖励结算）；
+  - `packages/rpg-combat`：**可复用**战斗（回合制战斗、状态效果、奖励结算、自动战斗策略）；
   - `packages/rpg-core`：**兼容聚合包**，转发以上运行时模块；新代码优先依赖细粒度包；
   - `packages/rpg-input`：**可复用**输入模块（动作绑定、冲突检测、序列化、手柄解析）；
   - `packages/rpg-audio`：**可复用**音频模块（文件 BGM/SFX、程序化合成回退、音量分组/WebAudio 解锁）；
@@ -164,7 +164,7 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-narrative`：`quests` / `dialogue`；
 - `@sylvie/rpg-progression`：`stats` / `party` / `skill-tree` / `achievements` / `bestiary`；
 - `@sylvie/rpg-world`：`clock` / `weather` / `events`；
-- `@sylvie/rpg-combat`：`battle` / `status`；
+- `@sylvie/rpg-combat`：`battle` / `status` / `auto-battle`；
 - `@sylvie/rpg-core`：仅作为兼容聚合包转发以上模块，新代码优先依赖具体领域包；
 - 不依赖 Phaser / DOM / 本作数据，全部可单测。
 
@@ -267,7 +267,7 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-items`：16 项背包/合成/商店/快捷栏测试；
 - `@sylvie/rpg-progression`：6 项队伍/天赋树测试；
 - `@sylvie/rpg-world`：8 项游戏时钟/天气测试；
-- `@sylvie/rpg-combat`：3 项状态效果测试；
+- `@sylvie/rpg-combat`：9 项状态效果与自动战斗策略测试；
 - `@sylvie/rpg-random` / `@sylvie/rpg-narrative`：由 `rpg-core` 集成测试覆盖；
 - `@sylvie/content-moonlit`：27 项 vitest（6 项内容引用完整性 + 21 项月影会话集成，含第二章成就、商店限购与快捷道具）；
 - `@sylvie/rpg-input`：5 项绑定/手柄测试；

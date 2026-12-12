@@ -900,6 +900,8 @@ export interface UiState {
   playtime: number;
   dialogue: DialogueView | null;
   battle: BattleView | null;
+  /** 自动战斗开关；由桥接层维护 */
+  autoBattle?: boolean;
   shop: ShopView | null;
   saveSlots: SaveSummary[];
   settings: SettingsView;
@@ -993,6 +995,8 @@ export interface GameController {
 
   battleAction(action: BattleAction): void;
   battleFinish(): void;
+  /** 切换自动战斗；开启后由桥接层按固定间隔自动选择指令 */
+  toggleAutoBattle(): void;
 
   shopBuy(itemId: string, count?: number): void;
   shopSell(itemId: string, count?: number): void;

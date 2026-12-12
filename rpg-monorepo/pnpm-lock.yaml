@@ -271,6 +271,9 @@ importers:
       '@sylvie/rpg-audio':
         specifier: workspace:*
         version: link:../../../packages/rpg-audio
+      '@sylvie/rpg-combat':
+        specifier: workspace:*
+        version: link:../../../packages/rpg-combat
       '@sylvie/rpg-input':
         specifier: workspace:*
         version: link:../../../packages/rpg-input
