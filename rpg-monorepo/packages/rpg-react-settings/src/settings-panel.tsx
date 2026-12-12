@@ -15,6 +15,8 @@ export interface SettingsPanelProps {
   battleSpeed: BattleSpeed;
   onTextSpeed: (speed: TextSpeed) => void;
   onBattleSpeed: (speed: BattleSpeed) => void;
+  /** 注入界面缩放/高对比/减少动效等无障碍设置 */
+  accessibilitySlot?: ReactNode;
   /** 替换“音频”行；不同项目可注入自己的音频设置 */
   audioSlot?: ReactNode;
   /** 注入按键重映射等输入设置 */
@@ -27,6 +29,7 @@ export function SettingsPanel({
   battleSpeed,
   onTextSpeed,
   onBattleSpeed,
+  accessibilitySlot,
   audioSlot,
   inputSlot,
 }: SettingsPanelProps) {
@@ -66,6 +69,7 @@ export function SettingsPanel({
           ))}
         </div>
       </div>
+      {accessibilitySlot}
       {audioSlot ?? (
         <div className="rpg-setting-row">
           <div>

@@ -12,4 +12,7 @@ export const DEFAULT_SETTINGS: Settings = {
   bgmVolume: 0.35,
   sfxVolume: 0.55,
   voiceVolume: 0.7,
+  uiScale: 'normal',
+  reducedMotion: false,
+  highContrast: false,
 };

@@ -1086,6 +1086,27 @@ export class RpgSession {
     }
   }
 
+  setUiScale(scale: Settings['uiScale']): void {
+    this.globalSettings.uiScale = scale;
+    if (this.state) {
+      this.state.settings.uiScale = scale;
+    }
+  }
+
+  setReducedMotion(enabled: boolean): void {
+    this.globalSettings.reducedMotion = enabled;
+    if (this.state) {
+      this.state.settings.reducedMotion = enabled;
+    }
+  }
+
+  setHighContrast(enabled: boolean): void {
+    this.globalSettings.highContrast = enabled;
+    if (this.state) {
+      this.state.settings.highContrast = enabled;
+    }
+  }
+
   setMuted(muted: boolean): void {
     this.globalSettings.muted = muted;
     if (this.state) {

@@ -12,7 +12,7 @@
 - [x] React 子包：`rpg-react-dialogue` / `rpg-react-battle` / `rpg-react-save` / `rpg-react-settings` / `rpg-react-hud`
 - [x] 本作内容/配接层与框架层分离
 - [x] 成就、魔物图鉴实际接入
-- [x] 164 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
+- [x] 165 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
 
 ---
 
@@ -114,7 +114,7 @@
 - [ ] Playwright E2E：新游戏→对话→战斗→存档→读档→结局
 - [ ] 存档迁移测试：旧版本字段缺失/新增字段
 - [ ] 性能：资源分包加载、地图按需加载、对象池
-- [ ] 可访问性：键盘导航、焦点、字号/对比度
+- [x] 可访问性：键盘/手柄焦点导航、界面文字缩放、减少动效、高对比度
 - [ ] 多分辨率/窗口缩放回归
 - [ ] 打包：Windows NSIS、macOS/Linux 预留
 - [ ] 模板仓库/示例内容包/空白项目脚手架

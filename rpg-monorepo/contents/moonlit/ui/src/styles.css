@@ -2054,3 +2054,36 @@ body {
 .rpg-collection-toolbar .rpg-bar-wrap {
   flex: 1;
 }
+
+/* 无障碍：界面文字缩放 / 高对比 / 减少动效 */
+.rpg-overlay {
+  font-size: 1em;
+}
+
+:root[data-rpg-ui-scale='small'] .rpg-overlay {
+  font-size: 0.88em;
+}
+
+:root[data-rpg-ui-scale='large'] .rpg-overlay {
+  font-size: 1.14em;
+}
+
+:root[data-rpg-high-contrast='true'] {
+  --text: #ffffff;
+  --muted: #d7dced;
+  --gold: #ffd76a;
+  --gold-bright: #fff2bd;
+}
+
+:root[data-rpg-high-contrast='true'] .rpg-overlay {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+:root[data-rpg-reduced-motion='true'] .rpg-overlay *,
+:root[data-rpg-reduced-motion='true'] .rpg-overlay *::before,
+:root[data-rpg-reduced-motion='true'] .rpg-overlay *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}

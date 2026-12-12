@@ -469,6 +469,7 @@ export interface MapMeta {
 
 export type TextSpeed = 'slow' | 'normal' | 'fast';
 export type BattleSpeed = 'slow' | 'normal' | 'fast';
+export type UiScale = 'small' | 'normal' | 'large';
 
 export interface Settings {
   textSpeed: TextSpeed;
@@ -478,6 +479,12 @@ export interface Settings {
   bgmVolume: number;
   sfxVolume: number;
   voiceVolume: number;
+  /** 界面文字缩放 */
+  uiScale: UiScale;
+  /** 减少 UI 动画与过渡 */
+  reducedMotion: boolean;
+  /** 高对比度主题 */
+  highContrast: boolean;
 }
 
 export interface PartyMemberState {
@@ -934,6 +941,9 @@ export interface SettingsView {
   bgmVolume: number;
   sfxVolume: number;
   voiceVolume: number;
+  uiScale: UiScale;
+  reducedMotion: boolean;
+  highContrast: boolean;
 }
 
 export interface UiState {
@@ -1072,6 +1082,9 @@ export interface GameController {
 
   setTextSpeed(speed: TextSpeed): void;
   setBattleSpeed(speed: BattleSpeed): void;
+  setUiScale(scale: UiScale): void;
+  setReducedMotion(enabled: boolean): void;
+  setHighContrast(enabled: boolean): void;
   setMuted(muted: boolean): void;
   setAudioVolume(group: AudioGroup, value: number): void;
 

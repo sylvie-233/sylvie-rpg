@@ -95,6 +95,20 @@ describe('RpgBridge', () => {
     bridge.dispose();
   });
 
+  it('无障碍设置会写入快照', async () => {
+    const { bridge } = await createBridge();
+    bridge.newGame();
+    bridge.setUiScale('large');
+    bridge.setReducedMotion(true);
+    bridge.setHighContrast(true);
+    expect(bridge.getState().settings).toMatchObject({
+      uiScale: 'large',
+      reducedMotion: true,
+      highContrast: true,
+    });
+    bridge.dispose();
+  });
+
   it('按键绑定会写入快照并检测冲突', async () => {
     const { bridge } = await createBridge();
     bridge.newGame();

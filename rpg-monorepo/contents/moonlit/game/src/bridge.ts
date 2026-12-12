@@ -17,6 +17,7 @@ import type {
   SaveSummary,
   Settings,
   TextSpeed,
+  UiScale,
   UiState,
 } from '@sylvie/types';
 import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
@@ -89,6 +90,15 @@ function readStoredSettings(): Partial<Settings> {
       parsed.battleSpeed === 'normal'
     ) {
       settings.battleSpeed = parsed.battleSpeed;
+    }
+    if (parsed.uiScale === 'small' || parsed.uiScale === 'large' || parsed.uiScale === 'normal') {
+      settings.uiScale = parsed.uiScale;
+    }
+    if (typeof parsed.reducedMotion === 'boolean') {
+      settings.reducedMotion = parsed.reducedMotion;
+    }
+    if (typeof parsed.highContrast === 'boolean') {
+      settings.highContrast = parsed.highContrast;
     }
     return settings;
   } catch {
@@ -225,6 +235,9 @@ export class RpgBridge implements GameController {
     this.engine.setAudioVolume('bgm', preferred.bgmVolume);
     this.engine.setAudioVolume('sfx', preferred.sfxVolume);
     this.engine.setAudioVolume('voice', preferred.voiceVolume);
+    this.engine.setUiScale(preferred.uiScale);
+    this.engine.setReducedMotion(preferred.reducedMotion);
+    this.engine.setHighContrast(preferred.highContrast);
     this.lastTick = this.now();
     this.playSfx('start');
     this.rebuild();
@@ -451,6 +464,24 @@ export class RpgBridge implements GameController {
     this.rebuild();
   }
 
+  setUiScale(scale: UiScale): void {
+    this.engine.setUiScale(scale);
+    this.persistSettings();
+    this.rebuild();
+  }
+
+  setReducedMotion(enabled: boolean): void {
+    this.engine.setReducedMotion(enabled);
+    this.persistSettings();
+    this.rebuild();
+  }
+
+  setHighContrast(enabled: boolean): void {
+    this.engine.setHighContrast(enabled);
+    this.persistSettings();
+    this.rebuild();
+  }
+
   setMuted(muted: boolean): void {
     this.engine.setMuted(muted);
     this.persistSettings();
@@ -641,6 +672,7 @@ export class RpgBridge implements GameController {
         conflicts: this.inputBindings.findConflicts(),
       },
     };
+    this.applyAccessibility(snapshot.settings);
     this.syncAudio(snapshot);
     this.handleNotification(snapshot.notification);
     this.flushEvents();
@@ -697,6 +729,16 @@ export class RpgBridge implements GameController {
         listener(event);
       }
     }
+  }
+
+  private applyAccessibility(settings: Settings): void {
+    if (typeof document === 'undefined') {
+      return;
+    }
+    const root = document.documentElement;
+    root.dataset.rpgUiScale = settings.uiScale;
+    root.dataset.rpgReducedMotion = settings.reducedMotion ? 'true' : 'false';
+    root.dataset.rpgHighContrast = settings.highContrast ? 'true' : 'false';
   }
 
   private syncAudio(snapshot: UiState): void {

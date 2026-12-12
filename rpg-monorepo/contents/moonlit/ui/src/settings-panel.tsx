@@ -59,6 +59,66 @@ function AudioSettings({
   );
 }
 
+function AccessibilitySettings({
+  state,
+  controller,
+}: {
+  state: UiState;
+  controller: GameController;
+}) {
+  return (
+    <div className="rpg-audio-settings">
+      <div className="rpg-setting-row">
+        <div>
+          <strong>界面文字大小</strong>
+          <p>调整菜单、对话与 HUD 的文字尺寸。</p>
+        </div>
+        <div className="rpg-segmented">
+          {(
+            [
+              ['small', '小'],
+              ['normal', '标准'],
+              ['large', '大'],
+            ] as const
+          ).map(([scale, label]) => (
+            <Button
+              key={scale}
+              variant={state.settings.uiScale === scale ? 'primary' : 'ghost'}
+              onClick={() => controller.setUiScale(scale)}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+      </div>
+      <div className="rpg-setting-row">
+        <div>
+          <strong>减少动效</strong>
+          <p>关闭界面过渡与闪烁动画，战斗演出速度仍由上方控制。</p>
+        </div>
+        <Button
+          variant={state.settings.reducedMotion ? 'primary' : 'ghost'}
+          onClick={() => controller.setReducedMotion(!state.settings.reducedMotion)}
+        >
+          {state.settings.reducedMotion ? '已开启' : '关闭'}
+        </Button>
+      </div>
+      <div className="rpg-setting-row">
+        <div>
+          <strong>高对比度</strong>
+          <p>提高文字与背景对比，便于低视力环境阅读。</p>
+        </div>
+        <Button
+          variant={state.settings.highContrast ? 'primary' : 'ghost'}
+          onClick={() => controller.setHighContrast(!state.settings.highContrast)}
+        >
+          {state.settings.highContrast ? '已开启' : '关闭'}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 /** 本作适配层：把设置动作注入通用设置面板 */
 export function SettingsPanel({
   state,
@@ -73,6 +133,7 @@ export function SettingsPanel({
       battleSpeed={state.settings.battleSpeed}
       onTextSpeed={(speed) => controller.setTextSpeed(speed)}
       onBattleSpeed={(speed) => controller.setBattleSpeed(speed)}
+      accessibilitySlot={<AccessibilitySettings state={state} controller={controller} />}
       audioSlot={<AudioSettings state={state} controller={controller} />}
       inputSlot={
         state.bindings ? (

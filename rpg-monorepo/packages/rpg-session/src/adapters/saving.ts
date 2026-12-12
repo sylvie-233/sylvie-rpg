@@ -82,6 +82,18 @@ function normalizeSettings(input: unknown): Settings {
       typeof value.voiceVolume === 'number'
         ? clampVolume(value.voiceVolume)
         : DEFAULT_SETTINGS.voiceVolume,
+    uiScale:
+      value.uiScale === 'small' || value.uiScale === 'large' || value.uiScale === 'normal'
+        ? value.uiScale
+        : DEFAULT_SETTINGS.uiScale,
+    reducedMotion:
+      typeof value.reducedMotion === 'boolean'
+        ? value.reducedMotion
+        : DEFAULT_SETTINGS.reducedMotion,
+    highContrast:
+      typeof value.highContrast === 'boolean'
+        ? value.highContrast
+        : DEFAULT_SETTINGS.highContrast,
   };
 }
 
