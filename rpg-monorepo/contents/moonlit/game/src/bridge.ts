@@ -34,6 +34,7 @@ import {
   createGameSaveService,
 } from '@sylvie/rpg-session';
 
+import { MOONLIT_SAVE_MIGRATIONS } from './save-migrations';
 import { createSaveStorage, SAVE_SLOTS, type SaveStorage } from './save-storage';
 
 const SETTINGS_KEY = 'sylvie.settings';
@@ -140,7 +141,9 @@ export class RpgBridge implements GameController {
     this.inputBindings = readStoredBindings();
     this.bgmForMap = options.bgmForMap;
     this.thumbnailProvider = options.thumbnailProvider;
-    this.saveService = createGameSaveService(MOONLIT_CONTENT, this.storage, this.now);
+    this.saveService = createGameSaveService(MOONLIT_CONTENT, this.storage, this.now, {
+      migrations: MOONLIT_SAVE_MIGRATIONS,
+    });
     this.engine = new RpgSession(MOONLIT_CONTENT, {
       now: this.now,
       settings: { ...DEFAULT_SETTINGS, ...readStoredSettings() },

@@ -8,8 +8,8 @@ import type {
   Settings,
 } from '@sylvie/types';
 import { normalizeCompanionState } from '@sylvie/rpg-companion';
-import { emptySaveSummary, SaveService } from '@sylvie/rpg-save';
-import type { SaveCodec, SaveStorage } from '@sylvie/rpg-save';
+import { createSaveMigrator, emptySaveSummary, SaveService } from '@sylvie/rpg-save';
+import type { SaveCodec, SaveMigration, SaveStorage } from '@sylvie/rpg-save';
 import { normalizeGameTime, normalizeWeatherState } from '@sylvie/rpg-world';
 
 import { DEFAULT_SETTINGS, SAVE_SLOTS } from '../constants';
@@ -276,13 +276,29 @@ export function normalizeLoadedState(
   };
 }
 
+export interface SaveCodecOptions {
+  /** 旧存档版本迁移；按 from 升序单步覆盖到 saveVersion */
+  migrations?: SaveMigration[];
+}
+
 /** 内容包 + 通用 SaveService 的编解码器 */
-export function createSaveCodec(content: RpgContentPack): SaveCodec<GameState> {
+export function createSaveCodec(
+  content: RpgContentPack,
+  options: SaveCodecOptions = {},
+): SaveCodec<GameState> {
+  const migrations = options.migrations ?? [];
+  const migrator =
+    migrations.length > 0
+      ? createSaveMigrator(content.rules.saveVersion, migrations)
+      : null;
   return {
     version: content.rules.saveVersion,
     validate: (input) => normalizeLoadedState(content, input),
     summarize: (state, slot, savedAt) =>
       createSaveSummary(content, state, slot, savedAt),
+    ...(migrator
+      ? { migrate: (state: unknown, fromVersion: number) => migrator.migrate(state, fromVersion).state }
+      : {}),
   };
 }
 
@@ -291,11 +307,12 @@ export function createGameSaveService(
   content: RpgContentPack,
   storage: SaveStorage,
   now?: () => number,
+  options: SaveCodecOptions = {},
 ): SaveService<GameState> {
   return new SaveService<GameState>({
     storage,
     slots: SAVE_SLOTS,
-    codec: createSaveCodec(content),
+    codec: createSaveCodec(content, options),
     now,
   });
 }
@@ -319,6 +336,7 @@ export function createSavePayload(
 export function parseSavePayload(
   content: RpgContentPack,
   raw: string,
+  options: SaveCodecOptions = {},
 ): SavePayload | null {
   try {
     const parsed = JSON.parse(raw) as Partial<SavePayload>;
@@ -331,7 +349,14 @@ export function parseSavePayload(
     ) {
       return null;
     }
-    const state = normalizeLoadedState(content, parsed.state);
+    let input: unknown = parsed.state;
+    if (options.migrations && options.migrations.length > 0 && parsed.version < content.rules.saveVersion) {
+      input = createSaveMigrator(content.rules.saveVersion, options.migrations).migrate(
+        input,
+        parsed.version,
+      ).state;
+    }
+    const state = normalizeLoadedState(content, input);
     if (!state) {
       return null;
     }

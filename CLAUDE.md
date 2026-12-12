@@ -206,6 +206,7 @@ python scripts/generate-icons.py
 - 浏览器回退：`contents/moonlit/game/src/save-storage.ts` 使用 `localStorage` 的 `sylvie.save.N`；
 - 序列化/校验/摘要：`packages/rpg-session/src/adapters/saving.ts` 的 `createSaveCodec(content)` + `rpg-save` 的 `SaveService`；
 - 存档校验和：`rpg-save` 的 `saveChecksum` 写入 `checksum`，读取时校验；旧存档无校验和仍可读取；
+- 存档迁移：`rpg-save` 的 `createSaveMigrator` 校验单步迁移链；`createSaveCodec` / `createGameSaveService` / `parseSavePayload` 接受 `migrations`，读取旧版本时先迁移再补默认字段；本作 `saveVersion` 为 2，v1→v2 迁移补齐 `companions`；
 - 存档缩略图：桌面端通过 `bridge.setThumbnailProvider` 注入 Phaser 截图，`SaveService.write(slot, state, { thumbnail })` 写入 `SaveSummary.thumbnail`；
 - 存档加密：Electron 主进程使用 `safeStorage` 加密写入（`ENC1:` 前缀），读取时解密；旧明文存档兼容；
 - 云存档：`@sylvie/rpg-save` 的 `createHttpSaveStorage` 提供 GET/PUT/DELETE REST 适配；
@@ -285,7 +286,7 @@ python scripts/generate-icons.py
 ## 测试
 
 - `@sylvie/rpg-core`：13 项跨包集成测试（属性/背包、任务/成就、对话、事件/战斗）；
-- `@sylvie/rpg-save`：8 项存档槽位/校验和/缩略图/加密存储/HTTP 云存档测试；
+- `@sylvie/rpg-save`：14 项存档槽位/校验和/缩略图/加密存储/HTTP 云存档/版本迁移测试；
 - `@sylvie/rpg-items`：27 项背包/合成/配方解锁/商店/共享库存/强化/快捷栏/装备套装测试；
 - `@sylvie/rpg-companion`：6 项伙伴解锁/视图/状态测试；
 - `@sylvie/rpg-progression`：10 项队伍/天赋树/羁绊测试；
@@ -294,7 +295,7 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-puzzle`：4 项机关开关/完成/视图测试；
 - `@sylvie/rpg-combat`：10 项自动战斗与敌人阶段测试；
 - `@sylvie/rpg-random` / `@sylvie/rpg-narrative`：由 `rpg-core` 集成测试覆盖；
-- `@sylvie/content-moonlit`：38 项 vitest（6 项内容引用完整性 + 32 项月影会话集成，含第二章成就、商店限购/特殊货币、快捷道具、场景状态、套装、伙伴与二周目继承）；
+- `@sylvie/content-moonlit`：39 项 vitest（6 项内容引用完整性 + 33 项月影会话集成，含第二章成就、商店限购/特殊货币、快捷道具、场景状态、套装、伙伴与二周目继承）；
 - `@sylvie/rpg-input`：10 项绑定/手柄/焦点导航测试；
 - `@sylvie/rpg-audio`：8 项混音/SFX/BGM/文件缓存/后端回退测试；
 - `@sylvie/rpg-content-tools`：15 项校验/Schema/DSL/内容引用/资源清单/PNG 占位图/套装/伙伴校验测试；

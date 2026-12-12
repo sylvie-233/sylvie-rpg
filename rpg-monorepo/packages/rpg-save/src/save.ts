@@ -11,6 +11,8 @@ export interface SaveCodec<TState> {
   /** 解析并校验存档中的 state；失败返回 null */
   validate(input: unknown): TState | null;
   summarize(state: TState, slot: number, savedAt: number): SaveSummary;
+  /** 读取旧版本存档时先迁移原始 state；校验和仍按磁盘原始内容计算 */
+  migrate?(state: unknown, fromVersion: number): unknown;
 }
 
 export interface SaveFile<TState> {
@@ -92,25 +94,31 @@ export class SaveService<TState> {
       ) {
         return null;
       }
-      const state = this.options.codec.validate(parsed.state);
-      if (!state) {
-        return null;
-      }
       const savedAt = typeof parsed.savedAt === 'number' ? parsed.savedAt : this.now();
-      const summary = this.options.codec.summarize(state, slot, savedAt);
-      if (typeof parsed.summary?.thumbnail === 'string') {
-        summary.thumbnail = parsed.summary.thumbnail;
-      }
       if (typeof parsed.checksum === 'string') {
+        if (!parsed.summary) {
+          return null;
+        }
         const expected = saveChecksum({
           version: parsed.version,
           savedAt,
           state: parsed.state,
-          summary: parsed.summary ?? summary,
+          summary: parsed.summary,
         });
         if (expected !== parsed.checksum) {
           return null;
         }
+      }
+      const migrated = this.options.codec.migrate
+        ? this.options.codec.migrate(parsed.state, parsed.version)
+        : parsed.state;
+      const state = this.options.codec.validate(migrated);
+      if (!state) {
+        return null;
+      }
+      const summary = this.options.codec.summarize(state, slot, savedAt);
+      if (typeof parsed.summary?.thumbnail === 'string') {
+        summary.thumbnail = parsed.summary.thumbnail;
       }
       return {
         version: this.options.codec.version,

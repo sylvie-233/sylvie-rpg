@@ -424,6 +424,9 @@ importers:
       '@sylvie/rpg-combat':
         specifier: workspace:*
         version: link:../../../packages/rpg-combat
+      '@sylvie/rpg-companion':
+        specifier: workspace:*
+        version: link:../../../packages/rpg-companion
       '@sylvie/rpg-input':
         specifier: workspace:*
         version: link:../../../packages/rpg-input

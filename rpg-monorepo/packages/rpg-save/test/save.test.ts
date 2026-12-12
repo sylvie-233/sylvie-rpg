@@ -102,6 +102,31 @@ describe('存档服务', () => {
     expect(file?.savedAt).toBe(500);
   });
 
+  it('读取旧版本时先迁移再校验', async () => {
+    const storage = new MemoryStorage();
+    const migratedCodec: SaveCodec<TestState> = {
+      ...codec,
+      version: 2,
+      migrate(state, fromVersion) {
+        expect(fromVersion).toBe(1);
+        return { gold: (state as TestState).gold + 10 };
+      },
+    };
+    const service = new SaveService({
+      storage,
+      slots: [1],
+      codec: migratedCodec,
+      now: () => 1000,
+    });
+    storage.values.set(
+      1,
+      JSON.stringify({ version: 1, savedAt: 500, state: { gold: 5 } }),
+    );
+    const file = await service.read(1);
+    expect(file?.state.gold).toBe(15);
+    expect(file?.version).toBe(2);
+  });
+
   it('空槽返回默认摘要', async () => {
     const { service } = createService();
     const summaries = await service.list();

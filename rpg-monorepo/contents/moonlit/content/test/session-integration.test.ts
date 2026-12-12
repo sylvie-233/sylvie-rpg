@@ -153,6 +153,37 @@ describe('养成与背包', () => {
     expect(parsed?.state.companions?.activeId).toBe('luna');
   });
 
+  it('读取 v1 存档时通过迁移补齐伙伴状态', () => {
+    const session = new RpgSession(CONTENT);
+    session.newGame();
+    const state = session.getState();
+    if (!state) {
+      throw new Error('缺少游戏状态');
+    }
+    const legacy = JSON.parse(JSON.stringify(state)) as GameState;
+    delete legacy.companions;
+    const raw = JSON.stringify({
+      version: 1,
+      savedAt: 1,
+      state: legacy,
+      summary: { slot: 1 },
+    });
+    const parsed = parseSavePayload(CONTENT, raw, {
+      migrations: [
+        {
+          from: 1,
+          to: 2,
+          migrate: (input) => ({
+            ...(input as Record<string, unknown>),
+            companions: { activeId: 'luna' },
+          }),
+        },
+      ],
+    });
+    expect(parsed?.version).toBe(CONTENT.rules.saveVersion);
+    expect(parsed?.state.companions?.activeId).toBe('luna');
+  });
+
   it('升级时增加上限并回复差额，死亡成员不因升级复活', () => {
     const alive = createPartyMember(CONTENT, 'hero', 1)!;
     const before = memberStats(CONTENT, alive);
