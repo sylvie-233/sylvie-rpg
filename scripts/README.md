@@ -1,6 +1,6 @@
 # 内容编辑器部署（Docker Compose）
 
-用于部署四个 Next.js Web 编辑器：
+用于部署五个 Next.js Web 编辑器：
 
 | 服务 | 容器 | 默认端口 | 说明 |
 | --- | --- | --- | --- |
@@ -8,8 +8,9 @@
 | 对话编辑器 | `sylvie-dialogue-editor` | `5176` | React Flow 节点图、内容引用校验、模拟预览 |
 | 精灵表编辑器 | `sylvie-sprite-editor` | `5177` | 精灵表切分/打包、动画预览、图集写回 |
 | 任务编辑器 | `sylvie-quest-editor` | `5178` | 任务阶段、目标条件、奖励与 JSON 写回 |
+| 数据表编辑器 | `sylvie-data-editor` | `5179` | 物品 / 技能 / 敌人数据表、CSV 导入导出 |
 
-四个服务共用镜像 `sylvie-editors:local`，构建上下文为 `rpg-monorepo/`，Dockerfile 为 `rpg-monorepo/docker/editors.Dockerfile`。
+五个服务共用镜像 `sylvie-editors:local`，构建上下文为 `rpg-monorepo/`，Dockerfile 为 `rpg-monorepo/docker/editors.Dockerfile`。
 
 ## 快速开始
 
@@ -33,6 +34,7 @@ docker compose --env-file scripts/.env -f scripts/docker-compose.yml up -d --bui
 - 对话编辑器：<http://localhost:5176>
 - 精灵表编辑器：<http://localhost:5177>
 - 任务编辑器：<http://localhost:5178>
+- 数据表编辑器：<http://localhost:5179>
 
 停止：
 
@@ -42,7 +44,7 @@ pwsh ./manage.ps1 down
 
 ## 内容持久化
 
-Compose 将宿主目录挂载到四个容器：
+Compose 将宿主目录挂载到五个容器：
 
 ```text
 rpg-monorepo/contents  ->  /app/contents
@@ -52,11 +54,14 @@ rpg-monorepo/contents  ->  /app/contents
 
 - `contents/moonlit/content/src/data/dialogues.json`
 - `contents/moonlit/content/src/data/quests.json`
+- `contents/moonlit/content/src/data/items.json`
+- `contents/moonlit/content/src/data/skills.json`
+- `contents/moonlit/content/src/data/enemies.json`
 - `contents/moonlit/content/src/data/maps.json`
 - `contents/moonlit/game/assets/maps/*.json`
 - `contents/moonlit/game/assets/atlases/*.png|*.json`
 
-修改 `SYLVIE_CONTENT_DIR` 可指定其它内容目录。四个容器共享同一目录，跨编辑器引用会读取同一份内容。
+修改 `SYLVIE_CONTENT_DIR` 可指定其它内容目录。五个容器共享同一目录，跨编辑器引用会读取同一份内容。
 
 > 在 Linux 上容器以 root 运行，写回宿主文件时可能变成 root 所有。可在部署机调整目录权限，或改为与宿主用户匹配的 UID 运行。
 

@@ -16,6 +16,7 @@
   - `apps/dialogue-editor`：Next.js 16 + React Flow Web 端对话编辑器（Yarn Spinner 风格节点图、条件/效果、内容包引用校验、模拟预览，读写 `dialogues.json`）；
   - `apps/sprite-editor`：Next.js 16 Web 端精灵表编辑器（网格/连通区域切分、多帧打包、统一帧画布/trim 对齐、TexturePacker JSON Hash、动画预览，直接写入 `game/assets/atlases`）；
   - `apps/quest-editor`：Next.js 16 Web 端任务编辑器（阶段、旗帜/物品/击杀条件、金币/经验/物品奖励，直接读写 `quests.json`）；
+  - `apps/data-editor`：Next.js 16 Web 端数据表编辑器（物品 / 技能 / 敌人属性与效果、跨表引用校验、CSV 导入导出，直接读写 `items.json` / `skills.json` / `enemies.json`）；
   - `packages/types`：共享类型、UI 快照、`GameController` 契约；
   - `packages/rpg-random`：**可复用**随机模块（确定性 RNG、权重选择）；
   - `packages/rpg-save`：**可复用**存档模块（槽位、校验和、摘要、缩略图）；
@@ -55,6 +56,7 @@ pnpm dev:map-editor              # Next.js 地图编辑器 http://localhost:5175
 pnpm dev:dialogue-editor         # Next.js 对话编辑器 http://localhost:5176
 pnpm dev:sprite-editor           # Next.js 精灵表编辑器 http://localhost:5177
 pnpm dev:quest-editor            # Next.js 任务编辑器 http://localhost:5178
+pnpm dev:data-editor             # Next.js 数据表编辑器 http://localhost:5179
 pnpm typecheck                   # 全仓 tsc --noEmit
 pnpm test                        # 全仓 vitest
 pnpm validate:content            # 校验内容包引用与资源
@@ -68,7 +70,8 @@ pnpm build:map-editor            # 地图编辑器生产构建
 pnpm build:dialogue-editor       # 对话编辑器生产构建
 pnpm build:sprite-editor         # 精灵表编辑器生产构建
 pnpm build:quest-editor          # 任务编辑器生产构建
-pwsh ../manage.ps1 up            # Docker Compose 部署四个编辑器
+pnpm build:data-editor           # 数据表编辑器生产构建
+pwsh ../manage.ps1 up            # Docker Compose 部署五个编辑器
 pwsh ../manage.ps1 status        # 编辑器容器状态与访问地址
 pnpm make                        # NSIS 安装包
 ```
@@ -124,9 +127,9 @@ python scripts/generate-icons.py
 ### 内容包（`contents/moonlit/content/src/`）
 
 - `characters.ts`：角色基础/成长属性、初始装备、等级技能；
-- `skills.ts`：玩家/敌方技能；
-- `items.ts`：消耗品、装备、关键道具、素材；`enhancements.ts`：装备升级方案；
-- `enemies.ts`：敌人属性、技能权重、弱点/抗性、掉落；
+- `skills.json` + `skills.ts`：玩家/敌方技能，数据表编辑器直接读写 JSON；
+- `items.json` + `items.ts`：消耗品、装备、关键道具、素材，数据表编辑器直接读写 JSON；`enhancements.ts`：装备升级方案；
+- `enemies.json` + `enemies.ts`：敌人属性、技能权重、弱点/抗性、掉落，数据表编辑器直接读写 JSON；
 - `encounters.ts`：普通遭遇与 BOSS，含 `victoryEffects`；
 - `quests.json` + `quests.ts`：主线与支线阶段、条件、奖励；任务编辑器直接读写 JSON；
 - `dialogues.json`：对话节点图唯一数据源（条件路由、选项、效果、编辑器 layout 坐标）；`dialogues.ts` 只负责导入并导出 `DIALOGUES`；
@@ -238,7 +241,7 @@ python scripts/generate-icons.py
 
 **编辑器闭环**：地图与对话编辑器共享 `@sylvie/rpg-content-tools` 的 `buildContentReferences`，地图 NPC ↔ 对话可双向跳转（查询参数 `?dialogue=` / `?map=&object=`）；精灵表编辑器写回 `game/assets/atlases` 后由资源清单自动加载；`pnpm validate:content` 同时校验内容包、地图对象与资源；详见 `docs/内容开发闭环.md`。
 
-**编辑器部署**：`scripts/docker-compose.yml` 用同一个镜像运行 `sylvie-map-editor`（5175）、`sylvie-dialogue-editor`（5176）、`sylvie-sprite-editor`（5177）与 `sylvie-quest-editor`（5178），将 `rpg-monorepo/contents` 挂载到 `/app/contents` 以便写回内容；根目录 `manage.ps1` 提供 up/down/build/logs/status/validate/backup/dev 等操作（`-Target sprite` 可单独操作精灵表编辑器）。Dockerfile 在 `rpg-monorepo/docker/editors.Dockerfile`，说明见 `scripts/README.md`。
+**编辑器部署**：`scripts/docker-compose.yml` 用同一个镜像运行 `sylvie-map-editor`（5175）、`sylvie-dialogue-editor`（5176）、`sylvie-sprite-editor`（5177）、`sylvie-quest-editor`（5178）与 `sylvie-data-editor`（5179），将 `rpg-monorepo/contents` 挂载到 `/app/contents` 以便写回内容；根目录 `manage.ps1` 提供 up/down/build/logs/status/validate/backup/dev 等操作（`-Target sprite` / `-Target quest` / `-Target data` 可单独操作对应编辑器）。Dockerfile 在 `rpg-monorepo/docker/editors.Dockerfile`，说明见 `scripts/README.md`。
 
 ## Phaser 4 注意事项
 
@@ -293,6 +296,7 @@ python scripts/generate-icons.py
 - `@sylvie/dialogue-editor`：8 项 vitest（节点改名/删除、端口连线、校验、自动布局、规范化、条件预览）；
 - `@sylvie/sprite-editor`：5 项 vitest（网格切分、连通区域自动查找、打包与 JSON、唯一帧名/动画分组、统一帧画布 trim）；
 - `@sylvie/quest-editor`：5 项 vitest（新建/规范化/引用校验/阶段移动/条件类型）；
+- `@sylvie/data-editor`：9 项 vitest（默认值、规范化、物品/技能/敌人引用校验、CSV 往返与重复 ID）；
 - 渲染层建议用真实构建产物做 Playwright 冒烟：标题 → 新游戏 → 移动/传送 → 对话 → 商店 → 战斗 → 存档 → 继续；
 - 打包后的 Electron 已通过 Playwright `_electron` 验证窗口、资源与 IPC 存档文件。
 
@@ -319,7 +323,7 @@ python scripts/generate-icons.py
 - 队伍编组已接入出战/后备、队长与菜单；当前剧情只有 3 名角色且正好占满出战位，后备 UI 主要留给扩展内容；
 - 状态效果已支持通用定义、DoT/HoT、属性倍率、行动/技能封锁、战斗 UI、场景时间结算与 HUD 图标；状态动画待扩展；
 - 合成工房与装备强化已接入配方、材料/金币、产物、配方解锁与菜单；暂无随机品质；
-- 编辑器之间的新增/改名引用需要刷新页面同步；物品/任务/技能仍由 TypeScript 数据表维护；
+- 编辑器之间的新增/改名引用需要刷新页面同步；物品/技能/敌人/任务已迁移到 JSON，商店/遭遇/角色/配方仍由 TypeScript 数据表维护；
 - 两章完整通关约 30–60 分钟，后续可扩展地图、随机品质装备、更多状态等。
 
 ## 重要文档
@@ -331,6 +335,7 @@ python scripts/generate-icons.py
 - `docs/对话编辑器.md`：Yarn Spinner 风格节点图、条件/效果、校验、模拟预览与数据格式；
 - `docs/精灵表编辑器.md`：切分/自动查找/打包、TexturePacker JSON 格式、动画与游戏运行时接入；
 - `docs/任务编辑器.md`：任务 JSON、阶段/条件/奖励编辑、校验与 API；
+- `docs/数据表编辑器.md`：物品/技能/敌人 JSON、字段说明、CSV 列格式、校验与 API；
 - `docs/内容开发闭环.md`：内容引用、双向跳转、地图/对话/对象校验与游戏联调流程；
-- `scripts/README.md`：四个编辑器的 Docker Compose 部署、内容挂载与运维说明；
+- `scripts/README.md`：五个编辑器的 Docker Compose 部署、内容挂载与运维说明；
 - 各框架包与内容包内 `README.md`：模块列表与最小用法。

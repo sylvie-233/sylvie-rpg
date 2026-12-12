@@ -1,0 +1,326 @@
+{
+  "power_slash": {
+    "id": "power_slash",
+    "name": "强斩",
+    "description": "蓄力后全力斩击单个敌人，造成 1.6 倍物理伤害。",
+    "mpCost": 5,
+    "target": "enemy",
+    "kind": "physical",
+    "element": "physical",
+    "power": 1.6,
+    "icon": "physical"
+  },
+  "flame_slash": {
+    "id": "flame_slash",
+    "name": "烈焰斩",
+    "description": "将火焰附着于剑刃，对单个敌人造成 1.8 倍火属性伤害。",
+    "mpCost": 10,
+    "target": "enemy",
+    "kind": "physical",
+    "element": "fire",
+    "power": 1.8,
+    "icon": "fire"
+  },
+  "whirlwind": {
+    "id": "whirlwind",
+    "name": "旋风斩",
+    "description": "回旋剑刃，对所有敌人造成 1.15 倍物理伤害。",
+    "mpCost": 14,
+    "target": "all-enemies",
+    "kind": "physical",
+    "element": "physical",
+    "power": 1.15,
+    "icon": "physical"
+  },
+  "fire": {
+    "id": "fire",
+    "name": "火球术",
+    "description": "凝聚火球轰击单个敌人，造成 1.8 倍魔力伤害。",
+    "mpCost": 6,
+    "target": "enemy",
+    "kind": "magic",
+    "element": "fire",
+    "power": 1.8,
+    "icon": "fire"
+  },
+  "ice": {
+    "id": "ice",
+    "name": "冰锥术",
+    "description": "射出锋利冰锥，造成 1.8 倍冰属性魔力伤害。",
+    "mpCost": 6,
+    "target": "enemy",
+    "kind": "magic",
+    "element": "ice",
+    "power": 1.8,
+    "icon": "ice"
+  },
+  "thunder": {
+    "id": "thunder",
+    "name": "落雷",
+    "description": "召唤雷电劈向单个敌人，造成 2.0 倍雷属性魔力伤害。",
+    "mpCost": 9,
+    "target": "enemy",
+    "kind": "magic",
+    "element": "thunder",
+    "power": 2,
+    "inflicts": [
+      {
+        "statusId": "stun",
+        "chance": 0.2,
+        "duration": 1
+      }
+    ],
+    "icon": "thunder"
+  },
+  "heal": {
+    "id": "heal",
+    "name": "治愈术",
+    "description": "以月光治愈一名队友，回复大量 HP。",
+    "mpCost": 8,
+    "target": "ally",
+    "kind": "heal",
+    "element": "holy",
+    "power": 1.7,
+    "icon": "heal"
+  },
+  "heal_all": {
+    "id": "heal_all",
+    "name": "月光祝福",
+    "description": "月光洒落，回复全体队友的 HP。",
+    "mpCost": 20,
+    "target": "all-allies",
+    "kind": "heal",
+    "element": "holy",
+    "power": 1.25,
+    "inflicts": [
+      {
+        "statusId": "regen",
+        "chance": 1,
+        "duration": 3
+      }
+    ],
+    "icon": "heal"
+  },
+  "shield_bash": {
+    "id": "shield_bash",
+    "name": "盾击",
+    "description": "用盾牌猛击单个敌人，造成 1.3 倍物理伤害。",
+    "mpCost": 6,
+    "target": "enemy",
+    "kind": "physical",
+    "element": "physical",
+    "power": 1.3,
+    "icon": "physical"
+  },
+  "holy_lance": {
+    "id": "holy_lance",
+    "name": "圣枪突刺",
+    "description": "以圣光强化长枪，对单个敌人造成 1.85 倍光属性伤害。",
+    "mpCost": 10,
+    "target": "enemy",
+    "kind": "physical",
+    "element": "holy",
+    "power": 1.85,
+    "icon": "holy"
+  },
+  "royal_guard": {
+    "id": "royal_guard",
+    "name": "王守护",
+    "description": "举盾守护全体队友，本回合受到的伤害减半。",
+    "mpCost": 8,
+    "target": "all-allies",
+    "kind": "guard",
+    "element": "holy",
+    "power": 0,
+    "inflicts": [
+      {
+        "statusId": "attack_up",
+        "chance": 1,
+        "duration": 3
+      }
+    ],
+    "icon": "buff"
+  },
+  "earth_break": {
+    "id": "earth_break",
+    "name": "大地断裂",
+    "description": "重击地面，对所有敌人造成 1.1 倍物理伤害。",
+    "mpCost": 12,
+    "target": "all-enemies",
+    "kind": "physical",
+    "element": "physical",
+    "power": 1.1,
+    "icon": "physical"
+  },
+  "bite": {
+    "id": "bite",
+    "name": "撕咬",
+    "description": "凶狠地咬向目标。",
+    "mpCost": 0,
+    "target": "enemy",
+    "kind": "physical",
+    "element": "physical",
+    "power": 1.05,
+    "icon": "physical"
+  },
+  "claw": {
+    "id": "claw",
+    "name": "利爪",
+    "description": "用利爪撕裂目标。",
+    "mpCost": 0,
+    "target": "enemy",
+    "kind": "physical",
+    "element": "physical",
+    "power": 1.25,
+    "icon": "physical"
+  },
+  "poison_spit": {
+    "id": "poison_spit",
+    "name": "毒液",
+    "description": "喷出腐蚀性毒液，有概率使目标中毒。",
+    "mpCost": 0,
+    "target": "enemy",
+    "kind": "magic",
+    "element": "dark",
+    "power": 0.9,
+    "inflicts": [
+      {
+        "statusId": "poison",
+        "chance": 0.6,
+        "duration": 3
+      }
+    ],
+    "icon": "dark"
+  },
+  "shadow_bolt": {
+    "id": "shadow_bolt",
+    "name": "暗影弹",
+    "description": "凝聚暗影能量射向目标。",
+    "mpCost": 0,
+    "target": "enemy",
+    "kind": "magic",
+    "element": "dark",
+    "power": 1.3,
+    "inflicts": [
+      {
+        "statusId": "silence",
+        "chance": 0.2,
+        "duration": 2
+      }
+    ],
+    "icon": "dark"
+  },
+  "rock_throw": {
+    "id": "rock_throw",
+    "name": "投石",
+    "description": "投掷沉重的岩石。",
+    "mpCost": 0,
+    "target": "enemy",
+    "kind": "physical",
+    "element": "physical",
+    "power": 1.3,
+    "icon": "physical"
+  },
+  "fire_breath": {
+    "id": "fire_breath",
+    "name": "火焰吐息",
+    "description": "喷出灼热火焰，攻击全体敌人。",
+    "mpCost": 0,
+    "target": "all-enemies",
+    "kind": "magic",
+    "element": "fire",
+    "power": 1.15,
+    "icon": "fire"
+  },
+  "crystal_beam": {
+    "id": "crystal_beam",
+    "name": "晶光射线",
+    "description": "晶核释放圣洁光束，攻击全体敌人。",
+    "mpCost": 0,
+    "target": "all-enemies",
+    "kind": "magic",
+    "element": "holy",
+    "power": 1.45,
+    "icon": "holy"
+  },
+  "entangle": {
+    "id": "entangle",
+    "name": "缠根",
+    "description": "藤蔓缠绕目标，有概率使其中毒。",
+    "mpCost": 0,
+    "target": "enemy",
+    "kind": "physical",
+    "element": "physical",
+    "power": 1.1,
+    "inflicts": [
+      {
+        "statusId": "poison",
+        "chance": 0.5,
+        "duration": 3
+      }
+    ],
+    "icon": "physical"
+  },
+  "curse": {
+    "id": "curse",
+    "name": "诅咒",
+    "description": "以怨念侵蚀目标，并降低其防御。",
+    "mpCost": 0,
+    "target": "enemy",
+    "kind": "magic",
+    "element": "dark",
+    "power": 1.4,
+    "inflicts": [
+      {
+        "statusId": "defense_down",
+        "chance": 0.7,
+        "duration": 3
+      }
+    ],
+    "icon": "dark"
+  },
+  "slam": {
+    "id": "slam",
+    "name": "重压",
+    "description": "以巨大身躯砸向目标。",
+    "mpCost": 0,
+    "target": "enemy",
+    "kind": "physical",
+    "element": "physical",
+    "power": 1.5,
+    "icon": "physical"
+  },
+  "spark": {
+    "id": "spark",
+    "name": "电火花",
+    "description": "释放电流攻击目标。",
+    "mpCost": 0,
+    "target": "enemy",
+    "kind": "magic",
+    "element": "thunder",
+    "power": 1.2,
+    "icon": "thunder"
+  },
+  "howl": {
+    "id": "howl",
+    "name": "咆哮",
+    "description": "发出震慑咆哮，攻击全体敌人。",
+    "mpCost": 0,
+    "target": "all-enemies",
+    "kind": "physical",
+    "element": "physical",
+    "power": 0.8,
+    "icon": "physical"
+  },
+  "life_drain": {
+    "id": "life_drain",
+    "name": "生命汲取",
+    "description": "吸走目标的生命力。",
+    "mpCost": 0,
+    "target": "enemy",
+    "kind": "magic",
+    "element": "dark",
+    "power": 1.2,
+    "icon": "dark"
+  }
+}

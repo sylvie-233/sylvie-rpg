@@ -1,12 +1,13 @@
 # syntax=docker/dockerfile:1.7
 # ============================================================================
 # 月影物语 · 内容编辑器镜像
-#   一次构建包含 map-editor、dialogue-editor、sprite-editor 与 quest-editor 四个 Next.js 应用。
+#   一次构建包含 map-editor、dialogue-editor、sprite-editor、quest-editor 与 data-editor 五个 Next.js 应用。
 #   运行时可分别执行：
 #     pnpm --filter @sylvie/map-editor start
 #     pnpm --filter @sylvie/dialogue-editor start
 #     pnpm --filter @sylvie/sprite-editor start
 #     pnpm --filter @sylvie/quest-editor start
+#     pnpm --filter @sylvie/data-editor start
 #
 # 构建参数用于内联编辑器之间的跳转地址（Next.js NEXT_PUBLIC_* 在构建时生效）。
 # ============================================================================
@@ -34,12 +35,14 @@ RUN --mount=type=cache,id=sylvie-pnpm,target=/pnpm/store \
       --filter @sylvie/map-editor... \
       --filter @sylvie/dialogue-editor... \
       --filter @sylvie/sprite-editor... \
-      --filter @sylvie/quest-editor...
+      --filter @sylvie/quest-editor... \
+      --filter @sylvie/data-editor...
 
 RUN pnpm --filter @sylvie/map-editor build
 RUN pnpm --filter @sylvie/dialogue-editor build
 RUN pnpm --filter @sylvie/sprite-editor build
 RUN pnpm --filter @sylvie/quest-editor build
+RUN pnpm --filter @sylvie/data-editor build
 
 FROM base AS runner
 ENV NODE_ENV=production
@@ -48,5 +51,5 @@ WORKDIR /app
 
 COPY --from=builder /app /app
 
-EXPOSE 5175 5176 5177 5178
+EXPOSE 5175 5176 5177 5178 5179
 CMD ["pnpm", "--filter", "@sylvie/map-editor", "start"]
