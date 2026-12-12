@@ -12,7 +12,7 @@
 - [x] React 子包：`rpg-react-dialogue` / `rpg-react-battle` / `rpg-react-save` / `rpg-react-settings` / `rpg-react-hud`
 - [x] 本作内容/配接层与框架层分离
 - [x] 成就、魔物图鉴实际接入
-- [x] 165 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
+- [x] 167 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
 
 ---
 
@@ -74,7 +74,7 @@
 - [x] 装备强化：`@sylvie/rpg-items` 的 `enhancement` 消耗源装备/材料/金币升级为结果装备；已接入菜单
 - [x] 商店扩展：`@sylvie/rpg-items` 的 `shop` 价格倍率、商品库存、每日补货；缺省兼容旧 `itemIds` 货单
 - [x] 商店特殊货币：`currencyItemId` 支持银币等物品货币，界面显示货币余额与单位
-- [ ] 跨商店库存同步
+- [x] 跨商店库存同步：`stockGroup` 让同组商店共享库存，价格倍率仍可独立
 - [x] 状态效果扩展：`@sylvie/rpg-status` 的通用状态定义、持续伤害/回复、属性倍率、行动/技能封锁、解除；已接入战斗、技能、道具、UI、场景时间结算与内容包
 - [x] 天气模块：`@sylvie/rpg-world` 的 `weather` 晴朗/细雨/薄雾/落雪/雷雨轮换、遇敌倍率、存档与 HUD；`ShaderEffectLayer` GPU 雨雪雾/雷雨视觉层
 - [x] 小地图模块：`@sylvie/rpg-react-hud` Minimap 地图缩略图、玩家/任务/NPC 标记；已接入 HUD

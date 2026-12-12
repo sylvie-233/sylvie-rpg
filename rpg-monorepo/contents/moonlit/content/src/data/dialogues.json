@@ -781,7 +781,21 @@
     "entry": "hello",
     "nodes": {
       "hello": {
-        "text": "四栋房子分别是村长家、旅店、道具店和塞琳的家。\n广场的水井是村子的中心，迷路的时候回到这里就好。"
+        "text": "四栋房子分别是村长家、旅店、道具店和塞琳的家。\n广场的水井是村子的中心，迷路的时候回到这里就好。",
+        "choices": [
+          {
+            "label": "看看集市摊位",
+            "effects": [
+              {
+                "type": "openShop",
+                "shopId": "village_market_stall"
+              }
+            ]
+          },
+          {
+            "label": "谢谢"
+          }
+        ]
       }
     },
     "speaker": "村民",

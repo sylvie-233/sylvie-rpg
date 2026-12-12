@@ -8,6 +8,7 @@ import {
   shopBuyPrice,
   shopEntries,
   shopSellPrice,
+  shopStockKey,
   shopStockOf,
   takeShopStock,
 } from '../src/shop';
@@ -29,6 +30,14 @@ const SWORD: ItemDef = {
   icon: 'iron-sword',
   price: 200,
 };
+
+describe('商店库存键', () => {
+  it('优先使用共享库存组，缺省回退商店 id', () => {
+    expect(shopStockKey({ id: 'a', name: 'A', stockGroup: 'market' })).toBe('market');
+    expect(shopStockKey({ id: 'a', name: 'A' })).toBe('a');
+    expect(shopStockKey({ id: 'a', name: 'A', stockGroup: '  ' })).toBe('a');
+  });
+});
 
 describe('商店商品与价格', () => {
   it('兼容旧 itemIds 并优先使用 items', () => {

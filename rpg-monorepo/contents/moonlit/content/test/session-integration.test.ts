@@ -299,6 +299,28 @@ describe('对话、任务与商店', () => {
     expect(countItem(state, 'silver-coin')).toBe(6);
   });
 
+  it('共享库存组在道具店与集市摊位之间同步', () => {
+    const engine = new RpgSession(CONTENT, { now: () => 1000 });
+    engine.newGame();
+    const state = engine.getState()!;
+    state.gold = 5000;
+
+    engine.openShopById('village_shop');
+    engine.shopBuy('potion', 4);
+    engine.closeShop();
+    engine.openShopById('village_market_stall');
+    const stall = engine.buildSnapshot(true, [], false).shop;
+    expect(stall?.buy.find((entry) => entry.item.id === 'potion')?.stock).toBe(6);
+    expect(stall?.buy.find((entry) => entry.item.id === 'potion')?.price).toBe(63);
+
+    engine.shopBuy('potion', 1);
+    engine.closeShop();
+    engine.openShopById('village_shop');
+    const shop = engine.buildSnapshot(true, [], false).shop;
+    expect(shop?.buy.find((entry) => entry.item.id === 'potion')?.stock).toBe(5);
+    expect(state.gold).toBe(5000 - 4 * 60 - 63);
+  });
+
   it('旅店休息恢复队伍并扣费', () => {
     const engine = new RpgSession(CONTENT, { now: () => 1000 });
     engine.newGame();

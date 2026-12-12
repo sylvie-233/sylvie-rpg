@@ -1,6 +1,11 @@
 import type { ItemDef, ShopDef, ShopEntry, ShopStockState } from '@sylvie/types';
 
 /** 兼容旧版 itemIds 与新版 items */
+/** 库存键：配置 stockGroup 时跨商店共享库存 */
+export function shopStockKey(shop: ShopDef): string {
+  return shop.stockGroup?.trim() || shop.id;
+}
+
 export function shopEntries(shop: ShopDef): ShopEntry[] {
   if (shop.items && shop.items.length > 0) {
     return shop.items;

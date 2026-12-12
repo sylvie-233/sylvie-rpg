@@ -374,6 +374,8 @@ export interface ShopDef {
   restock?: 'never' | 'daily';
   /** 特殊货币物品；缺省使用金币 */
   currencyItemId?: string;
+  /** 共享库存组；同组商店共用库存，缺省按商店 id 独立 */
+  stockGroup?: string;
 }
 
 export interface CraftingIngredientDef {

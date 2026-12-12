@@ -1,22 +1,35 @@
 import type { ShopDef } from '@sylvie/types';
 
+/** 村内两家商店共享同一批库存 */
+const VILLAGE_MARKET_ITEMS: ShopDef['items'] = [
+  { itemId: 'herb', stock: 20 },
+  { itemId: 'potion', stock: 10 },
+  { itemId: 'ether', stock: 8 },
+  { itemId: 'antidote', stock: 10 },
+  { itemId: 'phoenix', stock: 3 },
+  { itemId: 'bomb', stock: 5 },
+  { itemId: 'cloth-robe', stock: 5 },
+  { itemId: 'leather-armor', stock: 5 },
+  { itemId: 'wooden-sword', stock: 5 },
+  { itemId: 'oak-staff', stock: 5 },
+];
+
 export const SHOPS: Record<string, ShopDef> = {
   village_shop: {
     id: 'village_shop',
     name: '月见道具店',
     restock: 'daily',
-    items: [
-      { itemId: 'herb', stock: 20 },
-      { itemId: 'potion', stock: 10 },
-      { itemId: 'ether', stock: 8 },
-      { itemId: 'antidote', stock: 10 },
-      { itemId: 'phoenix', stock: 3 },
-      { itemId: 'bomb', stock: 5 },
-      { itemId: 'cloth-robe', stock: 5 },
-      { itemId: 'leather-armor', stock: 5 },
-      { itemId: 'wooden-sword', stock: 5 },
-      { itemId: 'oak-staff', stock: 5 },
-    ],
+    stockGroup: 'village_market',
+    items: VILLAGE_MARKET_ITEMS,
+  },
+  village_market_stall: {
+    id: 'village_market_stall',
+    name: '集市摊位',
+    restock: 'daily',
+    stockGroup: 'village_market',
+    // 摊位价格略高，但库存与道具店共享
+    buyMultiplier: 1.05,
+    items: VILLAGE_MARKET_ITEMS,
   },
   blacksmith_shop: {
     id: 'blacksmith_shop',

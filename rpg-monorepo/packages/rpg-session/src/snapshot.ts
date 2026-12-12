@@ -36,6 +36,7 @@ import {
   shopBuyPrice,
   shopEntries,
   shopSellPrice,
+  shopStockKey,
   shopStockOf,
 } from '@sylvie/rpg-items';
 import type { DialogueRunner } from '@sylvie/rpg-narrative';
@@ -384,7 +385,11 @@ function buildShopView(
   if (!shop) {
     return null;
   }
-  const stock = resolveShopStock(shop, state.shopStocks?.[shop.id], state.time.day);
+  const stock = resolveShopStock(
+    shop,
+    state.shopStocks?.[shopStockKey(shop)],
+    state.time.day,
+  );
   const buy = shopEntries(shop).flatMap((entry) => {
     const item = content.items[entry.itemId];
     if (!item) {

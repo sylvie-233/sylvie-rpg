@@ -4,6 +4,7 @@ import {
   resolveShopStock,
   shopBuyPrice,
   shopSellPrice,
+  shopStockKey,
   shopStockOf,
   takeShopStock,
 } from '@sylvie/rpg-items';
@@ -33,8 +34,9 @@ export function ensureShopStock(
     return undefined;
   }
   const stocks = state.shopStocks ?? (state.shopStocks = {});
-  const stock = resolveShopStock(shop, stocks[shop.id], state.time.day);
-  stocks[shop.id] = stock;
+  const key = shopStockKey(shop);
+  const stock = resolveShopStock(shop, stocks[key], state.time.day);
+  stocks[key] = stock;
   return stock;
 }
 
@@ -79,7 +81,7 @@ export function buyFromShop(
   addItem(state, content, itemId, amount);
   const nextStock = takeShopStock(shop, stock, itemId, amount);
   if (nextStock && state.shopStocks) {
-    state.shopStocks[shop.id] = nextStock;
+    state.shopStocks[shopStockKey(shop)] = nextStock;
   }
   notify(`购买了「${item.name}」×${amount}。`, 'success');
   return true;
