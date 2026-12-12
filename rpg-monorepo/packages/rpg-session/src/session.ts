@@ -1,14 +1,10 @@
 import type {
-  AchievementView,
   AudioGroup,
   BattleAction,
   BattleEvent,
-  BestiaryView,
-  CraftingRecipeView,
   DialogueCondition,
   DialogueDef,
   DialogueNodeDef,
-  DialogueView,
   EndingView,
   EquipmentSlot,
   GameEffect,
@@ -18,34 +14,23 @@ import type {
   MenuTab,
   NotificationView,
   PartyMemberState,
-  PartyMemberView,
   RpgContentPack,
-  QuestView,
   SaveSummary,
   Settings,
-  ShopView,
   UiMode,
   UiState,
 } from '@sylvie/types';
 
 import {
   addToParty,
-  bestiaryProgress,
-  buildAchievementViews as buildAchievementViewsFrom,
-  createSkillTreeState,
-  expToNext,
   markEnemySeen,
   promotePartyLeader,
-  respecSkillTree as respecSkillTreeIn,
-  skillTreeSpentPoints,
   swapPartyMembers,
   unlockAchievements,
-  unlockSkillNode as unlockSkillNodeInTree,
 } from '@sylvie/rpg-progression';
 import {
   advanceGameTime,
   advanceWeatherState,
-  clockView,
   createGameTime,
   createWeatherState,
   normalizeGameTime,
@@ -53,8 +38,8 @@ import {
   normalizeWeatherState,
   weatherDef,
   weatherEncounterMultiplier as weatherMultiplier,
-  weatherView,
 } from '@sylvie/rpg-world';
+import type { NormalizedTimeOfDayConfig } from '@sylvie/rpg-world';
 import { createRng, pickWeighted } from '@sylvie/rpg-random';
 import {
   advanceQuest as advanceQuestProgress,
@@ -62,38 +47,28 @@ import {
   DialogueRunner,
   startQuest as startQuestProgress,
 } from '@sylvie/rpg-narrative';
-import {
-  buildQuickSlots,
-  checkCrafting,
-  chooseQuickItemTarget,
-  craftRecipe,
-  findShopEntry,
-  resolveShopStock,
-  shopBuyPrice,
-  shopEntries,
-  shopSellPrice,
-  shopStockOf,
-  takeShopStock,
-} from '@sylvie/rpg-items';
-
 import { DEFAULT_SETTINGS } from './constants';
+import { buildEndingView, buildUiSnapshot } from './snapshot';
+import { buyFromShop, ensureShopStock, sellToShop } from './shop-actions';
+import {
+  craftFromRecipe,
+  equipFieldItem,
+  respecMemberSkill,
+  unlockMemberSkill,
+  useFieldItem as applyFieldItem,
+  useQuickItem as applyQuickItem,
+} from './menu-actions';
 import { BattleSystem } from './adapters/battle';
 import {
   addItem,
   countItem,
-  equip,
-  findMember,
-  freeCount,
   hasItem,
-  inventoryEntries,
   removeItem,
 } from './adapters/inventory';
 import {
   addExpToMember,
   createPartyMember,
   fullHealMember,
-  getLearnedSkills,
-  memberStats,
 } from './adapters/stats';
 
 interface ShopRuntime {
@@ -137,7 +112,7 @@ export class RpgSession {
   private globalSettings: Settings;
   private mapDirty = false;
   private readonly now: () => number;
-  private readonly timeConfig: ReturnType<typeof normalizeTimeConfig>;
+  private readonly timeConfig: NormalizedTimeOfDayConfig;
 
   constructor(content: RpgContentPack, options: RpgSessionOptions = {}) {
     this.content = content;
@@ -593,7 +568,7 @@ export class RpgSession {
           return;
         case 'ending':
           this.mode = 'ending';
-          this.ending = this.buildEnding();
+          this.ending = buildEndingView(this.content, this.state);
           this.dialogueRunner.end();
           return;
         case 'notify':
@@ -827,53 +802,13 @@ export class RpgSession {
     if (!this.state) {
       return;
     }
-    const item = this.content.items[itemId];
-    const member = findMember(this.state, memberId);
-    if (!item || !member) {
-      return;
-    }
-    if (!item.usableInField) {
-      this.notify('这个道具无法在战斗外使用。', 'warning');
-      return;
-    }
-    const stats = memberStats(this.content, member);
-    const wasDead = member.hp <= 0;
-    if (wasDead && (item.reviveRatio === undefined || item.reviveRatio <= 0)) {
-      this.notify('需要能够复活的道具。', 'warning');
-      return;
-    }
-    if (
-      !wasDead &&
-      item.reviveRatio !== undefined &&
-      item.reviveRatio > 0 &&
-      item.healHp === undefined &&
-      item.healMp === undefined &&
-      !item.curePoison
-    ) {
-      this.notify('该角色没有倒下，不需要复活。', 'warning');
-      return;
-    }
-
-    let changed = false;
-    if (wasDead) {
-      member.hp = Math.max(1, Math.round(stats.maxHp * (item.reviveRatio ?? 0.5)));
-      changed = true;
-    }
-    if (item.healHp && member.hp < stats.maxHp) {
-      member.hp = Math.min(stats.maxHp, member.hp + item.healHp);
-      changed = true;
-    }
-    if (item.healMp && member.mp < stats.maxMp) {
-      member.mp = Math.min(stats.maxMp, member.mp + item.healMp);
-      changed = true;
-    }
-    // 战斗外没有持续状态；解毒类道具若没有实际回复效果，不消耗
-    if (!changed) {
-      this.notify('现在使用没有效果。', 'warning');
-      return;
-    }
-    removeItem(this.state, itemId, 1);
-    this.notify(`使用了「${item.name}」。`, 'success');
+    applyFieldItem({
+      content: this.content,
+      state: this.state,
+      itemId,
+      memberId,
+      notify: (text, tone) => this.notify(text, tone),
+    });
   }
 
   /** 快捷栏使用道具：自动选择需要复活/回复的队友 */
@@ -881,98 +816,51 @@ export class RpgSession {
     if (!this.state) {
       return;
     }
-    const item = this.content.items[itemId];
-    if (!item) {
-      return;
-    }
-    const members = [...this.state.party, ...this.state.reserve].map((member) => {
-      const stats = memberStats(this.content, member);
-      return {
-        id: member.id,
-        hp: member.hp,
-        mp: member.mp,
-        maxHp: stats.maxHp,
-        maxMp: stats.maxMp,
-      };
+    applyQuickItem({
+      content: this.content,
+      state: this.state,
+      itemId,
+      notify: (text, tone) => this.notify(text, tone),
     });
-    const targetId = chooseQuickItemTarget(members, item);
-    if (targetId) {
-      this.useFieldItem(itemId, targetId);
-    }
   }
 
   equipItem(memberId: string, slot: EquipmentSlot, itemId: string | null): void {
     if (!this.state) {
       return;
     }
-    const member = findMember(this.state, memberId);
-    if (!member) {
-      return;
-    }
-    if (!equip(this.state, this.content, memberId, slot, itemId)) {
-      this.notify('无法装备该物品。', 'warning');
-      return;
-    }
-    const stats = memberStats(this.content, member);
-    member.hp = Math.min(member.hp, stats.maxHp);
-    member.mp = Math.min(member.mp, stats.maxMp);
-    if (itemId) {
-      const item = this.content.items[itemId];
-      this.notify(`装备了「${item?.name ?? itemId}」。`, 'success');
-    } else {
-      this.notify('卸下了装备。', 'info');
-    }
+    equipFieldItem({
+      content: this.content,
+      state: this.state,
+      memberId,
+      slot,
+      itemId,
+      notify: (text, tone) => this.notify(text, tone),
+    });
   }
 
   unlockSkillNode(memberId: string, nodeId: string): void {
     if (!this.state) {
       return;
     }
-    const member = findMember(this.state, memberId);
-    const tree = this.content.skillTrees?.[memberId];
-    if (!member || !tree) {
-      return;
-    }
-    member.skillTree ??= createSkillTreeState(0);
-    const result = unlockSkillNodeInTree(tree, member.skillTree, nodeId);
-    if (!result.ok) {
-      const reason =
-        result.reason === 'max'
-          ? '该天赋已满级。'
-          : result.reason === 'points'
-            ? '天赋点不足。'
-            : result.reason === 'requires'
-              ? '前置天赋尚未满足。'
-              : '无法解锁该天赋。';
-      this.notify(reason, 'warning');
-      return;
-    }
-    member.skillTree = result.state;
-    const stats = memberStats(this.content, member);
-    member.hp = Math.min(member.hp, stats.maxHp);
-    member.mp = Math.min(member.mp, stats.maxMp);
-    this.notify(`解锁天赋「${tree.nodes[nodeId]?.name ?? nodeId}」。`, 'success');
+    unlockMemberSkill({
+      content: this.content,
+      state: this.state,
+      memberId,
+      nodeId,
+      notify: (text, tone) => this.notify(text, tone),
+    });
   }
 
   respecSkillTree(memberId: string): void {
     if (!this.state) {
       return;
     }
-    const member = findMember(this.state, memberId);
-    const tree = this.content.skillTrees?.[memberId];
-    if (!member || !tree || !member.skillTree) {
-      return;
-    }
-    const refunded = skillTreeSpentPoints(tree, member.skillTree);
-    if (refunded <= 0) {
-      this.notify('还没有投入天赋点。', 'info');
-      return;
-    }
-    member.skillTree = respecSkillTreeIn(tree, member.skillTree);
-    const stats = memberStats(this.content, member);
-    member.hp = Math.min(member.hp, stats.maxHp);
-    member.mp = Math.min(member.mp, stats.maxMp);
-    this.notify(`已重置天赋，返还 ${refunded} 点。`, 'info');
+    respecMemberSkill({
+      content: this.content,
+      state: this.state,
+      memberId,
+      notify: (text, tone) => this.notify(text, tone),
+    });
   }
 
   /** 制作一个配方；材料/金币不足时不会产生副作用。 */
@@ -980,42 +868,13 @@ export class RpgSession {
     if (!this.state) {
       return;
     }
-    const recipe = this.content.recipes?.[recipeId];
-    if (!recipe) {
-      return;
-    }
-    const result = craftRecipe(recipe, {
-      countItem: (itemId) => countItem(this.state!, itemId),
-      addItem: (itemId, count) => addItem(this.state!, this.content, itemId, count),
-      removeItem: (itemId, count) => removeItem(this.state!, itemId, count),
-      getGold: () => this.state!.gold,
-      spendGold: (amount) => {
-        if (this.state!.gold < amount) {
-          return false;
-        }
-        this.state!.gold -= amount;
-        return true;
-      },
-      addGold: (amount) => {
-        this.state!.gold += amount;
-      },
+    craftFromRecipe({
+      content: this.content,
+      state: this.state,
+      recipeId,
+      now: this.now(),
+      notify: (text, tone) => this.notify(text, tone),
     });
-    if (!result.ok) {
-      this.notify(
-        result.failure === 'gold' ? '金币不足，无法制作。' : '材料不足，无法制作。',
-        'warning',
-      );
-      return;
-    }
-    const output = this.content.items[recipe.output.itemId];
-    this.state.updatedAt = this.now();
-    this.notify(
-      `制作了「${output?.name ?? recipe.output.itemId}」×${Math.max(
-        1,
-        recipe.output.count,
-      )}。`,
-      'success',
-    );
   }
 
   setTextSpeed(speed: Settings['textSpeed']): void {
@@ -1152,7 +1011,9 @@ export class RpgSession {
     if (!shop) {
       return;
     }
-    this.ensureShopStock(shop.id);
+    if (this.state) {
+      ensureShopStock(this.content, this.state, shop.id);
+    }
     this.shop = { id: shop.id, name: shop.name };
     this.mode = 'shop';
     this.dialogueRunner.end();
@@ -1170,71 +1031,28 @@ export class RpgSession {
     if (!this.state || !this.shop) {
       return;
     }
-    const shop = this.content.shops[this.shop.id];
-    const item = this.content.items[itemId];
-    if (!shop || !item) {
-      return;
-    }
-    const entry = findShopEntry(shop, itemId);
-    if (!entry) {
-      return;
-    }
-    const amount = Math.max(1, Math.min(99, Math.floor(count)));
-    const stock = this.ensureShopStock(shop.id);
-    const available = shopStockOf(shop, stock, itemId);
-    if (available !== null && amount > available) {
-      this.notify(`「${item.name}」库存不足。`, 'warning');
-      return;
-    }
-    const total = shopBuyPrice(shop, item, entry) * amount;
-    if (this.state.gold < total) {
-      this.notify('金币不足。', 'warning');
-      return;
-    }
-    this.state.gold -= total;
-    addItem(this.state, this.content, itemId, amount);
-    const nextStock = takeShopStock(shop, stock, itemId, amount);
-    if (nextStock && this.state.shopStocks) {
-      this.state.shopStocks[shop.id] = nextStock;
-    }
-    this.notify(`购买了「${item.name}」×${amount}。`, 'success');
+    buyFromShop({
+      content: this.content,
+      state: this.state,
+      shopId: this.shop.id,
+      itemId,
+      count,
+      notify: (text, tone) => this.notify(text, tone),
+    });
   }
 
   shopSell(itemId: string, count = 1): void {
     if (!this.state || !this.shop) {
       return;
     }
-    const shop = this.content.shops[this.shop.id];
-    const item = this.content.items[itemId];
-    if (!shop || !item || item.sellable === false || item.price <= 0) {
-      this.notify('该物品无法出售。', 'warning');
-      return;
-    }
-    const amount = Math.max(1, Math.min(99, Math.floor(count)));
-    if (freeCount(this.state, itemId) < amount) {
-      this.notify('没有可出售的数量（装备中的物品不可出售）。', 'warning');
-      return;
-    }
-    if (!removeItem(this.state, itemId, amount)) {
-      return;
-    }
-    const income = shopSellPrice(shop, item) * amount;
-    this.state.gold += income;
-    this.notify(`出售了「${item.name}」×${amount}，获得 ${income} 金币。`, 'success');
-  }
-
-  private ensureShopStock(shopId: string) {
-    if (!this.state) {
-      return undefined;
-    }
-    const shop = this.content.shops[shopId];
-    if (!shop) {
-      return undefined;
-    }
-    const stocks = this.state.shopStocks ?? (this.state.shopStocks = {});
-    const stock = resolveShopStock(shop, stocks[shop.id], this.state.time.day);
-    stocks[shop.id] = stock;
-    return stock;
+    sellToShop({
+      content: this.content,
+      state: this.state,
+      shopId: this.shop.id,
+      itemId,
+      count,
+      notify: (text, tone) => this.notify(text, tone),
+    });
   }
 
   // ------------------------------------------------------------------
@@ -1315,48 +1133,22 @@ export class RpgSession {
   }
 
   buildSnapshot(ready: boolean, saveSlots: SaveSummary[], hasSaves: boolean): UiState {
-    const state = this.state;
-    return {
-      ready,
+    return buildUiSnapshot({
+      content: this.content,
+      state: this.state,
       mode: this.mode,
-      party: state ? this.buildPartyViews(state.party) : [],
-      reserve: state ? this.buildPartyViews(state.reserve) : [],
-      gold: state?.gold ?? 0,
-      inventory: state ? inventoryEntries(state, this.content) : [],
-      quickSlots: state
-        ? buildQuickSlots(inventoryEntries(state, this.content), 4).map((entry) => ({
-            item: entry.item,
-            count: entry.count,
-          }))
-        : [],
-      skillTrees: this.content.skillTrees,
-      crafting: state ? this.buildCraftingViews() : [],
-      quests: state ? this.buildQuestViews() : [],
-      achievements: state ? this.buildAchievementViews() : [],
-      bestiary: state ? this.buildBestiaryViews() : [],
-      locationName: state ? this.content.maps[state.currentMap]?.name ?? state.currentMap : '',
-      mapId: state?.currentMap,
-      mapWidth: state ? this.content.maps[state.currentMap]?.width : undefined,
-      mapHeight: state ? this.content.maps[state.currentMap]?.height : undefined,
-      playerTile: state ? { x: state.playerX, y: state.playerY } : undefined,
-      clock: clockView(
-        state?.time ?? createGameTime(this.timeConfig),
-        this.timeConfig,
-      ),
-      weather: state
-        ? weatherView(state.weather, this.content.rules.weather)
-        : null,
-      playtime: state?.playtime ?? 0,
-      dialogue: this.buildDialogueView(),
-      battle: this.battleSystem?.getView() ?? null,
-      shop: state ? this.buildShopView() : null,
-      saveSlots,
+      timeConfig: this.timeConfig,
       settings: this.getSettings(),
       notification: this.notification,
       ending: this.ending,
-      hasSaves,
       menuTab: this.menuTab,
-    };
+      ready,
+      saveSlots,
+      hasSaves,
+      shopId: this.shop?.id ?? null,
+      dialogue: this.dialogueRunner,
+      battleView: this.battleSystem?.getView() ?? null,
+    });
   }
 
   /** 由桥接层在每次状态变化后调用；只在新成就达成时产生通知 */
@@ -1380,255 +1172,4 @@ export class RpgSession {
       this.notify(`成就解锁：「${def.title}」`, 'success');
     }
   }
-
-  private buildAchievementViews(): AchievementView[] {
-    if (!this.state) {
-      return [];
-    }
-    const context = {
-      flags: this.state.flags,
-      kills: this.state.kills,
-      countItem: (itemId: string) => countItem(this.state!, itemId),
-      quests: this.state.quests,
-    };
-    return buildAchievementViewsFrom(this.content.achievements, this.state.achievements, context).map(
-      (view) => ({
-        id: view.def.id,
-        title: view.def.title,
-        description: view.def.description,
-        hidden: Boolean(view.def.hidden),
-        unlocked: view.unlocked,
-        unlockedAt: view.unlockedAt,
-        met: view.met,
-      }),
-    );
-  }
-
-  private buildBestiaryViews(): BestiaryView[] {
-    if (!this.state) {
-      return [];
-    }
-    return Object.entries(this.content.enemies).map(([enemyId, def]) => {
-      const progress = bestiaryProgress(this.state!.bestiary, enemyId);
-      return {
-        enemyId,
-        name: def.name,
-        sprite: def.sprite,
-        seen: progress.seen,
-        defeated: progress.defeated,
-        discovered: progress.discovered,
-      };
-    });
-  }
-
-  private buildPartyViews(members: PartyMemberState[]): PartyMemberView[] {
-    if (!this.state) {
-      return [];
-    }
-    return members.map((member) => {
-      const character = this.content.characters[member.id];
-      const stats = memberStats(this.content, member);
-      return {
-        id: member.id,
-        name: character?.name ?? member.id,
-        title: character?.title ?? '',
-        level: member.level,
-        exp: member.exp,
-        expToNext: expToNext(member.level, this.content.rules.expCurve),
-        hp: Math.max(0, Math.min(member.hp, stats.maxHp)),
-        maxHp: stats.maxHp,
-        mp: Math.max(0, Math.min(member.mp, stats.maxMp)),
-        maxMp: stats.maxMp,
-        stats,
-        equipment: { ...member.equipment },
-        skillTree: member.skillTree
-          ? {
-              points: member.skillTree.points,
-              ranks: { ...member.skillTree.ranks },
-            }
-          : undefined,
-        skills: getLearnedSkills(this.content, member),
-        portrait: character?.portrait ?? 'hero',
-        sprite: character?.sprite ?? 'hero',
-        alive: member.hp > 0,
-      };
-    });
-  }
-
-  private buildQuestViews(): QuestView[] {
-    if (!this.state) {
-      return [];
-    }
-    const views: QuestView[] = [];
-    for (const [questId, progress] of Object.entries(this.state.quests)) {
-      const def = this.content.quests[questId];
-      if (!def) {
-        continue;
-      }
-      const stageIndex = Math.min(Math.max(0, progress.stage), def.stages.length - 1);
-      const stage = def.stages[stageIndex];
-      let requirement: QuestView['requirement'];
-      if (stage?.requirement) {
-        const req = stage.requirement;
-        let current = 0;
-        if (req.type === 'flag') {
-          current = this.state.flags[req.flag] ? 1 : 0;
-        } else if (req.type === 'item') {
-          current = countItem(this.state, req.itemId);
-        } else {
-          current = this.state.kills[req.enemyId] ?? 0;
-        }
-        requirement = {
-          label: req.label,
-          current,
-          target: req.type === 'flag' ? 1 : req.count,
-        };
-      }
-      views.push({
-        id: def.id,
-        title: def.title,
-        summary: def.summary,
-        kind: def.kind,
-        status: progress.status,
-        stage: progress.stage,
-        totalStages: def.stages.length,
-        objective: progress.status === 'completed' ? '已完成' : (stage?.objective ?? ''),
-        requirement,
-        rewards: def.rewards,
-      });
-    }
-    return views.sort((a, b) => {
-      if (a.kind !== b.kind) {
-        return a.kind === 'main' ? -1 : 1;
-      }
-      if (a.status !== b.status) {
-        return a.status === 'active' ? -1 : 1;
-      }
-      return a.title.localeCompare(b.title, 'zh-CN');
-    });
-  }
-
-  private buildDialogueView(): DialogueView | null {
-    const current = this.dialogueRunner.current;
-    if (this.mode !== 'dialogue' || !current) {
-      return null;
-    }
-    const { def, node, nodeId } = current;
-    const choices = this.dialogueRunner.choices();
-    return {
-      speaker: node.speaker ?? def.speaker ?? '',
-      portrait: node.portrait !== undefined ? node.portrait : (def.portrait ?? null),
-      text: node.text,
-      choices: choices.map((choice) => choice.label),
-      nodeId,
-    };
-  }
-
-  private buildCraftingViews(): CraftingRecipeView[] {
-    if (!this.state || !this.content.recipes) {
-      return [];
-    }
-    const state = this.state;
-    return Object.values(this.content.recipes)
-      .flatMap((recipe) => {
-        const output = this.content.items[recipe.output.itemId];
-        if (!output) {
-          return [];
-        }
-        const materials = recipe.materials.flatMap((material) => {
-          const item = this.content.items[material.itemId];
-          if (!item) {
-            return [];
-          }
-          const required = Math.max(1, Math.round(material.count));
-          const owned = countItem(state, material.itemId);
-          return [{ item, required, owned, enough: owned >= required }];
-        });
-        const check = checkCrafting(recipe, {
-          countItem: (itemId) => countItem(state, itemId),
-          addItem: () => true,
-          removeItem: () => true,
-          getGold: () => state.gold,
-          spendGold: () => true,
-          addGold: () => undefined,
-        });
-        return [
-          {
-            id: recipe.id,
-            name: recipe.name,
-            description: recipe.description,
-            output,
-            outputCount: Math.max(1, Math.round(recipe.output.count)),
-            gold: Math.max(0, recipe.gold ?? 0),
-            materials,
-            canCraft: check.ok,
-            maxCrafts: check.maxCrafts,
-          },
-        ];
-      })
-      .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
-  }
-
-  private buildShopView(): ShopView | null {
-    if (this.mode !== 'shop' || !this.shop || !this.state) {
-      return null;
-    }
-    const shop = this.content.shops[this.shop.id];
-    if (!shop) {
-      return null;
-    }
-    const stock = resolveShopStock(
-      shop,
-      this.state.shopStocks?.[shop.id],
-      this.state.time.day,
-    );
-    const buy = shopEntries(shop).flatMap((entry) => {
-      const item = this.content.items[entry.itemId];
-      if (!item) {
-        return [];
-      }
-      return [
-        {
-          item,
-          price: shopBuyPrice(shop, item, entry),
-          owned: countItem(this.state!, item.id),
-          stock: shopStockOf(shop, stock, item.id) ?? undefined,
-        },
-      ];
-    });
-    const sell = inventoryEntries(this.state, this.content)
-      .filter((entry) => entry.item.sellable !== false && entry.item.price > 0)
-      .map((entry) => ({
-        item: entry.item,
-        price: shopSellPrice(shop, entry.item),
-        owned: freeCount(this.state!, entry.item.id),
-      }));
-    return {
-      id: shop.id,
-      name: shop.name,
-      buy,
-      sell,
-      gold: this.state.gold,
-    };
-  }
-
-  private buildEnding(): EndingView {
-    const state = this.state;
-    const leader = state?.party[0];
-    const leaderLevel = leader?.level ?? 1;
-    const questsCompleted = state
-      ? Object.values(state.quests).filter((quest) => quest.status === 'completed').length
-      : 0;
-    return {
-      title: this.content.rules.ending?.title ?? `${this.content.name} · 完`,
-      paragraphs: this.content.rules.ending?.paragraphs ?? [],
-      stats: {
-        playtime: state?.playtime ?? 0,
-        leaderLevel,
-        gold: state?.gold ?? 0,
-        questsCompleted,
-      },
-    };
-  }
 }
-

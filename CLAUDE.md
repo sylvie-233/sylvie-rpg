@@ -168,16 +168,17 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-core`：仅作为兼容聚合包转发以上模块，新代码优先依赖具体领域包；
 - 不依赖 Phaser / DOM / 本作数据，全部可单测。
 
-### 会话引擎（`packages/rpg-session/src/session.ts`）
+### 会话引擎（`packages/rpg-session/src/`）
 
-- 新游戏 / 读档 / 回标题；
+- `session.ts`：新游戏 / 读档 / 回标题、探索/对话/战斗/任务状态流转、通知与结局；
+- `snapshot.ts`：纯函数构建 `UiState`（队伍、任务、成就、图鉴、商店、对话等视图）；
+- `shop-actions.ts`：商店库存刷新、购买/出售；
+- `menu-actions.ts`：场景道具、快捷使用、装备、天赋与合成；
 - 地图交互、宝箱、告示牌、存档点、回复之泉；
 - 对话运行时：使用 `DialogueRunner`（条件路由/选项/效果由内容包/会话注入）；
 - 任务推进与奖励：使用 `rpg-narrative` 的任务状态机；
 - 入队等级规则、初始状态、主任务、结局文本全部来自 `RpgContentPack`；
-- 商店、旅馆；
-- 战斗开始/指令/结束、失败进入 Game Over、胜利后回到探索；
-- UI 快照构建、通知、结局。
+- 战斗开始/指令/结束、失败进入 Game Over、胜利后回到探索。
 
 ## 存档
 

@@ -1,0 +1,352 @@
+import type {
+  AchievementView,
+  BattleView,
+  BestiaryView,
+  CraftingRecipeView,
+  DialogueView,
+  EndingView,
+  GameState,
+  MenuTab,
+  NotificationView,
+  PartyMemberState,
+  PartyMemberView,
+  QuestView,
+  RpgContentPack,
+  SaveSummary,
+  Settings,
+  ShopView,
+  UiMode,
+  UiState,
+} from '@sylvie/types';
+import {
+  bestiaryProgress,
+  buildAchievementViews as buildAchievementViewsFrom,
+  expToNext,
+} from '@sylvie/rpg-progression';
+import { clockView, createGameTime, weatherView } from '@sylvie/rpg-world';
+import type { NormalizedTimeOfDayConfig } from '@sylvie/rpg-world';
+import {
+  buildQuickSlots,
+  checkCrafting,
+  resolveShopStock,
+  shopBuyPrice,
+  shopEntries,
+  shopSellPrice,
+  shopStockOf,
+} from '@sylvie/rpg-items';
+import type { DialogueRunner } from '@sylvie/rpg-narrative';
+
+import { countItem, freeCount, inventoryEntries } from './adapters/inventory';
+import { getLearnedSkills, memberStats } from './adapters/stats';
+
+export interface SnapshotInput {
+  content: RpgContentPack;
+  state: GameState | null;
+  mode: UiMode;
+  timeConfig: NormalizedTimeOfDayConfig;
+  settings: Settings;
+  notification: NotificationView | null;
+  ending: EndingView | null;
+  menuTab: MenuTab;
+  ready: boolean;
+  saveSlots: SaveSummary[];
+  hasSaves: boolean;
+  shopId: string | null;
+  dialogue: DialogueRunner;
+  battleView: BattleView | null;
+}
+
+/** 从会话状态构建不可变 UI 快照；不修改会话状态 */
+export function buildUiSnapshot(input: SnapshotInput): UiState {
+  const { content, state } = input;
+  return {
+    ready: input.ready,
+    mode: input.mode,
+    party: state ? buildPartyViews(content, state, state.party) : [],
+    reserve: state ? buildPartyViews(content, state, state.reserve) : [],
+    gold: state?.gold ?? 0,
+    inventory: state ? inventoryEntries(state, content) : [],
+    quickSlots: state
+      ? buildQuickSlots(inventoryEntries(state, content), 4).map((entry) => ({
+          item: entry.item,
+          count: entry.count,
+        }))
+      : [],
+    skillTrees: content.skillTrees,
+    crafting: state ? buildCraftingViews(content, state) : [],
+    quests: state ? buildQuestViews(content, state) : [],
+    achievements: state ? buildAchievementViews(content, state) : [],
+    bestiary: state ? buildBestiaryViews(content, state) : [],
+    locationName: state ? (content.maps[state.currentMap]?.name ?? state.currentMap) : '',
+    mapId: state?.currentMap,
+    mapWidth: state ? content.maps[state.currentMap]?.width : undefined,
+    mapHeight: state ? content.maps[state.currentMap]?.height : undefined,
+    playerTile: state ? { x: state.playerX, y: state.playerY } : undefined,
+    clock: clockView(state?.time ?? createGameTime(input.timeConfig), input.timeConfig),
+    weather: state ? weatherView(state.weather, content.rules.weather) : null,
+    playtime: state?.playtime ?? 0,
+    dialogue: buildDialogueView(input.dialogue, input.mode),
+    battle: input.battleView,
+    shop: state ? buildShopView(content, state, input.mode, input.shopId) : null,
+    saveSlots: input.saveSlots,
+    settings: input.settings,
+    notification: input.notification,
+    ending: input.ending,
+    hasSaves: input.hasSaves,
+    menuTab: input.menuTab,
+  };
+}
+
+function buildAchievementViews(
+  content: RpgContentPack,
+  state: GameState,
+): AchievementView[] {
+  const context = {
+    flags: state.flags,
+    kills: state.kills,
+    countItem: (itemId: string) => countItem(state, itemId),
+    quests: state.quests,
+  };
+  return buildAchievementViewsFrom(content.achievements, state.achievements, context).map(
+    (view) => ({
+      id: view.def.id,
+      title: view.def.title,
+      description: view.def.description,
+      hidden: Boolean(view.def.hidden),
+      unlocked: view.unlocked,
+      unlockedAt: view.unlockedAt,
+      met: view.met,
+    }),
+  );
+}
+
+function buildBestiaryViews(content: RpgContentPack, state: GameState): BestiaryView[] {
+  return Object.entries(content.enemies).map(([enemyId, def]) => {
+    const progress = bestiaryProgress(state.bestiary, enemyId);
+    return {
+      enemyId,
+      name: def.name,
+      sprite: def.sprite,
+      seen: progress.seen,
+      defeated: progress.defeated,
+      discovered: progress.discovered,
+    };
+  });
+}
+
+function buildPartyViews(
+  content: RpgContentPack,
+  state: GameState,
+  members: PartyMemberState[],
+): PartyMemberView[] {
+  void state;
+  return members.map((member) => {
+    const character = content.characters[member.id];
+    const stats = memberStats(content, member);
+    return {
+      id: member.id,
+      name: character?.name ?? member.id,
+      title: character?.title ?? '',
+      level: member.level,
+      exp: member.exp,
+      expToNext: expToNext(member.level, content.rules.expCurve),
+      hp: Math.max(0, Math.min(member.hp, stats.maxHp)),
+      maxHp: stats.maxHp,
+      mp: Math.max(0, Math.min(member.mp, stats.maxMp)),
+      maxMp: stats.maxMp,
+      stats,
+      equipment: { ...member.equipment },
+      skillTree: member.skillTree
+        ? {
+            points: member.skillTree.points,
+            ranks: { ...member.skillTree.ranks },
+          }
+        : undefined,
+      skills: getLearnedSkills(content, member),
+      portrait: character?.portrait ?? 'hero',
+      sprite: character?.sprite ?? 'hero',
+      alive: member.hp > 0,
+    };
+  });
+}
+
+function buildQuestViews(content: RpgContentPack, state: GameState): QuestView[] {
+  const views: QuestView[] = [];
+  for (const [questId, progress] of Object.entries(state.quests)) {
+    const def = content.quests[questId];
+    if (!def) {
+      continue;
+    }
+    const stageIndex = Math.min(Math.max(0, progress.stage), def.stages.length - 1);
+    const stage = def.stages[stageIndex];
+    let requirement: QuestView['requirement'];
+    if (stage?.requirement) {
+      const req = stage.requirement;
+      let current = 0;
+      if (req.type === 'flag') {
+        current = state.flags[req.flag] ? 1 : 0;
+      } else if (req.type === 'item') {
+        current = countItem(state, req.itemId);
+      } else {
+        current = state.kills[req.enemyId] ?? 0;
+      }
+      requirement = {
+        label: req.label,
+        current,
+        target: req.type === 'flag' ? 1 : req.count,
+      };
+    }
+    views.push({
+      id: def.id,
+      title: def.title,
+      summary: def.summary,
+      kind: def.kind,
+      status: progress.status,
+      stage: progress.stage,
+      totalStages: def.stages.length,
+      objective: progress.status === 'completed' ? '已完成' : (stage?.objective ?? ''),
+      requirement,
+      rewards: def.rewards,
+    });
+  }
+  return views.sort((a, b) => {
+    if (a.kind !== b.kind) {
+      return a.kind === 'main' ? -1 : 1;
+    }
+    if (a.status !== b.status) {
+      return a.status === 'active' ? -1 : 1;
+    }
+    return a.title.localeCompare(b.title, 'zh-CN');
+  });
+}
+
+function buildDialogueView(
+  dialogue: DialogueRunner,
+  mode: UiMode,
+): DialogueView | null {
+  const current = dialogue.current;
+  if (mode !== 'dialogue' || !current) {
+    return null;
+  }
+  const { def, node, nodeId } = current;
+  const choices = dialogue.choices();
+  return {
+    speaker: node.speaker ?? def.speaker ?? '',
+    portrait: node.portrait !== undefined ? node.portrait : (def.portrait ?? null),
+    text: node.text,
+    choices: choices.map((choice) => choice.label),
+    nodeId,
+  };
+}
+
+function buildCraftingViews(
+  content: RpgContentPack,
+  state: GameState,
+): CraftingRecipeView[] {
+  if (!content.recipes) {
+    return [];
+  }
+  return Object.values(content.recipes)
+    .flatMap((recipe) => {
+      const output = content.items[recipe.output.itemId];
+      if (!output) {
+        return [];
+      }
+      const materials = recipe.materials.flatMap((material) => {
+        const item = content.items[material.itemId];
+        if (!item) {
+          return [];
+        }
+        const required = Math.max(1, Math.round(material.count));
+        const owned = countItem(state, material.itemId);
+        return [{ item, required, owned, enough: owned >= required }];
+      });
+      const check = checkCrafting(recipe, {
+        countItem: (itemId) => countItem(state, itemId),
+        addItem: () => true,
+        removeItem: () => true,
+        getGold: () => state.gold,
+        spendGold: () => true,
+        addGold: () => undefined,
+      });
+      return [
+        {
+          id: recipe.id,
+          name: recipe.name,
+          description: recipe.description,
+          output,
+          outputCount: Math.max(1, Math.round(recipe.output.count)),
+          gold: Math.max(0, recipe.gold ?? 0),
+          materials,
+          canCraft: check.ok,
+          maxCrafts: check.maxCrafts,
+        },
+      ];
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+}
+
+export function buildEndingView(
+  content: RpgContentPack,
+  state: GameState | null,
+): EndingView {
+  const leader = state?.party[0];
+  const leaderLevel = leader?.level ?? 1;
+  const questsCompleted = state
+    ? Object.values(state.quests).filter((quest) => quest.status === 'completed').length
+    : 0;
+  return {
+    title: content.rules.ending?.title ?? `${content.name} · 完`,
+    paragraphs: content.rules.ending?.paragraphs ?? [],
+    stats: {
+      playtime: state?.playtime ?? 0,
+      leaderLevel,
+      gold: state?.gold ?? 0,
+      questsCompleted,
+    },
+  };
+}
+
+function buildShopView(
+  content: RpgContentPack,
+  state: GameState,
+  mode: UiMode,
+  shopId: string | null,
+): ShopView | null {
+  if (mode !== 'shop' || !shopId) {
+    return null;
+  }
+  const shop = content.shops[shopId];
+  if (!shop) {
+    return null;
+  }
+  const stock = resolveShopStock(shop, state.shopStocks?.[shop.id], state.time.day);
+  const buy = shopEntries(shop).flatMap((entry) => {
+    const item = content.items[entry.itemId];
+    if (!item) {
+      return [];
+    }
+    return [
+      {
+        item,
+        price: shopBuyPrice(shop, item, entry),
+        owned: countItem(state, item.id),
+        stock: shopStockOf(shop, stock, item.id) ?? undefined,
+      },
+    ];
+  });
+  const sell = inventoryEntries(state, content)
+    .filter((entry) => entry.item.sellable !== false && entry.item.price > 0)
+    .map((entry) => ({
+      item: entry.item,
+      price: shopSellPrice(shop, entry.item),
+      owned: freeCount(state, entry.item.id),
+    }));
+  return {
+    id: shop.id,
+    name: shop.name,
+    buy,
+    sell,
+    gold: state.gold,
+  };
+}
