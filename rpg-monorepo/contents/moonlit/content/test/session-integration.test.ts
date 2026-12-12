@@ -218,6 +218,23 @@ describe('对话、任务与商店', () => {
     });
   });
 
+  it('羁绊达到门槛后触发专属对话且奖励只发放一次', () => {
+    const engine = new RpgSession(CONTENT, { now: () => 1000 });
+    engine.newGame();
+    runDialogue(engine, 'elder');
+    runDialogue(engine, 'selene');
+    const state = engine.getState()!;
+    state.affinity = { ...(state.affinity ?? {}), selene: 50 };
+    const before = countItem(state, 'elixir');
+
+    runDialogue(engine, 'selene');
+    expect(state.flags.selene_bond_50).toBe(true);
+    expect(countItem(state, 'elixir')).toBe(before + 1);
+
+    runDialogue(engine, 'selene');
+    expect(countItem(state, 'elixir')).toBe(before + 1);
+  });
+
   it('草药支线可接取、交付并获得奖励', () => {
     const engine = new RpgSession(CONTENT, { now: () => 1000 });
     engine.newGame();

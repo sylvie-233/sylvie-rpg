@@ -90,6 +90,13 @@ export function validateContentPack(
     if (condition.killEnemyId && !hasEnemy(condition.killEnemyId)) {
       error('condition.enemy', path, `对话条件引用了不存在的敌人：${condition.killEnemyId}`);
     }
+    if (condition.affinityMemberId && !content.characters[condition.affinityMemberId]) {
+      error(
+        'condition.affinity',
+        path,
+        `羁绊条件引用了不存在的角色：${condition.affinityMemberId}`,
+      );
+    }
   };
 
   const checkEffect = (effect: GameEffect, path: string): void => {

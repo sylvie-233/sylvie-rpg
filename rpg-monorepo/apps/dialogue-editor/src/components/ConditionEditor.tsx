@@ -10,7 +10,7 @@ interface ConditionEditorProps {
   onChange: (condition: DialogueCondition | undefined) => void;
 }
 
-type ConditionKind = 'flag' | 'notFlag' | 'item' | 'quest' | 'kills' | 'gold';
+type ConditionKind = 'flag' | 'notFlag' | 'item' | 'quest' | 'kills' | 'gold' | 'affinity';
 
 const KIND_LABELS: Record<ConditionKind, string> = {
   flag: '拥有旗帜',
@@ -19,6 +19,7 @@ const KIND_LABELS: Record<ConditionKind, string> = {
   quest: '任务状态',
   kills: '击杀数量',
   gold: '金币数量',
+  affinity: '羁绊值',
 };
 
 function clean(condition: DialogueCondition): DialogueCondition | undefined {
@@ -39,6 +40,10 @@ function clean(condition: DialogueCondition): DialogueCondition | undefined {
     result.minKills = condition.minKills ?? 1;
   }
   if (condition.minGold !== undefined) result.minGold = condition.minGold;
+  if (condition.affinityMemberId !== undefined) {
+    result.affinityMemberId = condition.affinityMemberId;
+    result.minAffinity = condition.minAffinity ?? 1;
+  }
   return Object.keys(result).length > 0 ? result : undefined;
 }
 
@@ -58,6 +63,7 @@ export function ConditionEditor({
     if (kind === 'quest') update({ questId: '', questStatus: 'active' });
     if (kind === 'kills') update({ killEnemyId: '', minKills: 1 });
     if (kind === 'gold') update({ minGold: 0 });
+    if (kind === 'affinity') update({ affinityMemberId: '', minAffinity: 1 });
   };
 
   const removeKind = (kind: ConditionKind): void => {
@@ -69,6 +75,9 @@ export function ConditionEditor({
     }
     if (kind === 'kills') update({ killEnemyId: undefined, minKills: undefined });
     if (kind === 'gold') update({ minGold: undefined });
+    if (kind === 'affinity') {
+      update({ affinityMemberId: undefined, minAffinity: undefined });
+    }
   };
 
   return (
@@ -210,6 +219,33 @@ export function ConditionEditor({
             className="row-remove"
             title="移除条件"
             onClick={() => removeKind('kills')}
+          >
+            ×
+          </button>
+        </div>
+      ) : null}
+      {condition?.affinityMemberId !== undefined ? (
+        <div className="condition-row with-number">
+          <span className="condition-kind">羁绊</span>
+          <input
+            className="editor-input"
+            list="ref-members"
+            placeholder="memberId"
+            value={condition.affinityMemberId ?? ''}
+            onChange={(event) => update({ affinityMemberId: event.target.value })}
+          />
+          <input
+            className="editor-input number"
+            type="number"
+            min={0}
+            value={condition.minAffinity ?? 1}
+            onChange={(event) => update({ minAffinity: Number(event.target.value) || 0 })}
+          />
+          <button
+            type="button"
+            className="row-remove"
+            title="移除条件"
+            onClick={() => removeKind('affinity')}
           >
             ×
           </button>

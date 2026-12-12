@@ -12,7 +12,7 @@
 - [x] React 子包：`rpg-react-dialogue` / `rpg-react-battle` / `rpg-react-save` / `rpg-react-settings` / `rpg-react-hud`
 - [x] 本作内容/配接层与框架层分离
 - [x] 成就、魔物图鉴实际接入
-- [x] 167 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
+- [x] 168 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
 
 ---
 
@@ -125,6 +125,7 @@
 ## Phase 6：可选高阶模块（P2）
 
 - [x] 羁绊值：剧情效果、等级门槛、状态页展示、二周目继承
+- [x] 羁绊分支对话：对话条件支持 affinity，触发专属剧情与奖励
 - [ ] 羁绊分支结局
 - [ ] 宠物/召唤物
 - [ ] 解谜模块（机关、密码、物品组合）

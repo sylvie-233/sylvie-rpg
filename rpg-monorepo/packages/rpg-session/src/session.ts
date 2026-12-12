@@ -643,6 +643,12 @@ export class RpgSession {
         return false;
       }
     }
+    if (condition.affinityMemberId) {
+      const value = this.state.affinity?.[condition.affinityMemberId] ?? 0;
+      if (value < (condition.minAffinity ?? 1)) {
+        return false;
+      }
+    }
     return true;
   }
 

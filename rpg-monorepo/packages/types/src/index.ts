@@ -293,6 +293,8 @@ export interface DialogueCondition {
   killEnemyId?: string;
   minKills?: number;
   minGold?: number;
+  affinityMemberId?: string;
+  minAffinity?: number;
 }
 
 export type GameEffect =

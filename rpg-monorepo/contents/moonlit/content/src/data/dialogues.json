@@ -38,6 +38,16 @@
             "questId": "main_moon"
           },
           {
+            "type": "affinity",
+            "memberId": "selene",
+            "amount": 15
+          },
+          {
+            "type": "affinity",
+            "memberId": "gareth",
+            "amount": 15
+          },
+          {
             "type": "setFlag",
             "flag": "main_completed"
           },
@@ -196,11 +206,36 @@
       },
       "joined_check": {
         "text": "",
-        "next": "already",
+        "next": "affinity_check",
         "fallback": "join_1",
         "condition": {
           "flag": "joined_selene"
         }
+      },
+      "affinity_check": {
+        "text": "",
+        "next": "close_bond",
+        "fallback": "already",
+        "condition": {
+          "affinityMemberId": "selene",
+          "minAffinity": 50,
+          "notFlag": "selene_bond_50"
+        }
+      },
+      "close_bond": {
+        "text": "艾伦……谢谢你一直并肩作战。\n无论月亮的缺口还会出现多少次，我都会站在你身边。",
+        "effects": [
+          {
+            "type": "giveItem",
+            "itemId": "elixir",
+            "count": 1
+          },
+          {
+            "type": "setFlag",
+            "flag": "selene_bond_50"
+          }
+        ],
+        "next": "already"
       },
       "already": {
         "text": "月之泪的光辉，就拜托你们了。"
@@ -960,6 +995,16 @@
             "type": "giveItem",
             "itemId": "star-stone",
             "count": 1
+          },
+          {
+            "type": "affinity",
+            "memberId": "selene",
+            "amount": 15
+          },
+          {
+            "type": "affinity",
+            "memberId": "gareth",
+            "amount": 15
           },
           {
             "type": "setFlag",
