@@ -273,7 +273,7 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-status`：3 项状态效果测试；
 - `@sylvie/rpg-combat`：6 项自动战斗策略测试；
 - `@sylvie/rpg-random` / `@sylvie/rpg-narrative`：由 `rpg-core` 集成测试覆盖；
-- `@sylvie/content-moonlit`：29 项 vitest（6 项内容引用完整性 + 23 项月影会话集成，含第二章成就、商店限购/特殊货币、快捷道具与场景状态）；
+- `@sylvie/content-moonlit`：30 项 vitest（6 项内容引用完整性 + 24 项月影会话集成，含第二章成就、商店限购/特殊货币、快捷道具、场景状态与二周目继承）；
 - `@sylvie/rpg-input`：10 项绑定/手柄/焦点导航测试；
 - `@sylvie/rpg-audio`：8 项混音/SFX/BGM/文件缓存/后端回退测试；
 - `@sylvie/rpg-content-tools`：9 项校验/Schema/DSL/内容引用测试；

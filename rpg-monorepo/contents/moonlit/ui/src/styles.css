@@ -1934,3 +1934,9 @@ body {
   border-radius: 4px;
   background: rgba(0, 0, 0, 0.35);
 }
+
+.rpg-ending-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}

@@ -191,6 +191,13 @@ export class RpgBridge implements GameController {
     this.rebuild();
   }
 
+  newGamePlus(): void {
+    this.engine.newGamePlus();
+    this.lastTick = this.now();
+    this.playSfx('start');
+    this.rebuild();
+  }
+
   async continueGame(slot?: number): Promise<boolean> {
     await this.refreshSaves(false);
     const saved = this.saveSlots.filter((entry) => entry.exists);

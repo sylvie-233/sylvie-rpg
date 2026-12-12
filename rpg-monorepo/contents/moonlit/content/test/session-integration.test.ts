@@ -301,6 +301,40 @@ describe('合成', () => {
     expect(countItem(state, 'potion')).toBe(2);
     expect(state.gold).toBe(50);
   });
+  it('二周目继承等级/背包/成就并重置剧情', () => {
+    const engine = new RpgSession(CONTENT, { now: () => 1000 });
+    engine.newGame();
+    const state = engine.getState()!;
+    state.party[0]!.level = 10;
+    state.party[0]!.exp = 123;
+    state.gold = 777;
+    addItem(state, CONTENT, 'flame-blade', 1);
+    state.achievements.moon_savior = { unlockedAt: 1 };
+    state.bestiary.slime = {
+      seen: 2,
+      defeated: 1,
+      firstSeenAt: 1,
+      firstDefeatedAt: 2,
+    };
+    state.flags.main_completed = true;
+    state.quests.main_moon = { status: 'completed', stage: 6 };
+
+    engine.newGamePlus();
+    const next = engine.getState()!;
+    expect(engine.getMode()).toBe('explore');
+    expect(next.currentMap).toBe('village');
+    expect(next.party[0]?.level).toBe(10);
+    expect(next.party[0]?.exp).toBe(123);
+    expect(next.gold).toBe(777);
+    expect(countItem(next, 'flame-blade')).toBe(1);
+    expect(next.achievements.moon_savior?.unlockedAt).toBe(1);
+    expect(next.bestiary.slime?.defeated).toBe(1);
+    expect(next.flags.main_completed).toBeUndefined();
+    expect(next.flags.new_game_plus).toBe(true);
+    expect(next.quests.main_moon).toMatchObject({ status: 'active', stage: 0 });
+    expect(next.playtime).toBe(0);
+  });
+
   it('第二章可从村长对话开启，并衔接到星见者与星见石', () => {
     const engine = new RpgSession(CONTENT, { now: () => 1000 });
     engine.newGame();

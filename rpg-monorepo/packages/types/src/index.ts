@@ -991,6 +991,8 @@ export interface GameController {
   subscribe(listener: () => void): () => void;
 
   newGame(): void;
+  /** 继承当前进度开始二周目 */
+  newGamePlus(): void;
   continueGame(slot?: number): Promise<boolean>;
   loadGame(slot: number): Promise<boolean>;
   saveGame(slot: number): Promise<boolean>;

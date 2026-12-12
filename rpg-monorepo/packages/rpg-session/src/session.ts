@@ -50,6 +50,7 @@ import {
 } from '@sylvie/rpg-narrative';
 import { DEFAULT_SETTINGS } from './constants';
 import { buildEndingView, buildUiSnapshot } from './snapshot';
+import { createNewGamePlusState } from './new-game-plus';
 import { buyFromShop, ensureShopStock, sellToShop } from './shop-actions';
 import {
   craftFromRecipe,
@@ -198,6 +199,28 @@ export class RpgSession {
       spawn: this.content.initial.spawn,
     });
     this.notify(this.content.initial.intro ?? '旅程开始了。', 'info');
+  }
+
+  /** 继承当前冒险的等级、装备、背包、金币、成就与图鉴，从初始地图开始二周目 */
+  newGamePlus(): void {
+    if (!this.state) {
+      return;
+    }
+    const now = this.now();
+    this.state = createNewGamePlusState(this.content, this.state, now);
+    this.globalSettings = { ...this.state.settings };
+    this.mode = 'explore';
+    this.dialogueRunner.end();
+    this.battleSystem = null;
+    this.shop = null;
+    this.ending = null;
+    this.mapDirty = false;
+    this.pushGameEvent({
+      type: 'enter-world',
+      mapId: this.content.initial.mapId,
+      spawn: this.content.initial.spawn,
+    });
+    this.notify('继承了上一次冒险的力量，二周目开始。', 'success');
   }
 
   loadState(state: GameState): void {

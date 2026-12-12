@@ -2,7 +2,7 @@
 
 可复用 RPG 会话引擎。输入一份 `RpgContentPack`，即可获得：
 
-- 新游戏 / 读档 / 回标题 / 世界时间、昼夜与天气；
+- 新游戏 / 读档 / 回标题 / 二周目继承 / 世界时间、昼夜与天气；
 - 地图交互（NPC、宝箱、告示牌、存档点、回复之泉）；
 - 对话、任务、商店、旅馆、入队；
 - 回合制战斗（战斗规则来自 `@sylvie/rpg-combat`）；
@@ -29,4 +29,5 @@ session.newGame();
 - `snapshot.ts`：纯函数构建 `UiState` 与各类 UI 视图
 - `shop-actions.ts`：库存刷新、购买/出售
 - `menu-actions.ts`：场景道具、快捷栏、装备、天赋与合成
+- `new-game-plus.ts`：二周目状态继承与剧情重置
 - `adapters/*`：属性、背包、战斗与存档的内容包适配

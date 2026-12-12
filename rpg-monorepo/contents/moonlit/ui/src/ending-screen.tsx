@@ -12,6 +12,7 @@ export function EndingScreen({
   controller: GameController;
 }) {
   const [confirmTitle, setConfirmTitle] = useState(false);
+  const [confirmPlus, setConfirmPlus] = useState(false);
   const ending = state.ending;
   if (!ending) {
     return null;
@@ -50,10 +51,26 @@ export function EndingScreen({
             <strong>Lv.{ending.stats.leaderLevel}</strong>
           </div>
         </div>
-        <Button variant="primary" onClick={() => setConfirmTitle(true)}>
-          回到标题
-        </Button>
+        <div className="rpg-ending-actions">
+          <Button variant="primary" onClick={() => setConfirmPlus(true)}>
+            继承冒险 · 二周目
+          </Button>
+          <Button variant="ghost" onClick={() => setConfirmTitle(true)}>
+            回到标题
+          </Button>
+        </div>
       </div>
+
+      {confirmPlus ? (
+        <ConfirmDialog
+          message="继承等级、装备、背包、金币、成就与图鉴，从初始村庄开始二周目吗？"
+          onConfirm={() => {
+            setConfirmPlus(false);
+            controller.newGamePlus();
+          }}
+          onCancel={() => setConfirmPlus(false)}
+        />
+      ) : null}
 
       {confirmTitle ? (
         <ConfirmDialog
