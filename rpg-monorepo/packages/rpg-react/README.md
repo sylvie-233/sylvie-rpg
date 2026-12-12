@@ -10,6 +10,8 @@
 | [`@sylvie/rpg-react-settings`](../rpg-react-settings/README.md) | `SettingsPanel`、`KeyBindingPanel` |
 | [`@sylvie/rpg-react-hud`](../rpg-react-hud/README.md) | `Minimap`、`QuickBar`、`WeatherOverlay` |
 
+> `@sylvie/rpg-react` 提供图标/立绘 React Context，必须保持单例。使用 Vite 时建议在 `resolve.alias` 中把 `@sylvie/rpg-react` 固定到同一入口路径，避免各子包分别打包出第二份 Context，导致图标/立绘解析器失效。
+
 ## 本包模块
 
 - `RpgAssetProvider`：注入图标/立绘解析器
