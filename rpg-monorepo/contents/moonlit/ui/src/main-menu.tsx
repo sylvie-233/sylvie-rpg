@@ -769,7 +769,9 @@ function CraftingTab({
 function StatusTab({ state }: { state: UiState }) {
   return (
     <div className="rpg-status-cards">
-      {state.party.map((member) => (
+      {state.party.map((member) => {
+        const affinity = state.affinities?.find((entry) => entry.memberId === member.id);
+        return (
         <article className="rpg-status-card" key={member.id}>
           <header>
             <Portrait name={member.portrait} size={64} />
@@ -782,6 +784,24 @@ function StatusTab({ state }: { state: UiState }) {
           <Bar value={member.hp} max={member.maxHp} tone="hp" label="HP" />
           <Bar value={member.mp} max={member.maxMp} tone="mp" label="MP" />
           <Bar value={member.exp} max={member.expToNext} tone="exp" label="EXP" compact />
+          {affinity ? (
+            <div className="rpg-status-sub">
+              <h4>羁绊 · {affinity.label}</h4>
+              <p className="rpg-muted">
+                {affinity.nextThreshold
+                  ? `${affinity.value} / ${affinity.nextThreshold}`
+                  : `${affinity.value} · 已满`}
+              </p>
+              {affinity.nextThreshold ? (
+                <Bar
+                  value={affinity.value}
+                  max={affinity.nextThreshold}
+                  tone="exp"
+                  compact
+                />
+              ) : null}
+            </div>
+          ) : null}
           <StatRows stats={member.stats} />
           <div className="rpg-status-sub">
             <h4>装备</h4>
@@ -794,7 +814,8 @@ function StatusTab({ state }: { state: UiState }) {
             <p>{member.skills.map((skill) => skill.name).join('、') || '无'}</p>
           </div>
         </article>
-      ))}
+        );
+      })}
     </div>
   );
 }

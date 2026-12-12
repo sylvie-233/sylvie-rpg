@@ -187,6 +187,14 @@ export function normalizeLoadedState(
   const reserve = Array.isArray(state.reserve)
     ? state.reserve.filter(isValidMember).map(normalizeMember)
     : [];
+  const affinity: Record<string, number> = {};
+  if (state.affinity && typeof state.affinity === 'object') {
+    for (const [memberId, value] of Object.entries(state.affinity)) {
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        affinity[memberId] = Math.max(0, Math.min(999, Math.round(value)));
+      }
+    }
+  }
   const inventory = Array.isArray(state.inventory)
     ? state.inventory
         .filter(
@@ -210,6 +218,7 @@ export function normalizeLoadedState(
     flags: state.flags && typeof state.flags === 'object' ? state.flags : {},
     kills: state.kills && typeof state.kills === 'object' ? state.kills : {},
     quests: state.quests && typeof state.quests === 'object' ? state.quests : {},
+    affinity,
     achievements:
       state.achievements && typeof state.achievements === 'object' ? state.achievements : {},
     bestiary: state.bestiary && typeof state.bestiary === 'object' ? state.bestiary : {},

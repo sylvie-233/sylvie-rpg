@@ -305,6 +305,7 @@ export function validateDialogueReferences(
               check(dialogueId, nodeId, 'quests', effect.questId);
               break;
             case 'joinParty':
+            case 'affinity':
               check(dialogueId, nodeId, 'characters', effect.memberId);
               break;
             case 'startBattle':

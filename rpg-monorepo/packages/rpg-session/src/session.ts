@@ -22,6 +22,7 @@ import type {
 } from '@sylvie/types';
 
 import {
+  addAffinity,
   addToParty,
   markEnemySeen,
   promotePartyLeader,
@@ -160,6 +161,7 @@ export class RpgSession {
       flags: { ...this.content.initial.flags },
       kills: {},
       quests,
+      affinity: {},
       achievements: {},
       bestiary: {},
       shopStocks: {},
@@ -639,6 +641,19 @@ export class RpgSession {
           this.ending = buildEndingView(this.content, this.state);
           this.dialogueRunner.end();
           return;
+        case 'affinity': {
+          this.state.affinity = addAffinity(
+            this.state.affinity,
+            effect.memberId,
+            effect.amount,
+          );
+          if (effect.amount > 0) {
+            const name =
+              this.content.characters[effect.memberId]?.name ?? effect.memberId;
+            this.notify(`与${name}的羁绊加深了。`, 'success');
+          }
+          break;
+        }
         case 'notify':
           this.notify(effect.text, 'info');
           break;
@@ -678,6 +693,8 @@ export class RpgSession {
     }
     this.state.party = added.roster.active;
     this.state.reserve = added.roster.reserve;
+    this.state.affinity ??= {};
+    this.state.affinity[memberId] ??= 0;
     this.addEquipmentToInventory(this.state, member.id);
     this.state.flags[`joined_${memberId}`] = true;
     const name = this.content.characters[memberId]?.name ?? memberId;

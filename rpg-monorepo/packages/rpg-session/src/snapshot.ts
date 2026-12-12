@@ -21,6 +21,7 @@ import type {
 import {
   bestiaryProgress,
   buildAchievementViews as buildAchievementViewsFrom,
+  buildAffinityViews,
   expToNext,
 } from '@sylvie/rpg-progression';
 import { clockView, createGameTime, weatherView } from '@sylvie/rpg-world';
@@ -76,6 +77,13 @@ export function buildUiSnapshot(input: SnapshotInput): UiState {
     skillTrees: content.skillTrees,
     crafting: state ? buildCraftingViews(content, state) : [],
     quests: state ? buildQuestViews(content, state) : [],
+    affinities: state
+      ? buildAffinityViews(
+          [...state.party, ...state.reserve],
+          state.affinity,
+          (memberId) => content.characters[memberId]?.name ?? memberId,
+        )
+      : [],
     achievements: state ? buildAchievementViews(content, state) : [],
     bestiary: state ? buildBestiaryViews(content, state) : [],
     locationName: state ? (content.maps[state.currentMap]?.name ?? state.currentMap) : '',

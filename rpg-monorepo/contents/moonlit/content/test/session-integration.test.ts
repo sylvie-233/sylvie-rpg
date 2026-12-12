@@ -189,6 +189,13 @@ describe('对话、任务与商店', () => {
     ]);
     expect(engine.getState()!.party[2]!.level).toBeGreaterThanOrEqual(4);
     expect(engine.getState()!.quests.main_moon?.stage).toBe(3);
+    expect(engine.getState()!.affinity?.selene).toBe(20);
+    expect(engine.getState()!.affinity?.gareth).toBe(20);
+    const snapshot = engine.buildSnapshot(true, [], false);
+    expect(snapshot.affinities?.find((entry) => entry.memberId === 'selene')).toMatchObject({
+      value: 20,
+      label: '相识',
+    });
   });
 
   it('草药支线可接取、交付并获得奖励', () => {

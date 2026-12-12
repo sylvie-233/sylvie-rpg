@@ -221,6 +221,11 @@
             "memberId": "selene"
           },
           {
+            "type": "affinity",
+            "memberId": "selene",
+            "amount": 20
+          },
+          {
             "type": "setFlag",
             "flag": "joined_selene"
           },
@@ -268,6 +273,11 @@
           {
             "type": "joinParty",
             "memberId": "gareth"
+          },
+          {
+            "type": "affinity",
+            "memberId": "gareth",
+            "amount": 20
           },
           {
             "type": "setFlag",

@@ -132,6 +132,11 @@ export function validateContentPack(
           error('effect.rest', path, '旅馆费用不能为负数');
         }
         break;
+      case 'affinity':
+        if (!content.characters[effect.memberId]) {
+          error('effect.character', path, `羁绊效果引用了不存在的角色：${effect.memberId}`);
+        }
+        break;
       default:
         break;
     }

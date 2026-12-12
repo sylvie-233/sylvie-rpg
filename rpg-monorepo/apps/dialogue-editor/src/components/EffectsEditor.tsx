@@ -26,6 +26,7 @@ const EFFECT_LABELS = {
   rest: '旅店休息',
   warp: '传送',
   ending: '进入结局',
+  affinity: '羁绊变化',
   notify: '提示文本',
 } as const;
 
@@ -61,6 +62,8 @@ function defaultEffect(type: EffectType): GameEffect {
       return { type, mapId: '', spawn: '' };
     case 'ending':
       return { type };
+    case 'affinity':
+      return { type, memberId: '', amount: 10 };
     case 'notify':
       return { type, text: '' };
   }
@@ -242,6 +245,23 @@ export function EffectsEditor({ effects, references, onChange }: EffectsEditorPr
                   undefined,
                   (value) => update(index, { spawn: value }),
                   'spawn',
+                )}
+              </>
+            ) : null}
+            {effect.type === 'affinity' ? (
+              <>
+                {textField(
+                  '角色',
+                  effect.memberId,
+                  'ref-members',
+                  (value) => update(index, { memberId: value }),
+                  'memberId',
+                )}
+                {numberField(
+                  '变化',
+                  effect.amount,
+                  (value) => update(index, { amount: value }),
+                  -999,
                 )}
               </>
             ) : null}

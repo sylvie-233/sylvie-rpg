@@ -20,7 +20,7 @@
   - `packages/rpg-save`：**可复用**存档模块（槽位、校验和、摘要、缩略图）；
   - `packages/rpg-items`：**可复用**物品经济（背包、掉落、商店价格/库存、合成、快捷栏）；
   - `packages/rpg-narrative`：**可复用**叙事（任务状态机、对话运行器）；
-  - `packages/rpg-progression`：**可复用**成长（属性、队伍、天赋树、成就、图鉴）；
+  - `packages/rpg-progression`：**可复用**成长（属性、队伍、天赋树、羁绊、成就、图鉴）；
   - `packages/rpg-world`：**可复用**世界（游戏时钟、天气、事件总线）；
   - `packages/rpg-status`：**可复用**状态效果（DoT/HoT、属性倍率、行动/技能封锁、解除与场景结算）；
   - `packages/rpg-combat`：**可复用**战斗（回合制战斗、奖励结算、自动战斗策略）；
@@ -164,7 +164,7 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-save`：`save` 槽位、序列化、校验和与缩略图；
 - `@sylvie/rpg-items`：`inventory` / `loot` / `shop` / `crafting` / `quick-slots`；
 - `@sylvie/rpg-narrative`：`quests` / `dialogue`；
-- `@sylvie/rpg-progression`：`stats` / `party` / `skill-tree` / `achievements` / `bestiary`；
+- `@sylvie/rpg-progression`：`stats` / `party` / `skill-tree` / `affinity` / `achievements` / `bestiary`；
 - `@sylvie/rpg-world`：`clock` / `weather` / `events`；
 - `@sylvie/rpg-status`：`status` 状态定义、持续结算、属性倍率与封锁；
 - `@sylvie/rpg-combat`：`battle` / `auto-battle`；
@@ -268,7 +268,7 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-core`：13 项跨包集成测试（属性/背包、任务/成就、对话、事件/战斗）；
 - `@sylvie/rpg-save`：4 项存档槽位/校验和/缩略图测试；
 - `@sylvie/rpg-items`：16 项背包/合成/商店/快捷栏测试；
-- `@sylvie/rpg-progression`：6 项队伍/天赋树测试；
+- `@sylvie/rpg-progression`：10 项队伍/天赋树/羁绊测试；
 - `@sylvie/rpg-world`：8 项游戏时钟/天气测试；
 - `@sylvie/rpg-status`：3 项状态效果测试；
 - `@sylvie/rpg-combat`：6 项自动战斗策略测试；

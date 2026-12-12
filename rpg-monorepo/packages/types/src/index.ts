@@ -311,6 +311,7 @@ export type GameEffect =
   | { type: 'rest'; cost: number }
   | { type: 'warp'; mapId: string; spawn: string }
   | { type: 'ending' }
+  | { type: 'affinity'; memberId: string; amount: number }
   | { type: 'notify'; text: string };
 
 export interface DialogueChoiceDef {
@@ -486,6 +487,8 @@ export interface GameState {
   /** 击杀计数：enemyId -> count */
   kills: Record<string, number>;
   quests: Record<string, QuestProgress>;
+  /** 角色羁绊值：characterId -> affinity */
+  affinity?: Record<string, number>;
   achievements: Record<string, { unlockedAt: number }>;
   bestiary: Record<
     string,
@@ -730,6 +733,16 @@ export interface QuickSlotView {
   count: number;
 }
 
+export interface AffinityView {
+  memberId: string;
+  name: string;
+  value: number;
+  level: number;
+  label: string;
+  /** 下一级所需羁绊值；已满级时缺省 */
+  nextThreshold?: number;
+}
+
 export interface QuestView {
   id: string;
   title: string;
@@ -909,6 +922,7 @@ export interface UiState {
   skillTrees?: Record<string, SkillTreeDef>;
   crafting: CraftingRecipeView[];
   quests: QuestView[];
+  affinities?: AffinityView[];
   achievements: AchievementView[];
   bestiary: BestiaryView[];
   locationName: string;
