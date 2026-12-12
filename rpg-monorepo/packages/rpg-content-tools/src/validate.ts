@@ -144,6 +144,15 @@ export function validateContentPack(
           error('effect.character', path, `羁绊效果引用了不存在的角色：${effect.memberId}`);
         }
         break;
+      case 'puzzleSwitch': {
+        const puzzle = content.puzzles?.[effect.puzzleId];
+        if (!puzzle) {
+          error('effect.puzzle', path, `机关效果引用了不存在的谜题：${effect.puzzleId}`);
+        } else if (!puzzle.switches.some((entry) => entry.id === effect.switchId)) {
+          error('effect.puzzle', path, `机关不存在开关：${effect.switchId}`);
+        }
+        break;
+      }
       default:
         break;
     }
@@ -620,6 +629,44 @@ export function validateContentPack(
           'enhancement.material.count',
           `enhancements.${key}.materials[${index}]`,
           '材料数量必须大于 0',
+        );
+      }
+    }
+  }
+
+  for (const [key, puzzle] of Object.entries(content.puzzles ?? {})) {
+    if (puzzle.id !== key) {
+      warn('puzzle.id', `puzzles.${key}.id`, '键名与谜题 id 不一致');
+    }
+    if (puzzle.switches.length === 0) {
+      error('puzzle.switches', `puzzles.${key}.switches`, '谜题至少需要一个开关');
+    }
+    const seen = new Set<string>();
+    for (const entry of puzzle.switches) {
+      if (seen.has(entry.id)) {
+        error('puzzle.switches', `puzzles.${key}.switches`, `开关重复：${entry.id}`);
+      }
+      seen.add(entry.id);
+    }
+    if (!puzzle.solvedFlag.trim()) {
+      error('puzzle.flag', `puzzles.${key}.solvedFlag`, '完成旗帜不能为空');
+    }
+    if ((puzzle.rewards?.gold ?? 0) < 0) {
+      error('puzzle.gold', `puzzles.${key}.rewards`, '奖励金币不能为负数');
+    }
+    for (const [index, item] of (puzzle.rewards?.items ?? []).entries()) {
+      if (!hasItem(item.itemId)) {
+        error(
+          'puzzle.reward',
+          `puzzles.${key}.rewards.items[${index}]`,
+          `奖励物品不存在：${item.itemId}`,
+        );
+      }
+      if (item.count <= 0) {
+        error(
+          'puzzle.reward.count',
+          `puzzles.${key}.rewards.items[${index}]`,
+          '奖励数量必须大于 0',
         );
       }
     }

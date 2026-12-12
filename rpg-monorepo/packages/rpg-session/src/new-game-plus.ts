@@ -66,6 +66,7 @@ export function createNewGamePlusState(
       ]),
     ),
     shopStocks: {},
+    puzzles: {},
     currentMap: content.initial.mapId,
     playerX: 1,
     playerY: 1,

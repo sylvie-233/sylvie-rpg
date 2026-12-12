@@ -28,6 +28,7 @@
     "@sylvie/rpg-progression": "workspace:*",
     "@sylvie/rpg-world": "workspace:*",
     "@sylvie/rpg-status": "workspace:*",
+    "@sylvie/rpg-puzzle": "workspace:*",
     "@sylvie/rpg-combat": "workspace:*"
   },
   "devDependencies": {

@@ -27,6 +27,7 @@ const EFFECT_LABELS = {
   warp: '传送',
   ending: '进入结局',
   affinity: '羁绊变化',
+  puzzleSwitch: '机关开关',
   notify: '提示文本',
 } as const;
 
@@ -64,6 +65,8 @@ function defaultEffect(type: EffectType): GameEffect {
       return { type };
     case 'affinity':
       return { type, memberId: '', amount: 10 };
+    case 'puzzleSwitch':
+      return { type, puzzleId: '', switchId: '' };
     case 'notify':
       return { type, text: '' };
   }
@@ -262,6 +265,24 @@ export function EffectsEditor({ effects, references, onChange }: EffectsEditorPr
                   effect.amount,
                   (value) => update(index, { amount: value }),
                   -999,
+                )}
+              </>
+            ) : null}
+            {effect.type === 'puzzleSwitch' ? (
+              <>
+                {textField(
+                  '谜题',
+                  effect.puzzleId,
+                  undefined,
+                  (value) => update(index, { puzzleId: value }),
+                  'puzzleId',
+                )}
+                {textField(
+                  '开关',
+                  effect.switchId,
+                  undefined,
+                  (value) => update(index, { switchId: value }),
+                  'switchId',
                 )}
               </>
             ) : null}

@@ -235,6 +235,26 @@ describe('对话、任务与商店', () => {
     expect(countItem(state, 'elixir')).toBe(before + 1);
   });
 
+  it('符文机关按开关组合完成并发放奖励', () => {
+    const engine = new RpgSession(CONTENT, { now: () => 1000 });
+    engine.newGame();
+    const state = engine.getState()!;
+    expect(state.gold).toBe(60);
+
+    runDialogue(engine, 'ruins_runes', [0]);
+    expect(state.puzzles?.moon_gate?.switches.sun).toBe(true);
+    expect(state.flags.moon_gate_solved).toBeUndefined();
+
+    runDialogue(engine, 'ruins_runes', [1]);
+    expect(state.puzzles?.moon_gate?.switches.moon).toBe(true);
+
+    runDialogue(engine, 'ruins_runes', [2]);
+    expect(state.puzzles?.moon_gate?.solved).toBe(true);
+    expect(state.flags.moon_gate_solved).toBe(true);
+    expect(state.gold).toBe(360);
+    expect(countItem(state, 'elixir')).toBe(1);
+  });
+
   it('草药支线可接取、交付并获得奖励', () => {
     const engine = new RpgSession(CONTENT, { now: () => 1000 });
     engine.newGame();

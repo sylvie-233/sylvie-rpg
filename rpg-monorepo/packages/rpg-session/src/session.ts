@@ -42,6 +42,7 @@ import {
 } from '@sylvie/rpg-world';
 import type { NormalizedTimeOfDayConfig } from '@sylvie/rpg-world';
 import { tickActiveStatuses } from '@sylvie/rpg-status';
+import { createPuzzleState, togglePuzzleSwitch } from '@sylvie/rpg-puzzle';
 import { createRng, pickWeighted } from '@sylvie/rpg-random';
 import {
   advanceQuest as advanceQuestProgress,
@@ -164,6 +165,7 @@ export class RpgSession {
       kills: {},
       quests,
       affinity: {},
+      puzzles: {},
       achievements: {},
       bestiary: {},
       shopStocks: {},
@@ -732,6 +734,39 @@ export class RpgSession {
             const name =
               this.content.characters[effect.memberId]?.name ?? effect.memberId;
             this.notify(`与${name}的羁绊加深了。`, 'success');
+          }
+          break;
+        }
+        case 'puzzleSwitch': {
+          const def = this.content.puzzles?.[effect.puzzleId];
+          if (!def) {
+            break;
+          }
+          const current =
+            this.state.puzzles?.[def.id] ?? createPuzzleState(def);
+          const result = togglePuzzleSwitch(def, current, effect.switchId);
+          if (!result.valid) {
+            break;
+          }
+          this.state.puzzles = {
+            ...(this.state.puzzles ?? {}),
+            [def.id]: result.state,
+          };
+          if (result.justSolved) {
+            this.state.flags[def.solvedFlag] = true;
+            for (const item of def.rewards?.items ?? []) {
+              addItem(this.state, this.content, item.itemId, item.count);
+            }
+            if (def.rewards?.gold) {
+              this.state.gold += Math.max(0, def.rewards.gold);
+            }
+            this.notify(def.solvedText ?? `${def.name}的机关解开了。`, 'success');
+          } else {
+            const label =
+              def.switches.find((entry) => entry.id === effect.switchId)?.label ??
+              effect.switchId;
+            const active = result.state.switches[effect.switchId];
+            this.notify(`${label}之符文${active ? '亮起' : '熄灭'}。`, 'info');
           }
           break;
         }

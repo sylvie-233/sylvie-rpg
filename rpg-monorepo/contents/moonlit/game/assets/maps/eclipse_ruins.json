@@ -11,7 +11,7 @@
   "tilewidth": 32,
   "tileheight": 32,
   "nextlayerid": 5,
-  "nextobjectid": 7,
+  "nextobjectid": 8,
   "layers": [
     {
       "id": 1,
@@ -2684,6 +2684,40 @@
           "rotation": 0,
           "visible": true,
           "properties": []
+        },
+        {
+          "id": 7,
+          "name": "npc_ruins_runes",
+          "type": "npc",
+          "x": 272,
+          "y": 528,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "月蚀符文"
+            },
+            {
+              "name": "dialogue",
+              "type": "string",
+              "value": "ruins_runes"
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "enemy:shadow_knight"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            }
+          ]
         }
       ],
       "opacity": 1,

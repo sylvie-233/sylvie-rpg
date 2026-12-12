@@ -891,6 +891,27 @@
                       "properties": {
                         "type": {
                           "type": "string",
+                          "const": "puzzleSwitch"
+                        },
+                        "puzzleId": {
+                          "type": "string"
+                        },
+                        "switchId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "puzzleId",
+                        "switchId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
                           "const": "notify"
                         },
                         "text": {
@@ -1141,6 +1162,12 @@
                           "type": "number"
                         },
                         "minGold": {
+                          "type": "number"
+                        },
+                        "affinityMemberId": {
+                          "type": "string"
+                        },
+                        "minAffinity": {
                           "type": "number"
                         }
                       },
@@ -1438,6 +1465,27 @@
                             "properties": {
                               "type": {
                                 "type": "string",
+                                "const": "puzzleSwitch"
+                              },
+                              "puzzleId": {
+                                "type": "string"
+                              },
+                              "switchId": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "puzzleId",
+                              "switchId"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
                                 "const": "notify"
                               },
                               "text": {
@@ -1497,6 +1545,12 @@
                                 "type": "number"
                               },
                               "minGold": {
+                                "type": "number"
+                              },
+                              "affinityMemberId": {
+                                "type": "string"
+                              },
+                              "minAffinity": {
                                 "type": "number"
                               }
                             },
@@ -1794,6 +1848,27 @@
                                   "properties": {
                                     "type": {
                                       "type": "string",
+                                      "const": "puzzleSwitch"
+                                    },
+                                    "puzzleId": {
+                                      "type": "string"
+                                    },
+                                    "switchId": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "puzzleId",
+                                    "switchId"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
                                       "const": "notify"
                                     },
                                     "text": {
@@ -1923,6 +1998,10 @@
               "currencyItemId": {
                 "type": "string",
                 "description": "特殊货币物品；缺省使用金币"
+              },
+              "stockGroup": {
+                "type": "string",
+                "description": "共享库存组；同组商店共用库存，缺省按商店 id 独立"
               }
             },
             "required": [
@@ -2102,7 +2181,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--13335-13758--0-26262"
+                          "$ref": "#/definitions/alias--14436-14859--0-28334"
                         }
                       }
                     },
@@ -2122,7 +2201,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--13335-13758--0-26262"
+                          "$ref": "#/definitions/alias--14436-14859--0-28334"
                         }
                       }
                     },
@@ -2215,6 +2294,18 @@
               },
               "category": {
                 "type": "string"
+              },
+              "unlockFlag": {
+                "type": "string",
+                "description": "需要该旗帜为 true 才解锁"
+              },
+              "unlockLevel": {
+                "type": "number",
+                "description": "队长达到该等级才解锁"
+              },
+              "unlockHint": {
+                "type": "string",
+                "description": "自定义解锁提示"
               }
             },
             "required": [
@@ -2282,6 +2373,86 @@
             "additionalProperties": false
           },
           "description": "装备升级/强化：消耗源装备与材料得到结果装备"
+        },
+        "puzzles": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "switches": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "solvedFlag": {
+                "type": "string",
+                "description": "全部开关打开时设置的旗帜"
+              },
+              "solvedText": {
+                "type": "string"
+              },
+              "rewards": {
+                "type": "object",
+                "properties": {
+                  "gold": {
+                    "type": "number"
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "itemId": {
+                          "type": "string"
+                        },
+                        "count": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "itemId",
+                        "count"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "description",
+              "switches",
+              "solvedFlag"
+            ],
+            "additionalProperties": false
+          },
+          "description": "机关/符文解谜"
         },
         "statusEffects": {
           "type": "object",
@@ -2765,6 +2936,42 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "variants": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "paragraphs": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "affinityMemberId": {
+                        "type": "string",
+                        "description": "满足该角色羁绊下限时使用此结局"
+                      },
+                      "minAffinity": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "paragraphs",
+                      "affinityMemberId",
+                      "minAffinity"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "按羁绊等条件覆盖默认结局文本"
                 }
               },
               "required": [
@@ -2803,7 +3010,7 @@
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
     },
-    "alias--13335-13758--0-26262": {
+    "alias--14436-14859--0-28334": {
       "anyOf": [
         {
           "type": "object",
@@ -2901,7 +3108,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--13335-13758--0-26262"
+                "$ref": "#/definitions/alias--14436-14859--0-28334"
               }
             }
           },
@@ -2921,7 +3128,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--13335-13758--0-26262"
+                "$ref": "#/definitions/alias--14436-14859--0-28334"
               }
             }
           },

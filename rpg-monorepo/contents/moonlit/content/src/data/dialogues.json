@@ -1047,5 +1047,68 @@
     },
     "speaker": "蚀月守卫",
     "portrait": null
+  },
+  "ruins_runes": {
+    "id": "ruins_runes",
+    "entry": "intro",
+    "nodes": {
+      "intro": {
+        "text": "三枚符文嵌在石壁上，日、月、星的光泽彼此呼应。",
+        "choices": [
+          {
+            "label": "转动日之符文",
+            "effects": [
+              {
+                "type": "puzzleSwitch",
+                "puzzleId": "moon_gate",
+                "switchId": "sun"
+              }
+            ],
+            "next": "after"
+          },
+          {
+            "label": "转动月之符文",
+            "effects": [
+              {
+                "type": "puzzleSwitch",
+                "puzzleId": "moon_gate",
+                "switchId": "moon"
+              }
+            ],
+            "next": "after"
+          },
+          {
+            "label": "转动星之符文",
+            "effects": [
+              {
+                "type": "puzzleSwitch",
+                "puzzleId": "moon_gate",
+                "switchId": "star"
+              }
+            ],
+            "next": "after"
+          },
+          {
+            "label": "离开"
+          }
+        ]
+      },
+      "after": {
+        "text": "",
+        "condition": {
+          "flag": "moon_gate_solved"
+        },
+        "next": "solved",
+        "fallback": "partial"
+      },
+      "solved": {
+        "text": "日、月、星三枚符文同时亮起，遗迹深处传来机关转动的声音。"
+      },
+      "partial": {
+        "text": "还有符文没有对齐。再试一次吧。"
+      }
+    },
+    "speaker": "月蚀符文",
+    "portrait": "star_seer"
   }
 }

@@ -314,6 +314,7 @@ export type GameEffect =
   | { type: 'warp'; mapId: string; spawn: string }
   | { type: 'ending' }
   | { type: 'affinity'; memberId: string; amount: number }
+  | { type: 'puzzleSwitch'; puzzleId: string; switchId: string }
   | { type: 'notify'; text: string };
 
 export interface DialogueChoiceDef {
@@ -383,6 +384,32 @@ export interface ShopDef {
 export interface CraftingIngredientDef {
   itemId: string;
   count: number;
+}
+
+export interface PuzzleSwitchDef {
+  id: string;
+  label: string;
+}
+
+export interface PuzzleRewardDef {
+  gold?: number;
+  items?: CraftingIngredientDef[];
+}
+
+export interface PuzzleDef {
+  id: string;
+  name: string;
+  description: string;
+  switches: PuzzleSwitchDef[];
+  /** 全部开关打开时设置的旗帜 */
+  solvedFlag: string;
+  solvedText?: string;
+  rewards?: PuzzleRewardDef;
+}
+
+export interface PuzzleState {
+  switches: Record<string, boolean>;
+  solved: boolean;
 }
 
 export interface EnhancementDef {
@@ -546,6 +573,8 @@ export interface GameState {
   weather?: WeatherState;
   /** 商店限购库存；旧存档缺省为空 */
   shopStocks?: Record<string, ShopStockState>;
+  /** 解谜开关状态；旧存档缺省为空 */
+  puzzles?: Record<string, PuzzleState>;
   playtime: number;
   settings: Settings;
   createdAt: number;
@@ -719,6 +748,8 @@ export interface RpgContentPack {
   recipes?: Record<string, CraftingRecipeDef>;
   /** 装备升级/强化：消耗源装备与材料得到结果装备 */
   enhancements?: Record<string, EnhancementDef>;
+  /** 机关/符文解谜 */
+  puzzles?: Record<string, PuzzleDef>;
   /** 可选状态效果表；技能/道具通过 statusId 引用 */
   statusEffects?: Record<string, StatusEffectDef>;
   /** 按角色 id 索引的天赋树 */

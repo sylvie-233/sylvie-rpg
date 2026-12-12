@@ -23,6 +23,7 @@
   - `packages/rpg-progression`：**可复用**成长（属性、队伍、天赋树、羁绊、成就、图鉴）；
   - `packages/rpg-world`：**可复用**世界（游戏时钟、天气、事件总线）；
   - `packages/rpg-status`：**可复用**状态效果（DoT/HoT、属性倍率、行动/技能封锁、解除与场景结算）；
+  - `packages/rpg-puzzle`：**可复用**机关解谜（符文/开关组合、完成旗帜与奖励）；
   - `packages/rpg-combat`：**可复用**战斗（回合制战斗、奖励结算、自动战斗策略）；
   - `packages/rpg-core`：**兼容聚合包**，转发以上运行时模块；新代码优先依赖细粒度包；
   - `packages/rpg-input`：**可复用**输入模块（动作绑定、冲突检测、序列化、手柄解析与方向焦点导航）；
@@ -81,7 +82,7 @@ python scripts/generate-icons.py
 **权威状态**：`@sylvie/rpg-session` 的 `RpgSession` 持有唯一游戏状态（队伍、背包、金币、旗帜、任务、地图坐标、战斗、对话、商店），并通过构造参数注入 `RpgContentPack`。
 
 **框架边界**（详见 `docs/架构与复用.md`）：
-- 所有 `rpg-*` 框架包（含 `rpg-random` / `rpg-save` / `rpg-items` / `rpg-narrative` / `rpg-progression` / `rpg-world` / `rpg-status` / `rpg-combat` / `rpg-phaser-*`）不得 import `content-moonlit` / `game` / `ui`，也不得绑定本作数据或贴图；
+- 所有 `rpg-*` 框架包（含 `rpg-random` / `rpg-save` / `rpg-items` / `rpg-narrative` / `rpg-progression` / `rpg-world` / `rpg-status` / `rpg-puzzle` / `rpg-combat` / `rpg-phaser-*`）不得 import `content-moonlit` / `game` / `ui`，也不得绑定本作数据或贴图；
 - 框架依赖通过接口、hooks、回调、内容表、资产解析器注入；
 - 内容数据只放在 `contents/moonlit/content/src/data`；
 - `rpg-session` 只接受 `RpgContentPack`，不得直接 import 任何具体内容包；具体内容包的集成测试放在 `contents/moonlit/content/test`；
@@ -168,6 +169,7 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-progression`：`stats` / `party` / `skill-tree` / `affinity` / `achievements` / `bestiary`；
 - `@sylvie/rpg-world`：`clock` / `weather` / `events`；
 - `@sylvie/rpg-status`：`status` 状态定义、持续结算、属性倍率与封锁；
+- `@sylvie/rpg-puzzle`：`puzzle` 开关状态、组合完成与视图；
 - `@sylvie/rpg-combat`：`battle` / `auto-battle`；
 - `@sylvie/rpg-core`：仅作为兼容聚合包转发以上模块，新代码优先依赖具体领域包；
 - 不依赖 Phaser / DOM / 本作数据，全部可单测。
@@ -275,9 +277,10 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-progression`：10 项队伍/天赋树/羁绊测试；
 - `@sylvie/rpg-world`：8 项游戏时钟/天气测试；
 - `@sylvie/rpg-status`：3 项状态效果测试；
+- `@sylvie/rpg-puzzle`：4 项机关开关/完成/视图测试；
 - `@sylvie/rpg-combat`：6 项自动战斗策略测试；
 - `@sylvie/rpg-random` / `@sylvie/rpg-narrative`：由 `rpg-core` 集成测试覆盖；
-- `@sylvie/content-moonlit`：35 项 vitest（6 项内容引用完整性 + 24 项月影会话集成，含第二章成就、商店限购/特殊货币、快捷道具、场景状态与二周目继承）；
+- `@sylvie/content-moonlit`：36 项 vitest（6 项内容引用完整性 + 24 项月影会话集成，含第二章成就、商店限购/特殊货币、快捷道具、场景状态与二周目继承）；
 - `@sylvie/rpg-input`：10 项绑定/手柄/焦点导航测试；
 - `@sylvie/rpg-audio`：8 项混音/SFX/BGM/文件缓存/后端回退测试；
 - `@sylvie/rpg-content-tools`：9 项校验/Schema/DSL/内容引用测试；

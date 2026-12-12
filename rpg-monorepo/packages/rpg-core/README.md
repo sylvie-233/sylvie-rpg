@@ -13,6 +13,7 @@
 | 成长/成就 | [`@sylvie/rpg-progression`](../rpg-progression/README.md) |
 | 时钟/天气/事件 | [`@sylvie/rpg-world`](../rpg-world/README.md) |
 | 状态效果 | [`@sylvie/rpg-status`](../rpg-status/README.md) |
+| 机关解谜 | [`@sylvie/rpg-puzzle`](../rpg-puzzle/README.md) |
 | 战斗/自动战斗 | [`@sylvie/rpg-combat`](../rpg-combat/README.md) |
 
 ```ts

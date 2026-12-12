@@ -199,6 +199,27 @@ export function normalizeLoadedState(
   const reserve = Array.isArray(state.reserve)
     ? state.reserve.filter(isValidMember).map(normalizeMember)
     : [];
+  const puzzles: GameState['puzzles'] = {};
+  if (state.puzzles && typeof state.puzzles === 'object') {
+    for (const [puzzleId, value] of Object.entries(state.puzzles)) {
+      if (!value || typeof value !== 'object') {
+        continue;
+      }
+      const switches: Record<string, boolean> = {};
+      const rawSwitches = (value as { switches?: unknown }).switches;
+      if (rawSwitches && typeof rawSwitches === 'object') {
+        for (const [switchId, active] of Object.entries(
+          rawSwitches as Record<string, unknown>,
+        )) {
+          switches[switchId] = Boolean(active);
+        }
+      }
+      puzzles[puzzleId] = {
+        switches,
+        solved: Boolean((value as { solved?: unknown }).solved),
+      };
+    }
+  }
   const affinity: Record<string, number> = {};
   if (state.affinity && typeof state.affinity === 'object') {
     for (const [memberId, value] of Object.entries(state.affinity)) {
@@ -236,6 +257,7 @@ export function normalizeLoadedState(
     bestiary: state.bestiary && typeof state.bestiary === 'object' ? state.bestiary : {},
     shopStocks:
       state.shopStocks && typeof state.shopStocks === 'object' ? state.shopStocks : {},
+    puzzles,
     currentMap: state.currentMap,
     playerX: clampTile(state.playerX, map.width),
     playerY: clampTile(state.playerY, map.height),
