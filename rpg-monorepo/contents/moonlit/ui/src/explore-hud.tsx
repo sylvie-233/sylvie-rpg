@@ -2,15 +2,9 @@ import { useEffect } from 'react';
 
 import type { GameController, UiState } from '@sylvie/types';
 
-import {
-  Bar,
-  Button,
-  formatPlaytime,
-  Icon,
-  Minimap,
-  Portrait,
-  QuickBar,
-} from './ui-kit';
+import { Minimap, QuickBar } from '@sylvie/rpg-react-hud';
+
+import { Bar, Button, formatPlaytime, Icon, Portrait } from './ui-kit';
 import { minimapUrl } from './assets';
 
 export function ExploreHud({

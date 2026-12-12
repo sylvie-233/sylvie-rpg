@@ -31,7 +31,8 @@
   - `packages/rpg-phaser-battle`：**可复用** Phaser 战斗舞台；
   - `packages/rpg-phaser-fx`：**可复用** Phaser Shader 效果层；
   - `packages/rpg-phaser`：**兼容聚合包**（资源清单、场景路由，转发 world/battle/fx）；
-  - `packages/rpg-react`：**可复用** React UI（资源注入、UI 原语、对话框、存档/设置面板、战斗指令面板）；
+  - `packages/rpg-react`：**可复用** React UI 基础包（资源注入、UI 原语、主题、`useGameController`）；
+  - `packages/rpg-react-dialogue` / `rpg-react-battle` / `rpg-react-save` / `rpg-react-settings` / `rpg-react-hud`：按功能拆分的 React 组件包（对话/战斗/存档/设置/HUD）；
   - `packages/rpg-content-tools`：**内容工具**（引用/数值/资源校验、线性对话 DSL）；
   - `packages/tsconfig` / `packages/eslint-config`：共享配置；
   - `contents/`：**游戏自定义层**，与可复用的 `packages/` 分离；每个游戏一个子目录：
@@ -152,7 +153,7 @@ python scripts/generate-icons.py
 - `InputBindings`：动作 → 键码数组、重绑定、冲突检测、JSON 序列化；
 - `DEFAULT_RPG_BINDINGS`：方向/确认/取消/菜单默认绑定；
 - `resolveGamepadActions`：标准手柄按钮与左摇杆解析；
-- `@sylvie/rpg-react` 的 `KeyBindingPanel` 与 `RpgBridge` 负责键盘重映射 UI、冲突提示、持久化与 Phaser 运行时热更新；
+- `@sylvie/rpg-react-settings` 的 `KeyBindingPanel` 与 `RpgBridge` 负责键盘重映射 UI、冲突提示、持久化与 Phaser 运行时热更新；
 - `@sylvie/rpg-phaser-world` 的 `action-keys` 将绑定转换为 Phaser Key，`GridWorldController` 默认使用它。
 
 ### 复用运行时（细粒度领域包）
@@ -240,7 +241,7 @@ python scripts/generate-icons.py
 ## React 覆盖层
 
 - `RpgOverlay` 用 `RpgAssetProvider` 注入本作图标/立绘，按 `UiState.mode` 切换界面；天气视觉由 Phaser 场景内的 `ShaderEffectLayer` 渲染，HUD 显示天气状态；
-- UI 原语、对话框、存档/设置面板、战斗指令面板、小地图来自 `@sylvie/rpg-react`；
+- UI 原语来自 `@sylvie/rpg-react`；对话框、存档/设置面板、战斗指令面板、小地图分别来自 `rpg-react-dialogue` / `-save` / `-settings` / `-battle` / `-hud`；
 - 文本速度影响 `DialogueBox` 打字机；战斗演出速度影响 `BattleStage` 事件间隔；
 - 本作 UI 只保留标题、HUD、菜单布局、商店、战斗 HUD、结局等游戏特有布局；
 - 样式分为 `@sylvie/rpg-react/styles.css`（通用主题）与 `contents/moonlit/ui/src/styles.css`（本作布局），渲染入口按此顺序引入。

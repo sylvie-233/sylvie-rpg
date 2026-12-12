@@ -1,4 +1,4 @@
-import { DialogueBox as FrameworkDialogueBox } from '@sylvie/rpg-react';
+import { DialogueBox as FrameworkDialogueBox } from '@sylvie/rpg-react-dialogue';
 
 import type { GameController, UiState } from '@sylvie/types';
 

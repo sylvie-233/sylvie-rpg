@@ -1,6 +1,6 @@
 import type { QuickSlotView } from '@sylvie/types';
 
-import { Icon } from './ui-kit';
+import { Icon } from '@sylvie/rpg-react';
 
 export interface QuickBarProps {
   slots: QuickSlotView[];

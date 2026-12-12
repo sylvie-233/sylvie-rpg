@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { keyLabel } from '@sylvie/rpg-input';
 import type { BindingConflict } from '@sylvie/rpg-input';
 
-import { Button } from './ui-kit';
+import { Button } from '@sylvie/rpg-react';
 
 export const DEFAULT_ACTION_LABELS: Record<string, string> = {
   up: '上',

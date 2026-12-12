@@ -326,6 +326,21 @@ importers:
       '@sylvie/rpg-react':
         specifier: workspace:*
         version: link:../../../packages/rpg-react
+      '@sylvie/rpg-react-battle':
+        specifier: workspace:*
+        version: link:../../../packages/rpg-react-battle
+      '@sylvie/rpg-react-dialogue':
+        specifier: workspace:*
+        version: link:../../../packages/rpg-react-dialogue
+      '@sylvie/rpg-react-hud':
+        specifier: workspace:*
+        version: link:../../../packages/rpg-react-hud
+      '@sylvie/rpg-react-save':
+        specifier: workspace:*
+        version: link:../../../packages/rpg-react-save
+      '@sylvie/rpg-react-settings':
+        specifier: workspace:*
+        version: link:../../../packages/rpg-react-settings
       '@sylvie/types':
         specifier: workspace:*
         version: link:../../../packages/types
@@ -738,9 +753,164 @@ importers:
 
   packages/rpg-react:
     dependencies:
+      '@sylvie/types':
+        specifier: workspace:*
+        version: link:../types
+    devDependencies:
+      '@sylvie/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@sylvie/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@types/react':
+        specifier: ^19.0.7
+        version: 19.3.3
+      eslint:
+        specifier: ^9.18.0
+        version: 9.39.5(jiti@2.7.0)
+      react:
+        specifier: ^19.0.0
+        version: 19.3.1
+      rimraf:
+        specifier: ^6.0.1
+        version: 6.1.4
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+
+  packages/rpg-react-battle:
+    dependencies:
+      '@sylvie/rpg-react':
+        specifier: workspace:*
+        version: link:../rpg-react
+      '@sylvie/types':
+        specifier: workspace:*
+        version: link:../types
+    devDependencies:
+      '@sylvie/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@sylvie/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@types/react':
+        specifier: ^19.0.7
+        version: 19.3.3
+      eslint:
+        specifier: ^9.18.0
+        version: 9.39.5(jiti@2.7.0)
+      react:
+        specifier: ^19.0.0
+        version: 19.3.1
+      rimraf:
+        specifier: ^6.0.1
+        version: 6.1.4
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+
+  packages/rpg-react-dialogue:
+    dependencies:
+      '@sylvie/rpg-react':
+        specifier: workspace:*
+        version: link:../rpg-react
+      '@sylvie/types':
+        specifier: workspace:*
+        version: link:../types
+    devDependencies:
+      '@sylvie/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@sylvie/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@types/react':
+        specifier: ^19.0.7
+        version: 19.3.3
+      eslint:
+        specifier: ^9.18.0
+        version: 9.39.5(jiti@2.7.0)
+      react:
+        specifier: ^19.0.0
+        version: 19.3.1
+      rimraf:
+        specifier: ^6.0.1
+        version: 6.1.4
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+
+  packages/rpg-react-hud:
+    dependencies:
+      '@sylvie/rpg-react':
+        specifier: workspace:*
+        version: link:../rpg-react
+      '@sylvie/types':
+        specifier: workspace:*
+        version: link:../types
+    devDependencies:
+      '@sylvie/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@sylvie/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@types/react':
+        specifier: ^19.0.7
+        version: 19.3.3
+      eslint:
+        specifier: ^9.18.0
+        version: 9.39.5(jiti@2.7.0)
+      react:
+        specifier: ^19.0.0
+        version: 19.3.1
+      rimraf:
+        specifier: ^6.0.1
+        version: 6.1.4
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+
+  packages/rpg-react-save:
+    dependencies:
+      '@sylvie/rpg-react':
+        specifier: workspace:*
+        version: link:../rpg-react
+      '@sylvie/types':
+        specifier: workspace:*
+        version: link:../types
+    devDependencies:
+      '@sylvie/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@sylvie/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@types/react':
+        specifier: ^19.0.7
+        version: 19.3.3
+      eslint:
+        specifier: ^9.18.0
+        version: 9.39.5(jiti@2.7.0)
+      react:
+        specifier: ^19.0.0
+        version: 19.3.1
+      rimraf:
+        specifier: ^6.0.1
+        version: 6.1.4
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+
+  packages/rpg-react-settings:
+    dependencies:
       '@sylvie/rpg-input':
         specifier: workspace:*
         version: link:../rpg-input
+      '@sylvie/rpg-react':
+        specifier: workspace:*
+        version: link:../rpg-react
       '@sylvie/types':
         specifier: workspace:*
         version: link:../types

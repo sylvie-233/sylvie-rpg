@@ -1,7 +1,7 @@
 import {
   KeyBindingPanel,
   SettingsPanel as FrameworkSettingsPanel,
-} from '@sylvie/rpg-react';
+} from '@sylvie/rpg-react-settings';
 
 import type { AudioGroup, GameController, UiState } from '@sylvie/types';
 

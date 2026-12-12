@@ -24,7 +24,12 @@
   },
   "dependencies": {
     "@sylvie/types": "workspace:*",
-    "@sylvie/rpg-react": "workspace:*"
+    "@sylvie/rpg-react": "workspace:*",
+    "@sylvie/rpg-react-battle": "workspace:*",
+    "@sylvie/rpg-react-dialogue": "workspace:*",
+    "@sylvie/rpg-react-hud": "workspace:*",
+    "@sylvie/rpg-react-save": "workspace:*",
+    "@sylvie/rpg-react-settings": "workspace:*"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0"

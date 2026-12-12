@@ -1,0 +1,39 @@
+{
+  "name": "@sylvie/rpg-react-save",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "可复用存档 UI：槽位、摘要、缩略图与读/存/删确认",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    }
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "clean": "rimraf .turbo",
+    "lint": "eslint . --max-warnings 0"
+  },
+  "dependencies": {
+    "@sylvie/rpg-react": "workspace:*",
+    "@sylvie/types": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "^18.0.0 || ^19.0.0"
+  },
+  "devDependencies": {
+    "@sylvie/eslint-config": "workspace:*",
+    "@sylvie/tsconfig": "workspace:*",
+    "eslint": "^9.18.0",
+    "rimraf": "^6.0.1",
+    "typescript": "^5.7.3",
+    "@types/react": "^19.0.7",
+    "react": "^19.0.0"
+  }
+}

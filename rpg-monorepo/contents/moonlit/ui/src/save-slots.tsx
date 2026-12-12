@@ -1,4 +1,4 @@
-import { SaveSlotsPanel as FrameworkSaveSlotsPanel } from '@sylvie/rpg-react';
+import { SaveSlotsPanel as FrameworkSaveSlotsPanel } from '@sylvie/rpg-react-save';
 
 import type { GameController, UiState } from '@sylvie/types';
 

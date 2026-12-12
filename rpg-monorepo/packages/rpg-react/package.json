@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "可复用 RPG React UI：面板原语、对话、存档、设置与战斗指令面板",
+  "description": "可复用 RPG React UI 基础包：资源注入、UI 原语、主题与控制器 hook",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
@@ -20,7 +20,6 @@
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
-    "@sylvie/rpg-input": "workspace:*",
     "@sylvie/types": "workspace:*"
   },
   "peerDependencies": {

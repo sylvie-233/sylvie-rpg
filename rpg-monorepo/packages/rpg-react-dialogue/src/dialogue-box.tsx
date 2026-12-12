@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { DialogueView, TextSpeed } from '@sylvie/types';
 
-import { Icon, Portrait } from './ui-kit';
+import { Icon, Portrait } from '@sylvie/rpg-react';
 
 const TEXT_SPEED_MS: Record<TextSpeed, number> = {
   slow: 30,

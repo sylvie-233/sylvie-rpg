@@ -8,7 +8,7 @@ import type {
   SkillDef,
 } from '@sylvie/types';
 
-import { Button, EmptyHint, Icon, Portrait } from './ui-kit';
+import { Button, EmptyHint, Icon, Portrait } from '@sylvie/rpg-react';
 
 type Pending =
   | { kind: 'attack' }

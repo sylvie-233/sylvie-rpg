@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import type { BattleSpeed, TextSpeed } from '@sylvie/types';
 
-import { Button } from './ui-kit';
+import { Button } from '@sylvie/rpg-react';
 
 const SPEEDS: { value: TextSpeed; label: string }[] = [
   { value: 'slow', label: '慢' },

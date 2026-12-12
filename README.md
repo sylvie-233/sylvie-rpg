@@ -199,7 +199,12 @@ rpg-monorepo/
     rpg-phaser-battle          战斗舞台与战斗演出
     rpg-phaser-fx              全屏 Shader 天气/暗角效果层
     rpg-phaser                 兼容聚合包，保留资源清单与场景路由
-    rpg-react                  UI 原语/对话/存档/设置/战斗指令
+    rpg-react                  UI 基础包：资源注入、UI 原语、主题与控制器 hook
+    rpg-react-dialogue         对话 UI：打字机、立绘、选项
+    rpg-react-battle           战斗指令 UI
+    rpg-react-save             存档槽位 UI
+    rpg-react-settings         设置与按键重映射 UI
+    rpg-react-hud              小地图、快捷栏、天气视觉层
     rpg-content-tools          引用校验、对话/任务 DSL、资源检查
     tsconfig / eslint-config   共享配置
   contents/                    游戏自定义层
@@ -235,7 +240,12 @@ docs                           功能清单、截图、架构与复用指南
 | Phaser | `@sylvie/rpg-phaser-battle` | 战斗舞台、伤害飘字与战斗演出 |
 | Phaser | `@sylvie/rpg-phaser-fx` | 全屏 Shader 雨雪雾/雷雨/暗角 |
 | Phaser | `@sylvie/rpg-phaser` | 兼容入口，资源清单与场景路由 |
-| React | `@sylvie/rpg-react` | UI 原语、对话框、存档面板、设置、战斗指令面板、小地图 |
+| React 基础 | `@sylvie/rpg-react` | 资源注入、UI 原语、主题、`useGameController` |
+| React 组件 | `@sylvie/rpg-react-dialogue` | 打字机对话、立绘、选项 |
+| React 组件 | `@sylvie/rpg-react-battle` | 战斗指令面板与目标选择 |
+| React 组件 | `@sylvie/rpg-react-save` | 存档槽位、缩略图与确认 |
+| React 组件 | `@sylvie/rpg-react-settings` | 设置、音量与按键重映射 |
+| React 组件 | `@sylvie/rpg-react-hud` | 小地图、快捷栏、天气视觉层 |
 | 内容工具 | `@sylvie/rpg-content-tools` | 引用完整性校验、JSON Schema、对话/任务 DSL、资源检查 |
 | 本作内容 | `@sylvie/content-moonlit` | 角色/技能/物品/敌人/任务/对话/商店/地图/成就 + 初始状态/规则 |
 | 本作表现 | `@sylvie/game` / `@sylvie/ui` | 具体贴图、对象解析、剧情界面布局 |

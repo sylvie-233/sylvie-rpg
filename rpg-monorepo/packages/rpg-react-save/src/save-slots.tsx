@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import type { SaveSummary } from '@sylvie/types';
 
-import { Button, ConfirmDialog, EmptyHint, formatDate, formatPlaytime, Icon } from './ui-kit';
+import { Button, ConfirmDialog, EmptyHint, formatDate, formatPlaytime, Icon } from '@sylvie/rpg-react';
 
 export interface SaveSlotsPanelProps {
   slots: SaveSummary[];

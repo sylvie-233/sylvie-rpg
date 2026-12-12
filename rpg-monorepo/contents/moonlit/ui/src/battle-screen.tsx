@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-import { BattleCommandPanel } from '@sylvie/rpg-react';
+import { BattleCommandPanel } from '@sylvie/rpg-react-battle';
 import type { BattlePartyView, GameController, UiState } from '@sylvie/types';
 
 import { Bar, Button, ELEMENT_LABEL, Icon, Portrait } from './ui-kit';
