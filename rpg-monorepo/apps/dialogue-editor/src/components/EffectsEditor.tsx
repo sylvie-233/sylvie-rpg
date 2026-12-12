@@ -2,6 +2,8 @@
 
 import type { GameEffect } from '@sylvie/types';
 
+import { itemHref, questHref } from '@/lib/editor-links';
+
 import type { DialogueReferences } from '@/lib/dialogue-model';
 
 interface EffectsEditorProps {
@@ -78,6 +80,7 @@ function textField(
   list: string | undefined,
   onChange: (value: string) => void,
   placeholder?: string,
+  href?: string,
 ) {
   return (
     <label className="effect-field">
@@ -89,6 +92,11 @@ function textField(
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
+      {href ? (
+        <a className="ref-link" href={href} target="_blank" rel="noreferrer">
+          查看 ↗
+        </a>
+      ) : null}
     </label>
   );
 }
@@ -166,6 +174,7 @@ export function EffectsEditor({ effects, references, onChange }: EffectsEditorPr
                   'ref-items',
                   (value) => update(index, { itemId: value }),
                   'itemId',
+                  effect.itemId ? itemHref(effect.itemId) : undefined,
                 )}
                 {numberField('数量', effect.count, (value) => update(index, { count: value }), 1)}
               </>
@@ -191,6 +200,7 @@ export function EffectsEditor({ effects, references, onChange }: EffectsEditorPr
                   'ref-quests',
                   (value) => update(index, { questId: value }),
                   'questId',
+                  effect.questId ? questHref(effect.questId) : undefined,
                 )
               : null}
             {effect.type === 'setFlag' ? (

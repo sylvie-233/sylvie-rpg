@@ -247,7 +247,7 @@ python scripts/generate-icons.py
 
 **精灵表编辑器**：`apps/sprite-editor` 的 `src/lib/sprite-model.ts` 提供网格切分、alpha 连通区域自动查找、固定列数打包、动画分组与 TexturePacker JSON Hash 生成；支持手动改名、按前缀/起始号顺序编号、上下重排、勾选部分帧导出；导出与保存使用不含选择框的干净画布，制作器按选中帧重新打包；默认把不同尺寸帧归一化到统一 `sourceSize`，并写入 `trimmed`/`spriteSourceSize`，避免 Phaser 默认居中导致动画抖动；默认左上角对齐与 Aseprite 序列帧预览一致，预览带棋盘格与整数缩放；`src/app/api/atlas/route.ts` 将 PNG + JSON 写入 `contents/moonlit/game/assets/atlases`；`@sylvie/rpg-phaser` 的 `AssetManifest.atlases` 与 `AnimationAsset.frames` 负责运行时加载，世界场景用 `GridWorldConfig.playerIdleFrames` 指定 atlas 字符串帧名，使用说明见 `docs/精灵表编辑器.md`。
 
-**编辑器闭环**：地图与对话编辑器共享 `@sylvie/rpg-content-tools` 的 `buildContentReferences`，地图 NPC ↔ 对话可双向跳转（查询参数 `?dialogue=` / `?map=&object=`）；精灵表编辑器写回 `game/assets/atlases` 后由资源清单自动加载；`pnpm validate:content` 同时校验内容包、地图对象与资源；详见 `docs/内容开发闭环.md`。
+**编辑器闭环**：地图与对话编辑器共享 `@sylvie/rpg-content-tools` 的 `buildContentReferences`，地图 NPC ↔ 对话可双向跳转（查询参数 `?dialogue=` / `?map=&object=`）；结果/条件中的物品/敌人/任务与宝箱物品可深链到数据表/任务编辑器；精灵表编辑器写回 `game/assets/atlases` 后由资源清单自动加载；`pnpm validate:content` 同时校验内容包、地图对象与资源；详见 `docs/内容开发闭环.md`。
 
 **编辑器部署**：`scripts/docker-compose.yml` 用同一个镜像运行 `sylvie-map-editor`（5175）、`sylvie-dialogue-editor`（5176）、`sylvie-sprite-editor`（5177）、`sylvie-quest-editor`（5178）、`sylvie-data-editor`（5179）与 `sylvie-achievement-editor`（5180），将 `rpg-monorepo/contents` 挂载到 `/app/contents` 以便写回内容；根目录 `manage.ps1` 提供 up/down/build/logs/status/validate/backup/dev 等操作（`-Target sprite` / `-Target quest` / `-Target data` / `-Target achievement` 可单独操作对应编辑器）。Dockerfile 在 `rpg-monorepo/docker/editors.Dockerfile`，说明见 `scripts/README.md`。
 

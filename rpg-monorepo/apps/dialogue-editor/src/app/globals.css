@@ -1505,3 +1505,14 @@ textarea.editor-input {
   align-items: center;
   text-decoration: none;
 }
+
+.ref-link {
+  flex: 0 0 auto;
+  color: var(--gold-bright);
+  font-size: 0.78em;
+  text-decoration: none;
+}
+
+.ref-link:hover {
+  text-decoration: underline;
+}

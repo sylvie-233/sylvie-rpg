@@ -4,6 +4,8 @@ import type { EditorApi } from '@/lib/use-editor';
 
 const DIALOGUE_EDITOR_URL =
   process.env.NEXT_PUBLIC_DIALOGUE_EDITOR_URL ?? 'http://localhost:5176';
+const DATA_EDITOR_URL =
+  process.env.NEXT_PUBLIC_DATA_EDITOR_URL ?? 'http://localhost:5179';
 
 interface ToolbarProps {
   editor: EditorApi;
@@ -104,6 +106,15 @@ export function Toolbar({
           title="打开对话编辑器"
         >
           对话编辑器 ↗
+        </a>
+        <a
+          className="header-button external-link"
+          href={DATA_EDITOR_URL}
+          target="_blank"
+          rel="noreferrer"
+          title="打开数据表编辑器"
+        >
+          数据表 ↗
         </a>
       </div>
 

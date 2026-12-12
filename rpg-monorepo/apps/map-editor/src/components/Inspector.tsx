@@ -21,6 +21,8 @@ interface InspectorProps {
 
 const DIALOGUE_EDITOR_URL =
   process.env.NEXT_PUBLIC_DIALOGUE_EDITOR_URL ?? 'http://localhost:5176';
+const DATA_EDITOR_URL =
+  process.env.NEXT_PUBLIC_DATA_EDITOR_URL ?? 'http://localhost:5179';
 
 function ObjectField({
   editor,
@@ -76,18 +78,32 @@ function ObjectField({
   }
 
   if (field.key === 'itemId') {
+    const value = getObjectString(object, field.key, '');
     return (
       <label className="field">
         <span>{field.label}</span>
-        <input
-          className={commonClass}
-          list="map-ref-items"
-          placeholder={field.placeholder}
-          value={getObjectString(object, field.key, '')}
-          onChange={(event) =>
-            editor.setObjectField(object.id, field.key, event.target.value)
-          }
-        />
+        <div className="inline-action">
+          <input
+            className={commonClass}
+            list="map-ref-items"
+            placeholder={field.placeholder}
+            value={value}
+            onChange={(event) =>
+              editor.setObjectField(object.id, field.key, event.target.value)
+            }
+          />
+          {value ? (
+            <a
+              className="mini-button link-button"
+              href={`${DATA_EDITOR_URL}/?kind=items&id=${encodeURIComponent(value)}`}
+              target="_blank"
+              rel="noreferrer"
+              title="在数据表编辑器中打开"
+            >
+              查看
+            </a>
+          ) : null}
+        </div>
       </label>
     );
   }

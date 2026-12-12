@@ -2,6 +2,8 @@
 
 import type { DialogueCondition } from '@sylvie/types';
 
+import { enemyHref, itemHref, questHref } from '@/lib/editor-links';
+
 import type { DialogueReferences } from '@/lib/dialogue-model';
 
 interface ConditionEditorProps {
@@ -132,6 +134,11 @@ export function ConditionEditor({
             value={condition.itemId ?? ''}
             onChange={(event) => update({ itemId: event.target.value })}
           />
+          {condition.itemId ? (
+            <a className="ref-link" href={itemHref(condition.itemId)} target="_blank" rel="noreferrer">
+              ↗
+            </a>
+          ) : null}
           <input
             className="editor-input number"
             type="number"
@@ -159,6 +166,11 @@ export function ConditionEditor({
             value={condition.questId ?? ''}
             onChange={(event) => update({ questId: event.target.value })}
           />
+          {condition.questId ? (
+            <a className="ref-link" href={questHref(condition.questId)} target="_blank" rel="noreferrer">
+              ↗
+            </a>
+          ) : null}
           <select
             className="editor-input"
             value={condition.questStatus ?? ''}
@@ -207,6 +219,11 @@ export function ConditionEditor({
             value={condition.killEnemyId ?? ''}
             onChange={(event) => update({ killEnemyId: event.target.value })}
           />
+          {condition.killEnemyId ? (
+            <a className="ref-link" href={enemyHref(condition.killEnemyId)} target="_blank" rel="noreferrer">
+              ↗
+            </a>
+          ) : null}
           <input
             className="editor-input number"
             type="number"
