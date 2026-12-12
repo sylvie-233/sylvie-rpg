@@ -367,6 +367,29 @@ describe('合成', () => {
     expect(countItem(state, 'potion')).toBe(2);
     expect(state.gold).toBe(50);
   });
+
+  it('配方按剧情旗帜或队长等级解锁', () => {
+    const engine = new RpgSession(CONTENT, { now: () => 1000 });
+    engine.newGame();
+    const state = engine.getState()!;
+    addItem(state, CONTENT, 'herb', 2);
+    addItem(state, CONTENT, 'crystal-shard', 1);
+
+    let view = engine.buildSnapshot(true, [], false).crafting;
+    expect(view.find((recipe) => recipe.id === 'ether')).toMatchObject({
+      locked: true,
+      canCraft: false,
+      unlockHint: '击败森林守护者后解锁',
+    });
+    engine.craftItem('ether');
+    expect(countItem(state, 'ether')).toBe(0);
+
+    state.flags.treant_defeated = true;
+    view = engine.buildSnapshot(true, [], false).crafting;
+    expect(view.find((recipe) => recipe.id === 'ether')?.locked).toBe(false);
+    engine.craftItem('ether');
+    expect(countItem(state, 'ether')).toBe(1);
+  });
   it('二周目继承等级/背包/成就并重置剧情', () => {
     const engine = new RpgSession(CONTENT, { now: () => 1000 });
     engine.newGame();

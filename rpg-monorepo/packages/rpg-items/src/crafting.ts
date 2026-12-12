@@ -34,6 +34,25 @@ export interface CraftingResult {
   check: CraftingCheck;
 }
 
+export interface RecipeUnlockContext {
+  hasFlag(flag: string): boolean;
+  leaderLevel: number;
+}
+
+/** 返回未解锁原因；已解锁返回 null */
+export function recipeUnlockHint(
+  recipe: CraftingRecipeDef,
+  context: RecipeUnlockContext,
+): string | null {
+  if (recipe.unlockFlag && !context.hasFlag(recipe.unlockFlag)) {
+    return recipe.unlockHint ?? '完成对应剧情后解锁';
+  }
+  if (recipe.unlockLevel !== undefined && context.leaderLevel < recipe.unlockLevel) {
+    return recipe.unlockHint ?? `队长等级达到 Lv.${recipe.unlockLevel} 后解锁`;
+  }
+  return null;
+}
+
 export function checkCrafting(
   recipe: CraftingRecipeDef,
   context: CraftingContext,

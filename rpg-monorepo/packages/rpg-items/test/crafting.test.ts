@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { CraftingRecipeDef } from '@sylvie/types';
 
-import { checkCrafting, craftRecipe } from '../src/crafting';
+import { checkCrafting, craftRecipe, recipeUnlockHint } from '../src/crafting';
 import type { CraftingContext } from '../src/crafting';
 
 function createContext(initial: Record<string, number>, gold = 0): CraftingContext {
@@ -70,6 +70,28 @@ describe('合成 / 锻造', () => {
     expect(context.countItem('herb')).toBe(2);
     expect(context.countItem('potion')).toBe(1);
     expect(context.getGold()).toBe(10);
+  });
+
+  it('配方按旗帜与队长等级解锁', () => {
+    const flagged: CraftingRecipeDef = {
+      ...POTION,
+      unlockFlag: 'flag_a',
+      unlockHint: '剧情解锁',
+    };
+    expect(
+      recipeUnlockHint(flagged, { hasFlag: () => false, leaderLevel: 10 }),
+    ).toBe('剧情解锁');
+    expect(
+      recipeUnlockHint(flagged, { hasFlag: () => true, leaderLevel: 1 }),
+    ).toBeNull();
+
+    const leveled: CraftingRecipeDef = { ...POTION, unlockLevel: 4 };
+    expect(
+      recipeUnlockHint(leveled, { hasFlag: () => true, leaderLevel: 3 }),
+    ).toBe('队长等级达到 Lv.4 后解锁');
+    expect(
+      recipeUnlockHint(leveled, { hasFlag: () => true, leaderLevel: 4 }),
+    ).toBeNull();
   });
 
   it('材料/金币不足时不会产生副作用', () => {

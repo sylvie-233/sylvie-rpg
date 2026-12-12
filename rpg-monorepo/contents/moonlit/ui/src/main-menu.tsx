@@ -722,11 +722,15 @@ function CraftingTab({
       ) : (
         <div className="rpg-recipe-grid">
           {state.crafting.map((recipe) => (
-            <article className="rpg-recipe-card" key={recipe.id}>
+            <article
+              className={`rpg-recipe-card ${recipe.locked ? 'is-locked' : ''}`}
+              key={recipe.id}
+            >
               <header>
                 <Icon name={recipe.output.icon} size={42} />
                 <div>
                   <h4>{recipe.output.name}</h4>
+                  {recipe.locked ? <span className="rpg-tag is-missing">未解锁</span> : null}
                   <p className="rpg-muted">
                     {recipe.outputCount > 1 ? `×${recipe.outputCount} · ` : ''}
                     {recipe.output.description}
@@ -752,7 +756,9 @@ function CraftingTab({
               </div>
               <footer>
                 <span className="rpg-muted">
-                  最多可制作 {recipe.maxCrafts} 次
+                  {recipe.locked
+                    ? `解锁：${recipe.unlockHint ?? '完成对应剧情'}`
+                    : `最多可制作 ${recipe.maxCrafts} 次`}
                 </span>
                 <Button
                   variant="primary"

@@ -12,7 +12,7 @@
 - [x] React 子包：`rpg-react-dialogue` / `rpg-react-battle` / `rpg-react-save` / `rpg-react-settings` / `rpg-react-hud`
 - [x] 本作内容/配接层与框架层分离
 - [x] 成就、魔物图鉴实际接入
-- [x] 169 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
+- [x] 171 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
 
 ---
 
@@ -70,7 +70,7 @@
 - [x] 时间/昼夜模块：`@sylvie/rpg-world` 的 `clock` 游戏时钟、跨天推进、昼夜阶段；已接入会话移动/旅店休息、存档与 HUD
 - [x] 队伍管理模块：`@sylvie/rpg-progression` 的 `party` 出战/后备编组、替补互换、队长提升；已接入会话、存档与菜单
 - [x] 天赋树模块：`@sylvie/rpg-progression` 的 `skill-tree` 天赋点、前置条件、属性加成、提前解锁技能与重置；已接入会话、菜单与存档
-- [x] 合成/锻造模块：`@sylvie/rpg-items` 的 `crafting` 配方、材料/金币校验、最多制作次数、产物；已接入内容包、会话与菜单
+- [x] 合成/锻造模块：`@sylvie/rpg-items` 的 `crafting` 配方、材料/金币校验、最多制作次数、产物、旗帜/等级解锁；已接入内容包、会话与菜单
 - [x] 装备强化：`@sylvie/rpg-items` 的 `enhancement` 消耗源装备/材料/金币升级为结果装备；已接入菜单
 - [x] 商店扩展：`@sylvie/rpg-items` 的 `shop` 价格倍率、商品库存、每日补货；缺省兼容旧 `itemIds` 货单
 - [x] 商店特殊货币：`currencyItemId` 支持银币等物品货币，界面显示货币余额与单位

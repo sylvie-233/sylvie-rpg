@@ -2087,3 +2087,8 @@ body {
   transition-duration: 0.001ms !important;
   scroll-behavior: auto !important;
 }
+
+.rpg-recipe-card.is-locked {
+  opacity: 0.62;
+  border-style: dashed;
+}

@@ -21,6 +21,8 @@ export const RECIPES: Record<string, CraftingRecipeDef> = {
       { itemId: 'forest-herb', count: 1 },
     ],
     gold: 8,
+    unlockLevel: 2,
+    unlockHint: '队长达到 Lv.2 后解锁',
   },
   ether: {
     id: 'ether',
@@ -33,6 +35,8 @@ export const RECIPES: Record<string, CraftingRecipeDef> = {
       { itemId: 'crystal-shard', count: 1 },
     ],
     gold: 25,
+    unlockFlag: 'treant_defeated',
+    unlockHint: '击败森林守护者后解锁',
   },
   bomb: {
     id: 'bomb',
@@ -45,5 +49,7 @@ export const RECIPES: Record<string, CraftingRecipeDef> = {
       { itemId: 'herb', count: 2 },
     ],
     gold: 30,
+    unlockLevel: 4,
+    unlockHint: '队长达到 Lv.4 后解锁',
   },
 };

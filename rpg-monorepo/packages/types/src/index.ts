@@ -403,6 +403,12 @@ export interface CraftingRecipeDef {
   materials: CraftingIngredientDef[];
   gold?: number;
   category?: string;
+  /** 需要该旗帜为 true 才解锁 */
+  unlockFlag?: string;
+  /** 队长达到该等级才解锁 */
+  unlockLevel?: number;
+  /** 自定义解锁提示 */
+  unlockHint?: string;
 }
 
 export interface CraftingMaterialView {
@@ -422,6 +428,8 @@ export interface CraftingRecipeView {
   materials: CraftingMaterialView[];
   canCraft: boolean;
   maxCrafts: number;
+  locked: boolean;
+  unlockHint?: string;
 }
 
 export interface EnhancementView {

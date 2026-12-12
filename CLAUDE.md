@@ -271,13 +271,13 @@ python scripts/generate-icons.py
 
 - `@sylvie/rpg-core`：13 项跨包集成测试（属性/背包、任务/成就、对话、事件/战斗）；
 - `@sylvie/rpg-save`：8 项存档槽位/校验和/缩略图/加密存储/HTTP 云存档测试；
-- `@sylvie/rpg-items`：21 项背包/合成/商店/共享库存/强化/快捷栏测试；
+- `@sylvie/rpg-items`：22 项背包/合成/配方解锁/商店/共享库存/强化/快捷栏测试；
 - `@sylvie/rpg-progression`：10 项队伍/天赋树/羁绊测试；
 - `@sylvie/rpg-world`：8 项游戏时钟/天气测试；
 - `@sylvie/rpg-status`：3 项状态效果测试；
 - `@sylvie/rpg-combat`：6 项自动战斗策略测试；
 - `@sylvie/rpg-random` / `@sylvie/rpg-narrative`：由 `rpg-core` 集成测试覆盖；
-- `@sylvie/content-moonlit`：34 项 vitest（6 项内容引用完整性 + 24 项月影会话集成，含第二章成就、商店限购/特殊货币、快捷道具、场景状态与二周目继承）；
+- `@sylvie/content-moonlit`：35 项 vitest（6 项内容引用完整性 + 24 项月影会话集成，含第二章成就、商店限购/特殊货币、快捷道具、场景状态与二周目继承）；
 - `@sylvie/rpg-input`：10 项绑定/手柄/焦点导航测试；
 - `@sylvie/rpg-audio`：8 项混音/SFX/BGM/文件缓存/后端回退测试；
 - `@sylvie/rpg-content-tools`：9 项校验/Schema/DSL/内容引用测试；
@@ -311,7 +311,7 @@ python scripts/generate-icons.py
 - 世界时间/昼夜/天气已接入移动、旅店休息、存档、HUD、遇敌倍率与 GPU Shader 天气层；动态光照与环境音钩子待接入；
 - 队伍编组已接入出战/后备、队长与菜单；当前剧情只有 3 名角色且正好占满出战位，后备 UI 主要留给扩展内容；
 - 状态效果已支持通用定义、DoT/HoT、属性倍率、行动/技能封锁、战斗 UI、场景时间结算与 HUD 图标；状态动画待扩展；
-- 合成工房与装备强化已接入配方、材料/金币、产物与菜单；暂无随机品质与配方解锁；
+- 合成工房与装备强化已接入配方、材料/金币、产物、配方解锁与菜单；暂无随机品质；
 - 编辑器之间的新增/改名引用需要刷新页面同步；物品/任务/技能仍由 TypeScript 数据表维护；
 - 两章完整通关约 30–60 分钟，后续可扩展地图、随机品质装备、更多状态等。
 

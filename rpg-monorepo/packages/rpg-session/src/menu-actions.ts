@@ -2,6 +2,7 @@ import type { EquipmentSlot, GameState, RpgContentPack } from '@sylvie/types';
 import {
   chooseQuickItemTarget,
   craftRecipe,
+  recipeUnlockHint,
 } from '@sylvie/rpg-items';
 import type { CraftingContext } from '@sylvie/rpg-items';
 import {
@@ -220,6 +221,14 @@ export function craftFromRecipe(
   const { content, state, recipeId, notify, now } = input;
   const recipe = content.recipes?.[recipeId];
   if (!recipe) {
+    return;
+  }
+  const unlockHint = recipeUnlockHint(recipe, {
+    hasFlag: (flag) => Boolean(state.flags[flag]),
+    leaderLevel: state.party[0]?.level ?? 1,
+  });
+  if (unlockHint) {
+    notify(unlockHint, 'warning');
     return;
   }
   const result = craftRecipe(recipe, craftingContext(content, state));

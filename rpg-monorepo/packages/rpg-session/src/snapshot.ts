@@ -32,6 +32,7 @@ import {
   buildQuickSlots,
   checkCrafting,
   checkEnhancement,
+  recipeUnlockHint,
   resolveShopStock,
   shopBuyPrice,
   shopEntries,
@@ -275,6 +276,11 @@ function buildCraftingViews(
         const owned = countItem(state, material.itemId);
         return [{ item, required, owned, enough: owned >= required }];
       });
+      const unlockHint = recipeUnlockHint(recipe, {
+        hasFlag: (flag) => Boolean(state.flags[flag]),
+        leaderLevel: state.party[0]?.level ?? 1,
+      });
+      const locked = unlockHint !== null;
       const check = checkCrafting(recipe, {
         countItem: (itemId) => countItem(state, itemId),
         addItem: () => true,
@@ -292,8 +298,10 @@ function buildCraftingViews(
           outputCount: Math.max(1, Math.round(recipe.output.count)),
           gold: Math.max(0, recipe.gold ?? 0),
           materials,
-          canCraft: check.ok,
-          maxCrafts: check.maxCrafts,
+          canCraft: check.ok && !locked,
+          maxCrafts: locked ? 0 : check.maxCrafts,
+          locked,
+          unlockHint: unlockHint ?? undefined,
         },
       ];
     })
