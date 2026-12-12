@@ -360,9 +360,14 @@ export function buildEndingView(
   const questsCompleted = state
     ? Object.values(state.quests).filter((quest) => quest.status === 'completed').length
     : 0;
+  const ending = content.rules.ending;
+  const variant = ending?.variants?.find(
+    (entry) =>
+      (state?.affinity?.[entry.affinityMemberId] ?? 0) >= entry.minAffinity,
+  );
   return {
-    title: content.rules.ending?.title ?? `${content.name} · 完`,
-    paragraphs: content.rules.ending?.paragraphs ?? [],
+    title: variant?.title ?? ending?.title ?? `${content.name} · 完`,
+    paragraphs: variant?.paragraphs ?? ending?.paragraphs ?? [],
     stats: {
       playtime: state?.playtime ?? 0,
       leaderLevel,

@@ -610,9 +610,20 @@ export interface PartyJoinRule {
   levelOffset?: number;
 }
 
+export interface RpgEndingVariant {
+  id: string;
+  title: string;
+  paragraphs: string[];
+  /** 满足该角色羁绊下限时使用此结局 */
+  affinityMemberId: string;
+  minAffinity: number;
+}
+
 export interface RpgEndingConfig {
   title: string;
   paragraphs: string[];
+  /** 按羁绊等条件覆盖默认结局文本 */
+  variants?: RpgEndingVariant[];
 }
 
 export type WeatherEffect = 'clear' | 'rain' | 'snow' | 'fog' | 'storm';

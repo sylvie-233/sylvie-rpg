@@ -82,6 +82,22 @@ export const MOONLIT_CONTENT: RpgContentPack = {
         '',
         '感谢游玩《月影物语》。',
       ],
+      variants: [
+        {
+          id: 'selene_bond',
+          affinityMemberId: 'selene',
+          minAffinity: 50,
+          title: '月之泪 · 双月之约',
+          paragraphs: [
+            '月之泪重新亮起，柔和的光辉洒满风见村。',
+            '塞琳站在艾伦身旁，法杖尖端仍残留着星见石的微光。',
+            '“无论下一次月亮缺角是什么时候，我都会和你一起把它补回来。”',
+            '夜风吹过广场，两道影子在月光下并肩而立。',
+            '',
+            '感谢游玩《月影物语》。',
+          ],
+        },
+      ],
     },
   },
 };

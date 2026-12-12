@@ -541,6 +541,22 @@ describe('成就与图鉴', () => {
     expect(snapshot.bestiary.length).toBeGreaterThan(0);
   });
 
+  it('塞琳高羁绊触发专属结局文本', () => {
+    const engine = new RpgSession(CONTENT, { now: () => 1000 });
+    engine.newGame();
+    const state = engine.getState()!;
+    state.flags.main_completed = true;
+    state.flags.eclipse_started = true;
+    state.flags.eclipse_guardian_defeated = true;
+    state.quests.eclipse_moon = { status: 'active', stage: 3 };
+    state.affinity = { ...(state.affinity ?? {}), selene: 50 };
+
+    runDialogue(engine, 'elder');
+    expect(engine.getMode()).toBe('ending');
+    expect(engine.getEnding()?.title).toBe('月之泪 · 双月之约');
+    expect(engine.getEnding()?.paragraphs.join('')).toContain('塞琳站在艾伦身旁');
+  });
+
   it('第二章剧情、BOSS 与双章通关解锁新成就', () => {
     const engine = new RpgSession(CONTENT, { now: () => 1000 });
     engine.newGame();
