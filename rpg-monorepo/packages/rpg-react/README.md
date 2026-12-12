@@ -25,11 +25,18 @@ import { QuickBar } from '@sylvie/rpg-react-hud';
 
 ## 样式
 
+基础主题与功能样式分别由各包导出：
+
 ```ts
 import '@sylvie/rpg-react/styles.css';
+import '@sylvie/rpg-react-dialogue/styles.css';
+import '@sylvie/rpg-react-save/styles.css';
+import '@sylvie/rpg-react-settings/styles.css';
+import '@sylvie/rpg-react-battle/styles.css';
+import '@sylvie/rpg-react-hud/styles.css';
 import './my-game-layout.css';
 ```
 
-默认主题只包含可复用组件样式；标题页、地图 HUD、菜单布局等由具体游戏提供。
+基础主题只包含变量、按钮/面板、弹窗、Toast 等通用样式；各功能包自带组件样式；标题页、HUD、菜单布局等由具体游戏提供。
 
 详细接入方式见仓根 `docs/架构与复用.md`。

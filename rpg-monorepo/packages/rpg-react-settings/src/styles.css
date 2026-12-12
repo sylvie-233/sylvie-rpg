@@ -1,0 +1,147 @@
+/* Settings ----------------------------------------------------------- */
+
+.rpg-settings,
+.rpg-settings-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rpg-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 14px 16px;
+  border: 1px solid rgba(201, 162, 74, 0.18);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.rpg-setting-row strong {
+  color: var(--gold-bright);
+  font-size: 0.95em;
+}
+
+.rpg-setting-row p {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.78em;
+}
+
+.rpg-segmented {
+  display: flex;
+  gap: 6px;
+}
+
+.rpg-segmented .rpg-button {
+  min-width: 58px;
+  padding: 6px 12px;
+  font-size: 0.82em;
+}
+
+
+/* 按键重映射 */
+.rpg-keybindings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--rpg-border, rgba(255, 255, 255, 0.12));
+  border-radius: 8px;
+  background: rgba(10, 13, 24, 0.42);
+}
+
+.rpg-keybindings-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rpg-keybindings-head p {
+  margin: 3px 0 0;
+  color: var(--rpg-muted, #8d96b2);
+  font-size: 0.78em;
+}
+
+.rpg-keybinding-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rpg-keybinding-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.rpg-keybinding-action {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 110px;
+  font-size: 0.84em;
+}
+
+.rpg-keybinding-action small {
+  color: var(--rpg-muted, #8d96b2);
+  font-size: 0.75em;
+}
+
+.rpg-keybinding-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.rpg-key-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border: 1px solid rgba(201, 162, 74, 0.4);
+  border-radius: 4px;
+  background: rgba(201, 162, 74, 0.1);
+  color: var(--rpg-gold, #e5c06a);
+  font-size: 0.76em;
+}
+
+.rpg-key-chip button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.9em;
+  line-height: 1;
+  opacity: 0.65;
+}
+
+.rpg-key-chip button:hover {
+  opacity: 1;
+  color: #ff9a93;
+}
+
+.rpg-keybinding-conflicts {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: #ff9a93;
+  font-size: 0.76em;
+}
+
+.rpg-keybinding-conflicts p {
+  margin: 0;
+}
+
+.rpg-keybindings > .rpg-muted {
+  margin: 0;
+  font-size: 0.76em;
+}
+

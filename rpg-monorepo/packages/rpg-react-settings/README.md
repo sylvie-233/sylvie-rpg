@@ -7,3 +7,10 @@
 ```tsx
 import { SettingsPanel, KeyBindingPanel } from '@sylvie/rpg-react-settings';
 ```
+
+## 样式
+
+```ts
+import '@sylvie/rpg-react/styles.css';
+import '@sylvie/rpg-react-settings/styles.css';
+```

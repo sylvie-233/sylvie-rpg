@@ -7,3 +7,10 @@
 ```tsx
 import { SaveSlotsPanel } from '@sylvie/rpg-react-save';
 ```
+
+## 样式
+
+```ts
+import '@sylvie/rpg-react/styles.css';
+import '@sylvie/rpg-react-save/styles.css';
+```

@@ -7,3 +7,10 @@
 ```tsx
 import { BattleCommandPanel } from '@sylvie/rpg-react-battle';
 ```
+
+## 样式
+
+```ts
+import '@sylvie/rpg-react/styles.css';
+import '@sylvie/rpg-react-battle/styles.css';
+```

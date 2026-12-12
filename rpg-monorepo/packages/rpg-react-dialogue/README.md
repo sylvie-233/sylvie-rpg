@@ -7,3 +7,10 @@
 ```tsx
 import { DialogueBox } from '@sylvie/rpg-react-dialogue';
 ```
+
+## 样式
+
+```ts
+import '@sylvie/rpg-react/styles.css';
+import '@sylvie/rpg-react-dialogue/styles.css';
+```

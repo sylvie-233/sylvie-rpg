@@ -1,0 +1,230 @@
+/* ------------------------------------------------------------------ */
+/* Weather overlay                                                     */
+/* ------------------------------------------------------------------ */
+
+.rpg-weather {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.rpg-weather::before,
+.rpg-weather::after {
+  position: absolute;
+  inset: -20%;
+  content: '';
+}
+
+.rpg-weather-rain::before {
+  background-image: repeating-linear-gradient(
+    112deg,
+    transparent 0 10px,
+    rgba(174, 208, 255, 0.28) 10px 11px,
+    transparent 11px 21px
+  );
+  background-size: 22px 34px;
+  animation: rpg-weather-rain-fall 0.48s linear infinite;
+}
+
+.rpg-weather-snow::before {
+  background-image:
+    radial-gradient(circle, rgba(240, 248, 255, 0.85) 0 1.5px, transparent 2px),
+    radial-gradient(circle, rgba(210, 232, 255, 0.65) 0 1px, transparent 1.6px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.55) 0 1.2px, transparent 1.8px);
+  background-position: 0 0, 17px 23px, 31px 9px;
+  background-size: 44px 44px, 56px 56px, 68px 68px;
+  animation: rpg-weather-snow-fall 9s linear infinite;
+}
+
+.rpg-weather-fog::before {
+  inset: -25%;
+  background:
+    radial-gradient(ellipse at 25% 45%, rgba(214, 226, 240, 0.24), transparent 55%),
+    radial-gradient(ellipse at 72% 58%, rgba(190, 208, 228, 0.2), transparent 60%),
+    linear-gradient(90deg, transparent, rgba(210, 222, 236, 0.11), transparent);
+  animation: rpg-weather-fog-drift 18s ease-in-out infinite alternate;
+}
+
+.rpg-weather-storm {
+  background: rgba(18, 28, 56, 0.16);
+}
+
+.rpg-weather-storm::before {
+  background-image: repeating-linear-gradient(
+    108deg,
+    transparent 0 8px,
+    rgba(178, 210, 255, 0.36) 8px 9px,
+    transparent 9px 17px
+  );
+  background-size: 18px 28px;
+  animation: rpg-weather-rain-fall 0.34s linear infinite;
+}
+
+.rpg-weather-storm::after {
+  inset: 0;
+  background: rgba(220, 235, 255, 0.5);
+  opacity: 0;
+  animation: rpg-weather-lightning 7s ease-out infinite;
+}
+
+@keyframes rpg-weather-rain-fall {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: -22px 34px;
+  }
+}
+
+@keyframes rpg-weather-snow-fall {
+  from {
+    background-position: 0 0, 17px 23px, 31px 9px;
+  }
+  to {
+    background-position: 14px 44px, -9px 79px, 47px 77px;
+  }
+}
+
+@keyframes rpg-weather-fog-drift {
+  from {
+    transform: translateX(-4%);
+    opacity: 0.65;
+  }
+  to {
+    transform: translateX(5%);
+    opacity: 1;
+  }
+}
+
+@keyframes rpg-weather-lightning {
+  0%,
+  92%,
+  100% {
+    opacity: 0;
+  }
+  93% {
+    opacity: 0.22;
+  }
+  94% {
+    opacity: 0.02;
+  }
+  95% {
+    opacity: 0.16;
+  }
+  96% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rpg-weather::before,
+  .rpg-weather::after {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Minimap                                                             */
+/* ------------------------------------------------------------------ */
+
+.rpg-minimap {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border: 1px solid rgba(201, 162, 74, 0.34);
+  border-radius: 6px;
+  background: rgba(8, 11, 22, 0.86);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  image-rendering: pixelated;
+}
+
+.rpg-minimap img {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  opacity: 0.9;
+}
+
+.rpg-minimap-marker {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(8, 11, 22, 0.8);
+  border-radius: 50%;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+
+.rpg-minimap-player {
+  width: 9px;
+  height: 9px;
+  background: #f0d78a;
+  box-shadow: 0 0 0 2px rgba(240, 215, 138, 0.28), 0 0 9px rgba(240, 215, 138, 0.8);
+}
+
+.rpg-minimap-quest {
+  background: #9a7bd1;
+}
+
+.rpg-minimap-npc {
+  background: #79c0ff;
+}
+
+.rpg-minimap-custom {
+  background: #e88932;
+}
+
+/* 快捷道具栏 */
+.rpg-quickbar {
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.rpg-quickbar-slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 1px solid var(--rpg-border, rgba(255, 255, 255, 0.14));
+  border-radius: 8px;
+  background: rgba(10, 14, 26, 0.78);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.rpg-quickbar-slot:hover:not(:disabled) {
+  border-color: var(--rpg-gold, #e5c06a);
+  background: rgba(30, 35, 54, 0.9);
+}
+
+.rpg-quickbar-slot:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.rpg-quickbar-key {
+  position: absolute;
+  top: 2px;
+  left: 5px;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--rpg-muted, #8d96b2);
+}
+
+.rpg-quickbar-count {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--rpg-gold, #e5c06a);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}

@@ -1,0 +1,86 @@
+/* Save slots --------------------------------------------------------- */
+
+.rpg-save-slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.rpg-save-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 170px;
+  padding: 13px 15px;
+  border: 1px solid rgba(201, 162, 74, 0.25);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.rpg-save-card.is-empty {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+.rpg-save-card.is-auto {
+  border-color: rgba(154, 123, 209, 0.4);
+  background: rgba(154, 123, 209, 0.06);
+}
+
+.rpg-save-card > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rpg-save-slot-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--gold-bright);
+  font-size: 0.9em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.rpg-save-main {
+  color: var(--text);
+  font-size: 0.86em;
+}
+
+.rpg-save-sub {
+  color: var(--muted);
+  font-size: 0.74em;
+}
+
+.rpg-save-actions {
+  display: flex;
+  gap: 7px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.rpg-save-actions .rpg-button {
+  padding: 6px 11px;
+  font-size: 0.8em;
+}
+
+.rpg-save-readonly {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.78em;
+}
+
+
+/* 存档缩略图 */
+.rpg-save-thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border: 1px solid rgba(201, 162, 74, 0.28);
+  border-radius: 4px;
+  image-rendering: pixelated;
+  background: rgba(0, 0, 0, 0.35);
+}

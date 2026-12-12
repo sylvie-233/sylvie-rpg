@@ -7,3 +7,10 @@
 ```tsx
 import { Minimap, QuickBar, WeatherOverlay } from '@sylvie/rpg-react-hud';
 ```
+
+## 样式
+
+```ts
+import '@sylvie/rpg-react/styles.css';
+import '@sylvie/rpg-react-hud/styles.css';
+```
