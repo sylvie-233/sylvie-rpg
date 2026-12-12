@@ -217,6 +217,17 @@ export function QuestEditor({
         <div className="editor-actions">
           {dirty ? <span className="editor-dirty">未保存更改</span> : null}
           {message ? <span className="editor-saved">{message}</span> : null}
+          <button
+            type="button"
+            className="editor-button"
+            onClick={() => {
+              if (!dirty || window.confirm('有未保存更改，确定刷新页面吗？')) {
+                window.location.reload();
+              }
+            }}
+          >
+            刷新
+          </button>
           <button type="button" className="editor-button" onClick={addQuest}>
             新建任务
           </button>

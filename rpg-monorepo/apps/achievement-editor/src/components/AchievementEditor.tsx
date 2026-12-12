@@ -546,6 +546,17 @@ export function AchievementEditor({
         <div className="editor-actions">
           {dirty ? <span className="editor-dirty">未保存更改</span> : null}
           {notice ? <span className="editor-saved">{notice}</span> : null}
+          <button
+            type="button"
+            className="editor-button"
+            onClick={() => {
+              if (!dirty || window.confirm('有未保存更改，确定刷新页面吗？')) {
+                window.location.reload();
+              }
+            }}
+          >
+            刷新
+          </button>
           {tab === 'achievements' ? (
             <button type="button" className="editor-button" onClick={addAchievement}>
               新建成就
