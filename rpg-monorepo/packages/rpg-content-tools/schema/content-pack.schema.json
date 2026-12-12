@@ -2253,7 +2253,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--15557-15980--0-32319"
+                          "$ref": "#/definitions/alias--15614-16037--0-32988"
                         }
                       }
                     },
@@ -2273,7 +2273,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--15557-15980--0-32319"
+                          "$ref": "#/definitions/alias--15614-16037--0-32988"
                         }
                       }
                     },
@@ -3366,6 +3366,46 @@
               },
               "additionalProperties": false,
               "description": "二周目缩放；仅在 new_game_plus 旗帜生效时应用"
+            },
+            "difficulties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "enemyStatsMultiplier": {
+                    "type": "number",
+                    "description": "敌人属性倍率，缺省 1"
+                  },
+                  "expMultiplier": {
+                    "type": "number",
+                    "description": "经验倍率，缺省 1"
+                  },
+                  "goldMultiplier": {
+                    "type": "number",
+                    "description": "金币倍率，缺省 1"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false,
+                "description": "难度定义"
+              },
+              "description": "可选难度表"
+            },
+            "defaultDifficultyId": {
+              "type": "string",
+              "description": "默认难度 id；缺省 normal 或第一个"
             }
           },
           "required": [
@@ -3397,7 +3437,7 @@
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
     },
-    "alias--15557-15980--0-32319": {
+    "alias--15614-16037--0-32988": {
       "anyOf": [
         {
           "type": "object",
@@ -3495,7 +3535,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--15557-15980--0-32319"
+                "$ref": "#/definitions/alias--15614-16037--0-32988"
               }
             }
           },
@@ -3515,7 +3555,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--15557-15980--0-32319"
+                "$ref": "#/definitions/alias--15614-16037--0-32988"
               }
             }
           },

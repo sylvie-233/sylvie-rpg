@@ -59,6 +59,43 @@ function AudioSettings({
   );
 }
 
+function DifficultySettings({
+  state,
+  controller,
+}: {
+  state: UiState;
+  controller: GameController;
+}) {
+  const difficulties = state.difficulties ?? [];
+  if (difficulties.length === 0) {
+    return null;
+  }
+  const active = difficulties.find(
+    (difficulty) => difficulty.id === state.settings.difficultyId,
+  );
+  return (
+    <div className="rpg-setting-row">
+      <div>
+        <strong>难度</strong>
+        <p>{active?.description ?? '影响敌人属性与奖励倍率。'}</p>
+      </div>
+      <div className="rpg-segmented">
+        {difficulties.map((difficulty) => (
+          <Button
+            key={difficulty.id}
+            variant={
+              state.settings.difficultyId === difficulty.id ? 'primary' : 'ghost'
+            }
+            onClick={() => controller.setDifficulty(difficulty.id)}
+          >
+            {difficulty.name}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function AccessibilitySettings({
   state,
   controller,
@@ -133,7 +170,12 @@ export function SettingsPanel({
       battleSpeed={state.settings.battleSpeed}
       onTextSpeed={(speed) => controller.setTextSpeed(speed)}
       onBattleSpeed={(speed) => controller.setBattleSpeed(speed)}
-      accessibilitySlot={<AccessibilitySettings state={state} controller={controller} />}
+      accessibilitySlot={
+        <>
+          <DifficultySettings state={state} controller={controller} />
+          <AccessibilitySettings state={state} controller={controller} />
+        </>
+      }
       audioSlot={<AudioSettings state={state} controller={controller} />}
       inputSlot={
         state.bindings ? (

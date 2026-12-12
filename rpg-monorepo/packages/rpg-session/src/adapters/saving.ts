@@ -95,6 +95,10 @@ function normalizeSettings(input: unknown): Settings {
       typeof value.highContrast === 'boolean'
         ? value.highContrast
         : DEFAULT_SETTINGS.highContrast,
+    difficultyId:
+      typeof value.difficultyId === 'string'
+        ? value.difficultyId
+        : DEFAULT_SETTINGS.difficultyId,
   };
 }
 

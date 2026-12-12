@@ -146,6 +146,12 @@ export class BattleSystem {
 
   constructor(private readonly options: BattleSystemOptions) {
     const { content, state } = options;
+    const difficulties = content.rules.difficulties;
+    const difficultyId =
+      state.settings.difficultyId ||
+      content.rules.defaultDifficultyId ||
+      (difficulties?.normal ? 'normal' : Object.keys(difficulties ?? {})[0]);
+    const difficulty = difficultyId ? difficulties?.[difficultyId] : undefined;
     const ngPlus = state.flags.new_game_plus ? content.rules.newGamePlus : undefined;
     const hooks: BattleHooks = {
       countItem: (itemId) => countItem(state, itemId),
@@ -202,9 +208,13 @@ export class BattleSystem {
       party: buildBattleParty(content, state),
       seed: options.seed,
       content: createBattleContent(content, {
-        enemyStatsMultiplier: ngPlus?.enemyStatsMultiplier,
-        expMultiplier: ngPlus?.expMultiplier,
-        goldMultiplier: ngPlus?.goldMultiplier,
+        enemyStatsMultiplier:
+          (difficulty?.enemyStatsMultiplier ?? 1) *
+          (ngPlus?.enemyStatsMultiplier ?? 1),
+        expMultiplier:
+          (difficulty?.expMultiplier ?? 1) * (ngPlus?.expMultiplier ?? 1),
+        goldMultiplier:
+          (difficulty?.goldMultiplier ?? 1) * (ngPlus?.goldMultiplier ?? 1),
       }),
       hooks,
       modifiers: options.modifiers,

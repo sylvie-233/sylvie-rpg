@@ -284,6 +284,35 @@ describe('养成与背包', () => {
     expect(battle?.modifiers?.accuracyModifier).toBe(-0.05);
   });
 
+  it('难度设置缩放敌人并默认使用内容包难度', () => {
+    const session = new RpgSession(CONTENT);
+    session.newGame();
+    const before = session.buildSnapshot(true, [], false);
+    expect(before.settings.difficultyId).toBe('normal');
+
+    session.setDifficulty('hard');
+    expect(session.getState()?.settings.difficultyId).toBe('hard');
+    session.startBattle('plains_slimes', 1);
+    const hard = session.buildSnapshot(true, [], false).battle;
+    const base = CONTENT.enemies.slime?.stats.maxHp ?? 0;
+    expect(hard?.enemies[0]?.maxHp).toBe(Math.round(base * 1.25));
+
+    session.setDifficulty('story');
+    session.startBattle('plains_slimes', 1);
+    const story = session.buildSnapshot(true, [], false).battle;
+    expect(story?.enemies[0]?.maxHp).toBe(Math.round(base * 0.8));
+
+    const state = session.getState();
+    if (!state) {
+      throw new Error('缺少游戏状态');
+    }
+    const parsed = parseSavePayload(
+      CONTENT,
+      serializeSavePayload(createSavePayload(CONTENT, state, 1, 1)),
+    );
+    expect(parsed?.state.settings.difficultyId).toBe('story');
+  });
+
   it('二周目战斗按规则缩放敌人属性与奖励', () => {
     const session = new RpgSession(CONTENT);
     session.newGame();

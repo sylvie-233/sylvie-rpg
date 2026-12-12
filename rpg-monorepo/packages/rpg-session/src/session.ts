@@ -1274,6 +1274,16 @@ export class RpgSession {
     }
   }
 
+  setDifficulty(difficultyId: string): void {
+    if (!this.content.rules.difficulties?.[difficultyId]) {
+      return;
+    }
+    this.globalSettings.difficultyId = difficultyId;
+    if (this.state) {
+      this.state.settings.difficultyId = difficultyId;
+    }
+  }
+
   setMuted(muted: boolean): void {
     this.globalSettings.muted = muted;
     if (this.state) {

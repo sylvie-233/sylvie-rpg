@@ -15,4 +15,5 @@ export const DEFAULT_SETTINGS: Settings = {
   uiScale: 'normal',
   reducedMotion: false,
   highContrast: false,
+  difficultyId: '',
 };

@@ -503,6 +503,12 @@ export class RpgBridge implements GameController {
     this.rebuild();
   }
 
+  setDifficulty(difficultyId: string): void {
+    this.engine.setDifficulty(difficultyId);
+    this.persistSettings();
+    this.rebuild();
+  }
+
   setMuted(muted: boolean): void {
     this.engine.setMuted(muted);
     this.persistSettings();

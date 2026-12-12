@@ -205,6 +205,25 @@ export function validateContentPack(
   if (rules.expCurve.maxLevel !== rules.maxLevel) {
     warn('rules.expCurve.maxLevel', 'rules.expCurve.maxLevel', '经验曲线上限与 rules.maxLevel 不一致');
   }
+  if (rules.difficulties) {
+    for (const [key, difficulty] of Object.entries(rules.difficulties)) {
+      if (difficulty.id !== key) {
+        warn('difficulty.id', `rules.difficulties.${key}.id`, '键名与难度 id 不一致');
+      }
+      if (!difficulty.name.trim()) {
+        error('difficulty.name', `rules.difficulties.${key}.name`, '难度名称不能为空');
+      }
+      for (const field of ['enemyStatsMultiplier', 'expMultiplier', 'goldMultiplier'] as const) {
+        const value = difficulty[field];
+        if (value !== undefined && (!Number.isFinite(value) || value <= 0)) {
+          error('difficulty.multiplier', `rules.difficulties.${key}.${field}`, '难度倍率必须大于 0');
+        }
+      }
+    }
+    if (rules.defaultDifficultyId && !rules.difficulties[rules.defaultDifficultyId]) {
+      error('difficulty.default', 'rules.defaultDifficultyId', `默认难度不存在：${rules.defaultDifficultyId}`);
+    }
+  }
   if (rules.newGamePlus) {
     for (const key of ['enemyStatsMultiplier', 'expMultiplier', 'goldMultiplier'] as const) {
       const value = rules.newGamePlus[key];

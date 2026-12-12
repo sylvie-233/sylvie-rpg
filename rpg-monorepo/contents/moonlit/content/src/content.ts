@@ -79,6 +79,28 @@ export const MOONLIT_CONTENT: RpgContentPack = {
     weather: WEATHER_RULES,
     skillTree: { pointsPerLevel: 1, initialPoints: 1 },
     newGamePlus: { enemyStatsMultiplier: 1.25, expMultiplier: 1.2, goldMultiplier: 1.2 },
+    difficulties: {
+      story: {
+        id: 'story',
+        name: '故事',
+        description: '敌人更弱，适合专注剧情与探索。',
+        enemyStatsMultiplier: 0.8,
+        expMultiplier: 1.15,
+      },
+      normal: {
+        id: 'normal',
+        name: '标准',
+        description: '推荐难度，敌人数值与奖励保持基准。',
+      },
+      hard: {
+        id: 'hard',
+        name: '困难',
+        description: '敌人更强，金币奖励略高。',
+        enemyStatsMultiplier: 1.25,
+        goldMultiplier: 1.15,
+      },
+    },
+    defaultDifficultyId: 'normal',
     ending: {
       title: '月之泪 · 完',
       paragraphs: [

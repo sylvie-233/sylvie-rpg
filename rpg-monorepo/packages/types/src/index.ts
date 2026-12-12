@@ -572,6 +572,8 @@ export interface Settings {
   reducedMotion: boolean;
   /** 高对比度主题 */
   highContrast: boolean;
+  /** 难度 id；空字符串表示使用内容包默认难度 */
+  difficultyId: string;
 }
 
 export interface PartyMemberState {
@@ -763,6 +765,25 @@ export interface WeatherView {
   remainingMinutes: number;
 }
 
+/** 难度定义 */
+export interface DifficultyDef {
+  id: string;
+  name: string;
+  description?: string;
+  /** 敌人属性倍率，缺省 1 */
+  enemyStatsMultiplier?: number;
+  /** 经验倍率，缺省 1 */
+  expMultiplier?: number;
+  /** 金币倍率，缺省 1 */
+  goldMultiplier?: number;
+}
+
+export interface DifficultyView {
+  id: string;
+  name: string;
+  description?: string;
+}
+
 /** 二周目敌方与奖励缩放 */
 export interface NewGamePlusRules {
   /** 敌人 HP/攻防等属性倍率，缺省 1 */
@@ -789,6 +810,10 @@ export interface RpgRules {
   ending?: RpgEndingConfig;
   /** 二周目缩放；仅在 new_game_plus 旗帜生效时应用 */
   newGamePlus?: NewGamePlusRules;
+  /** 可选难度表 */
+  difficulties?: Record<string, DifficultyDef>;
+  /** 默认难度 id；缺省 normal 或第一个 */
+  defaultDifficultyId?: string;
 }
 
 export interface RpgInitialConfig {
@@ -1155,6 +1180,7 @@ export interface SettingsView {
   uiScale: UiScale;
   reducedMotion: boolean;
   highContrast: boolean;
+  difficultyId: string;
 }
 
 export interface UiState {
@@ -1176,6 +1202,8 @@ export interface UiState {
   /** 伙伴列表（含未解锁提示） */
   companions?: CompanionView[];
   activeCompanionId?: string;
+  /** 可选难度列表 */
+  difficulties?: DifficultyView[];
   locationName: string;
   mapId?: string;
   mapWidth?: number;
@@ -1302,6 +1330,7 @@ export interface GameController {
   setUiScale(scale: UiScale): void;
   setReducedMotion(enabled: boolean): void;
   setHighContrast(enabled: boolean): void;
+  setDifficulty(difficultyId: string): void;
   setMuted(muted: boolean): void;
   setAudioVolume(group: AudioGroup, value: number): void;
 

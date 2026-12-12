@@ -82,6 +82,12 @@ export function buildUiSnapshot(input: SnapshotInput): UiState {
   const activeCompanion = state
     ? activeCompanionDef(content.companions, state.companions, companionContext)
     : undefined;
+  const difficultyId =
+    input.settings.difficultyId ||
+    content.rules.defaultDifficultyId ||
+    (content.rules.difficulties?.normal
+      ? 'normal'
+      : (Object.keys(content.rules.difficulties ?? {})[0] ?? ''));
   const companionAura = companionStatBonuses(
     activeCompanion,
     activeCompanion
@@ -123,6 +129,11 @@ export function buildUiSnapshot(input: SnapshotInput): UiState {
         )
       : [],
     activeCompanionId: activeCompanion?.id,
+    difficulties: Object.values(content.rules.difficulties ?? {}).map((difficulty) => ({
+      id: difficulty.id,
+      name: difficulty.name,
+      ...(difficulty.description ? { description: difficulty.description } : {}),
+    })),
     locationName: state ? (content.maps[state.currentMap]?.name ?? state.currentMap) : '',
     mapId: state?.currentMap,
     mapWidth: state ? content.maps[state.currentMap]?.width : undefined,
@@ -135,7 +146,7 @@ export function buildUiSnapshot(input: SnapshotInput): UiState {
     battle: input.battleView,
     shop: state ? buildShopView(content, state, input.mode, input.shopId) : null,
     saveSlots: input.saveSlots,
-    settings: input.settings,
+    settings: { ...input.settings, difficultyId },
     notification: input.notification,
     ending: input.ending,
     hasSaves: input.hasSaves,
