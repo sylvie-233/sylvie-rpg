@@ -806,11 +806,15 @@ export interface CompanionDef {
   portrait?: string;
   /** 参战数据；缺省伙伴只提供光环，不进入战斗 */
   battle?: CompanionBattleDef;
+  /** 喂食偏好的物品 id */
+  favoriteItemId?: string;
 }
 
 export interface CompanionState {
   /** 当前同行伙伴；未解锁时会被运行时忽略 */
   activeId?: string;
+  /** 好感值：companionId -> 0-100 */
+  affection?: Record<string, number>;
 }
 
 export interface CompanionView {
@@ -822,6 +826,9 @@ export interface CompanionView {
   active: boolean;
   stats?: Partial<Stats>;
   unlockHint: string;
+  affection: number;
+  maxAffection: number;
+  favoriteItemId?: string;
 }
 
 /** 新 RPG 项目只需要提供这一份内容包 */
@@ -1233,6 +1240,7 @@ export interface GameController {
   swapPartyMember(activeId: string, reserveId: string): void;
   setPartyLeader(memberId: string): void;
   setActiveCompanion(companionId: string): void;
+  feedCompanion(companionId: string): void;
   setInputBinding(action: string, keys: string[]): void;
   resetInputBindings(): void;
 

@@ -4,11 +4,15 @@ import type { CompanionDef } from '@sylvie/types';
 
 import {
   activeCompanionDef,
+  addCompanionAffection,
   buildCompanionViews,
+  companionAffection,
+  companionAuraMultiplier,
   companionStatBonuses,
   companionUnlockHint,
   isCompanionUnlocked,
   normalizeCompanionState,
+  scaleCompanionStats,
   setActiveCompanion,
 } from '../src/companions';
 import type { CompanionUnlockContext } from '../src/companions';
@@ -120,6 +124,49 @@ describe('伙伴视图与状态', () => {
     expect(setActiveCompanion({}, 'luna')).toEqual({ activeId: 'luna' });
     expect(setActiveCompanion({ activeId: 'luna' }, undefined)).toEqual({
       activeId: undefined,
+    });
+  });
+});
+
+
+describe('伙伴好感', () => {
+  it('好感提升光环倍率并限制在 0-100', () => {
+    expect(companionAuraMultiplier(0)).toBe(1);
+    expect(companionAuraMultiplier(50)).toBe(1.25);
+    expect(companionAuraMultiplier(100)).toBe(1.5);
+    expect(companionAuraMultiplier(999)).toBe(1.5);
+    expect(scaleCompanionStats({ maxMp: 12, magic: 3 }, 100)).toEqual({
+      maxMp: 18,
+      magic: 5,
+    });
+    expect(scaleCompanionStats(undefined, 50)).toEqual({});
+  });
+
+  it('增加好感并保留同行状态', () => {
+    const state = addCompanionAffection({ activeId: 'luna' }, 'luna', 30);
+    expect(state.activeId).toBe('luna');
+    expect(companionAffection(state, 'luna')).toBe(30);
+    expect(addCompanionAffection(state, 'luna', 90)).toEqual({
+      activeId: 'luna',
+      affection: { luna: 100 },
+    });
+    expect(companionAffection(undefined, 'luna')).toBe(0);
+  });
+
+  it('视图输出好感与偏好物品，旧存档补全好感', () => {
+    const views = buildCompanionViews(
+      { ...DEFS, luna: { ...DEFS.luna!, favoriteItemId: 'ether' } },
+      { activeId: 'luna', affection: { luna: 42 } },
+      context({ hasFlag: () => true }),
+    );
+    expect(views[0]).toMatchObject({
+      affection: 42,
+      maxAffection: 100,
+      favoriteItemId: 'ether',
+    });
+    expect(normalizeCompanionState({ activeId: 'luna', affection: { luna: 30 } })).toEqual({
+      activeId: 'luna',
+      affection: { luna: 30 },
     });
   });
 });

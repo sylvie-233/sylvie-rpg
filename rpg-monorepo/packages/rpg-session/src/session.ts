@@ -53,7 +53,7 @@ import {
 import { applyEnhancement, checkEnhancement } from '@sylvie/rpg-items';
 import { DEFAULT_SETTINGS } from './constants';
 import { buildEndingView, buildUiSnapshot } from './snapshot';
-import { isCompanionUnlocked } from '@sylvie/rpg-companion';
+import { addCompanionAffection, isCompanionUnlocked } from '@sylvie/rpg-companion';
 import type { CompanionUnlockContext } from '@sylvie/rpg-companion';
 
 import { createNewGamePlusState } from './new-game-plus';
@@ -868,6 +868,40 @@ export class RpgSession {
     this.state.companions = { ...(this.state.companions ?? {}), activeId: companionId };
     this.state.updatedAt = this.now();
     this.notify(`${def.name} 开始与你同行。`, 'success');
+  }
+
+  /** 用伙伴偏好的物品喂食，提升好感。 */
+  feedCompanion(companionId: string): void {
+    if (!this.state || (this.mode !== 'explore' && this.mode !== 'menu')) {
+      return;
+    }
+    const def = this.content.companions?.[companionId];
+    if (!def) {
+      return;
+    }
+    if (!isCompanionUnlocked(def, this.companionContext())) {
+      this.notify(`${def.name} 尚未加入队伍。`, 'warning');
+      return;
+    }
+    if (!def.favoriteItemId) {
+      this.notify(`${def.name} 没有偏好的食物。`, 'warning');
+      return;
+    }
+    const item = this.content.items[def.favoriteItemId];
+    if (countItem(this.state, def.favoriteItemId) <= 0) {
+      this.notify(`需要「${item?.name ?? def.favoriteItemId}」才能喂食。`, 'warning');
+      return;
+    }
+    if (!removeItem(this.state, def.favoriteItemId, 1)) {
+      return;
+    }
+    this.state.companions = addCompanionAffection(
+      this.state.companions,
+      companionId,
+      10,
+    );
+    this.state.updatedAt = this.now();
+    this.notify(`${def.name} 的好感提升了。`, 'success');
   }
 
   private companionContext(): CompanionUnlockContext {

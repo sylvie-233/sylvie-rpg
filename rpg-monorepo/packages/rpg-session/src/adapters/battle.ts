@@ -8,7 +8,11 @@ import type {
   GameState,
   RpgContentPack,
 } from '@sylvie/types';
-import { activeCompanionDef, companionStatBonuses } from '@sylvie/rpg-companion';
+import {
+  activeCompanionDef,
+  companionAffection,
+  companionStatBonuses,
+} from '@sylvie/rpg-companion';
 import { TurnBattle } from '@sylvie/rpg-combat';
 import { markEnemyDefeated } from '@sylvie/rpg-progression';
 import type {
@@ -46,7 +50,10 @@ export function buildBattleParty(
     state.companions,
     companionContext,
   );
-  const aura = companionStatBonuses(companion);
+  const aura = companionStatBonuses(
+    companion,
+    companion ? companionAffection(state.companions, companion.id) : 0,
+  );
   const members: BattlePartyMember[] = state.party.map(
     (member: GameState['party'][number]) => {
       const character = content.characters[member.id];

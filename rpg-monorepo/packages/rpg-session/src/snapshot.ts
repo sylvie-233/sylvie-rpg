@@ -26,7 +26,12 @@ import {
   buildAffinityViews,
   expToNext,
 } from '@sylvie/rpg-progression';
-import { activeCompanionDef, buildCompanionViews, companionStatBonuses } from '@sylvie/rpg-companion';
+import {
+  activeCompanionDef,
+  buildCompanionViews,
+  companionAffection,
+  companionStatBonuses,
+} from '@sylvie/rpg-companion';
 import { clockView, createGameTime, weatherView } from '@sylvie/rpg-world';
 import type { NormalizedTimeOfDayConfig } from '@sylvie/rpg-world';
 import { statusViews } from '@sylvie/rpg-status';
@@ -77,7 +82,12 @@ export function buildUiSnapshot(input: SnapshotInput): UiState {
   const activeCompanion = state
     ? activeCompanionDef(content.companions, state.companions, companionContext)
     : undefined;
-  const companionAura = companionStatBonuses(activeCompanion);
+  const companionAura = companionStatBonuses(
+    activeCompanion,
+    activeCompanion
+      ? companionAffection(state?.companions, activeCompanion.id)
+      : 0,
+  );
   return {
     ready: input.ready,
     mode: input.mode,

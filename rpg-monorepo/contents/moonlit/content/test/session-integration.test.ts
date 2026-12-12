@@ -207,6 +207,34 @@ describe('养成与背包', () => {
     );
   });
 
+  it('喂食提升伙伴好感并增强光环，随存档保存', () => {
+    const session = new RpgSession(CONTENT);
+    session.newGame();
+    session.debugSetFlag('met_elder', true);
+    session.setActiveCompanion('luna');
+    session.debugGiveItem('ether', 10);
+    const before = session.buildSnapshot(true, [], false);
+
+    for (let index = 0; index < 10; index += 1) {
+      session.feedCompanion('luna');
+    }
+    const after = session.buildSnapshot(true, [], false);
+    expect(after.companions?.find((companion) => companion.id === 'luna')?.affection).toBe(100);
+    expect(countItem(session.getState()!, 'ether')).toBe(0);
+    expect(after.party[0]!.maxMp - before.party[0]!.maxMp).toBe(6);
+    expect(after.party[0]!.stats.magic - before.party[0]!.stats.magic).toBe(2);
+
+    const state = session.getState();
+    if (!state) {
+      throw new Error('缺少游戏状态');
+    }
+    const parsed = parseSavePayload(
+      CONTENT,
+      serializeSavePayload(createSavePayload(CONTENT, state, 1, 1)),
+    );
+    expect(parsed?.state.companions?.affection?.luna).toBe(100);
+  });
+
   it('升级时增加上限并回复差额，死亡成员不因升级复活', () => {
     const alive = createPartyMember(CONTENT, 'hero', 1)!;
     const before = memberStats(CONTENT, alive);

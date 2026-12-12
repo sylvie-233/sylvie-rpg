@@ -11,6 +11,7 @@ export const COMPANIONS: Record<string, CompanionDef> = {
     unlockHint: '与村长交谈后加入',
     stats: { maxMp: 12, magic: 3, spirit: 2 },
     portrait: 'star_seer',
+    favoriteItemId: 'ether',
     battle: {
       stats: { maxHp: 90, maxMp: 80, attack: 8, defense: 10, magic: 24, spirit: 18, speed: 9, luck: 8 },
       skills: ['heal', 'ice'],
@@ -25,6 +26,7 @@ export const COMPANIONS: Record<string, CompanionDef> = {
     unlockHint: '完成支线「迷路的小猫」后加入',
     stats: { speed: 4, luck: 8 },
     portrait: 'cat',
+    favoriteItemId: 'herb',
     battle: {
       stats: { maxHp: 70, maxMp: 0, attack: 20, defense: 8, magic: 6, spirit: 6, speed: 16, luck: 12 },
       skills: ['claw', 'bite'],
@@ -39,6 +41,7 @@ export const COMPANIONS: Record<string, CompanionDef> = {
     unlockHint: '击败蚀月守卫后加入',
     stats: { attack: 4, defense: 2 },
     portrait: 'future_visitor',
+    favoriteItemId: 'potion',
     battle: {
       stats: { maxHp: 100, maxMp: 60, attack: 10, defense: 12, magic: 22, spirit: 16, speed: 8, luck: 6 },
       skills: ['shadow_bolt', 'curse'],

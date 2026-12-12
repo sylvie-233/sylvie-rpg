@@ -948,20 +948,43 @@ function CompanionsTab({
                 </p>
               </div>
             </header>
-            {companion.unlocked ? (
-              <>
-                <p className="rpg-item-stats">
-                  {statBonuses(companion.stats) || '无属性加成'}
-                </p>
-                <Button
-                  variant={companion.active ? 'ghost' : 'primary'}
-                  disabled={companion.active}
-                  onClick={() => controller.setActiveCompanion(companion.id)}
-                >
-                  {companion.active ? '同行中' : '选择同行'}
-                </Button>
-              </>
-            ) : (
+            {companion.unlocked ? (() => {
+              const favorite = companion.favoriteItemId
+                ? state.inventory.find(
+                    (entry) => entry.item.id === companion.favoriteItemId,
+                  )
+                : undefined;
+              return (
+                <>
+                  <p className="rpg-item-stats">
+                    {statBonuses(companion.stats) || '无属性加成'}
+                  </p>
+                  <Bar
+                    value={companion.affection}
+                    max={companion.maxAffection}
+                    tone="exp"
+                    label="好感"
+                    compact
+                  />
+                  <div className="rpg-companion-actions">
+                    <Button
+                      variant={companion.active ? 'ghost' : 'primary'}
+                      disabled={companion.active}
+                      onClick={() => controller.setActiveCompanion(companion.id)}
+                    >
+                      {companion.active ? '同行中' : '选择同行'}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      disabled={!favorite || favorite.count <= 0}
+                      onClick={() => controller.feedCompanion(companion.id)}
+                    >
+                      喂食{favorite ? ` ${favorite.item.name}` : ''}
+                    </Button>
+                  </div>
+                </>
+              );
+            })() : (
               <p className="rpg-muted">{companion.unlockHint}</p>
             )}
           </article>

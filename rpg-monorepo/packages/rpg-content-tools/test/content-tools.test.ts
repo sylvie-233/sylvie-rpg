@@ -209,6 +209,7 @@ describe('内容包校验', () => {
         icon: '',
         unlockQuestId: 'missing',
         unlockItemId: 'missing',
+        favoriteItemId: 'missing',
         stats: { attack: -1 },
         portrait: 'missing',
         battle: {
@@ -237,6 +238,7 @@ describe('内容包校验', () => {
     expect(codes.has('companion.quest')).toBe(true);
     expect(codes.has('companion.item')).toBe(true);
     expect(codes.has('companion.stat')).toBe(true);
+    expect(codes.has('companion.favorite')).toBe(true);
     expect(codes.has('companion.battle.skill')).toBe(true);
     expect(codes.has('asset.portrait')).toBe(true);
   });

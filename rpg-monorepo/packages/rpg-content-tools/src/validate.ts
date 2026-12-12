@@ -516,6 +516,9 @@ export function validateContentPack(
     if (companion.unlockItemId && !hasItem(companion.unlockItemId)) {
       error('companion.item', `${path}.unlockItemId`, `伙伴解锁物品不存在：${companion.unlockItemId}`);
     }
+    if (companion.favoriteItemId && !hasItem(companion.favoriteItemId)) {
+      error('companion.favorite', `${path}.favoriteItemId`, `伙伴偏好物品不存在：${companion.favoriteItemId}`);
+    }
     for (const [statKey, value] of Object.entries(companion.stats ?? {})) {
       if (value !== undefined && (!Number.isFinite(value) || value < 0)) {
         error('companion.stat', `${path}.stats.${statKey}`, '伙伴属性加成必须是非负有限数');

@@ -2189,3 +2189,9 @@ body {
 .rpg-companion-card .rpg-item-stats {
   margin: 0;
 }
+
+.rpg-companion-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

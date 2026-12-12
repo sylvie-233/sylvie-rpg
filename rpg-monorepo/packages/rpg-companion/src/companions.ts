@@ -5,6 +5,8 @@ import type {
   Stats,
 } from '@sylvie/types';
 
+export const MAX_COMPANION_AFFECTION = 100;
+
 export interface CompanionUnlockContext {
   hasFlag(flag: string): boolean;
   isQuestCompleted(questId: string): boolean;
@@ -62,6 +64,9 @@ export function buildCompanionViews(
       active: unlocked && state?.activeId === def.id,
       ...(def.stats ? { stats: def.stats } : {}),
       unlockHint: companionUnlockHint(def),
+      affection: companionAffection(state, def.id),
+      maxAffection: MAX_COMPANION_AFFECTION,
+      ...(def.favoriteItemId ? { favoriteItemId: def.favoriteItemId } : {}),
     };
   });
 }
@@ -79,21 +84,90 @@ export function activeCompanionDef(
   return def && isCompanionUnlocked(def, context) ? def : undefined;
 }
 
-/** 同行伙伴提供的全队属性加成 */
+/** 伙伴好感对应的光环倍率：0 → 1.0，100 → 1.5 */
+export function companionAuraMultiplier(affection: number): number {
+  const safe = Math.max(0, Math.min(MAX_COMPANION_AFFECTION, Math.floor(affection)));
+  return 1 + safe / 200;
+}
+
+export function scaleCompanionStats(
+  stats: Partial<Stats> | undefined,
+  affection: number,
+): Partial<Stats> {
+  if (!stats) {
+    return {};
+  }
+  const multiplier = companionAuraMultiplier(affection);
+  const result: Partial<Stats> = {};
+  for (const [key, value] of Object.entries(stats)) {
+    if (typeof value === 'number') {
+      result[key as keyof Stats] = Math.round(value * multiplier);
+    }
+  }
+  return result;
+}
+
+/** 同行伙伴提供的全队属性加成；好感越高光环越强 */
 export function companionStatBonuses(
   def: CompanionDef | undefined,
+  affection = 0,
 ): Partial<Stats>[] {
-  return def?.stats ? [def.stats] : [];
+  return def?.stats ? [scaleCompanionStats(def.stats, affection)] : [];
+}
+
+export function companionAffection(
+  state: CompanionState | undefined,
+  companionId: string,
+): number {
+  const value = state?.affection?.[companionId];
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(0, Math.min(MAX_COMPANION_AFFECTION, Math.floor(value)))
+    : 0;
+}
+
+export function addCompanionAffection(
+  state: CompanionState | undefined,
+  companionId: string,
+  amount: number,
+): CompanionState {
+  const current = companionAffection(state, companionId);
+  const next = Math.max(
+    0,
+    Math.min(MAX_COMPANION_AFFECTION, current + Math.floor(amount)),
+  );
+  return {
+    ...state,
+    affection: {
+      ...(state?.affection ?? {}),
+      [companionId]: next,
+    },
+  };
 }
 
 export function normalizeCompanionState(input: unknown): CompanionState {
   if (!input || typeof input !== 'object') {
     return {};
   }
-  const activeId = (input as { activeId?: unknown }).activeId;
-  return typeof activeId === 'string' && activeId.trim()
-    ? { activeId: activeId.trim() }
-    : {};
+  const record = input as { activeId?: unknown; affection?: unknown };
+  const state: CompanionState = {};
+  if (typeof record.activeId === 'string' && record.activeId.trim()) {
+    state.activeId = record.activeId.trim();
+  }
+  if (record.affection && typeof record.affection === 'object') {
+    const affection: Record<string, number> = {};
+    for (const [companionId, value] of Object.entries(record.affection)) {
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        affection[companionId] = Math.max(
+          0,
+          Math.min(MAX_COMPANION_AFFECTION, Math.floor(value)),
+        );
+      }
+    }
+    if (Object.keys(affection).length > 0) {
+      state.affection = affection;
+    }
+  }
+  return state;
 }
 
 export function setActiveCompanion(
