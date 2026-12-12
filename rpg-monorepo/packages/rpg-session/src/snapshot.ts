@@ -115,7 +115,12 @@ export function buildUiSnapshot(input: SnapshotInput): UiState {
     achievements: state ? buildAchievementViews(content, state) : [],
     bestiary: state ? buildBestiaryViews(content, state) : [],
     companions: state
-      ? buildCompanionViews(content.companions, state.companions, companionContext)
+      ? buildCompanionViews(
+          content.companions,
+          state.companions,
+          companionContext,
+          state.time.day,
+        )
       : [],
     activeCompanionId: activeCompanion?.id,
     locationName: state ? (content.maps[state.currentMap]?.name ?? state.currentMap) : '',

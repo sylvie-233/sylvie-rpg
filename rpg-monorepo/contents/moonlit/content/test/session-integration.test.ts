@@ -245,6 +245,31 @@ describe('养成与背包', () => {
     expect(CONTENT.encounters.trial_moon?.victoryFlag).toBe('trial_moon_cleared');
   });
 
+  it('伙伴主动技能回复全队并按天冷却', () => {
+    const session = new RpgSession(CONTENT);
+    session.newGame();
+    session.debugSetFlag('met_elder', true);
+    session.setActiveCompanion('luna');
+    const state = session.getState();
+    if (!state) {
+      throw new Error('缺少游戏状态');
+    }
+    state.party[0]!.hp = 1;
+    session.useCompanionSkill();
+    expect(state.party[0]!.hp).toBeGreaterThan(1);
+    const view = session.buildSnapshot(true, [], false);
+    expect(view.companions?.find((companion) => companion.id === 'luna')?.fieldCooldown).toBe(1);
+
+    const healed = state.party[0]!.hp;
+    session.useCompanionSkill();
+    expect(state.party[0]!.hp).toBe(healed);
+
+    session.advanceTime(24 * 60);
+    state.party[0]!.hp = 1;
+    session.useCompanionSkill();
+    expect(state.party[0]!.hp).toBeGreaterThan(1);
+  });
+
   it('升级时增加上限并回复差额，死亡成员不因升级复活', () => {
     const alive = createPartyMember(CONTENT, 'hero', 1)!;
     const before = memberStats(CONTENT, alive);

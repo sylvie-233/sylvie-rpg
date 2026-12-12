@@ -527,6 +527,28 @@ export function validateContentPack(
     if (companion.portrait && options.assets?.portraitExists && !options.assets.portraitExists(companion.portrait)) {
       warn('asset.portrait', `${path}.portrait`, `缺少伙伴立绘：${companion.portrait}`);
     }
+    if (companion.fieldSkill) {
+      const skill = companion.fieldSkill;
+      if (!skill.id.trim()) {
+        error('companion.fieldSkill.id', `${path}.fieldSkill.id`, '伙伴主动技能 id 不能为空');
+      }
+      if (!skill.name.trim()) {
+        error('companion.fieldSkill.name', `${path}.fieldSkill.name`, '伙伴主动技能名称不能为空');
+      }
+      if (!skill.description.trim()) {
+        error('companion.fieldSkill.description', `${path}.fieldSkill.description`, '伙伴主动技能描述不能为空');
+      }
+      if (
+        !Number.isFinite(skill.healRatio) ||
+        skill.healRatio <= 0 ||
+        skill.healRatio > 1
+      ) {
+        error('companion.fieldSkill.heal', `${path}.fieldSkill.healRatio`, '治疗比例必须在 0-1 之间');
+      }
+      if (!Number.isInteger(skill.cooldownDays) || skill.cooldownDays < 1) {
+        error('companion.fieldSkill.cooldown', `${path}.fieldSkill.cooldownDays`, '冷却天数必须至少为 1');
+      }
+    }
     if (companion.battle) {
       checkStats(companion.battle.stats, `${path}.battle.stats`);
       for (const [index, skillId] of (companion.battle.skills ?? []).entries()) {

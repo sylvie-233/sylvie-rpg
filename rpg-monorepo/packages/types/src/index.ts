@@ -780,6 +780,18 @@ export interface RpgInitialConfig {
   intro?: string;
 }
 
+/** 伙伴主动技能：场景中使用，按游戏天数冷却 */
+export interface CompanionFieldSkillDef {
+  id: string;
+  name: string;
+  description: string;
+  type: 'heal';
+  /** 回复全队最大 HP 比例 0-1 */
+  healRatio: number;
+  /** 冷却天数 */
+  cooldownDays: number;
+}
+
 /** 伙伴参战数据；拥有该字段的同行伙伴会作为自动行动单位加入战斗 */
 export interface CompanionBattleDef {
   stats: Stats;
@@ -808,6 +820,8 @@ export interface CompanionDef {
   battle?: CompanionBattleDef;
   /** 喂食偏好的物品 id */
   favoriteItemId?: string;
+  /** 场景主动技能 */
+  fieldSkill?: CompanionFieldSkillDef;
 }
 
 export interface CompanionState {
@@ -815,6 +829,8 @@ export interface CompanionState {
   activeId?: string;
   /** 好感值：companionId -> 0-100 */
   affection?: Record<string, number>;
+  /** 主动技能最近使用天数：companionId -> day */
+  lastUsed?: Record<string, number>;
 }
 
 export interface CompanionView {
@@ -829,6 +845,9 @@ export interface CompanionView {
   affection: number;
   maxAffection: number;
   favoriteItemId?: string;
+  fieldSkill?: CompanionFieldSkillDef;
+  /** 主动技能剩余冷却天数；0 表示可用 */
+  fieldCooldown: number;
 }
 
 /** 新 RPG 项目只需要提供这一份内容包 */
@@ -1241,6 +1260,7 @@ export interface GameController {
   setPartyLeader(memberId: string): void;
   setActiveCompanion(companionId: string): void;
   feedCompanion(companionId: string): void;
+  useCompanionSkill(): void;
   setInputBinding(action: string, keys: string[]): void;
   resetInputBindings(): void;
 

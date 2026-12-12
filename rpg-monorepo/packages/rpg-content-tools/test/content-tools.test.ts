@@ -212,6 +212,14 @@ describe('内容包校验', () => {
         favoriteItemId: 'missing',
         stats: { attack: -1 },
         portrait: 'missing',
+        fieldSkill: {
+          id: '',
+          name: '',
+          description: '',
+          type: 'heal',
+          healRatio: 2,
+          cooldownDays: 0,
+        },
         battle: {
           stats: {
             maxHp: 0,
@@ -239,6 +247,9 @@ describe('内容包校验', () => {
     expect(codes.has('companion.item')).toBe(true);
     expect(codes.has('companion.stat')).toBe(true);
     expect(codes.has('companion.favorite')).toBe(true);
+    expect(codes.has('companion.fieldSkill.id')).toBe(true);
+    expect(codes.has('companion.fieldSkill.heal')).toBe(true);
+    expect(codes.has('companion.fieldSkill.cooldown')).toBe(true);
     expect(codes.has('companion.battle.skill')).toBe(true);
     expect(codes.has('asset.portrait')).toBe(true);
   });

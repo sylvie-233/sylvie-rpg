@@ -52,6 +52,7 @@ export function buildCompanionViews(
   defs: Record<string, CompanionDef> | undefined,
   state: CompanionState | undefined,
   context: CompanionUnlockContext,
+  currentDay = 0,
 ): CompanionView[] {
   return Object.values(defs ?? {}).map((def) => {
     const unlocked = isCompanionUnlocked(def, context);
@@ -67,6 +68,8 @@ export function buildCompanionViews(
       affection: companionAffection(state, def.id),
       maxAffection: MAX_COMPANION_AFFECTION,
       ...(def.favoriteItemId ? { favoriteItemId: def.favoriteItemId } : {}),
+      ...(def.fieldSkill ? { fieldSkill: def.fieldSkill } : {}),
+      fieldCooldown: companionFieldCooldown(def, state, currentDay),
     };
   });
 }
@@ -144,11 +147,52 @@ export function addCompanionAffection(
   };
 }
 
+export function companionFieldCooldown(
+  def: CompanionDef,
+  state: CompanionState | undefined,
+  currentDay: number,
+): number {
+  if (!def.fieldSkill) {
+    return 0;
+  }
+  const lastUsed = state?.lastUsed?.[def.id];
+  if (typeof lastUsed !== 'number' || !Number.isFinite(lastUsed)) {
+    return 0;
+  }
+  return Math.max(0, Math.ceil(lastUsed + def.fieldSkill.cooldownDays - currentDay));
+}
+
+export function canUseCompanionFieldSkill(
+  def: CompanionDef,
+  state: CompanionState | undefined,
+  currentDay: number,
+): boolean {
+  return Boolean(def.fieldSkill) && companionFieldCooldown(def, state, currentDay) === 0;
+}
+
+export function markCompanionFieldSkillUsed(
+  state: CompanionState | undefined,
+  companionId: string,
+  day: number,
+): CompanionState {
+  return {
+    ...state,
+    lastUsed: {
+      ...(state?.lastUsed ?? {}),
+      [companionId]: Math.max(0, Math.floor(day)),
+    },
+  };
+}
+
 export function normalizeCompanionState(input: unknown): CompanionState {
   if (!input || typeof input !== 'object') {
     return {};
   }
-  const record = input as { activeId?: unknown; affection?: unknown };
+  const record = input as {
+    activeId?: unknown;
+    affection?: unknown;
+    lastUsed?: unknown;
+  };
   const state: CompanionState = {};
   if (typeof record.activeId === 'string' && record.activeId.trim()) {
     state.activeId = record.activeId.trim();
@@ -165,6 +209,17 @@ export function normalizeCompanionState(input: unknown): CompanionState {
     }
     if (Object.keys(affection).length > 0) {
       state.affection = affection;
+    }
+  }
+  if (record.lastUsed && typeof record.lastUsed === 'object') {
+    const lastUsed: Record<string, number> = {};
+    for (const [companionId, value] of Object.entries(record.lastUsed)) {
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        lastUsed[companionId] = Math.max(0, Math.floor(value));
+      }
+    }
+    if (Object.keys(lastUsed).length > 0) {
+      state.lastUsed = lastUsed;
     }
   }
   return state;

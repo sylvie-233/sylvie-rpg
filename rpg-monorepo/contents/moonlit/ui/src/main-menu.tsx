@@ -981,6 +981,17 @@ function CompanionsTab({
                     >
                       喂食{favorite ? ` ${favorite.item.name}` : ''}
                     </Button>
+                    {companion.active && companion.fieldSkill ? (
+                      <Button
+                        variant="ghost"
+                        disabled={companion.fieldCooldown > 0}
+                        onClick={() => controller.useCompanionSkill()}
+                      >
+                        {companion.fieldCooldown > 0
+                          ? `${companion.fieldSkill.name}（${companion.fieldCooldown} 天）`
+                          : `使用 ${companion.fieldSkill.name}`}
+                      </Button>
+                    ) : null}
                   </div>
                 </>
               );

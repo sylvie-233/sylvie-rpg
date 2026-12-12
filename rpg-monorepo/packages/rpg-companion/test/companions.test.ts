@@ -6,11 +6,14 @@ import {
   activeCompanionDef,
   addCompanionAffection,
   buildCompanionViews,
+  canUseCompanionFieldSkill,
+  companionFieldCooldown,
   companionAffection,
   companionAuraMultiplier,
   companionStatBonuses,
   companionUnlockHint,
   isCompanionUnlocked,
+  markCompanionFieldSkillUsed,
   normalizeCompanionState,
   scaleCompanionStats,
   setActiveCompanion,
@@ -167,6 +170,58 @@ describe('伙伴好感', () => {
     expect(normalizeCompanionState({ activeId: 'luna', affection: { luna: 30 } })).toEqual({
       activeId: 'luna',
       affection: { luna: 30 },
+    });
+  });
+});
+
+
+describe('伙伴主动技能', () => {
+  it('按游戏天数计算冷却并标记使用', () => {
+    const def: CompanionDef = {
+      ...DEFS.luna!,
+      fieldSkill: {
+        id: 'blessing',
+        name: '祝福',
+        description: '',
+        type: 'heal',
+        healRatio: 0.3,
+        cooldownDays: 2,
+      },
+    };
+    expect(companionFieldCooldown(def, undefined, 1)).toBe(0);
+    expect(canUseCompanionFieldSkill(def, undefined, 1)).toBe(true);
+
+    const used = markCompanionFieldSkillUsed({ activeId: 'luna' }, 'luna', 1);
+    expect(used.lastUsed).toEqual({ luna: 1 });
+    expect(companionFieldCooldown(def, used, 1)).toBe(2);
+    expect(companionFieldCooldown(def, used, 2)).toBe(1);
+    expect(companionFieldCooldown(def, used, 3)).toBe(0);
+    expect(canUseCompanionFieldSkill(def, used, 2)).toBe(false);
+    expect(canUseCompanionFieldSkill(DEFS.free!, used, 9)).toBe(false);
+  });
+
+  it('视图输出技能与当前冷却，旧档补全 lastUsed', () => {
+    const withSkill: CompanionDef = {
+      ...DEFS.luna!,
+      fieldSkill: {
+        id: 'blessing',
+        name: '祝福',
+        description: '',
+        type: 'heal',
+        healRatio: 0.3,
+        cooldownDays: 1,
+      },
+    };
+    const views = buildCompanionViews(
+      { luna: withSkill },
+      { activeId: 'luna', lastUsed: { luna: 1 } },
+      context({ hasFlag: () => true }),
+      1,
+    );
+    expect(views[0]?.fieldSkill?.id).toBe('blessing');
+    expect(views[0]?.fieldCooldown).toBe(1);
+    expect(normalizeCompanionState({ lastUsed: { luna: 2.8 } }).lastUsed).toEqual({
+      luna: 2,
     });
   });
 });

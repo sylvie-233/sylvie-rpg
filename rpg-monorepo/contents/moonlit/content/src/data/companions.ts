@@ -12,6 +12,14 @@ export const COMPANIONS: Record<string, CompanionDef> = {
     stats: { maxMp: 12, magic: 3, spirit: 2 },
     portrait: 'star_seer',
     favoriteItemId: 'ether',
+    fieldSkill: {
+      id: 'luna_blessing',
+      name: '月之恩惠',
+      description: '回复全队 30% 最大 HP。',
+      type: 'heal',
+      healRatio: 0.3,
+      cooldownDays: 1,
+    },
     battle: {
       stats: { maxHp: 90, maxMp: 80, attack: 8, defense: 10, magic: 24, spirit: 18, speed: 9, luck: 8 },
       skills: ['heal', 'ice'],
@@ -27,6 +35,14 @@ export const COMPANIONS: Record<string, CompanionDef> = {
     stats: { speed: 4, luck: 8 },
     portrait: 'cat',
     favoriteItemId: 'herb',
+    fieldSkill: {
+      id: 'cat_nap',
+      name: '星见小憩',
+      description: '回复全队 15% 最大 HP。',
+      type: 'heal',
+      healRatio: 0.15,
+      cooldownDays: 1,
+    },
     battle: {
       stats: { maxHp: 70, maxMp: 0, attack: 20, defense: 8, magic: 6, spirit: 6, speed: 16, luck: 12 },
       skills: ['claw', 'bite'],
@@ -42,6 +58,14 @@ export const COMPANIONS: Record<string, CompanionDef> = {
     stats: { attack: 4, defense: 2 },
     portrait: 'future_visitor',
     favoriteItemId: 'potion',
+    fieldSkill: {
+      id: 'wisp_glow',
+      name: '残灵微光',
+      description: '回复全队 20% 最大 HP。',
+      type: 'heal',
+      healRatio: 0.2,
+      cooldownDays: 2,
+    },
     battle: {
       stats: { maxHp: 100, maxMp: 60, attack: 10, defense: 12, magic: 22, spirit: 16, speed: 8, luck: 6 },
       skills: ['shadow_bolt', 'curse'],

@@ -2253,7 +2253,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--15557-15980--0-31109"
+                          "$ref": "#/definitions/alias--15557-15980--0-31607"
                         }
                       }
                     },
@@ -2273,7 +2273,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--15557-15980--0-31109"
+                          "$ref": "#/definitions/alias--15557-15980--0-31607"
                         }
                       }
                     },
@@ -2857,6 +2857,42 @@
               "favoriteItemId": {
                 "type": "string",
                 "description": "喂食偏好的物品 id"
+              },
+              "fieldSkill": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string",
+                    "const": "heal"
+                  },
+                  "healRatio": {
+                    "type": "number",
+                    "description": "回复全队最大 HP 比例 0-1"
+                  },
+                  "cooldownDays": {
+                    "type": "number",
+                    "description": "冷却天数"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "description",
+                  "type",
+                  "healRatio",
+                  "cooldownDays"
+                ],
+                "additionalProperties": false,
+                "description": "场景主动技能"
               }
             },
             "required": [
@@ -3306,7 +3342,7 @@
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
     },
-    "alias--15557-15980--0-31109": {
+    "alias--15557-15980--0-31607": {
       "anyOf": [
         {
           "type": "object",
@@ -3404,7 +3440,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--15557-15980--0-31109"
+                "$ref": "#/definitions/alias--15557-15980--0-31607"
               }
             }
           },
@@ -3424,7 +3460,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--15557-15980--0-31109"
+                "$ref": "#/definitions/alias--15557-15980--0-31607"
               }
             }
           },

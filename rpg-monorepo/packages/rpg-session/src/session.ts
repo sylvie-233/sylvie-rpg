@@ -53,7 +53,14 @@ import {
 import { applyEnhancement, checkEnhancement } from '@sylvie/rpg-items';
 import { DEFAULT_SETTINGS } from './constants';
 import { buildEndingView, buildUiSnapshot } from './snapshot';
-import { addCompanionAffection, isCompanionUnlocked } from '@sylvie/rpg-companion';
+import {
+  activeCompanionDef,
+  addCompanionAffection,
+  canUseCompanionFieldSkill,
+  companionFieldCooldown,
+  isCompanionUnlocked,
+  markCompanionFieldSkillUsed,
+} from '@sylvie/rpg-companion';
 import type { CompanionUnlockContext } from '@sylvie/rpg-companion';
 
 import { createNewGamePlusState } from './new-game-plus';
@@ -902,6 +909,47 @@ export class RpgSession {
     );
     this.state.updatedAt = this.now();
     this.notify(`${def.name} 的好感提升了。`, 'success');
+  }
+
+  /** 使用当前同行伙伴的场景主动技能。 */
+  useCompanionSkill(): void {
+    if (!this.state || (this.mode !== 'explore' && this.mode !== 'menu')) {
+      return;
+    }
+    const companion = activeCompanionDef(
+      this.content.companions,
+      this.state.companions,
+      this.companionContext(),
+    );
+    if (!companion?.fieldSkill) {
+      this.notify('当前伙伴没有可用的主动技能。', 'warning');
+      return;
+    }
+    const day = this.state.time.day;
+    if (!canUseCompanionFieldSkill(companion, this.state.companions, day)) {
+      const cooldown = companionFieldCooldown(companion, this.state.companions, day);
+      this.notify(`「${companion.fieldSkill.name}」还需 ${cooldown} 天冷却。`, 'warning');
+      return;
+    }
+    if (companion.fieldSkill.type === 'heal') {
+      for (const member of this.state.party) {
+        if (member.hp <= 0) {
+          continue;
+        }
+        const stats = memberStats(this.content, member);
+        member.hp = Math.min(
+          stats.maxHp,
+          member.hp + Math.round(stats.maxHp * companion.fieldSkill.healRatio),
+        );
+      }
+    }
+    this.state.companions = markCompanionFieldSkillUsed(
+      this.state.companions,
+      companion.id,
+      day,
+    );
+    this.state.updatedAt = this.now();
+    this.notify(`${companion.name} 使用了「${companion.fieldSkill.name}」。`, 'success');
   }
 
   private companionContext(): CompanionUnlockContext {
