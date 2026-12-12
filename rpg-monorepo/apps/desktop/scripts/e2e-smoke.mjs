@@ -1,0 +1,70 @@
+/* global window */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { _electron as electron } from 'playwright-core';
+
+const exe =
+  process.env.SYLVIE_E2E_EXE ??
+  path.resolve('out/月影物语-win32-x64/SylvieRpg.exe');
+
+if (!fs.existsSync(exe)) {
+  console.error(`未找到打包产物：${exe}\n请先运行 pnpm build:desktop。`);
+  process.exit(1);
+}
+
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'sylvie-e2e-'));
+let app;
+
+try {
+  app = await electron.launch({
+    executablePath: exe,
+    args: [`--user-data-dir=${userData}`],
+  });
+  const page = await app.firstWindow();
+  await page.waitForSelector('text=新的旅程', { timeout: 20000 });
+  assert.match(await page.title(), /月影物语/);
+
+  await page.getByRole('button', { name: '新的旅程' }).click();
+  await page.waitForSelector('.rpg-hud', { timeout: 20000 });
+  await page.waitForFunction(() => Boolean(window.__sylvieBridge));
+
+  assert.equal(
+    await page.evaluate(() => window.__sylvieBridge.getState().mode),
+    'explore',
+  );
+
+  const saved = await page.evaluate(() => window.__sylvieBridge.saveGame(1));
+  assert.equal(saved, true, '存档槽 1 应写入成功');
+
+  await page.evaluate(() => window.__sylvieBridge.returnToTitle());
+  await page.waitForSelector('text=新的旅程', { timeout: 10000 });
+  assert.equal(
+    await page.evaluate(() => window.__sylvieBridge.getState().mode),
+    'title',
+  );
+
+  const loaded = await page.evaluate(() => window.__sylvieBridge.loadGame(1));
+  assert.equal(loaded, true, '存档槽 1 应读取成功');
+  assert.equal(
+    await page.evaluate(() => window.__sylvieBridge.getState().mode),
+    'explore',
+  );
+
+  await page.evaluate(() =>
+    window.__sylvieBridge.debugStartBattle('plains_slimes'),
+  );
+  await page.waitForTimeout(600);
+  assert.equal(
+    await page.evaluate(() => window.__sylvieBridge.getState().mode),
+    'battle',
+  );
+  await page.waitForSelector('.rpg-battle-layer', { timeout: 10000 });
+
+  console.log('E2E 冒烟通过：标题 → 新游戏 → 存档 → 回标题 → 读档 → 战斗');
+} finally {
+  await app?.close().catch(() => undefined);
+  fs.rmSync(userData, { recursive: true, force: true });
+}

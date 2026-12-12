@@ -74,6 +74,7 @@ pnpm dev:desktop
 ```bash
 cd rpg-monorepo
 pnpm build:desktop   # 生成可执行目录
+pnpm test:e2e        # Electron 冒烟：标题/新游戏/存档/读档/战斗（需先打包）
 pnpm make            # 生成 NSIS 中文安装包
 ```
 
