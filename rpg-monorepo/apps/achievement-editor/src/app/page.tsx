@@ -7,11 +7,20 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export default async function Page() {
-  const achievements = await loadAchievements();
+interface PageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default async function Page({ searchParams }: PageProps) {
+  const [achievements, params] = await Promise.all([loadAchievements(), searchParams]);
+  const requestedId = typeof params.id === 'string' ? params.id : '';
+  const initialSelectedId = achievements.some((achievement) => achievement.id === requestedId)
+    ? requestedId
+    : undefined;
   return (
     <AchievementEditor
       initialAchievements={achievements}
+      initialSelectedId={initialSelectedId}
       references={ACHIEVEMENT_REFERENCES}
       enemies={BESTIARY_ENTRIES}
     />

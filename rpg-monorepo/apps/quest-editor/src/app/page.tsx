@@ -3,7 +3,18 @@ import { QUEST_REFERENCES, loadQuests } from '@/lib/server-content';
 
 export const dynamic = 'force-dynamic';
 
-export default async function Page() {
-  const quests = await loadQuests();
-  return <QuestEditor initialQuests={quests} references={QUEST_REFERENCES} />;
+interface PageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default async function Page({ searchParams }: PageProps) {
+  const [quests, params] = await Promise.all([loadQuests(), searchParams]);
+  const requestedId = typeof params.id === 'string' ? params.id : '';
+  return (
+    <QuestEditor
+      initialQuests={quests}
+      references={QUEST_REFERENCES}
+      initialSelected={requestedId && quests[requestedId] ? requestedId : undefined}
+    />
+  );
 }

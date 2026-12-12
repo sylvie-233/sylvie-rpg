@@ -24,6 +24,9 @@ x-editor-build: &editor-build
   args:
     NEXT_PUBLIC_MAP_EDITOR_URL: ${MAP_EDITOR_PUBLIC_URL:-http://localhost:5175}
     NEXT_PUBLIC_DIALOGUE_EDITOR_URL: ${DIALOGUE_EDITOR_PUBLIC_URL:-http://localhost:5176}
+    NEXT_PUBLIC_QUEST_EDITOR_URL: ${QUEST_EDITOR_PUBLIC_URL:-http://localhost:5178}
+    NEXT_PUBLIC_DATA_EDITOR_URL: ${DATA_EDITOR_PUBLIC_URL:-http://localhost:5179}
+    NEXT_PUBLIC_ACHIEVEMENT_EDITOR_URL: ${ACHIEVEMENT_EDITOR_PUBLIC_URL:-http://localhost:5180}
 
 x-editor-common: &editor-common
   image: sylvie-editors:local

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { QuestDef, QuestRequirement, QuestStageDef } from '@sylvie/types';
 
@@ -15,10 +15,12 @@ import {
   validateQuestMap,
 } from '@/lib/quest-model';
 import type { QuestReferences, StageRequirementKind } from '@/lib/quest-model';
+import { enemyHref, itemHref } from '@/lib/editor-links';
 
 interface QuestEditorProps {
   initialQuests: Record<string, QuestDef>;
   references: QuestReferences;
+  initialSelected?: string;
 }
 
 function stageRequirement(stage: QuestStageDef): QuestRequirement | undefined {
@@ -44,19 +46,29 @@ function requirementValue(
   return key === 'enemyId' ? requirement.enemyId : '';
 }
 
-export function QuestEditor({ initialQuests, references }: QuestEditorProps) {
+export function QuestEditor({
+  initialQuests,
+  references,
+  initialSelected,
+}: QuestEditorProps) {
   const [quests, setQuests] = useState(initialQuests);
-  const [selected, setSelected] = useState(Object.keys(initialQuests)[0] ?? '');
+  const [selected, setSelected] = useState(
+    initialSelected ?? Object.keys(initialQuests)[0] ?? '',
+  );
   const [issues, setIssues] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
-  const [idDraft, setIdDraft] = useState(selected);
+  const [idDraft, setIdDraft] = useState(
+    initialSelected ?? Object.keys(initialQuests)[0] ?? '',
+  );
+  const [savedJson, setSavedJson] = useState(() => JSON.stringify(initialQuests));
 
   const quest = quests[selected];
   const clientIssues = useMemo(
     () => validateQuestMap(quests, references),
     [quests, references],
   );
+  const dirty = useMemo(() => JSON.stringify(quests) !== savedJson, [quests, savedJson]);
 
   const updateQuest = (patch: Partial<QuestDef>): void => {
     if (!quest) {
@@ -130,7 +142,7 @@ export function QuestEditor({ initialQuests, references }: QuestEditorProps) {
     setIssues([]);
   };
 
-  const save = async (): Promise<void> => {
+  const save = useCallback(async (): Promise<void> => {
     setSaving(true);
     setMessage('');
     try {
@@ -145,6 +157,7 @@ export function QuestEditor({ initialQuests, references }: QuestEditorProps) {
       const result = (await response.json()) as { ok: boolean; issues?: string[] };
       if (result.ok) {
         setQuests(normalized);
+        setSavedJson(JSON.stringify(normalized));
         setIssues([]);
         setMessage('已保存到 quests.json');
       } else {
@@ -155,7 +168,33 @@ export function QuestEditor({ initialQuests, references }: QuestEditorProps) {
     } finally {
       setSaving(false);
     }
-  };
+  }, [quests]);
+
+  useEffect(() => {
+    if (!dirty) {
+      return;
+    }
+    const handler = (event: BeforeUnloadEvent): void => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [dirty]);
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent): void => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') {
+        return;
+      }
+      event.preventDefault();
+      if (!saving) {
+        void save();
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [save, saving]);
 
   const changeRequirement = (index: number, kind: StageRequirementKind): void => {
     const stage = quest?.stages[index];
@@ -171,9 +210,12 @@ export function QuestEditor({ initialQuests, references }: QuestEditorProps) {
         <div>
           <p className="editor-kicker">QUEST EDITOR</p>
           <h1>任务编辑器</h1>
-          <p className="editor-muted">直接读写 quests.json · 阶段 / 目标 / 奖励</p>
+          <p className="editor-muted">
+            直接读写 quests.json · 阶段 / 目标 / 奖励 · 引用可跳转数据表 · Ctrl+S 保存
+          </p>
         </div>
         <div className="editor-actions">
+          {dirty ? <span className="editor-dirty">未保存更改</span> : null}
           {message ? <span className="editor-saved">{message}</span> : null}
           <button type="button" className="editor-button" onClick={addQuest}>
             新建任务
@@ -392,6 +434,16 @@ export function QuestEditor({ initialQuests, references }: QuestEditorProps) {
                                   })
                                 }
                               />
+                              {requirement.itemId ? (
+                                <a
+                                  className="editor-link"
+                                  href={itemHref(requirement.itemId)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  在数据表中查看 ↗
+                                </a>
+                              ) : null}
                             </label>
                             <label>
                               数量
@@ -426,6 +478,16 @@ export function QuestEditor({ initialQuests, references }: QuestEditorProps) {
                                   })
                                 }
                               />
+                              {requirement.enemyId ? (
+                                <a
+                                  className="editor-link"
+                                  href={enemyHref(requirement.enemyId)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  在数据表中查看 ↗
+                                </a>
+                              ) : null}
                             </label>
                             <label>
                               数量
@@ -521,6 +583,16 @@ export function QuestEditor({ initialQuests, references }: QuestEditorProps) {
                           })
                         }
                       />
+                      {item.itemId ? (
+                        <a
+                          className="editor-link"
+                          href={itemHref(item.itemId)}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          查看
+                        </a>
+                      ) : null}
                       <button
                         type="button"
                         className="editor-icon-button is-danger"

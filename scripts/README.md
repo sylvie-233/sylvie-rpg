@@ -70,12 +70,17 @@ rpg-monorepo/contents  ->  /app/contents
 
 ## 构建时变量
 
-地图与对话编辑器之间的跳转地址是 Next.js `NEXT_PUBLIC_*`，在构建时内联：
+编辑器之间的跳转地址是 Next.js `NEXT_PUBLIC_*`，在构建时内联：
 
 ```dotenv
 MAP_EDITOR_PUBLIC_URL=http://localhost:5175
 DIALOGUE_EDITOR_PUBLIC_URL=http://localhost:5176
+QUEST_EDITOR_PUBLIC_URL=http://localhost:5178
+DATA_EDITOR_PUBLIC_URL=http://localhost:5179
+ACHIEVEMENT_EDITOR_PUBLIC_URL=http://localhost:5180
 ```
+
+任务、数据表与成就编辑器会通过这些地址互相跳转（引用位置、物品/敌人/任务深链）。
 
 如果部署到其它域名/端口，修改 `scripts/.env` 后必须重新构建：
 

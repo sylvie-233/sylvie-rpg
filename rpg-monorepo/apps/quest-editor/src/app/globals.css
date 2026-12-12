@@ -354,3 +354,19 @@ textarea {
     max-height: none;
   }
 }
+
+.editor-dirty {
+  color: var(--gold);
+  font-size: 0.8em;
+}
+
+.editor-link {
+  align-self: flex-start;
+  color: var(--gold-bright);
+  font-size: 0.74em;
+  text-decoration: none;
+}
+
+.editor-link:hover {
+  text-decoration: underline;
+}

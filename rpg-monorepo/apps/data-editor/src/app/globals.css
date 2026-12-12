@@ -658,16 +658,54 @@ textarea.editor-input {
   }
 }
 
-.editor-json {
-  min-height: 180px;
-  font-family: 'Cascadia Code', 'Consolas', monospace;
-  font-size: 0.82em;
-  line-height: 1.5;
-  tab-size: 2;
+.phase-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
-.editor-error-text {
-  margin: 6px 0 0;
-  color: var(--danger);
-  font-size: 0.76em;
+.phase-block {
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.phase-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--gold);
+  font-size: 0.84em;
+}
+
+.phase-block .editor-row {
+  margin-top: 6px;
+}
+
+.usage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.82em;
+}
+
+.usage-list li {
+  padding: 5px 8px;
+  border-left: 2px solid rgba(201, 162, 74, 0.35);
+  border-radius: 0 4px 4px 0;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.usage-list a {
+  color: var(--gold-bright);
+  text-decoration: none;
+}
+
+.usage-list a:hover {
+  text-decoration: underline;
 }

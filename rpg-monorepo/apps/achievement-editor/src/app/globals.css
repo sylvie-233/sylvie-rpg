@@ -574,3 +574,14 @@ textarea.editor-input {
     grid-template-columns: 1fr;
   }
 }
+
+.editor-link {
+  align-self: flex-start;
+  color: var(--gold-bright);
+  font-size: 0.74em;
+  text-decoration: none;
+}
+
+.editor-link:hover {
+  text-decoration: underline;
+}

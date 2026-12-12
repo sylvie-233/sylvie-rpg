@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -7,6 +7,8 @@ import type { EnemyDef, ItemDef, SkillDef } from '@sylvie/types';
 
 import { normalizeEntries, validateTables } from './table-model';
 import type { DataReferences, DataTables, TableEntry, TableKind } from './table-model';
+import { buildDataUsageIndex } from './usage-index';
+import type { DataUsageIndex, MapChestUsage } from './usage-index';
 
 function findRepoRoot(): string {
   const candidates = [
@@ -47,6 +49,58 @@ export const DATA_REFERENCES: DataReferences = {
     name: status.name,
   })),
 };
+
+interface TiledObjectLike {
+  name?: string;
+  type?: string;
+  properties?: { name?: string; value?: unknown }[];
+}
+
+function readMapChests(): MapChestUsage[] {
+  const mapsDir = path.join(REPO_ROOT, 'contents/moonlit/game/assets/maps');
+  if (!existsSync(mapsDir)) {
+    return [];
+  }
+  const usages: MapChestUsage[] = [];
+  for (const fileName of readdirSync(mapsDir)) {
+    if (!fileName.endsWith('.json')) {
+      continue;
+    }
+    const mapId = fileName.replace(/\.json$/i, '');
+    try {
+      const map = JSON.parse(readFileSync(path.join(mapsDir, fileName), 'utf8')) as {
+        layers?: { type?: string; objects?: TiledObjectLike[] }[];
+      };
+      for (const layer of map.layers ?? []) {
+        if (layer.type !== 'objectgroup') {
+          continue;
+        }
+        for (const object of layer.objects ?? []) {
+          if (object.type !== 'chest') {
+            continue;
+          }
+          const itemId = object.properties?.find((entry) => entry.name === 'itemId')?.value;
+          if (typeof itemId === 'string' && itemId) {
+            usages.push({
+              mapId,
+              mapName: MOONLIT_CONTENT.maps[mapId]?.name ?? mapId,
+              objectName: object.name ?? '(未命名宝箱)',
+              itemId,
+            });
+          }
+        }
+      }
+    } catch {
+      // 损坏的地图由 validate:content 报告，这里跳过
+    }
+  }
+  return usages;
+}
+
+export const DATA_USAGE_INDEX: DataUsageIndex = buildDataUsageIndex(
+  MOONLIT_CONTENT,
+  readMapChests(),
+);
 
 async function readJson(file: string): Promise<unknown> {
   return JSON.parse(await fs.readFile(file, 'utf8')) as unknown;

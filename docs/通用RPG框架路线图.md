@@ -12,7 +12,7 @@
 - [x] React 子包：`rpg-react-dialogue` / `rpg-react-battle` / `rpg-react-save` / `rpg-react-settings` / `rpg-react-hud`
 - [x] 本作内容/配接层与框架层分离
 - [x] 成就、魔物图鉴实际接入
-- [x] 217 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
+- [x] 219 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
 
 ---
 

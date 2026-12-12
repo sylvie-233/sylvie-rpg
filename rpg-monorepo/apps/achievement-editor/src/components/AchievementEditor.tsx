@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { AchievementCondition, AchievementDef, EnemyDef } from '@sylvie/types';
 
@@ -18,9 +18,11 @@ import {
   validateAchievements,
 } from '@/lib/achievement-model';
 import type { AchievementReferences, ConditionType } from '@/lib/achievement-model';
+import { enemyHref, itemHref, questHref } from '@/lib/editor-links';
 
 interface AchievementEditorProps {
   initialAchievements: AchievementDef[];
+  initialSelectedId?: string;
   references: AchievementReferences;
   enemies: EnemyDef[];
 }
@@ -195,6 +197,11 @@ function ConditionEditor({
                 </option>
               ))}
             </select>
+            {condition.enemyId ? (
+              <a className="editor-link" href={enemyHref(condition.enemyId)} target="_blank" rel="noreferrer">
+                在数据表中查看 ↗
+              </a>
+            ) : null}
           </label>
           <label className="narrow">
             数量
@@ -229,6 +236,11 @@ function ConditionEditor({
                 </option>
               ))}
             </select>
+            {condition.itemId ? (
+              <a className="editor-link" href={itemHref(condition.itemId)} target="_blank" rel="noreferrer">
+                在数据表中查看 ↗
+              </a>
+            ) : null}
           </label>
           <label className="narrow">
             数量
@@ -263,6 +275,11 @@ function ConditionEditor({
                 </option>
               ))}
             </select>
+            {condition.questId ? (
+              <a className="editor-link" href={questHref(condition.questId)} target="_blank" rel="noreferrer">
+                在任务编辑器中查看 ↗
+              </a>
+            ) : null}
           </label>
           <label className="narrow">
             状态
@@ -321,11 +338,17 @@ function ConditionEditor({
 
 export function AchievementEditor({
   initialAchievements,
+  initialSelectedId,
   references,
   enemies,
 }: AchievementEditorProps) {
   const [achievements, setAchievements] = useState(initialAchievements);
-  const [selected, setSelected] = useState(0);
+  const [selected, setSelected] = useState(() => {
+    const index = initialSelectedId
+      ? initialAchievements.findIndex((achievement) => achievement.id === initialSelectedId)
+      : -1;
+    return index >= 0 ? index : 0;
+  });
   const [tab, setTab] = useState<'achievements' | 'bestiary'>('achievements');
   const [search, setSearch] = useState('');
   const [issues, setIssues] = useState<string[]>([]);
@@ -447,7 +470,7 @@ export function AchievementEditor({
     setNotice('');
   };
 
-  const save = async (): Promise<void> => {
+  const save = useCallback(async (): Promise<void> => {
     setSaving(true);
     setNotice('');
     try {
@@ -471,7 +494,33 @@ export function AchievementEditor({
     } finally {
       setSaving(false);
     }
-  };
+  }, [achievements]);
+
+  useEffect(() => {
+    if (!dirty) {
+      return;
+    }
+    const handler = (event: BeforeUnloadEvent): void => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [dirty]);
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent): void => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') {
+        return;
+      }
+      event.preventDefault();
+      if (!saving && clientIssues.length === 0) {
+        void save();
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [clientIssues.length, save, saving]);
 
   const itemName = (itemId: string): string =>
     references.items.find((item) => item.id === itemId)?.name ?? itemId;
@@ -491,7 +540,7 @@ export function AchievementEditor({
           <p className="editor-kicker">COLLECTION EDITOR</p>
           <h1>图鉴 / 成就编辑器</h1>
           <p className="editor-muted">
-            直接读写 achievements.json · 条件树 / 引用校验 / 图鉴预览
+            直接读写 achievements.json · 条件树 / 引用校验 / 图鉴预览 · 引用可跳转 · Ctrl+S 保存
           </p>
         </div>
         <div className="editor-actions">

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type {
   DropDef,
@@ -33,6 +33,7 @@ import {
   withFieldValue,
 } from '@/lib/table-model';
 import { BattlePreviewPanel } from '@/components/BattlePreviewPanel';
+import { usageHref } from '@/lib/editor-links';
 import type {
   DataReferences,
   DataTables,
@@ -40,10 +41,14 @@ import type {
   TableEntry,
   TableKind,
 } from '@/lib/table-model';
+import type { DataUsageIndex } from '@/lib/usage-index';
 
 interface DataEditorProps {
   initialTables: DataTables;
+  initialKind: TableKind;
+  initialSelected: string;
   references: DataReferences;
+  usageIndex: DataUsageIndex;
 }
 
 type MutableTables = Record<TableKind, Record<string, TableEntry>>;
@@ -75,43 +80,240 @@ function entryKindLabel(kind: TableKind, entry: TableEntry): string {
   return (entry as EnemyDef).boss ? 'BOSS' : '普通';
 }
 
+const ELEMENT_LABELS: Record<string, string> = {
+  physical: '物理',
+  fire: '火',
+  ice: '冰',
+  thunder: '雷',
+  holy: '光',
+  dark: '暗',
+};
+
+const ELEMENT_OPTIONS = ['physical', 'fire', 'ice', 'thunder', 'holy', 'dark'] as const;
+
 function EnemyPhasesEditor({
-  initial,
+  phases,
+  skills,
   onChange,
 }: {
-  initial: EnemyPhaseDef[] | undefined;
+  phases: EnemyPhaseDef[];
+  skills: { id: string; name: string }[];
   onChange: (phases: EnemyPhaseDef[] | undefined) => void;
 }) {
-  const [text, setText] = useState(() => JSON.stringify(initial ?? [], null, 2));
-  const [error, setError] = useState('');
-
-  const handleChange = (value: string): void => {
-    setText(value);
-    try {
-      const parsed = JSON.parse(value) as unknown;
-      if (!Array.isArray(parsed)) {
-        setError('必须是 JSON 数组');
-        return;
-      }
-      setError('');
-      onChange(parsed.length > 0 ? (parsed as EnemyPhaseDef[]) : undefined);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'JSON 解析失败');
+  const emit = (next: EnemyPhaseDef[]): void => {
+    onChange(next.length > 0 ? next : undefined);
+  };
+  const updatePhase = (index: number, patch: Partial<EnemyPhaseDef>): void => {
+    emit(phases.map((phase, current) => (current === index ? { ...phase, ...patch } : phase)));
+  };
+  const addPhase = (): void => {
+    emit([
+      ...phases,
+      {
+        id: `phase_${phases.length + 1}`,
+        name: '新阶段',
+        hpBelow: 0.5,
+        actions: [],
+      },
+    ]);
+  };
+  const removePhase = (index: number): void => {
+    emit(phases.filter((_, current) => current !== index));
+  };
+  const updateAction = (
+    phaseIndex: number,
+    actionIndex: number,
+    patch: { skillId?: string; weight?: number },
+  ): void => {
+    const phase = phases[phaseIndex];
+    if (!phase) {
+      return;
     }
+    updatePhase(phaseIndex, {
+      actions: (phase.actions ?? []).map((action, current) =>
+        current === actionIndex ? { ...action, ...patch } : action,
+      ),
+    });
+  };
+  const addAction = (phaseIndex: number): void => {
+    const phase = phases[phaseIndex];
+    if (!phase) {
+      return;
+    }
+    updatePhase(phaseIndex, {
+      actions: [...(phase.actions ?? []), { skillId: skills[0]?.id ?? '', weight: 1 }],
+    });
+  };
+  const removeAction = (phaseIndex: number, actionIndex: number): void => {
+    const phase = phases[phaseIndex];
+    if (!phase) {
+      return;
+    }
+    updatePhase(phaseIndex, {
+      actions: (phase.actions ?? []).filter((_, current) => current !== actionIndex),
+    });
   };
 
   return (
-    <div>
-      <textarea
-        className="editor-input editor-json"
-        value={text}
-        spellCheck={false}
-        onChange={(event) => handleChange(event.target.value)}
-      />
-      <p className={error ? 'editor-error-text' : 'editor-hint'}>
-        {error ||
-          'JSON 数组：id / name / hpBelow / message / actions / weakness / resist；保存时校验技能引用与阈值。'}
-      </p>
+    <div className="phase-editor">
+      {phases.map((phase, index) => (
+        <div className="phase-block" key={`${phase.id}-${index}`}>
+          <div className="phase-head">
+            <strong>阶段 {index + 1}</strong>
+            <button
+              type="button"
+              className="editor-button is-danger"
+              onClick={() => removePhase(index)}
+            >
+              删除阶段
+            </button>
+          </div>
+          <div className="editor-row">
+            <label>
+              阶段 ID
+              <input
+                className="editor-input"
+                value={phase.id}
+                onChange={(event) => updatePhase(index, { id: event.target.value })}
+              />
+            </label>
+            <label>
+              名称
+              <input
+                className="editor-input"
+                value={phase.name ?? ''}
+                onChange={(event) => updatePhase(index, { name: event.target.value })}
+              />
+            </label>
+            <label>
+              HP 阈值
+              <input
+                className="editor-input"
+                type="number"
+                min={0}
+                max={1}
+                step={0.05}
+                value={phase.hpBelow === undefined ? '' : String(phase.hpBelow)}
+                onChange={(event) =>
+                  updatePhase(index, {
+                    hpBelow: numberOrUndefined(event.target.value),
+                  })
+                }
+              />
+            </label>
+            <label>
+              弱点
+              <select
+                className="editor-input"
+                value={phase.weakness ?? ''}
+                onChange={(event) =>
+                  updatePhase(index, {
+                    weakness: (event.target.value || undefined) as
+                      | EnemyPhaseDef['weakness']
+                      | undefined,
+                  })
+                }
+              >
+                <option value="">（不变）</option>
+                {ELEMENT_OPTIONS.map((element) => (
+                  <option key={element} value={element}>
+                    {ELEMENT_LABELS[element]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              抗性
+              <select
+                className="editor-input"
+                value={phase.resist ?? ''}
+                onChange={(event) =>
+                  updatePhase(index, {
+                    resist: (event.target.value || undefined) as
+                      | EnemyPhaseDef['resist']
+                      | undefined,
+                  })
+                }
+              >
+                <option value="">（不变）</option>
+                {ELEMENT_OPTIONS.map((element) => (
+                  <option key={element} value={element}>
+                    {ELEMENT_LABELS[element]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="editor-field is-wide">
+              进入提示
+              <textarea
+                className="editor-input"
+                value={phase.message ?? ''}
+                onChange={(event) => updatePhase(index, { message: event.target.value })}
+              />
+            </label>
+          </div>
+          <div className="editor-list-rows">
+            {(phase.actions ?? []).map((action, actionIndex) => (
+              <div className="editor-list-row" key={`${action.skillId}-${actionIndex}`}>
+                <label className="editor-grow">
+                  技能
+                  <select
+                    className="editor-input"
+                    value={action.skillId}
+                    onChange={(event) =>
+                      updateAction(index, actionIndex, { skillId: event.target.value })
+                    }
+                  >
+                    {skills.map((skill) => (
+                      <option key={skill.id} value={skill.id}>
+                        {skill.name}（{skill.id}）
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="editor-narrow">
+                  权重
+                  <input
+                    className="editor-input"
+                    type="number"
+                    min={0.1}
+                    step={0.1}
+                    value={String(action.weight)}
+                    onChange={(event) =>
+                      updateAction(index, actionIndex, {
+                        weight: numberOrUndefined(event.target.value) ?? 0,
+                      })
+                    }
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="editor-icon-button is-danger"
+                  onClick={() => removeAction(index, actionIndex)}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              className="editor-button"
+              onClick={() => addAction(index)}
+            >
+              添加阶段技能
+            </button>
+            {(phase.actions ?? []).length === 0 ? (
+              <p className="editor-hint">未配置技能时沿用敌人的基础行动表。</p>
+            ) : null}
+          </div>
+        </div>
+      ))}
+      <button type="button" className="editor-button" onClick={addPhase}>
+        添加阶段
+      </button>
+      {phases.length === 0 ? (
+        <p className="editor-hint">没有战术阶段；敌人始终使用基础行动表。</p>
+      ) : null}
     </div>
   );
 }
@@ -124,16 +326,24 @@ function numberOrUndefined(raw: string): number | undefined {
   return Number.isFinite(value) ? value : undefined;
 }
 
-export function DataEditor({ initialTables, references }: DataEditorProps) {
+export function DataEditor({
+  initialTables,
+  initialKind,
+  initialSelected,
+  references,
+  usageIndex,
+}: DataEditorProps) {
   const [tables, setTables] = useState<MutableTables>(
     () => initialTables as unknown as MutableTables,
   );
-  const [kind, setKind] = useState<TableKind>('items');
+  const [kind, setKind] = useState<TableKind>(initialKind);
   const [view, setView] = useState<'table' | 'battle'>('table');
   const [selected, setSelected] = useState<string>(
-    Object.keys(initialTables.items)[0] ?? '',
+    initialSelected || (Object.keys(initialTables[initialKind])[0] ?? ''),
   );
-  const [idDraft, setIdDraft] = useState<string>(Object.keys(initialTables.items)[0] ?? '');
+  const [idDraft, setIdDraft] = useState<string>(
+    initialSelected || (Object.keys(initialTables[initialKind])[0] ?? ''),
+  );
   const [search, setSearch] = useState('');
   const [issues, setIssues] = useState<string[]>([]);
   const [notice, setNotice] = useState('');
@@ -144,6 +354,7 @@ export function DataEditor({ initialTables, references }: DataEditorProps) {
 
   const entries = tables[kind];
   const entry = entries[selected];
+  const usages = usageIndex[kind][selected] ?? [];
   const fields = FIELDS[kind];
   const clientIssues = useMemo(
     () => validateTables(tables as unknown as DataTables, references),
@@ -226,7 +437,11 @@ export function DataEditor({ initialTables, references }: DataEditorProps) {
     if (!entry) {
       return;
     }
-    if (!window.confirm(`确定删除${TABLE_LABELS[kind]}「${entry.name}」吗？`)) {
+    const usageHint =
+      usages.length > 0
+        ? `\n该${TABLE_LABELS[kind]}仍被 ${usages.length} 处内容引用，删除后这些引用会失效。`
+        : '';
+    if (!window.confirm(`确定删除${TABLE_LABELS[kind]}「${entry.name}」吗？${usageHint}`)) {
       return;
     }
     const next = { ...entries };
@@ -442,7 +657,7 @@ export function DataEditor({ initialTables, references }: DataEditorProps) {
     );
   };
 
-  const save = async (): Promise<void> => {
+  const save = useCallback(async (): Promise<void> => {
     setSaving(true);
     setNotice('');
     try {
@@ -470,7 +685,33 @@ export function DataEditor({ initialTables, references }: DataEditorProps) {
     } finally {
       setSaving(false);
     }
-  };
+  }, [tables]);
+
+  useEffect(() => {
+    if (!dirty) {
+      return;
+    }
+    const handler = (event: BeforeUnloadEvent): void => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [dirty]);
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent): void => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') {
+        return;
+      }
+      event.preventDefault();
+      if (!saving && clientIssues.length === 0) {
+        void save();
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [clientIssues.length, save, saving]);
 
   const exportCsv = (): void => {
     const content = '\uFEFF' + toCsv(kind, entries);
@@ -589,7 +830,7 @@ export function DataEditor({ initialTables, references }: DataEditorProps) {
           <p className="editor-kicker">DATA TABLE EDITOR</p>
           <h1>数据表编辑器</h1>
           <p className="editor-muted">
-            直接读写 items.json / skills.json / enemies.json · CSV 导入导出 · 自动战斗预览
+            直接读写 items.json / skills.json / enemies.json · CSV · 引用分析 · 战斗预览 · Ctrl+S 保存
           </p>
         </div>
         <div className="editor-actions">
@@ -750,6 +991,35 @@ export function DataEditor({ initialTables, references }: DataEditorProps) {
                 <div className="editor-row">
                   {fields.filter((field) => field.key !== 'id').map(renderField)}
                 </div>
+              </div>
+
+              <div className="editor-card">
+                <div className="editor-card-head">
+                  <h2>引用位置</h2>
+                  <span className="editor-hint">{usages.length} 处</span>
+                </div>
+                {usages.length > 0 ? (
+                  <ul className="usage-list">
+                    {usages.map((usage, index) => {
+                      const href = usageHref(usage);
+                      return (
+                        <li key={`${usage.label}-${index}`}>
+                          {href ? (
+                            <a href={href} target="_blank" rel="noreferrer">
+                              {usage.label} ↗
+                            </a>
+                          ) : (
+                            <span>{usage.label}</span>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="editor-hint">
+                    当前没有被任务、成就、商店、配方、对话或地图宝箱引用。
+                  </p>
+                )}
               </div>
 
               {kind === 'items' || kind === 'enemies' ? (
@@ -949,8 +1219,8 @@ export function DataEditor({ initialTables, references }: DataEditorProps) {
                       <h2>战术阶段</h2>
                     </div>
                     <EnemyPhasesEditor
-                      key={`${selected}-phases`}
-                      initial={(entry as EnemyDef).phases}
+                      phases={(entry as EnemyDef).phases ?? []}
+                      skills={references.skills}
                       onChange={(phases) =>
                         replaceEntry(withFieldValue(entry, 'phases', phases))
                       }
