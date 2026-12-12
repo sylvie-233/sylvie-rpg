@@ -158,11 +158,19 @@ function PartyCard({ member, active }: { member: BattlePartyView; active: boolea
     <article
       className={`rpg-battle-party-card ${active ? 'is-active' : ''} ${member.alive ? '' : 'is-dead'}`}
     >
-      <Portrait name={member.portrait} size={44} />
+      {member.guest ? (
+        <Icon name={member.icon ?? 'moon-crystal'} size={44} />
+      ) : (
+        <Portrait name={member.portrait} size={44} />
+      )}
       <div className="rpg-battle-party-main">
         <header>
           <strong>{member.name}</strong>
-          <span className="rpg-muted">Lv.{member.level}</span>
+          {member.guest ? (
+            <span className="rpg-tag">伙伴</span>
+          ) : (
+            <span className="rpg-muted">Lv.{member.level}</span>
+          )}
           {member.defending ? <span className="rpg-tag">防御</span> : null}
           {member.statuses.map((status) => (
             <span

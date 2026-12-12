@@ -34,6 +34,7 @@ import {
 } from '@sylvie/rpg-status';
 import type { ActiveStatusState, StatusRegistry } from '@sylvie/rpg-status';
 
+import { chooseAutoBattleAction } from './auto-battle';
 import { enemyPhaseActions, resolveEnemyPhase } from './phases';
 
 export type BattleTone = 'info' | 'success' | 'warning';
@@ -44,6 +45,8 @@ export interface BattlePartyMember {
   name: string;
   portrait: string;
   sprite: string;
+  /** 伙伴/召唤物：由引擎自动行动，不占用玩家指令 */
+  guest?: boolean;
   level: number;
   stats: Stats;
   hp: number;
@@ -105,6 +108,8 @@ export interface BattleCombatant {
   defending: boolean;
   statuses: ActiveStatusState[];
   skills: SkillDef[];
+  /** 伙伴/召唤物：自动行动，不参与玩家指令 */
+  guest?: boolean;
   weakness?: Element;
   resist?: Element;
   /** 当前战术阶段索引；-1 表示尚未进入任何阶段 */
@@ -207,7 +212,7 @@ export class TurnBattle {
       party,
       enemies,
       commands: new Map(),
-      actorId: firstAlive(party)?.id ?? null,
+      actorId: firstAlive(party.filter((member) => !member.guest))?.id ?? null,
       log: [],
       logSeq: 1,
       rewards: null,
@@ -238,6 +243,7 @@ export class TurnBattle {
         name: member.name,
         portrait: member.portrait,
         sprite: member.sprite,
+        guest: member.guest,
         level: member.level,
         stats: member.stats,
         hp,
@@ -443,6 +449,7 @@ export class TurnBattle {
       id: member.id,
       name: member.name,
       portrait: member.portrait,
+      ...(member.guest ? { guest: true, icon: member.sprite } : {}),
       level: member.level,
       hp: member.hp,
       maxHp: member.maxHp,
@@ -721,7 +728,7 @@ export class TurnBattle {
     if (this.battle.phase !== 'command') {
       return;
     }
-    const living = alive(this.battle.party);
+    const living = alive(this.battle.party).filter((member) => !member.guest);
     const next = living.find(
       (member) =>
         !this.battle.commands.has(member.id) &&
@@ -750,7 +757,7 @@ export class TurnBattle {
 
     const actions: OrderedAction[] = [];
     for (const member of this.battle.party) {
-      if (!member.alive) {
+      if (!member.alive || member.guest) {
         continue;
       }
       const action = this.battle.commands.get(member.id);
@@ -761,6 +768,20 @@ export class TurnBattle {
         actor: member,
         action,
         speed: this.combatantStats(member).speed + this.rng() * 4,
+      });
+    }
+    for (const guest of this.battle.party) {
+      if (
+        !guest.guest ||
+        !guest.alive ||
+        statusPreventsAction(guest.statuses, this.statusRegistry)
+      ) {
+        continue;
+      }
+      actions.push({
+        actor: guest,
+        action: this.guestAction(guest),
+        speed: this.combatantStats(guest).speed + this.rng() * 4,
       });
     }
     for (const enemy of this.battle.enemies) {
@@ -873,6 +894,16 @@ export class TurnBattle {
         'system',
       );
     }
+  }
+
+  /** 伙伴自动行动：复用通用自动战斗策略，把当前视角切换为伙伴 */
+  private guestAction(guest: BattleCombatant): BattleAction {
+    const view = this.getView();
+    return chooseAutoBattleAction({
+      ...view,
+      actorId: guest.id,
+      actorName: guest.name,
+    });
   }
 
   private chooseEnemyAction(enemy: BattleCombatant): BattleAction {

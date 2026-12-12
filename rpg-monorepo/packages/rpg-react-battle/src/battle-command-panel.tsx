@@ -329,8 +329,13 @@ export function BattleCommandPanel({
                     className="rpg-target-row"
                     onClick={() => fightTarget(index)}
                   >
-                    <Portrait name={member.portrait} size={28} />
+                    {member.guest ? (
+                      <Icon name={member.icon ?? 'moon-crystal'} size={28} />
+                    ) : (
+                      <Portrait name={member.portrait} size={28} />
+                    )}
                     <strong>{member.name}</strong>
+                    {member.guest ? <span className="rpg-tag">伙伴</span> : null}
                     <span>
                       HP {member.hp}/{member.maxHp}
                       <br />

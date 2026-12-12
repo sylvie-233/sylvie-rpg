@@ -22,13 +22,13 @@
   - `packages/rpg-random`：**可复用**随机模块（确定性 RNG、权重选择）；
   - `packages/rpg-save`：**可复用**存档模块（槽位、校验和、摘要、缩略图）；
   - `packages/rpg-items`：**可复用**物品经济（背包、掉落、商店价格/库存、合成、快捷栏、装备套装加成）；
-  - `packages/rpg-companion`：**可复用**伙伴/宠物（解锁条件、同行选择、全队属性光环与菜单视图）；
+  - `packages/rpg-companion`：**可复用**伙伴/宠物（解锁条件、同行选择、全队属性光环、战斗数据与菜单视图）；
   - `packages/rpg-narrative`：**可复用**叙事（任务状态机、对话运行器）；
   - `packages/rpg-progression`：**可复用**成长（属性、队伍、天赋树、羁绊、成就、图鉴）；
   - `packages/rpg-world`：**可复用**世界（游戏时钟、天气、事件总线）；
   - `packages/rpg-status`：**可复用**状态效果（DoT/HoT、属性倍率、行动/技能封锁、解除与场景结算）；
   - `packages/rpg-puzzle`：**可复用**机关解谜（符文/开关组合、完成旗帜与奖励）；
-  - `packages/rpg-combat`：**可复用**战斗（回合制战斗、敌方阶段、奖励结算、自动战斗策略）；
+  - `packages/rpg-combat`：**可复用**战斗（回合制战斗、敌方阶段、伙伴 guest 自动单位、奖励结算、自动战斗策略）；
   - `packages/rpg-core`：**兼容聚合包**，转发以上运行时模块；新代码优先依赖细粒度包；
   - `packages/rpg-input`：**可复用**输入模块（动作绑定、冲突检测、序列化、手柄解析与方向焦点导航）；
   - `packages/rpg-audio`：**可复用**音频模块（文件 BGM/SFX、程序化合成回退、音量分组/WebAudio 解锁）；
@@ -293,9 +293,9 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-world`：8 项游戏时钟/天气测试；
 - `@sylvie/rpg-status`：3 项状态效果测试；
 - `@sylvie/rpg-puzzle`：4 项机关开关/完成/视图测试；
-- `@sylvie/rpg-combat`：10 项自动战斗与敌人阶段测试；
+- `@sylvie/rpg-combat`：11 项自动战斗/敌人阶段/伙伴参战测试；
 - `@sylvie/rpg-random` / `@sylvie/rpg-narrative`：由 `rpg-core` 集成测试覆盖；
-- `@sylvie/content-moonlit`：39 项 vitest（6 项内容引用完整性 + 33 项月影会话集成，含第二章成就、商店限购/特殊货币、快捷道具、场景状态、套装、伙伴与二周目继承）；
+- `@sylvie/content-moonlit`：40 项 vitest（6 项内容引用完整性 + 34 项月影会话集成，含第二章成就、商店限购/特殊货币、快捷道具、场景状态、套装、伙伴与二周目继承）；
 - `@sylvie/rpg-input`：10 项绑定/手柄/焦点导航测试；
 - `@sylvie/rpg-audio`：8 项混音/SFX/BGM/文件缓存/后端回退测试；
 - `@sylvie/rpg-content-tools`：15 项校验/Schema/DSL/内容引用/资源清单/PNG 占位图/套装/伙伴校验测试；
@@ -332,7 +332,7 @@ python scripts/generate-icons.py
 - 世界时间/昼夜/天气已接入移动、旅店休息、存档、HUD、遇敌倍率与 GPU Shader 天气层；动态光照与环境音钩子待接入；
 - 队伍编组已接入出战/后备、队长与菜单；当前剧情只有 3 名角色且正好占满出战位，后备 UI 主要留给扩展内容；
 - 状态效果已支持通用定义、DoT/HoT、属性倍率、行动/技能封锁、战斗 UI、场景时间结算与 HUD 图标；状态动画待扩展；
-- 合成工房与装备强化已接入配方、材料/金币、产物、配方解锁与菜单；装备套装按件数累计属性并显示在状态页；伙伴提供全队属性光环；暂无随机品质与战斗召唤物；
+- 合成工房与装备强化已接入配方、材料/金币、产物、配方解锁与菜单；装备套装按件数累计属性并显示在状态页；伙伴提供全队属性光环，并可配置战斗数据作为自动参战单位；暂无随机品质与独立召唤技能；
 - 编辑器之间的新增/改名引用需要刷新页面同步；物品/技能/敌人/任务/成就已迁移到 JSON，商店/遭遇/角色/配方仍由 TypeScript 数据表维护；
 - 两章完整通关约 30–60 分钟，后续可扩展地图、随机品质装备、更多状态等。
 

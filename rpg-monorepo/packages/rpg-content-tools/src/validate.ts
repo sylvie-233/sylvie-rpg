@@ -521,6 +521,17 @@ export function validateContentPack(
         error('companion.stat', `${path}.stats.${statKey}`, '伙伴属性加成必须是非负有限数');
       }
     }
+    if (companion.portrait && options.assets?.portraitExists && !options.assets.portraitExists(companion.portrait)) {
+      warn('asset.portrait', `${path}.portrait`, `缺少伙伴立绘：${companion.portrait}`);
+    }
+    if (companion.battle) {
+      checkStats(companion.battle.stats, `${path}.battle.stats`);
+      for (const [index, skillId] of (companion.battle.skills ?? []).entries()) {
+        if (!hasSkill(skillId)) {
+          error('companion.battle.skill', `${path}.battle.skills[${index}]`, `伙伴战斗技能不存在：${skillId}`);
+        }
+      }
+    }
   }
 
   for (const [key, enemy] of Object.entries(content.enemies)) {

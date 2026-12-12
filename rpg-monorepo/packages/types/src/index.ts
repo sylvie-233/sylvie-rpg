@@ -780,6 +780,13 @@ export interface RpgInitialConfig {
   intro?: string;
 }
 
+/** 伙伴参战数据；拥有该字段的同行伙伴会作为自动行动单位加入战斗 */
+export interface CompanionBattleDef {
+  stats: Stats;
+  /** 战斗技能 id；缺省只使用普通攻击 */
+  skills?: string[];
+}
+
 /** 伙伴/宠物：按解锁条件加入，提供全队属性光环 */
 export interface CompanionDef {
   id: string;
@@ -795,6 +802,10 @@ export interface CompanionDef {
   unlockHint?: string;
   /** 同行时提供的全队属性加成 */
   stats?: Partial<Stats>;
+  /** 战斗头像；缺省使用 hero 立绘 */
+  portrait?: string;
+  /** 参战数据；缺省伙伴只提供光环，不进入战斗 */
+  battle?: CompanionBattleDef;
 }
 
 export interface CompanionState {
@@ -970,6 +981,10 @@ export interface BattlePartyView {
   id: string;
   name: string;
   portrait: string;
+  /** 伙伴/召唤物；不参与玩家指令选择 */
+  guest?: boolean;
+  /** 伙伴 UI 图标 */
+  icon?: string;
   level: number;
   hp: number;
   maxHp: number;

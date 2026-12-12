@@ -41,23 +41,46 @@ export function buildBattleParty(
     isQuestCompleted: (questId: string) => state.quests[questId]?.status === 'completed',
     countItem: (itemId: string) => countItem(state, itemId),
   };
-  const aura = companionStatBonuses(
-    activeCompanionDef(content.companions, state.companions, companionContext),
+  const companion = activeCompanionDef(
+    content.companions,
+    state.companions,
+    companionContext,
   );
-  return state.party.map((member: GameState['party'][number]) => {
-    const character = content.characters[member.id];
-    return {
-      id: member.id,
-      name: character?.name ?? member.id,
-      portrait: character?.portrait ?? 'hero',
-      sprite: character?.sprite ?? 'hero',
-      level: member.level,
-      stats: memberStats(content, member, aura),
-      hp: member.hp,
-      mp: member.mp,
-      skills: getLearnedSkills(content, member),
-    };
-  });
+  const aura = companionStatBonuses(companion);
+  const members: BattlePartyMember[] = state.party.map(
+    (member: GameState['party'][number]) => {
+      const character = content.characters[member.id];
+      return {
+        id: member.id,
+        name: character?.name ?? member.id,
+        portrait: character?.portrait ?? 'hero',
+        sprite: character?.sprite ?? 'hero',
+        level: member.level,
+        stats: memberStats(content, member, aura),
+        hp: member.hp,
+        mp: member.mp,
+        skills: getLearnedSkills(content, member),
+      };
+    },
+  );
+  if (companion?.battle) {
+    const skills = (companion.battle.skills ?? [])
+      .map((skillId) => content.skills[skillId])
+      .filter((skill): skill is NonNullable<typeof skill> => Boolean(skill));
+    members.push({
+      id: `companion:${companion.id}`,
+      name: companion.name,
+      portrait: companion.portrait ?? 'hero',
+      sprite: companion.icon,
+      level: state.party[0]?.level ?? 1,
+      stats: { ...companion.battle.stats },
+      hp: companion.battle.stats.maxHp,
+      mp: companion.battle.stats.maxMp,
+      skills,
+      guest: true,
+    });
+  }
+  return members;
 }
 
 export interface BattleSystemOptions {

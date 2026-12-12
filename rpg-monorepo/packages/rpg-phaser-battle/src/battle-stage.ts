@@ -164,8 +164,9 @@ export class BattleStage {
   private spawnParty(): void {
     const width = this.scene.scale.width;
     const height = this.scene.scale.height;
-    const formation = partyFormation(this.view.party.length, width, height);
-    this.view.party.forEach((member, index) => {
+    const visibleParty = this.view.party.filter((member) => !member.guest);
+    const formation = partyFormation(visibleParty.length, width, height);
+    visibleParty.forEach((member, index) => {
       const slot = formation[index] ?? {
         x: width * 0.72,
         y: height * 0.6,

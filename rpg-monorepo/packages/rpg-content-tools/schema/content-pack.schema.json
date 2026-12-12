@@ -2253,7 +2253,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--15557-15980--0-30519"
+                          "$ref": "#/definitions/alias--15557-15980--0-30866"
                         }
                       }
                     },
@@ -2273,7 +2273,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--15557-15980--0-30519"
+                          "$ref": "#/definitions/alias--15557-15980--0-30866"
                         }
                       }
                     },
@@ -2792,6 +2792,67 @@
                 },
                 "additionalProperties": false,
                 "description": "同行时提供的全队属性加成"
+              },
+              "portrait": {
+                "type": "string",
+                "description": "战斗头像；缺省使用 hero 立绘"
+              },
+              "battle": {
+                "type": "object",
+                "properties": {
+                  "stats": {
+                    "type": "object",
+                    "properties": {
+                      "maxHp": {
+                        "type": "number"
+                      },
+                      "maxMp": {
+                        "type": "number"
+                      },
+                      "attack": {
+                        "type": "number"
+                      },
+                      "defense": {
+                        "type": "number"
+                      },
+                      "magic": {
+                        "type": "number"
+                      },
+                      "spirit": {
+                        "type": "number"
+                      },
+                      "speed": {
+                        "type": "number"
+                      },
+                      "luck": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "maxHp",
+                      "maxMp",
+                      "attack",
+                      "defense",
+                      "magic",
+                      "spirit",
+                      "speed",
+                      "luck"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "skills": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "战斗技能 id；缺省只使用普通攻击"
+                  }
+                },
+                "required": [
+                  "stats"
+                ],
+                "additionalProperties": false,
+                "description": "参战数据；缺省伙伴只提供光环，不进入战斗"
               }
             },
             "required": [
@@ -3241,7 +3302,7 @@
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
     },
-    "alias--15557-15980--0-30519": {
+    "alias--15557-15980--0-30866": {
       "anyOf": [
         {
           "type": "object",
@@ -3339,7 +3400,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--15557-15980--0-30519"
+                "$ref": "#/definitions/alias--15557-15980--0-30866"
               }
             }
           },
@@ -3359,7 +3420,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--15557-15980--0-30519"
+                "$ref": "#/definitions/alias--15557-15980--0-30866"
               }
             }
           },

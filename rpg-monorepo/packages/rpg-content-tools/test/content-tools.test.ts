@@ -210,15 +210,35 @@ describe('内容包校验', () => {
         unlockQuestId: 'missing',
         unlockItemId: 'missing',
         stats: { attack: -1 },
+        portrait: 'missing',
+        battle: {
+          stats: {
+            maxHp: 0,
+            maxMp: 0,
+            attack: 0,
+            defense: 0,
+            magic: 0,
+            spirit: 0,
+            speed: 0,
+            luck: 0,
+          },
+          skills: ['missing'],
+        },
       },
     };
-    const codes = new Set(validateContentPack(content).map((issue) => issue.code));
+    const codes = new Set(
+      validateContentPack(content, { assets: { portraitExists: () => false } }).map(
+        (issue) => issue.code,
+      ),
+    );
     expect(codes.has('companion.name')).toBe(true);
     expect(codes.has('companion.description')).toBe(true);
     expect(codes.has('companion.icon')).toBe(true);
     expect(codes.has('companion.quest')).toBe(true);
     expect(codes.has('companion.item')).toBe(true);
     expect(codes.has('companion.stat')).toBe(true);
+    expect(codes.has('companion.battle.skill')).toBe(true);
+    expect(codes.has('asset.portrait')).toBe(true);
   });
 
   it('能发现敌人阶段 ID、阈值与技能错误', () => {

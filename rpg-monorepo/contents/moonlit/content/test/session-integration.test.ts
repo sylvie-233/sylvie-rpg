@@ -12,6 +12,7 @@ import {
   RpgSession,
   addExpToMember,
   addItem,
+  buildBattleParty,
   countItem,
   createPartyMember,
   createSavePayload,
@@ -182,6 +183,28 @@ describe('养成与背包', () => {
     });
     expect(parsed?.version).toBe(CONTENT.rules.saveVersion);
     expect(parsed?.state.companions?.activeId).toBe('luna');
+  });
+
+  it('同行的战斗伙伴作为 guest 加入战斗队伍', () => {
+    const session = new RpgSession(CONTENT);
+    session.newGame();
+    session.debugSetFlag('met_elder', true);
+    session.setActiveCompanion('luna');
+    const state = session.getState();
+    if (!state) {
+      throw new Error('缺少游戏状态');
+    }
+    const party = buildBattleParty(CONTENT, state);
+    const guest = party.find((member) => member.guest);
+    expect(party).toHaveLength(state.party.length + 1);
+    expect(guest).toMatchObject({
+      id: 'companion:luna',
+      name: '月灵·露娜',
+      guest: true,
+    });
+    expect(guest?.skills.map((skill) => skill.id)).toEqual(
+      expect.arrayContaining(['heal', 'ice']),
+    );
   });
 
   it('升级时增加上限并回复差额，死亡成员不因升级复活', () => {
