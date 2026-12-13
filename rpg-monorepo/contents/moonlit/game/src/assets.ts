@@ -138,13 +138,6 @@ export const ASSET_MANIFEST: AssetManifest = {
   images: {
     tileset: TILESET_URL,
     prompt: PROMPT_URL,
-    ...Object.fromEntries(
-      Object.entries(BACKGROUND_ASSETS).map(([key, url]) => [`bg-${key}`, url]),
-    ),
-    ...Object.fromEntries(
-      Object.entries(BATTLE_CHARACTER_ASSETS).map(([key, url]) => [`battle-${key}`, url]),
-    ),
-    ...ENEMY_ASSETS,
   },
   spritesheets: Object.fromEntries(
     Object.entries(CHARACTER_ASSETS).map(([key, url]) => [

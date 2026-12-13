@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import { BattleStage } from '@sylvie/rpg-phaser-battle';
 import { ShaderEffectLayer } from '@sylvie/rpg-phaser-fx';
 
+import { BACKGROUND_ASSETS, BATTLE_CHARACTER_ASSETS, ENEMY_ASSETS } from '../assets';
 import type { RpgBridge } from '../bridge';
 
 /**
@@ -17,6 +18,35 @@ export class BattleScene extends Phaser.Scene {
 
   constructor() {
     super('battle');
+  }
+
+  preload(): void {
+    const bridge = this.game.registry.get('bridge') as RpgBridge | undefined;
+    const view = bridge?.getBattleView();
+    if (!view) {
+      return;
+    }
+    const backgroundKey = `bg-${view.background}`;
+    const backgroundUrl = BACKGROUND_ASSETS[view.background];
+    if (backgroundUrl && !this.textures.exists(backgroundKey)) {
+      this.load.image(backgroundKey, backgroundUrl);
+    }
+    for (const enemy of view.enemies) {
+      const url = ENEMY_ASSETS[enemy.sprite];
+      if (url && !this.textures.exists(enemy.sprite)) {
+        this.load.image(enemy.sprite, url);
+      }
+    }
+    for (const member of view.party) {
+      if (member.guest) {
+        continue;
+      }
+      const key = `battle-${member.id}`;
+      const url = BATTLE_CHARACTER_ASSETS[member.id];
+      if (url && !this.textures.exists(key)) {
+        this.load.image(key, url);
+      }
+    }
   }
 
   create(): void {

@@ -119,7 +119,7 @@
 - [x] 存档迁移框架：`@sylvie/rpg-save` 单步迁移链、SaveService/parse 接入、v1→v2 伙伴字段迁移与测试
 - [x] 对象池：战斗飘字 Text 复用（`createObjectPool`）
 - [x] 地图按需加载：WorldScene 在 preload 中只加载当前地图 Tiled JSON
-- [ ] 性能：资源分包加载
+- [x] 资源按需加载：地图 Tiled JSON、战斗背景/敌人/战斗立绘在进入场景时加载
 - [x] 可访问性：键盘/手柄焦点导航、界面文字缩放、减少动效、高对比度
 - [x] 多分辨率/窗口缩放回归：960×540 / 1280×720 / 1920×1080，HUD 宽度与提示位置自适应
 - [ ] 打包：Windows NSIS、macOS/Linux 预留

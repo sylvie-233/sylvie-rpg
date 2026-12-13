@@ -85,6 +85,12 @@ try {
     'explore',
   );
 
+  assert.equal(
+    await page.evaluate(() => window.__sylvieGame?.textures.exists('bg-plains')),
+    false,
+    '探索阶段不应预载战斗背景',
+  );
+
   await page.evaluate(() =>
     window.__sylvieBridge.debugStartBattle('plains_slimes'),
   );
@@ -94,6 +100,13 @@ try {
     'battle',
   );
   await page.waitForSelector('.rpg-battle-layer', { timeout: 10000 });
+  for (const texture of ['bg-plains', 'slime', 'battle-hero']) {
+    assert.equal(
+      await page.evaluate((key) => window.__sylvieGame?.textures.exists(key), texture),
+      true,
+      `战斗应按需加载纹理：${texture}`,
+    );
+  }
 
   await page.evaluate(() => window.__sylvieBridge.debugTriggerEnding());
   await page.waitForSelector('.rpg-ending-layer', { timeout: 10000 });
@@ -103,7 +116,7 @@ try {
   );
 
   console.log(
-    'E2E 冒烟通过：标题 → 新游戏 → 存档 → 回标题 → 读档 → 切换地图 → 对话 → 商店 → 战斗 → 结局',
+    'E2E 冒烟通过：标题 → 新游戏 → 存档 → 回标题 → 读档 → 切换地图 → 对话 → 商店 → 战斗（按需纹理）→ 结局',
   );
 } finally {
   await app?.close().catch(() => undefined);
