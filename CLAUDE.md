@@ -32,6 +32,7 @@
   - `packages/rpg-core`：**兼容聚合包**，转发以上运行时模块；新代码优先依赖细粒度包；
   - `packages/rpg-input`：**可复用**输入模块（动作绑定、冲突检测、序列化、手柄解析与方向焦点导航）；
   - `packages/rpg-audio`：**可复用**音频模块（文件 BGM/SFX、程序化合成回退、音量分组/WebAudio 解锁）；
+  - `packages/rpg-i18n`：**可复用**本地化模块（文本 key、语言回退、插值/复数、Intl 格式化、字体映射与语言注册表）；
   - `packages/rpg-session`：**可复用**会话引擎（以 `RpgContentPack` 驱动探索/对话/任务/战斗/商店/存档/结局）；
   - `packages/rpg-phaser-world`：**可复用** Phaser 网格世界（移动/碰撞/实体贴图/对象属性/按键）；
   - `packages/rpg-phaser-battle`：**可复用** Phaser 战斗舞台；
@@ -299,6 +300,7 @@ python scripts/generate-icons.py
 - `@sylvie/content-moonlit`：49 项 vitest（6 项内容引用完整性 + 41 项月影会话集成 + 2 项 JSON Schema 校验，含第二章成就、商店限购/特殊货币、快捷道具、场景状态、套装、伙伴与二周目继承）；
 - `@sylvie/rpg-input`：10 项绑定/手柄/焦点导航测试；
 - `@sylvie/rpg-audio`：9 项混音/SFX/BGM/文件缓存/预加载/后端回退测试；
+- `@sylvie/rpg-i18n`：6 项回退/插值/复数/格式化/语言注册表/字体测试；
 - `@sylvie/rpg-content-tools`：15 项校验/Schema/DSL/内容引用/资源清单/PNG 占位图/套装/伙伴校验测试；
 - `@sylvie/rpg-session`：11 项 vitest（通用会话、时间推进、天气推进、队伍互换、装备隔离与后备换装、天赋点与升级、状态机流转、旧档补全与净化，不依赖本作内容）；
 - `@sylvie/game`：7 项 vitest（桥接存档/继续、战斗指令、商店、音频设置、按键绑定、无 localStorage 存档失败、调试动作）；

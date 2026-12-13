@@ -33,6 +33,7 @@ UI / 场景适配（contents/<game>/ui、contents/<game>/game）
 | `@sylvie/rpg-combat` | `TurnBattle`、`chooseAutoBattleAction`、`BattleModifiers`、`PartyRow`、`SkillDef.cooldown` | 回合制战斗 |
 | `@sylvie/rpg-input` | `InputBindings`、`resolveGamepadActions`、`pickFocusTarget` | 键鼠 / 手柄 |
 | `@sylvie/rpg-audio` | `AudioService`、`createAudioManager`、`collectBgmPreloadAssets` | 文件音频 + 程序化回退 |
+| `@sylvie/rpg-i18n` | `createTranslator`、`createLocaleStore`、`localeFontFamily` | 文本 key、回退、复数与格式化 |
 | `@sylvie/rpg-core` | 转发以上运行时模块 | 兼容聚合 |
 | `@sylvie/rpg-session` | `RpgSession`、`createSaveCodec`、`createGameSaveService`、`memberStats`、`buildBattleParty` | 会话引擎 |
 
