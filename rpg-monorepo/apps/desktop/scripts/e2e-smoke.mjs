@@ -54,6 +54,15 @@ try {
   );
 
   await page.evaluate(() =>
+    window.__sylvieBridge.debugEnterMap('forest', 'from_plains'),
+  );
+  await page.waitForTimeout(600);
+  assert.equal(
+    await page.evaluate(() => window.__sylvieBridge.getState().mapId),
+    'forest',
+  );
+
+  await page.evaluate(() =>
     window.__sylvieBridge.debugStartDialogue('villager'),
   );
   await page.waitForSelector('.rpg-dialogue-layer', { timeout: 10000 });
@@ -94,7 +103,7 @@ try {
   );
 
   console.log(
-    'E2E 冒烟通过：标题 → 新游戏 → 存档 → 回标题 → 读档 → 对话 → 商店 → 战斗 → 结局',
+    'E2E 冒烟通过：标题 → 新游戏 → 存档 → 回标题 → 读档 → 切换地图 → 对话 → 商店 → 战斗 → 结局',
   );
 } finally {
   await app?.close().catch(() => undefined);

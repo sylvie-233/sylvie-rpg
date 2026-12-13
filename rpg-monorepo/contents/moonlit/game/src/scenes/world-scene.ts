@@ -6,6 +6,7 @@ import type { GridWorldConfig, GridWorldHooks, WorldEntity } from '@sylvie/rpg-p
 import { AmbientLightLayer, ShaderEffectLayer } from '@sylvie/rpg-phaser-fx';
 import type { Direction } from '@sylvie/types';
 
+import { MAP_ASSETS } from '../assets';
 import type { RpgBridge } from '../bridge';
 import {
   createGameEntitySprite,
@@ -34,6 +35,15 @@ export class WorldScene extends Phaser.Scene {
   init(data: { mapId?: string; spawn?: string }): void {
     this.initialMapId = data.mapId ?? null;
     this.initialSpawn = data.spawn;
+  }
+
+  preload(): void {
+    const bridge = this.game.registry.get('bridge') as RpgBridge | undefined;
+    const mapId = this.initialMapId ?? bridge?.getPlayerMap();
+    const url = mapId ? MAP_ASSETS[mapId] : undefined;
+    if (mapId && url && !this.cache.tilemap.exists(mapId)) {
+      this.load.tilemapTiledJSON(mapId, url);
+    }
   }
 
   create(): void {

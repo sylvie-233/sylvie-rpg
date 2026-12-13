@@ -153,6 +153,5 @@ export const ASSET_MANIFEST: AssetManifest = {
     ]),
   ),
   atlases: ATLAS_ASSETS,
-  tilemaps: MAP_ASSETS,
   animations: [...characterAnimations, ...atlasAnimations],
 };

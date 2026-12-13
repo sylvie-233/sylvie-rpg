@@ -236,7 +236,7 @@ python scripts/generate-icons.py
 
 **设计分辨率**：960×540（16:9），TILE_SIZE = 32。小地图（室内）在场景中居中并固定相机；大地图相机跟随玩家。
 
-**资源清单**：`contents/moonlit/game/src/assets.ts` 使用 Vite glob 自动扫描 characters/enemies/battle/backgrounds/maps/atlases，新增素材无需手改 import；`assets/atlases/<name>.png` + `<name>.json` 会注册为 Phaser atlas，JSON 的 `animations` 展开为 `<atlasKey>-<animationName>` 帧名动画。
+**资源清单**：`contents/moonlit/game/src/assets.ts` 使用 Vite glob 自动扫描 characters/enemies/battle/backgrounds/maps/atlases，新增素材无需手改 import；地图 Tiled JSON 由 `WorldScene.preload` 按当前地图加载；`assets/atlases/<name>.png` + `<name>.json` 会注册为 Phaser atlas，JSON 的 `animations` 展开为 `<atlasKey>-<animationName>` 帧名动画。
 
 **音频资源**：`contents/moonlit/game/assets/audio/{bgm,sfx}` 由 `game/src/audio-assets.ts` 的 Vite glob 注册；`AUDIO_ASSETS` 配置文件 URL 与相对增益，`MAP_BGM` 按地图选择 BGM，`createGameAudio()` 交给 `RpgBridge`。新增/替换音频文件无需改代码，保持同名即可。
 
@@ -311,7 +311,7 @@ python scripts/generate-icons.py
 - `@sylvie/data-editor`：16 项 vitest（默认值、规范化、引用校验、CSV 往返、自动战斗、确定性种子、未保存数值覆盖）；
 - `@sylvie/rpg-phaser-battle`：2 项对象池测试；
 - `@sylvie/achievement-editor`：7 项 vitest（默认值、规范化、嵌套条件校验、深度限制、摘要与敌人引用索引）；
-- `apps/desktop/scripts/e2e-smoke.mjs`：真实打包产物的 Electron Playwright E2E（标题 → 新游戏 → 存档 → 回标题 → 读档 → 对话 → 商店 → 战斗 → 结局），使用临时 userData；
+- `apps/desktop/scripts/e2e-smoke.mjs`：真实打包产物的 Electron Playwright E2E（标题 → 新游戏 → 存档 → 回标题 → 读档 → 切换地图 → 对话 → 商店 → 战斗 → 结局），使用临时 userData；
 - 打包后的 Electron 已通过 Playwright `_electron` 验证窗口、资源与 IPC 存档文件。
 
 ## 代码约定
