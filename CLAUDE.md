@@ -296,11 +296,11 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-puzzle`：4 项机关开关/完成/视图测试；
 - `@sylvie/rpg-combat`：16 项自动战斗/敌人阶段/伙伴参战/环境修正/前后排/技能冷却测试；
 - `@sylvie/rpg-random` / `@sylvie/rpg-narrative`：由 `rpg-core` 集成测试覆盖；
-- `@sylvie/content-moonlit`：47 项 vitest（6 项内容引用完整性 + 41 项月影会话集成，含第二章成就、商店限购/特殊货币、快捷道具、场景状态、套装、伙伴与二周目继承）；
+- `@sylvie/content-moonlit`：49 项 vitest（6 项内容引用完整性 + 41 项月影会话集成 + 2 项 JSON Schema 校验，含第二章成就、商店限购/特殊货币、快捷道具、场景状态、套装、伙伴与二周目继承）；
 - `@sylvie/rpg-input`：10 项绑定/手柄/焦点导航测试；
 - `@sylvie/rpg-audio`：8 项混音/SFX/BGM/文件缓存/后端回退测试；
 - `@sylvie/rpg-content-tools`：15 项校验/Schema/DSL/内容引用/资源清单/PNG 占位图/套装/伙伴校验测试；
-- `@sylvie/rpg-session`：10 项 vitest（通用会话、时间推进、天气推进、队伍互换、装备隔离与后备换装、天赋点与升级、旧档补全与净化，不依赖本作内容）；
+- `@sylvie/rpg-session`：11 项 vitest（通用会话、时间推进、天气推进、队伍互换、装备隔离与后备换装、天赋点与升级、状态机流转、旧档补全与净化，不依赖本作内容）；
 - `@sylvie/game`：7 项 vitest（桥接存档/继续、战斗指令、商店、音频设置、按键绑定、无 localStorage 存档失败、调试动作）；
 - `@sylvie/map-editor`：8 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象、尺寸调整、序列化、对象引用校验）；
 - `@sylvie/dialogue-editor`：8 项 vitest（节点改名/删除、端口连线、校验、自动布局、规范化、条件预览）；

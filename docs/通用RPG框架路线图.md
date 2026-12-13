@@ -12,7 +12,7 @@
 - [x] React 子包：`rpg-react-dialogue` / `rpg-react-battle` / `rpg-react-save` / `rpg-react-settings` / `rpg-react-hud`
 - [x] 本作内容/配接层与框架层分离
 - [x] 成就、魔物图鉴实际接入
-- [x] 258 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
+- [x] 261 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
 
 ---
 
@@ -111,8 +111,8 @@
 
 ## Phase 5：标杆工程质量（P1）
 
-- [ ] 内容包校验测试 + Schema 测试
-- [ ] 会话状态机测试：剧情/任务/战斗/商店/存档/读档
+- [x] 内容包校验测试 + Schema 测试：当前内容包通过生成 Schema，缺失必需字段被拒绝
+- [x] 会话状态机测试：对话/商店/存档/读档/结局/回标题完整流转
 - [x] Playwright E2E：标题 → 新游戏 → 存档 → 回标题 → 读档 → 对话 → 商店 → 战斗 → 结局（临时 userData）
 - [x] 存档迁移框架：`@sylvie/rpg-save` 单步迁移链、SaveService/parse 接入、v1→v2 伙伴字段迁移与测试
 - [ ] 性能：资源分包加载、地图按需加载、对象池

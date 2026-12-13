@@ -463,4 +463,34 @@ describe('通用会话引擎（不依赖月影物语内容）', () => {
     expect(file?.summary.locationName).toBe('测试村');
     expect(file?.state.version).toBe(2);
   });
+
+  it('状态机覆盖商店、存档读档、结局与回标题', async () => {
+    const session = new RpgSession(CONTENT, { now: () => 1000 });
+    session.newGame();
+    session.openShopById('shop1');
+    expect(session.getMode()).toBe('shop');
+    session.shopBuy('herb');
+    session.closeShop();
+    expect(session.getMode()).toBe('explore');
+
+    session.startDialogue('intro');
+    session.advanceDialogue();
+    expect(session.getMode()).toBe('explore');
+
+    const storage = new MemoryStorage();
+    const service = createGameSaveService(CONTENT, storage, () => 1000);
+    expect(await service.write(1, session.getState()!)).toBe(true);
+    const file = await service.read(1);
+    expect(file?.state.gold).toBe(session.getState()?.gold);
+
+    session.returnToTitle();
+    expect(session.getMode()).toBe('title');
+    session.loadState(file!.state);
+    expect(session.getMode()).toBe('explore');
+
+    session.debugTriggerEnding();
+    expect(session.getMode()).toBe('ending');
+    const snapshot = session.buildSnapshot(true, [], false);
+    expect(snapshot.ending?.title).toBe(CONTENT.rules.ending?.title);
+  });
 });
