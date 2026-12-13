@@ -11,7 +11,7 @@ const HEAL_THRESHOLD = 0.55;
 const MAX_HEAL_TARGETS = 1;
 
 function canUse(actor: BattlePartyView, skill: SkillDef): boolean {
-  return skill.mpCost <= actor.mp;
+  return skill.mpCost <= actor.mp && (actor.cooldowns?.[skill.id] ?? 0) <= 0;
 }
 
 function healSkills(actor: BattlePartyView): SkillDef[] {

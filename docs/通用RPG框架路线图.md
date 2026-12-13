@@ -12,7 +12,7 @@
 - [x] React 子包：`rpg-react-dialogue` / `rpg-react-battle` / `rpg-react-save` / `rpg-react-settings` / `rpg-react-hud`
 - [x] 本作内容/配接层与框架层分离
 - [x] 成就、魔物图鉴实际接入
-- [x] 257 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
+- [x] 258 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
 
 ---
 
@@ -133,6 +133,7 @@
 - [x] 机关解谜：`@sylvie/rpg-puzzle` 符文/开关组合、完成旗帜与奖励；已接入遗迹 NPC 与存档
 - [x] 成就/图鉴全收集 UI：进度条、全部/已解锁/未解锁筛选、空分类提示
 - [x] 多周目：结局画面继承等级/装备/背包/金币/成就/图鉴，重置剧情与时间
+- [x] 技能冷却：`@sylvie/rpg-combat` 冷却回合、玩家/敌方/自动战斗过滤；UI 显示剩余回合
 - [x] 自动战斗：`@sylvie/rpg-combat` 自动策略（复活/治疗/弱点技能/普攻），战斗面板可切换；战斗速度沿用设置项
 - [ ] 多人/联机预留接口（非目标）
 

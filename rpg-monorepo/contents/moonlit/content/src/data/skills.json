@@ -99,7 +99,8 @@
         "duration": 3
       }
     ],
-    "icon": "heal"
+    "icon": "heal",
+    "cooldown": 3
   },
   "shield_bash": {
     "id": "shield_bash",
@@ -139,7 +140,8 @@
         "duration": 3
       }
     ],
-    "icon": "buff"
+    "icon": "buff",
+    "cooldown": 3
   },
   "earth_break": {
     "id": "earth_break",
@@ -241,7 +243,8 @@
     "kind": "magic",
     "element": "holy",
     "power": 1.45,
-    "icon": "holy"
+    "icon": "holy",
+    "cooldown": 2
   },
   "entangle": {
     "id": "entangle",
@@ -321,6 +324,7 @@
     "kind": "magic",
     "element": "dark",
     "power": 1.2,
-    "icon": "dark"
+    "icon": "dark",
+    "cooldown": 2
   }
 }

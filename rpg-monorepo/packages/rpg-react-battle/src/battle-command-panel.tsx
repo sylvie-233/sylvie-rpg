@@ -228,22 +228,28 @@ export function BattleCommandPanel({
             </Button>
           </header>
           {actor && actor.skills.length > 0 ? (
-            actor.skills.map((skill) => (
-              <button
-                type="button"
-                key={skill.id}
-                className={`rpg-command-skill ${actor.mp < skill.mpCost ? 'is-disabled' : ''}`}
-                disabled={actor.mp < skill.mpCost}
-                onClick={() => chooseSkill(skill)}
-              >
-                <Icon name={skill.icon} size={30} />
-                <span>
-                  <strong>{skill.name}</strong>
-                  <small>{skill.description}</small>
-                </span>
-                <span className="rpg-tag">MP {skill.mpCost}</span>
-              </button>
-            ))
+            actor.skills.map((skill) => {
+              const cooldown = actor.cooldowns?.[skill.id] ?? 0;
+              const disabled = actor.mp < skill.mpCost || cooldown > 0;
+              return (
+                <button
+                  type="button"
+                  key={skill.id}
+                  className={`rpg-command-skill ${disabled ? 'is-disabled' : ''}`}
+                  disabled={disabled}
+                  onClick={() => chooseSkill(skill)}
+                >
+                  <Icon name={skill.icon} size={30} />
+                  <span>
+                    <strong>{skill.name}</strong>
+                    <small>{skill.description}</small>
+                  </span>
+                  <span className="rpg-tag">
+                    {cooldown > 0 ? `冷却 ${cooldown}` : `MP ${skill.mpCost}`}
+                  </span>
+                </button>
+              );
+            })
           ) : (
             <EmptyHint>还没有学会技能。</EmptyHint>
           )}

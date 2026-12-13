@@ -236,6 +236,8 @@ export interface SkillDef {
   inflicts?: StatusApplicationDef[];
   /** 图标资源名 */
   icon: string;
+  /** 冷却回合数；缺省 0 */
+  cooldown?: number;
 }
 
 export interface EnemyActionDef {
@@ -1075,6 +1077,8 @@ export interface BattlePartyView {
   poison: boolean;
   statuses: BattleStatusView[];
   skills: SkillDef[];
+  /** 技能冷却剩余回合 */
+  cooldowns?: Record<string, number>;
 }
 
 export interface BattleEnemyView {

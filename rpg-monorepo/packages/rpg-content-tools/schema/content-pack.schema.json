@@ -264,6 +264,10 @@
               "icon": {
                 "type": "string",
                 "description": "图标资源名"
+              },
+              "cooldown": {
+                "type": "number",
+                "description": "冷却回合数；缺省 0"
               }
             },
             "required": [
@@ -2253,7 +2257,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--15614-16037--0-32988"
+                          "$ref": "#/definitions/alias--15767-16190--0-33290"
                         }
                       }
                     },
@@ -2273,7 +2277,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--15614-16037--0-32988"
+                          "$ref": "#/definitions/alias--15767-16190--0-33290"
                         }
                       }
                     },
@@ -3437,7 +3441,7 @@
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
     },
-    "alias--15614-16037--0-32988": {
+    "alias--15767-16190--0-33290": {
       "anyOf": [
         {
           "type": "object",
@@ -3535,7 +3539,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--15614-16037--0-32988"
+                "$ref": "#/definitions/alias--15767-16190--0-33290"
               }
             }
           },
@@ -3555,7 +3559,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--15614-16037--0-32988"
+                "$ref": "#/definitions/alias--15767-16190--0-33290"
               }
             }
           },

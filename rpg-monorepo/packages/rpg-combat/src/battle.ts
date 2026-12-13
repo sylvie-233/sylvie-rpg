@@ -115,6 +115,8 @@ export interface BattleCombatant {
   defending: boolean;
   statuses: ActiveStatusState[];
   skills: SkillDef[];
+  /** 技能冷却剩余回合：skillId -> rounds */
+  cooldowns: Record<string, number>;
   /** 伙伴/召唤物：自动行动，不参与玩家指令 */
   guest?: boolean;
   weakness?: Element;
@@ -264,6 +266,7 @@ export class TurnBattle {
         defending: false,
         statuses: [],
         skills: member.skills,
+        cooldowns: {},
         exp: 0,
         gold: 0,
       };
@@ -311,6 +314,7 @@ export class TurnBattle {
         skills: (def?.actions ?? [])
           .map((action) => this.content.getSkill(action.skillId))
           .filter((skill): skill is SkillDef => Boolean(skill)),
+        cooldowns: {},
         weakness: def?.weakness,
         resist: def?.resist,
         phaseIndex: -1,
@@ -360,6 +364,13 @@ export class TurnBattle {
         }
         if (statusPreventsSkills(actor.statuses, this.statusRegistry)) {
           this.hooks.notify(`${actor.name} 处于沉默状态，无法使用技能。`, 'warning');
+          return [];
+        }
+        if ((actor.cooldowns[skill.id] ?? 0) > 0) {
+          this.hooks.notify(
+            `「${skill.name}」还需 ${actor.cooldowns[skill.id]} 回合冷却。`,
+            'warning',
+          );
           return [];
         }
         if (actor.mp < skill.mpCost) {
@@ -471,6 +482,7 @@ export class TurnBattle {
       poison: hasActiveStatus(member.statuses, 'poison'),
       statuses: statusViews(member.statuses, this.statusRegistry),
       skills: member.skills,
+      cooldowns: { ...member.cooldowns },
     }));
     return {
       phase: this.battle.phase,
@@ -718,6 +730,7 @@ export class TurnBattle {
 
   private useGuardSkill(actor: BattleCombatant, skill: SkillDef): void {
     actor.mp = Math.max(0, actor.mp - skill.mpCost);
+    this.applyCooldown(actor, skill);
     const targets = this.alliesOf(actor).filter((target) => target.alive);
     for (const target of targets) {
       target.defending = true;
@@ -843,6 +856,7 @@ export class TurnBattle {
       return;
     }
     this.refundPendingItems();
+    this.tickCooldowns();
     this.beginNextRound();
   }
 
@@ -921,13 +935,17 @@ export class TurnBattle {
   private chooseEnemyAction(enemy: BattleCombatant): BattleAction {
     const def = enemy.enemyId ? this.content.getEnemy(enemy.enemyId) : undefined;
     const skillEntries = def ? enemyPhaseActions(def, enemy.phaseIndex ?? -1) : [];
+    const available = skillEntries.filter((entry) => {
+      const skill = this.content.getSkill(entry.skillId);
+      return Boolean(skill) && (skill ? (enemy.cooldowns[skill.id] ?? 0) <= 0 : false);
+    });
     let skill: SkillDef | null = null;
     if (
-      skillEntries.length > 0 &&
+      available.length > 0 &&
       !statusPreventsSkills(enemy.statuses, this.statusRegistry) &&
       this.rng() > 0.4
     ) {
-      const picked = pickWeighted(this.rng, skillEntries, (entry) => entry.weight);
+      const picked = pickWeighted(this.rng, available, (entry) => entry.weight);
       if (picked) {
         skill = this.content.getSkill(picked.skillId) ?? null;
       }
@@ -1037,6 +1055,7 @@ export class TurnBattle {
 
   private resolveSkill(actor: BattleCombatant, skill: SkillDef, targetIndex?: number): void {
     this.log(`${actor.name} 使用了「${skill.name}」！`, 'info');
+    this.applyCooldown(actor, skill);
     const targets = this.targetsForSkill(actor, skill, targetIndex);
     for (const target of targets) {
       if (!target) {
@@ -1320,6 +1339,24 @@ export class TurnBattle {
     const dealt = actor.row === 'back' ? 0.75 : 1;
     const taken = target.row === 'back' ? 0.8 : 1;
     return dealt * taken;
+  }
+
+  private applyCooldown(actor: BattleCombatant, skill: SkillDef): void {
+    if (skill.cooldown && skill.cooldown > 0) {
+      actor.cooldowns[skill.id] = Math.floor(skill.cooldown);
+    }
+  }
+
+  private tickCooldowns(): void {
+    for (const combatant of [...this.battle.party, ...this.battle.enemies]) {
+      for (const [skillId, remaining] of Object.entries(combatant.cooldowns)) {
+        if (remaining <= 1) {
+          delete combatant.cooldowns[skillId];
+        } else {
+          combatant.cooldowns[skillId] = remaining - 1;
+        }
+      }
+    }
   }
 
   private environmentElementMultiplier(element: Element): number {

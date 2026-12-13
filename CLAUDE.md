@@ -133,7 +133,7 @@ python scripts/generate-icons.py
 ### 内容包（`contents/moonlit/content/src/`）
 
 - `characters.ts`：角色基础/成长属性、初始装备、等级技能；`companions.ts`：伙伴解锁条件与属性光环；
-- `skills.json` + `skills.ts`：玩家/敌方技能，数据表编辑器直接读写 JSON；
+- `skills.json` + `skills.ts`：玩家/敌方技能（支持冷却回合），数据表编辑器直接读写 JSON；
 - `items.json` + `items.ts`：消耗品、装备、关键道具、素材，数据表编辑器直接读写 JSON；`enhancements.ts`：装备升级方案；`itemSets.ts`：装备套装（成员、档位与属性加成）；
 - `enemies.json` + `enemies.ts`：敌人属性、技能权重、弱点/抗性、掉落与 HP 阶段，数据表编辑器直接读写 JSON；
 - `encounters.ts`：普通遭遇与 BOSS，含 `victoryEffects`；
@@ -294,7 +294,7 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-world`：13 项游戏时钟/天气/NPC 日程/环境光测试；
 - `@sylvie/rpg-status`：3 项状态效果测试；
 - `@sylvie/rpg-puzzle`：4 项机关开关/完成/视图测试；
-- `@sylvie/rpg-combat`：15 项自动战斗/敌人阶段/伙伴参战/环境修正/前后排测试；
+- `@sylvie/rpg-combat`：16 项自动战斗/敌人阶段/伙伴参战/环境修正/前后排/技能冷却测试；
 - `@sylvie/rpg-random` / `@sylvie/rpg-narrative`：由 `rpg-core` 集成测试覆盖；
 - `@sylvie/content-moonlit`：47 项 vitest（6 项内容引用完整性 + 41 项月影会话集成，含第二章成就、商店限购/特殊货币、快捷道具、场景状态、套装、伙伴与二周目继承）；
 - `@sylvie/rpg-input`：10 项绑定/手柄/焦点导航测试；

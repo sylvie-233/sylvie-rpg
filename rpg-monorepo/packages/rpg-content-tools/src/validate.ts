@@ -515,6 +515,12 @@ export function validateContentPack(
     if (skill.power < 0) {
       error('skill.power', `skills.${key}.power`, '技能倍率不能为负数');
     }
+    if (
+      skill.cooldown !== undefined &&
+      (!Number.isInteger(skill.cooldown) || skill.cooldown < 0)
+    ) {
+      error('skill.cooldown', `skills.${key}.cooldown`, '技能冷却必须是非负整数');
+    }
     for (const [index, infliction] of (skill.inflicts ?? []).entries()) {
       if (!hasStatus(infliction.statusId)) {
         error(
