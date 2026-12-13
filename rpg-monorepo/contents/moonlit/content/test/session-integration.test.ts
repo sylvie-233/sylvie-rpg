@@ -363,6 +363,26 @@ describe('养成与背包', () => {
     expect(CONTENT.enemies.star_echo?.phases?.[0]?.name).toBe('星陨');
   });
 
+  it('星光试炼后可进入星见之间并获得星冠', () => {
+    const session = new RpgSession(CONTENT);
+    session.newGame();
+    session.debugSetFlag('star_echo_cleared', true);
+    session.travel('star_sanctum');
+    expect(session.getState()?.currentMap).toBe('star_sanctum');
+    expect(CONTENT.maps.star_sanctum?.safe).toBe(true);
+
+    runDialogue(session, 'star_sanctum_keeper', [0]);
+    const state = session.getState();
+    if (!state) {
+      throw new Error('缺少游戏状态');
+    }
+    expect(state.flags.star_sanctum_entered).toBe(true);
+    expect(state.flags.star_diadem_taken).toBe(true);
+    expect(countItem(state, 'astral-diadem')).toBe(1);
+    session.checkAchievements();
+    expect(state.achievements.star_sanctum_found?.unlockedAt).toBeTruthy();
+  });
+
   it('星辉秘仪套装与星见狐奖励生效', () => {
     const bare = createPartyMember(CONTENT, 'hero', 5)!;
     bare.equipment = { weapon: null, armor: null, accessory: null };

@@ -463,5 +463,18 @@
       "spirit": 8,
       "luck": 5
     }
+  },
+  "astral-diadem": {
+    "id": "astral-diadem",
+    "name": "星冠",
+    "description": "星见之间祭坛上残留的星光凝成的冠冕。魔力 +12，精神 +10，幸运 +8。",
+    "kind": "accessory",
+    "icon": "moon-crystal",
+    "price": 2000,
+    "stats": {
+      "magic": 12,
+      "spirit": 10,
+      "luck": 8
+    }
   }
 }

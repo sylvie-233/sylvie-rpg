@@ -11,7 +11,7 @@
   "tilewidth": 32,
   "tileheight": 32,
   "nextlayerid": 5,
-  "nextobjectid": 8,
+  "nextobjectid": 10,
   "layers": [
     {
       "id": 1,
@@ -213,7 +213,7 @@
         1,
         1,
         1,
-        1,
+        50,
         1,
         1,
         1,
@@ -3244,6 +3244,53 @@
               "name": "count",
               "type": "int",
               "value": 1
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "name": "from_sanctum",
+          "type": "spawn",
+          "x": 432,
+          "y": 208,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": []
+        },
+        {
+          "id": 9,
+          "name": "to_sanctum",
+          "type": "transition",
+          "x": 432,
+          "y": 176,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "targetMap",
+              "type": "string",
+              "value": "star_sanctum"
+            },
+            {
+              "name": "targetSpawn",
+              "type": "string",
+              "value": "from_lake"
+            },
+            {
+              "name": "requiresFlag",
+              "type": "string",
+              "value": "star_echo_cleared"
+            },
+            {
+              "name": "blockedText",
+              "type": "string",
+              "value": "星门沉在湖光里，还没有回应你。"
             }
           ]
         }

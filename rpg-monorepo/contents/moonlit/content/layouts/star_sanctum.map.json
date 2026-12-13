@@ -1,0 +1,99 @@
+{
+  "id": "star_sanctum",
+  "name": "星见之间",
+  "base": "crystal_floor",
+  "width": 24,
+  "height": 18,
+  "legend": {
+    ".": "crystal_floor",
+    ",": "stone_floor",
+    "~": "water",
+    "V": "void",
+    "c": "crystal_wall",
+    "^": "crystal_altar",
+    "!": "statue",
+    "L": "lantern",
+    "p": "pillar",
+    "g": "crystal_glow",
+    "*": "flower_blue"
+  },
+  "layout": [
+    "cccccccccccccccccccccccc",
+    "c......................c",
+    "c...!..............!...c",
+    "c......VV......VV......c",
+    "c....p............p....c",
+    "c.........g^^g.........c",
+    "c........g.,,.g........c",
+    "c..........,,..........c",
+    "c..........,,..........c",
+    "c...~~~~...,,...~~~~...c",
+    "c...~~~~g..,,..g~~~~...c",
+    "c...~~~~...,,...~~~~...c",
+    "c..........,,..........c",
+    "c..........,,..........c",
+    "c...p......,,......p...c",
+    "c.......L..,,..L.......c",
+    "c..**......,,......**..c",
+    "ccccccccccc,cccccccccccc"
+  ],
+  "objects": [
+    {
+      "type": "spawn",
+      "name": "from_lake",
+      "x": 11,
+      "y": 16
+    },
+    {
+      "type": "transition",
+      "name": "to_lake",
+      "x": 11,
+      "y": 17,
+      "targetMap": "starlit_lake",
+      "targetSpawn": "from_sanctum"
+    },
+    {
+      "type": "npc",
+      "name": "npc_star_sanctum_keeper",
+      "label": "星之守望者",
+      "x": 13,
+      "y": 7,
+      "dialogue": "star_sanctum_keeper",
+      "sprite": "star-seer-atlas",
+      "solid": true
+    },
+    {
+      "type": "chest",
+      "name": "chest_star_sanctum",
+      "x": 3,
+      "y": 9,
+      "itemId": "elixir",
+      "count": 3
+    },
+    {
+      "type": "savepoint",
+      "name": "save_star_sanctum",
+      "x": 7,
+      "y": 13
+    },
+    {
+      "type": "spring",
+      "name": "spring_star_sanctum",
+      "x": 20,
+      "y": 9
+    },
+    {
+      "type": "sign",
+      "name": "sign_star_sanctum",
+      "x": 9,
+      "y": 16,
+      "text": "【星见之间】\n星图在此收束，未能落地的愿望在湖面下安静发光。"
+    }
+  ],
+  "meta": {
+    "name": "星见之间",
+    "safe": true,
+    "encounterRate": 0,
+    "encounters": []
+  }
+}

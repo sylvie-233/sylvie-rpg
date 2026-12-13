@@ -62,6 +62,23 @@ try {
     'forest',
   );
 
+  await page.evaluate(() => {
+    window.__sylvieBridge.debugSetFlag('star_echo_cleared');
+    window.__sylvieBridge.debugEnterMap('star_sanctum', 'from_lake');
+  });
+  await page.waitForTimeout(600);
+  assert.equal(
+    await page.evaluate(() => window.__sylvieBridge.getState().mapId),
+    'star_sanctum',
+  );
+  assert.equal(
+    await page.evaluate(() =>
+      window.__sylvieGame?.cache.tilemap.exists('star_sanctum'),
+    ),
+    true,
+    '隐藏圣所地图应按需加载 Tiled JSON',
+  );
+
   await page.evaluate(() =>
     window.__sylvieBridge.debugStartDialogue('villager'),
   );
@@ -116,7 +133,7 @@ try {
   );
 
   console.log(
-    'E2E 冒烟通过：标题 → 新游戏 → 存档 → 回标题 → 读档 → 切换地图 → 对话 → 商店 → 战斗（按需纹理）→ 结局',
+    'E2E 冒烟通过：标题 → 新游戏 → 存档 → 回标题 → 读档 → 切换地图 → 隐藏圣所 → 对话 → 商店 → 战斗（按需纹理）→ 结局',
   );
 } finally {
   await app?.close().catch(() => undefined);

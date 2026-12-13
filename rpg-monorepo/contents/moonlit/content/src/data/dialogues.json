@@ -1059,15 +1059,120 @@
             ]
           },
           {
+            "label": "湖岸北边那扇门是什么？",
+            "condition": {
+              "flag": "star_echo_cleared"
+            },
+            "next": "sanctum_hint"
+          },
+          {
             "label": "离开"
           }
         ]
       },
       "star_battle": {
         "text": "星光会记住每一位挑战者。"
+      },
+      "sanctum_hint": {
+        "text": "那是星见之间的门。只有被星之回响承认的人，才能看见门里的光。\n沿着湖岸向北走，别惊动水面上的星图。"
       }
     },
     "speaker": "星见者",
+    "portrait": "star_seer"
+  },
+  "star_sanctum_keeper": {
+    "id": "star_sanctum_keeper",
+    "entry": "route",
+    "nodes": {
+      "route": {
+        "text": "",
+        "condition": {
+          "flag": "star_sanctum_entered"
+        },
+        "next": "repeat",
+        "fallback": "intro_1"
+      },
+      "intro_1": {
+        "text": "你踏过了星图的边界。这里是星见之间，所有未能落地的愿望都会在此停留。",
+        "next": "intro_2"
+      },
+      "intro_2": {
+        "text": "那座祭坛并非用来祈祷，而是用来记住。记住每一个曾抬头看星星的人。",
+        "effects": [
+          {
+            "type": "setFlag",
+            "flag": "star_sanctum_entered"
+          }
+        ],
+        "next": "intro_3"
+      },
+      "intro_3": {
+        "text": "既然你走到了这里，就带走这顶星冠吧。它不赋予力量，只提醒你——你曾被星光看见。",
+        "choices": [
+          {
+            "label": "收下星冠",
+            "effects": [
+              {
+                "type": "giveItem",
+                "itemId": "astral-diadem",
+                "count": 1
+              },
+              {
+                "type": "setFlag",
+                "flag": "star_diadem_taken"
+              },
+              {
+                "type": "notify",
+                "text": "获得了「星冠」。"
+              }
+            ],
+            "next": "received"
+          },
+          {
+            "label": "暂时不取",
+            "next": "farewell"
+          }
+        ]
+      },
+      "received": {
+        "text": "愿星光在你回头时仍然亮着。"
+      },
+      "farewell": {
+        "text": "星冠会留在这里，等你下次再来。星光不催促赶路的人。"
+      },
+      "repeat": {
+        "text": "祭坛的光很安静。你可以在这里歇一会儿。",
+        "choices": [
+          {
+            "label": "收下星冠",
+            "condition": {
+              "flag": "star_sanctum_entered",
+              "notFlag": "star_diadem_taken"
+            },
+            "effects": [
+              {
+                "type": "giveItem",
+                "itemId": "astral-diadem",
+                "count": 1
+              },
+              {
+                "type": "setFlag",
+                "flag": "star_diadem_taken"
+              },
+              {
+                "type": "notify",
+                "text": "获得了「星冠」。"
+              }
+            ],
+            "next": "received"
+          },
+          {
+            "label": "离开"
+          }
+        ]
+      }
+    },
+    "speaker": "星之守望者",
     "portrait": "star_seer"
   },
   "eclipse_guardian": {

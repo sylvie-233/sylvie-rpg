@@ -153,6 +153,15 @@
     ]
   },
   {
+    "id": "star_sanctum",
+    "name": "星见之间",
+    "width": 24,
+    "height": 18,
+    "safe": true,
+    "encounterRate": 0,
+    "encounters": []
+  },
+  {
     "id": "eclipse_ruins",
     "name": "蚀月遗迹",
     "width": 32,

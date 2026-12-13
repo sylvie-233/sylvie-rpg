@@ -80,6 +80,7 @@ export const MAP_BGM: Record<string, string> = {
   inn: 'town',
   plains: 'plains',
   starlit_lake: 'title',
+  star_sanctum: 'title',
   forest: 'forest',
   cave: 'dungeon',
   eclipse_ruins: 'ruins',

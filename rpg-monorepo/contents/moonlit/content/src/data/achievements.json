@@ -198,5 +198,15 @@
       "type": "flag",
       "flag": "joined_star_seer"
     }
+  },
+  {
+    "id": "star_sanctum_found",
+    "title": "星见之间",
+    "description": "穿过星落湖畔北岸的星门，找到只向星之回响敞开的隐秘圣所。",
+    "hidden": true,
+    "condition": {
+      "type": "flag",
+      "flag": "star_sanctum_entered"
+    }
   }
 ]
