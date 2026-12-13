@@ -10,6 +10,7 @@ import { ENEMIES } from './data/enemies';
 import { ITEMS } from './data/items';
 import { ITEM_SETS } from './data/itemSets';
 import { MAPS } from './data/maps';
+import { MOONLIT_LOCALES } from './i18n';
 import { PUZZLES } from './data/puzzles';
 import { QUESTS } from './data/quests';
 import { RECIPES } from './data/recipes';
@@ -43,6 +44,7 @@ export const MOONLIT_CONTENT: RpgContentPack = {
   statusEffects: STATUS_EFFECTS,
   itemSets: ITEM_SETS,
   companions: COMPANIONS,
+  locales: MOONLIT_LOCALES,
   skillTrees: SKILL_TREES,
   initial: {
     party: [{ characterId: 'hero', level: 1 }],
@@ -102,6 +104,7 @@ export const MOONLIT_CONTENT: RpgContentPack = {
       },
     },
     defaultDifficultyId: 'normal',
+    defaultLocaleId: 'zh-CN',
     ending: {
       title: '月之泪 · 完',
       paragraphs: [

@@ -2,7 +2,15 @@ import { useEffect, useState } from 'react';
 
 import type { GameController, UiState } from '@sylvie/types';
 
-import { Button, EmptyHint, Icon, KIND_LABEL, Panel, statBonuses } from './ui-kit';
+import {
+  Button,
+  EmptyHint,
+  Icon,
+  KIND_LABEL,
+  Panel,
+  statBonuses,
+  useTranslate,
+} from './ui-kit';
 
 export function ShopScreen({
   state,
@@ -11,6 +19,7 @@ export function ShopScreen({
   state: UiState;
   controller: GameController;
 }) {
+  const t = useTranslate();
   const shop = state.shop;
   const [tab, setTab] = useState<'buy' | 'sell'>('buy');
   const [quantity, setQuantity] = useState(1);
@@ -39,7 +48,7 @@ export function ShopScreen({
           </div>
           <div className="rpg-shop-gold">
             <Icon name="silver-coin" size={22} />
-            持有金币 <strong>{shop.gold} G</strong>
+            {t('持有金币')} <strong>{shop.gold} G</strong>
             {shop.currency ? (
               <span className="rpg-shop-currency">
                 <Icon name={shop.currency.icon} size={20} />
@@ -48,21 +57,21 @@ export function ShopScreen({
             ) : null}
           </div>
           <Button variant="ghost" onClick={() => controller.closeShop()}>
-            离开商店 <kbd>Esc</kbd>
+            {t('离开商店')} <kbd>Esc</kbd>
           </Button>
         </header>
 
         <div className="rpg-shop-toolbar">
           <div className="rpg-segmented">
             <Button variant={tab === 'buy' ? 'primary' : 'ghost'} onClick={() => setTab('buy')}>
-              购买
+              {t('购买')}
             </Button>
             <Button variant={tab === 'sell' ? 'primary' : 'ghost'} onClick={() => setTab('sell')}>
-              出售
+              {t('出售')}
             </Button>
           </div>
           <div className="rpg-shop-quantity">
-            <span>数量</span>
+            <span>{t('数量')}</span>
             {[1, 5, 10].map((value) => (
               <Button
                 key={value}
@@ -78,7 +87,7 @@ export function ShopScreen({
         <div className="rpg-shop-list">
           {tab === 'buy' ? (
             shop.buy.length === 0 ? (
-              <EmptyHint>这家店暂时没有商品。</EmptyHint>
+              <EmptyHint>{t('这家店暂时没有商品。')}</EmptyHint>
             ) : (
               shop.buy.map((entry) => {
                 const total = entry.price * quantity;
@@ -96,32 +105,32 @@ export function ShopScreen({
                       <div>
                         <header>
                           <h3>{entry.item.name}</h3>
-                          <span className="rpg-tag">{KIND_LABEL[entry.item.kind]}</span>
+                          <span className="rpg-tag">{t(KIND_LABEL[entry.item.kind])}</span>
                         </header>
                         <p>{entry.item.description}</p>
-                        {statBonuses(entry.item.stats) ? (
-                          <p className="rpg-item-stats">{statBonuses(entry.item.stats)}</p>
+                        {statBonuses(entry.item.stats, t) ? (
+                          <p className="rpg-item-stats">{statBonuses(entry.item.stats, t)}</p>
                         ) : null}
                         <p className="rpg-muted">
-                          持有 {entry.owned}
+                          {t('持有 {count}', { count: entry.owned })}
                           {stock === undefined
-                            ? ' · 不限量'
+                            ? ` · ${t('不限量')}`
                             : stock <= 0
-                              ? ' · 今日售罄'
-                              : ` · 库存 ${stock}`}
+                              ? ` · ${t('今日售罄')}`
+                              : ` · ${t('库存 {count}', { count: stock })}`}
                         </p>
                       </div>
                     </div>
                     <div className="rpg-shop-item-buy">
                       <span>
-                        {entry.price} {unit} / 件
+                        {t('{price} {unit} / 件', { price: entry.price, unit })}
                       </span>
                       <Button
                         variant="primary"
                         disabled={!affordable || soldOut || notEnoughStock}
                         onClick={() => controller.shopBuy(entry.item.id, quantity)}
                       >
-                        购买 ×{quantity}
+                        {t('购买 ×{count}', { count: quantity })}
                         <small>
                           {total} {unit}
                         </small>
@@ -132,7 +141,7 @@ export function ShopScreen({
               })
             )
           ) : shop.sell.length === 0 ? (
-            <EmptyHint>没有可以出售的物品。</EmptyHint>
+            <EmptyHint>{t('没有可以出售的物品。')}</EmptyHint>
           ) : (
             shop.sell.map((entry) => (
               <Panel className="rpg-shop-item" key={entry.item.id}>
@@ -141,23 +150,23 @@ export function ShopScreen({
                   <div>
                     <header>
                       <h3>{entry.item.name}</h3>
-                      <span className="rpg-tag">{KIND_LABEL[entry.item.kind]}</span>
+                      <span className="rpg-tag">{t(KIND_LABEL[entry.item.kind])}</span>
                     </header>
                     <p>{entry.item.description}</p>
                     <p className="rpg-muted">
-                      持有 {entry.owned}
-                      {entry.owned <= 0 ? ' · 装备中的物品不可出售' : ''}
+                      {t('持有 {count}', { count: entry.owned })}
+                      {entry.owned <= 0 ? ` · ${t('装备中的物品不可出售')}` : ''}
                     </p>
                   </div>
                 </div>
                 <div className="rpg-shop-item-buy">
-                  <span>{entry.price} G / 件</span>
+                  <span>{t('{price} G / 件', { price: entry.price })}</span>
                   <Button
                     variant="primary"
                     disabled={entry.owned < quantity}
                     onClick={() => controller.shopSell(entry.item.id, quantity)}
                   >
-                    出售 ×{quantity}
+                    {t('出售 ×{count}', { count: quantity })}
                     <small>{entry.price * quantity} G</small>
                   </Button>
                 </div>

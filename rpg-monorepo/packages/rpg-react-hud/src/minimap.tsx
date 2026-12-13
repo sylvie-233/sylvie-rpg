@@ -1,3 +1,5 @@
+import { useTranslate } from '@sylvie/rpg-react';
+
 export interface MinimapMarker {
   id?: string;
   /** 地图像素坐标（与 mapWidth/mapHeight 同一坐标系） */
@@ -29,8 +31,9 @@ export function Minimap({
   markers = [],
   width = 180,
   className,
-  alt = '小地图',
+  alt,
 }: MinimapProps) {
+  const t = useTranslate();
   if (!src || mapWidth <= 0 || mapHeight <= 0) {
     return null;
   }
@@ -38,24 +41,25 @@ export function Minimap({
     left: `${((Math.max(0, Math.min(mapWidth - 1, x)) + 0.5) / mapWidth) * 100}%`,
     top: `${((Math.max(0, Math.min(mapHeight - 1, y)) + 0.5) / mapHeight) * 100}%`,
   });
+  const label = alt ?? t('小地图');
   const allMarkers: MinimapMarker[] = [
     ...markers,
-    { id: 'player', x: player.x, y: player.y, kind: 'player', label: '当前位置' },
+    { id: 'player', x: player.x, y: player.y, kind: 'player', label: t('当前位置') },
   ];
   return (
     <div
       className={`rpg-minimap${className ? ` ${className}` : ''}`}
       style={{ width }}
-      aria-label={alt}
+      aria-label={label}
       role="img"
     >
-      <img src={src} alt={alt} draggable={false} />
+      <img src={src} alt={label} draggable={false} />
       {allMarkers.map((marker, index) => (
         <span
           key={marker.id ?? `${marker.kind ?? 'marker'}-${index}`}
           className={`rpg-minimap-marker rpg-minimap-${marker.kind ?? 'custom'}`}
           style={markerStyle(marker.x, marker.y)}
-          title={marker.label}
+          title={marker.label ? t(marker.label) : undefined}
         />
       ))}
     </div>

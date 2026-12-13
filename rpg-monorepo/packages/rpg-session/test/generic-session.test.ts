@@ -147,6 +147,25 @@ const CONTENT: RpgContentPack = {
       condition: { type: 'flag', flag: 'met_npc' },
     },
   ],
+  locales: [
+    { id: 'zh-CN', name: '简体中文' },
+    {
+      id: 'en',
+      name: 'English',
+      messages: {
+        '药草': 'Herb',
+        '测试勇者': 'Test Hero',
+        '勇者': 'Hero',
+        '测试村': 'Test Village',
+        '测试任务': 'Test Quest',
+        '测试商店': 'Test Shop',
+        '初次交谈': 'First Talk',
+        '测试开始。': 'Test start.',
+        '欢迎来到测试村。': 'Welcome to Test Village.',
+        '测试结束': 'Test End',
+      },
+    },
+  ],
   initial: {
     party: [{ characterId: 'hero', level: 1 }],
     inventory: [{ itemId: 'herb', count: 1 }],
@@ -163,6 +182,7 @@ const CONTENT: RpgContentPack = {
     expCurve: { base: 10, exponent: 1.5, maxLevel: 10 },
     mainQuestId: 'quest1',
     display: { width: 320, height: 180, tileSize: 16 },
+    defaultLocaleId: 'zh-CN',
     ending: { title: '测试结束', paragraphs: ['完'] },
   },
 };
@@ -186,6 +206,27 @@ class MemoryStorage implements SaveStorage {
 }
 
 describe('通用会话引擎（不依赖月影物语内容）', () => {
+  it('语言设置驱动快照内容翻译并可回退原文', () => {
+    const session = new RpgSession(CONTENT);
+    session.newGame();
+    const chinese = session.buildSnapshot(true, [], false);
+    expect(chinese.settings.localeId).toBe('zh-CN');
+    expect(chinese.inventory[0]?.item.name).toBe('药草');
+
+    session.setLocale('en');
+    session.startDialogue('intro');
+    const english = session.buildSnapshot(true, [], false);
+    expect(english.settings.localeId).toBe('en');
+    expect(english.locales?.map((locale) => locale.id)).toEqual(['zh-CN', 'en']);
+    expect(english.inventory[0]?.item.name).toBe('Herb');
+    expect(english.quests[0]?.title).toBe('Test Quest');
+    expect(english.locationName).toBe('Test Village');
+    expect(english.dialogue?.text).toBe('Welcome to Test Village.');
+
+    session.setLocale('missing');
+    expect(session.buildSnapshot(true, [], false).settings.localeId).toBe('en');
+  });
+
   it('从内容包初始化世界、队伍与任务', () => {
     const session = new RpgSession(CONTENT, { now: () => 1000 });
     session.newGame();

@@ -32,7 +32,7 @@
   - `packages/rpg-core`：**兼容聚合包**，转发以上运行时模块；新代码优先依赖细粒度包；
   - `packages/rpg-input`：**可复用**输入模块（动作绑定、冲突检测、序列化、手柄解析与方向焦点导航）；
   - `packages/rpg-audio`：**可复用**音频模块（文件 BGM/SFX、程序化合成回退、音量分组/WebAudio 解锁）；
-  - `packages/rpg-i18n`：**可复用**本地化模块（文本 key、语言回退、插值/复数、Intl 格式化、字体映射与语言注册表）；
+  - `packages/rpg-i18n`：**可复用**本地化模块（文本 key、语言回退、插值/复数、Intl 格式化、字体映射、语言注册表与 `translateDeep` 快照翻译）；`rpg-react` 的 `RpgI18nProvider` / `useTranslate` 提供 UI 词条上下文；
   - `packages/rpg-session`：**可复用**会话引擎（以 `RpgContentPack` 驱动探索/对话/任务/战斗/商店/存档/结局）；
   - `packages/rpg-phaser-world`：**可复用** Phaser 网格世界（移动/碰撞/实体贴图/对象属性/按键）；
   - `packages/rpg-phaser-battle`：**可复用** Phaser 战斗舞台；
@@ -297,12 +297,12 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-puzzle`：4 项机关开关/完成/视图测试；
 - `@sylvie/rpg-combat`：16 项自动战斗/敌人阶段/伙伴参战/环境修正/前后排/技能冷却测试；
 - `@sylvie/rpg-random` / `@sylvie/rpg-narrative`：由 `rpg-core` 集成测试覆盖；
-- `@sylvie/content-moonlit`：53 项 vitest（6 项内容引用完整性 + 45 项月影会话集成 + 2 项 JSON Schema 校验，含第二章成就、商店限购/特殊货币、快捷道具、场景状态、套装、伙伴、星见之间与二周目继承）；
+- `@sylvie/content-moonlit`：55 项 vitest（6 项内容引用完整性 + 47 项月影会话集成 + 2 项 JSON Schema 校验，含第二章成就、商店限购/特殊货币、快捷道具、场景状态、套装、伙伴、星见之间、英文快照/多行对话与二周目继承）；
 - `@sylvie/rpg-input`：10 项绑定/手柄/焦点导航测试；
 - `@sylvie/rpg-audio`：9 项混音/SFX/BGM/文件缓存/预加载/后端回退测试；
-- `@sylvie/rpg-i18n`：6 项回退/插值/复数/格式化/语言注册表/字体测试；
+- `@sylvie/rpg-i18n`：7 项回退/插值/复数/格式化/语言注册表/字体/深度翻译测试；
 - `@sylvie/rpg-content-tools`：15 项校验/Schema/DSL/内容引用/资源清单/PNG 占位图/套装/伙伴校验测试；
-- `@sylvie/rpg-session`：11 项 vitest（通用会话、时间推进、天气推进、队伍互换、装备隔离与后备换装、天赋点与升级、状态机流转、旧档补全与净化，不依赖本作内容）；
+- `@sylvie/rpg-session`：12 项 vitest（通用会话、时间推进、天气推进、队伍互换、装备隔离与后备换装、天赋点与升级、状态机流转、旧档补全与净化、语言切换快照翻译，不依赖本作内容）；
 - `@sylvie/game`：7 项 vitest（桥接存档/继续、战斗指令、商店、音频设置、按键绑定、无 localStorage 存档失败、调试动作）；
 - `@sylvie/map-editor`：8 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象、尺寸调整、序列化、对象引用校验）；
 - `@sylvie/dialogue-editor`：8 项 vitest（节点改名/删除、端口连线、校验、自动布局、规范化、条件预览）；
@@ -328,7 +328,7 @@ python scripts/generate-icons.py
 ## 已知范围
 
 - 音频已接入 7 个 BGM 与 20 个 SFX 文件，按地图/模式切换并循环；未覆盖的事件仍回退程序化合成，暂无语音文件；
-- 键盘按键重映射已接入设置与 Phaser 热更新；手柄方向键/A/B/Start 已接入 UI 焦点导航；设置支持界面文字缩放、减少动效与高对比度；无多语言、官方云后端；
+- 键盘按键重映射已接入设置与 Phaser 热更新；手柄方向键/A/B/Start 已接入 UI 焦点导航；设置支持界面文字缩放、减少动效、高对比度与简体中文/English 切换；内容词条以中文原文为 key，缺失回退中文；无官方云后端；
 - 成就/图鉴已接入菜单与存档；内容包与通用会话已拆分；
 - 地图编辑器支持单 tileset、未压缩图块层与第一个对象层；不支持无限地图、自动图块与多对象层编辑；
 - 对话编辑器使用结构化条件（AND）与自由节点画布；暂不支持 Yarn 任意表达式、节点分组与本地化表；
@@ -345,6 +345,7 @@ python scripts/generate-icons.py
 - `docs/架构与复用.md`：分层、依赖方向、新 RPG 项目接入步骤与代码示例；
 - `docs/模块API.md`：各包主要 API 与注入契约速查；
 - `docs/音频系统.md`：BGM/SFX 映射、音效生成、音量与预加载；
+- `docs/本地化.md`：内容包语言表、设置与存档、快照翻译、React 词条与新增语言步骤；
 - `docs/打包与发布.md`：Windows NSIS 与 macOS/Linux ZIP/DEB/RPM 预留；
 - `CONTRIBUTING.md`：环境、检查、分层约定、新增模块与提交规范；
 - `docs/通用RPG框架路线图.md`：分阶段扩展/优化/编辑器/质量计划；

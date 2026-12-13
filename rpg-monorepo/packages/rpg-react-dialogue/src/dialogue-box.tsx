@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { DialogueView, TextSpeed } from '@sylvie/types';
 
-import { Icon, Portrait } from '@sylvie/rpg-react';
+import { Icon, Portrait, useTranslate } from '@sylvie/rpg-react';
 
 const TEXT_SPEED_MS: Record<TextSpeed, number> = {
   slow: 30,
@@ -24,6 +24,7 @@ export function DialogueBox({
   onAdvance,
   onChoose,
 }: DialogueBoxProps) {
+  const t = useTranslate();
   const speed = TEXT_SPEED_MS[textSpeed];
   const [count, setCount] = useState(0);
 
@@ -100,7 +101,7 @@ export function DialogueBox({
         <div className="rpg-dialogue-main">
           <header className="rpg-dialogue-speaker">
             <span>{dialogue.speaker || '……'}</span>
-            <span className="rpg-dialogue-hint">空格 / 点击继续</span>
+            <span className="rpg-dialogue-hint">{t('空格 / 点击继续')}</span>
           </header>
           <p className="rpg-dialogue-text" aria-live="polite">
             {dialogue.text.slice(0, count)}

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { localeFontFamily } from '../src/fonts';
 import { createLocaleStore, readStoredLocale, writeStoredLocale } from '../src/store';
 import type { LocaleStorageLike } from '../src/store';
-import { createTranslator } from '../src/translator';
+import { containsCjk, createTranslator, translateDeep } from '../src/translator';
 
 const CATALOGS = {
   'zh-CN': {
@@ -37,6 +37,33 @@ describe('翻译器', () => {
     expect(translator.t('items.count', { count: 1 })).toBe('1 item');
     expect(translator.t('items.count', { count: 3 })).toBe('3 items');
     expect(translator.t('missing', undefined, '兜底')).toBe('兜底');
+    expect(translator.t('第 {round} 回合', { round: 3 })).toBe('第 3 回合');
+  });
+
+  it('深度翻译只处理 CJK 展示文本', () => {
+    const translator = createTranslator({
+      locale: 'en',
+      messages: {
+        en: {
+          '获得药草': 'Obtained Herb',
+          'menu': 'Menu',
+        },
+      },
+    });
+    expect(containsCjk('获得药草')).toBe(true);
+    expect(containsCjk('item.herb')).toBe(false);
+    const source = {
+      id: 'herb',
+      name: '获得药草',
+      tags: ['menu', '获得药草'],
+      nested: { flag: 'met_elder', text: '获得药草' },
+    };
+    expect(translateDeep(source, translator)).toEqual({
+      id: 'herb',
+      name: 'Obtained Herb',
+      tags: ['menu', 'Obtained Herb'],
+      nested: { flag: 'met_elder', text: 'Obtained Herb' },
+    });
   });
 
   it('缺失键回调与格式化', () => {

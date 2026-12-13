@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { Element, ItemKind, NotificationView, Stats } from '@sylvie/types';
 
 import { useRpgAssets } from './assets-context';
+import { useTranslate } from './i18n-context';
 
 export const ELEMENT_LABEL: Record<Element, string> = {
   physical: '物理',
@@ -16,8 +17,8 @@ export const ELEMENT_LABEL: Record<Element, string> = {
 export const STAT_LABEL: Record<keyof Stats, string> = {
   maxHp: '最大 HP',
   maxMp: '最大 MP',
-  attack: '攻击',
-  defense: '防御',
+  attack: '攻击力',
+  defense: '防御力',
   magic: '魔力',
   spirit: '魔防',
   speed: '速度',
@@ -253,22 +254,29 @@ export function formatDate(timestamp: number): string {
   }
 }
 
-export function statBonuses(stats: Partial<Stats> | undefined): string {
+export function statBonuses(
+  stats: Partial<Stats> | undefined,
+  translate: (key: string) => string = (key) => key,
+): string {
   if (!stats) {
     return '';
   }
   return (Object.entries(stats) as [keyof Stats, number][])
     .filter(([, value]) => value !== 0)
-    .map(([key, value]) => `${STAT_LABEL[key]} ${value > 0 ? '+' : ''}${value}`)
-    .join('，');
+    .map(
+      ([key, value]) =>
+        `${translate(STAT_LABEL[key])} ${value > 0 ? '+' : ''}${value}`,
+    )
+    .join(translate('，'));
 }
 
 export function StatRows({ stats }: { stats: Stats }) {
+  const t = useTranslate();
   return (
     <div className="rpg-stat-grid">
       {(Object.keys(STAT_LABEL) as (keyof Stats)[]).map((key) => (
         <div className="rpg-stat-row" key={key}>
-          <span>{STAT_LABEL[key]}</span>
+          <span>{t(STAT_LABEL[key])}</span>
           <strong>{stats[key]}</strong>
         </div>
       ))}

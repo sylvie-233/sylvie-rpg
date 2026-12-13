@@ -4,7 +4,7 @@ import type { GameController, UiState } from '@sylvie/types';
 
 import { Minimap, QuickBar } from '@sylvie/rpg-react-hud';
 
-import { Bar, Button, formatPlaytime, Icon, Portrait } from './ui-kit';
+import { Bar, Button, formatPlaytime, Icon, Portrait, useTranslate } from './ui-kit';
 import { minimapUrl } from './assets';
 
 export function ExploreHud({
@@ -14,6 +14,7 @@ export function ExploreHud({
   state: UiState;
   controller: GameController;
 }) {
+  const t = useTranslate();
   const leader = state.party[0];
   const mainQuest = state.quests.find(
     (quest) => quest.kind === 'main' && quest.status === 'active',
@@ -46,7 +47,7 @@ export function ExploreHud({
         <div className="rpg-hud-location">
           <Icon name="moon-crystal" size={22} />
           <div>
-            <strong>{state.locationName || '旅途中'}</strong>
+            <strong>{state.locationName || t('旅途中')}</strong>
             {leader ? (
               <span>
                 {leader.name} · Lv.{leader.level}
@@ -68,8 +69,12 @@ export function ExploreHud({
               {activeCompanion.name}
             </span>
           ) : null}
-          <span className="rpg-hud-time" title="游戏时间">
-            {state.clock.label}
+          <span className="rpg-hud-time" title={t('游戏时间')}>
+            {t('第 {day} 天 {hour}:{minute}', {
+              day: state.clock.day,
+              hour: String(state.clock.hour).padStart(2, '0'),
+              minute: String(state.clock.minute).padStart(2, '0'),
+            })}
           </span>
           {state.weather ? (
             <span
@@ -80,7 +85,7 @@ export function ExploreHud({
               {state.weather.name}
             </span>
           ) : null}
-          <span className="rpg-hud-playtime" title="游玩时间">
+          <span className="rpg-hud-playtime" title={t('游玩时间')}>
             {formatPlaytime(state.playtime)}
           </span>
           <Button
@@ -88,7 +93,7 @@ export function ExploreHud({
             className="rpg-hud-menu"
             onClick={() => controller.openMenu('inventory')}
           >
-            菜单 <kbd>Esc</kbd>
+            {t('菜单')} <kbd>Esc</kbd>
           </Button>
         </div>
       </div>
@@ -101,7 +106,7 @@ export function ExploreHud({
             mapHeight={state.mapHeight}
             player={state.playerTile}
             width={180}
-            alt={`${state.locationName} 小地图`}
+            alt={t('{location} 小地图', { location: state.locationName })}
           />
         </div>
       ) : null}
@@ -122,7 +127,10 @@ export function ExploreHud({
                     <span
                       key={status.id}
                       className="rpg-hud-status"
-                      title={`${status.name}（剩余 ${status.remaining}）`}
+                      title={t('{name}（剩余 {count}）', {
+                        name: status.name,
+                        count: status.remaining,
+                      })}
                     >
                       <Icon name={status.icon} size={13} />
                     </span>
@@ -146,7 +154,7 @@ export function ExploreHud({
         <div className="rpg-quest-tracker">
           <div className="rpg-quest-tracker-head">
             <Icon name="quest" size={20} />
-            <span>主线 · {mainQuest.title}</span>
+            <span>{t('主线 · {title}', { title: mainQuest.title })}</span>
           </div>
           <p>{mainQuest.objective}</p>
           {mainQuest.requirement ? (
@@ -168,10 +176,10 @@ export function ExploreHud({
 
       <div className="rpg-hud-hint">
         <span>
-          <kbd>WASD</kbd> / <kbd>方向键</kbd> 移动
+          <kbd>WASD</kbd> / <kbd>{t('方向键')}</kbd> {t('移动')}
         </span>
         <span>
-          <kbd>空格</kbd> 交互
+          <kbd>{t('空格')}</kbd> {t('交互')}
         </span>
       </div>
     </div>

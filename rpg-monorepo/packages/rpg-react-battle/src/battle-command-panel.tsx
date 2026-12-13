@@ -8,7 +8,7 @@ import type {
   SkillDef,
 } from '@sylvie/types';
 
-import { Button, EmptyHint, Icon, Portrait } from '@sylvie/rpg-react';
+import { Button, EmptyHint, Icon, Portrait, useTranslate } from '@sylvie/rpg-react';
 
 type Pending =
   | { kind: 'attack' }
@@ -80,6 +80,7 @@ export function BattleCommandPanel({
   auto = false,
   onToggleAuto,
 }: BattleCommandPanelProps) {
+  const t = useTranslate();
   const [pending, setPending] = useState<Pending | null>(null);
   const [submenu, setSubmenu] = useState<Submenu>('root');
   const actor = battle.actorId
@@ -163,7 +164,7 @@ export function BattleCommandPanel({
       <header className="rpg-battle-command-head">
         <div className="rpg-battle-actor-block">
           <span className="rpg-battle-actor">
-            {actor ? `${actor.name} 的回合` : '等待行动…'}
+            {actor ? t('{name} 的回合', { name: actor.name }) : t('等待行动…')}
           </span>
           {actor ? (
             <span className="rpg-battle-actor-vitals">
@@ -178,10 +179,10 @@ export function BattleCommandPanel({
               className="rpg-battle-auto"
               onClick={onToggleAuto}
             >
-              {auto ? '自动中' : '自动'}
+              {auto ? t('自动中') : t('自动')}
             </Button>
           ) : null}
-          {battle.canFlee ? null : <span className="rpg-tag is-main">无法逃跑</span>}
+          {battle.canFlee ? null : <span className="rpg-tag is-main">{t('无法逃跑')}</span>}
         </div>
       </header>
 
@@ -195,20 +196,20 @@ export function BattleCommandPanel({
               setSubmenu('target');
             }}
           >
-            攻击
+            {t('攻击')}
           </Button>
           <Button disabled={!actor} onClick={() => setSubmenu('skills')}>
-            技能
+            {t('技能')}
           </Button>
           <Button disabled={!actor} onClick={() => setSubmenu('items')}>
-            道具
+            {t('道具')}
           </Button>
           <Button disabled={!actor} onClick={() => dispatch({ type: 'defend' })}>
-            防御
+            {t('防御')}
           </Button>
           {battle.canFlee ? (
             <Button variant="ghost" disabled={!actor} onClick={() => dispatch({ type: 'flee' })}>
-              逃跑
+              {t('逃跑')}
             </Button>
           ) : null}
         </div>
@@ -217,14 +218,14 @@ export function BattleCommandPanel({
       {submenu === 'skills' ? (
         <div className="rpg-command-list">
           <header>
-            <strong>选择技能</strong>
+            <strong>{t('选择技能')}</strong>
             {actor ? (
               <span className="rpg-command-mp">
                 MP {actor.mp}/{actor.maxMp}
               </span>
             ) : null}
             <Button variant="ghost" onClick={() => setSubmenu('root')}>
-              返回
+              {t('返回')}
             </Button>
           </header>
           {actor && actor.skills.length > 0 ? (
@@ -245,13 +246,13 @@ export function BattleCommandPanel({
                     <small>{skill.description}</small>
                   </span>
                   <span className="rpg-tag">
-                    {cooldown > 0 ? `冷却 ${cooldown}` : `MP ${skill.mpCost}`}
+                    {cooldown > 0 ? t('冷却 {count}', { count: cooldown }) : `MP ${skill.mpCost}`}
                   </span>
                 </button>
               );
             })
           ) : (
-            <EmptyHint>还没有学会技能。</EmptyHint>
+            <EmptyHint>{t('还没有学会技能。')}</EmptyHint>
           )}
         </div>
       ) : null}
@@ -259,9 +260,9 @@ export function BattleCommandPanel({
       {submenu === 'items' ? (
         <div className="rpg-command-list">
           <header>
-            <strong>选择道具</strong>
+            <strong>{t('选择道具')}</strong>
             <Button variant="ghost" onClick={() => setSubmenu('root')}>
-              返回
+              {t('返回')}
             </Button>
           </header>
           {usableItems.length > 0 ? (
@@ -281,7 +282,7 @@ export function BattleCommandPanel({
               </button>
             ))
           ) : (
-            <EmptyHint>没有可用的战斗道具。</EmptyHint>
+            <EmptyHint>{t('没有可用的战斗道具。')}</EmptyHint>
           )}
         </div>
       ) : null}
@@ -291,13 +292,13 @@ export function BattleCommandPanel({
           <header>
             <strong>
               {needsEnemyTarget(pending)
-                ? '选择敌人'
+                ? t('选择敌人')
                 : needsAllyTarget(pending)
-                  ? '选择队友'
-                  : '选择目标'}
+                  ? t('选择队友')
+                  : t('选择目标')}
             </strong>
             <Button variant="ghost" onClick={reset}>
-              返回
+              {t('返回')}
             </Button>
           </header>
           {needsEnemyTarget(pending) ? (
@@ -341,12 +342,12 @@ export function BattleCommandPanel({
                       <Portrait name={member.portrait} size={28} />
                     )}
                     <strong>{member.name}</strong>
-                    {member.guest ? <span className="rpg-tag">伙伴</span> : null}
+                    {member.guest ? <span className="rpg-tag">{t('战斗伙伴')}</span> : null}
                     <span>
                       HP {member.hp}/{member.maxHp}
                       <br />
                       MP {member.mp}/{member.maxMp}
-                      {!member.alive ? ' · 倒下' : ''}
+                      {!member.alive ? ` · ${t('倒下')}` : ''}
                     </span>
                   </button>
                 );
@@ -354,7 +355,7 @@ export function BattleCommandPanel({
             </div>
           ) : null}
           {!needsEnemyTarget(pending) && !needsAllyTarget(pending) ? (
-            <EmptyHint>没有可以选择的目标。</EmptyHint>
+            <EmptyHint>{t('没有可以选择的目标。')}</EmptyHint>
           ) : null}
         </div>
       ) : null}

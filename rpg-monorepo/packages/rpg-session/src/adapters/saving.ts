@@ -99,6 +99,10 @@ function normalizeSettings(input: unknown): Settings {
       typeof value.difficultyId === 'string'
         ? value.difficultyId
         : DEFAULT_SETTINGS.difficultyId,
+    localeId:
+      typeof value.localeId === 'string'
+        ? value.localeId
+        : DEFAULT_SETTINGS.localeId,
   };
 }
 

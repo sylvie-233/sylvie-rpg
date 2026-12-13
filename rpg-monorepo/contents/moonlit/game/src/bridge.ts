@@ -102,6 +102,9 @@ function readStoredSettings(): Partial<Settings> {
     if (typeof parsed.highContrast === 'boolean') {
       settings.highContrast = parsed.highContrast;
     }
+    if (typeof parsed.localeId === 'string') {
+      settings.localeId = parsed.localeId;
+    }
     return settings;
   } catch {
     return {};
@@ -242,6 +245,7 @@ export class RpgBridge implements GameController {
     this.engine.setUiScale(preferred.uiScale);
     this.engine.setReducedMotion(preferred.reducedMotion);
     this.engine.setHighContrast(preferred.highContrast);
+    this.engine.setLocale(preferred.localeId);
     this.lastTick = this.now();
     this.playSfx('start');
     this.rebuild();
@@ -512,6 +516,12 @@ export class RpgBridge implements GameController {
 
   setDifficulty(difficultyId: string): void {
     this.engine.setDifficulty(difficultyId);
+    this.persistSettings();
+    this.rebuild();
+  }
+
+  setLocale(localeId: string): void {
+    this.engine.setLocale(localeId);
     this.persistSettings();
     this.rebuild();
   }

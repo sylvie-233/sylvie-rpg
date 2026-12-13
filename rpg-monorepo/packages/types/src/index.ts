@@ -579,6 +579,8 @@ export interface Settings {
   highContrast: boolean;
   /** 难度 id；空字符串表示使用内容包默认难度 */
   difficultyId: string;
+  /** 语言 id；空字符串表示使用内容包默认语言 */
+  localeId: string;
 }
 
 export interface PartyMemberState {
@@ -791,6 +793,21 @@ export interface DifficultyView {
   description?: string;
 }
 
+/** 可选语言；messages 以内容中的原文为 key，便于渐进式翻译 */
+export interface RpgLocaleDef {
+  id: string;
+  name: string;
+  /** 该语言的字体栈；缺省使用主题字体 */
+  fontFamily?: string;
+  messages?: Record<string, string>;
+}
+
+export interface LocaleView {
+  id: string;
+  name: string;
+  fontFamily?: string;
+}
+
 /** 二周目敌方与奖励缩放 */
 export interface NewGamePlusRules {
   /** 敌人 HP/攻防等属性倍率，缺省 1 */
@@ -821,6 +838,8 @@ export interface RpgRules {
   difficulties?: Record<string, DifficultyDef>;
   /** 默认难度 id；缺省 normal 或第一个 */
   defaultDifficultyId?: string;
+  /** 默认语言 id；缺省第一个 locale 或 zh-CN */
+  defaultLocaleId?: string;
 }
 
 export interface RpgInitialConfig {
@@ -932,6 +951,8 @@ export interface RpgContentPack {
   companions?: Record<string, CompanionDef>;
   /** 可选装备套装：按已装备件数提供累计属性加成 */
   itemSets?: Record<string, EquipmentSetDef>;
+  /** 可选语言表；默认语言由 rules.defaultLocaleId 指定 */
+  locales?: RpgLocaleDef[];
   initial: RpgInitialConfig;
   rules: RpgRules;
 }
@@ -1192,6 +1213,7 @@ export interface SettingsView {
   reducedMotion: boolean;
   highContrast: boolean;
   difficultyId: string;
+  localeId: string;
 }
 
 export interface UiState {
@@ -1215,6 +1237,8 @@ export interface UiState {
   activeCompanionId?: string;
   /** 可选难度列表 */
   difficulties?: DifficultyView[];
+  /** 可选语言列表 */
+  locales?: LocaleView[];
   locationName: string;
   mapId?: string;
   mapWidth?: number;
@@ -1343,6 +1367,7 @@ export interface GameController {
   setReducedMotion(enabled: boolean): void;
   setHighContrast(enabled: boolean): void;
   setDifficulty(difficultyId: string): void;
+  setLocale(localeId: string): void;
   setMuted(muted: boolean): void;
   setAudioVolume(group: AudioGroup, value: number): void;
 

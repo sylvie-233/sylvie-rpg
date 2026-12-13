@@ -2257,7 +2257,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--15767-16190--0-33290"
+                          "$ref": "#/definitions/alias--15820-16243--0-33884"
                         }
                       }
                     },
@@ -2277,7 +2277,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--15767-16190--0-33290"
+                          "$ref": "#/definitions/alias--15820-16243--0-33884"
                         }
                       }
                     },
@@ -2994,6 +2994,37 @@
           },
           "description": "可选装备套装：按已装备件数提供累计属性加成"
         },
+        "locales": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "fontFamily": {
+                "type": "string",
+                "description": "该语言的字体栈；缺省使用主题字体"
+              },
+              "messages": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false,
+            "description": "可选语言；messages 以内容中的原文为 key，便于渐进式翻译"
+          },
+          "description": "可选语言表；默认语言由 rules.defaultLocaleId 指定"
+        },
         "initial": {
           "type": "object",
           "properties": {
@@ -3410,6 +3441,10 @@
             "defaultDifficultyId": {
               "type": "string",
               "description": "默认难度 id；缺省 normal 或第一个"
+            },
+            "defaultLocaleId": {
+              "type": "string",
+              "description": "默认语言 id；缺省第一个 locale 或 zh-CN"
             }
           },
           "required": [
@@ -3441,7 +3476,7 @@
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
     },
-    "alias--15767-16190--0-33290": {
+    "alias--15820-16243--0-33884": {
       "anyOf": [
         {
           "type": "object",
@@ -3539,7 +3574,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--15767-16190--0-33290"
+                "$ref": "#/definitions/alias--15820-16243--0-33884"
               }
             }
           },
@@ -3559,7 +3594,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--15767-16190--0-33290"
+                "$ref": "#/definitions/alias--15820-16243--0-33884"
               }
             }
           },

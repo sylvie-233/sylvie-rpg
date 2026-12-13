@@ -223,6 +223,22 @@ export const CONTENT: RpgContentPack = {
   ],
   itemSets: { training: trainingSet },
   companions: { moon_sprite: moonSprite },
+  locales: [
+    { id: 'zh-CN', name: '简体中文' },
+    {
+      id: 'en',
+      name: 'English',
+      messages: {
+        '主角': 'Hero',
+        '冒险者': 'Adventurer',
+        '药草': 'Herb',
+        '训练剑': 'Training Sword',
+        '新的旅程': 'A New Journey',
+        '与村口的村民交谈，了解这个世界。':
+          'Speak with the villager at the entrance and learn about this world.',
+      },
+    },
+  ],
   initial: {
     party: [{ characterId: 'hero', level: 1 }],
     inventory: [{ itemId: 'herb', count: 3 }],
@@ -256,6 +272,7 @@ export const CONTENT: RpgContentPack = {
       },
     },
     defaultDifficultyId: 'normal',
+    defaultLocaleId: 'zh-CN',
     ending: {
       title: '__DISPLAY_NAME__ · 完',
       paragraphs: ['感谢游玩。'],

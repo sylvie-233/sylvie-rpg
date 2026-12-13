@@ -16,4 +16,5 @@ export const DEFAULT_SETTINGS: Settings = {
   reducedMotion: false,
   highContrast: false,
   difficultyId: '',
+  localeId: '',
 };

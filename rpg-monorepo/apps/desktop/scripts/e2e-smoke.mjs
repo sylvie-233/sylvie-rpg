@@ -36,6 +36,29 @@ try {
     'explore',
   );
 
+  await page.evaluate(() => window.__sylvieBridge.setLocale('en'));
+  await page.waitForTimeout(300);
+  assert.equal(
+    await page.evaluate(() => window.__sylvieBridge.getState().settings.localeId),
+    'en',
+  );
+  assert.equal(
+    await page.locator('.rpg-hud-location strong').textContent(),
+    'Kazami Village',
+    '英文模式应翻译内容快照中的地名',
+  );
+  assert.match(
+    (await page.locator('.rpg-hud-menu').textContent()) ?? '',
+    /Menu/,
+    '英文模式应翻译 HUD 按钮',
+  );
+  await page.evaluate(() => window.__sylvieBridge.setLocale('zh-CN'));
+  await page.waitForTimeout(200);
+  assert.equal(
+    await page.locator('.rpg-hud-location strong').textContent(),
+    '风见村',
+  );
+
   const saved = await page.evaluate(() => window.__sylvieBridge.saveGame(1));
   assert.equal(saved, true, '存档槽 1 应写入成功');
 
@@ -133,7 +156,7 @@ try {
   );
 
   console.log(
-    'E2E 冒烟通过：标题 → 新游戏 → 存档 → 回标题 → 读档 → 切换地图 → 隐藏圣所 → 对话 → 商店 → 战斗（按需纹理）→ 结局',
+    'E2E 冒烟通过：标题 → 新游戏 → 中英切换 → 存档 → 回标题 → 读档 → 切换地图 → 隐藏圣所 → 对话 → 商店 → 战斗（按需纹理）→ 结局',
   );
 } finally {
   await app?.close().catch(() => undefined);

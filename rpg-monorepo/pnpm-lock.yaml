@@ -494,6 +494,12 @@ importers:
 
   contents/moonlit/ui:
     dependencies:
+      '@sylvie/content-moonlit':
+        specifier: workspace:*
+        version: link:../content
+      '@sylvie/rpg-i18n':
+        specifier: workspace:*
+        version: link:../../../packages/rpg-i18n
       '@sylvie/rpg-react':
         specifier: workspace:*
         version: link:../../../packages/rpg-react
@@ -1013,6 +1019,9 @@ importers:
 
   packages/rpg-react:
     dependencies:
+      '@sylvie/rpg-i18n':
+        specifier: workspace:*
+        version: link:../rpg-i18n
       '@sylvie/rpg-input':
         specifier: workspace:*
         version: link:../rpg-input
@@ -1233,6 +1242,9 @@ importers:
       '@sylvie/rpg-companion':
         specifier: workspace:*
         version: link:../rpg-companion
+      '@sylvie/rpg-i18n':
+        specifier: workspace:*
+        version: link:../rpg-i18n
       '@sylvie/rpg-items':
         specifier: workspace:*
         version: link:../rpg-items

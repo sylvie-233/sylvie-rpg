@@ -1300,6 +1300,16 @@ export class RpgSession {
     }
   }
 
+  setLocale(localeId: string): void {
+    if (localeId && !this.content.locales?.some((locale) => locale.id === localeId)) {
+      return;
+    }
+    this.globalSettings.localeId = localeId;
+    if (this.state) {
+      this.state.settings.localeId = localeId;
+    }
+  }
+
   setMuted(muted: boolean): void {
     this.globalSettings.muted = muted;
     if (this.state) {

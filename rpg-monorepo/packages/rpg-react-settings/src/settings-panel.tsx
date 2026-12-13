@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import type { BattleSpeed, TextSpeed } from '@sylvie/types';
 
-import { Button } from '@sylvie/rpg-react';
+import { Button, useTranslate } from '@sylvie/rpg-react';
 
 const SPEEDS: { value: TextSpeed; label: string }[] = [
   { value: 'slow', label: '慢' },
@@ -33,12 +33,13 @@ export function SettingsPanel({
   audioSlot,
   inputSlot,
 }: SettingsPanelProps) {
+  const t = useTranslate();
   return (
     <div className="rpg-settings">
       <div className="rpg-setting-row">
         <div>
-          <strong>文字速度</strong>
-          <p>对话打字机的显示速度。</p>
+          <strong>{t('文字速度')}</strong>
+          <p>{t('对话打字机的显示速度。')}</p>
         </div>
         <div className="rpg-segmented">
           {SPEEDS.map((option) => (
@@ -47,15 +48,15 @@ export function SettingsPanel({
               variant={textSpeed === option.value ? 'primary' : 'ghost'}
               onClick={() => onTextSpeed(option.value)}
             >
-              {option.label}
+              {t(option.label)}
             </Button>
           ))}
         </div>
       </div>
       <div className="rpg-setting-row">
         <div>
-          <strong>战斗演出速度</strong>
-          <p>攻击、受击与伤害数字的动画节奏。</p>
+          <strong>{t('战斗演出速度')}</strong>
+          <p>{t('攻击、受击与伤害数字的动画节奏。')}</p>
         </div>
         <div className="rpg-segmented">
           {SPEEDS.map((option) => (
@@ -64,7 +65,7 @@ export function SettingsPanel({
               variant={battleSpeed === option.value ? 'primary' : 'ghost'}
               onClick={() => onBattleSpeed(option.value)}
             >
-              {option.label}
+              {t(option.label)}
             </Button>
           ))}
         </div>
@@ -73,10 +74,10 @@ export function SettingsPanel({
       {audioSlot ?? (
         <div className="rpg-setting-row">
           <div>
-            <strong>音频</strong>
-            <p>由具体项目提供 BGM / 音效设置。</p>
+            <strong>{t('音频')}</strong>
+            <p>{t('由具体项目提供 BGM / 音效设置。')}</p>
           </div>
-          <span className="rpg-tag">可扩展</span>
+          <span className="rpg-tag">{t('可扩展')}</span>
         </div>
       )}
       {inputSlot}

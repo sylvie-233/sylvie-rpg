@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react';
 
-import { RpgAssetProvider, Toast, useGamepadNavigation } from '@sylvie/rpg-react';
+import {
+  RpgAssetProvider,
+  RpgI18nProvider,
+  Toast,
+  useGamepadNavigation,
+} from '@sylvie/rpg-react';
 import type { RpgAssetResolver } from '@sylvie/rpg-react';
 import type { GameController } from '@sylvie/types';
 
 import { iconUrl, portraitUrl } from './assets';
+import { FALLBACK_LOCALE, GAME_MESSAGES, localeFontFamily } from './i18n';
 import { BattleScreen } from './battle-screen';
 import { DebugPanel } from './debug-panel';
 import { DialogueBox } from './dialogue-box';
@@ -48,27 +54,46 @@ export function RpgOverlay({ controller }: { controller: GameController }) {
     },
   });
 
+  const localeId = state.settings.localeId || FALLBACK_LOCALE;
+  const fontFamily = localeFontFamily(localeId);
+
+  useEffect(() => {
+    document.documentElement.lang = localeId;
+  }, [localeId]);
+
   return (
     <RpgAssetProvider value={ASSET_RESOLVER}>
-      <div className={`rpg-overlay rpg-overlay-${state.mode}`} data-mode={state.mode}>
-        {state.mode === 'title' ? <TitleScreen state={state} controller={controller} /> : null}
-        {state.mode === 'explore' ? <ExploreHud state={state} controller={controller} /> : null}
-        {state.mode === 'dialogue' ? <DialogueBox state={state} controller={controller} /> : null}
-        {state.mode === 'menu' ? <MainMenu state={state} controller={controller} /> : null}
-        {state.mode === 'shop' ? <ShopScreen state={state} controller={controller} /> : null}
-        {state.mode === 'battle' ? <BattleScreen state={state} controller={controller} /> : null}
-        {state.mode === 'gameover' ? <GameOverScreen state={state} controller={controller} /> : null}
-        {state.mode === 'ending' ? <EndingScreen state={state} controller={controller} /> : null}
+      <RpgI18nProvider
+        locale={localeId}
+        messages={GAME_MESSAGES}
+        fallbackLocale={FALLBACK_LOCALE}
+      >
+        <div
+          className={`rpg-overlay rpg-overlay-${state.mode}`}
+          data-mode={state.mode}
+          style={fontFamily ? { fontFamily } : undefined}
+        >
+          {state.mode === 'title' ? <TitleScreen state={state} controller={controller} /> : null}
+          {state.mode === 'explore' ? <ExploreHud state={state} controller={controller} /> : null}
+          {state.mode === 'dialogue' ? <DialogueBox state={state} controller={controller} /> : null}
+          {state.mode === 'menu' ? <MainMenu state={state} controller={controller} /> : null}
+          {state.mode === 'shop' ? <ShopScreen state={state} controller={controller} /> : null}
+          {state.mode === 'battle' ? <BattleScreen state={state} controller={controller} /> : null}
+          {state.mode === 'gameover' ? (
+            <GameOverScreen state={state} controller={controller} />
+          ) : null}
+          {state.mode === 'ending' ? <EndingScreen state={state} controller={controller} /> : null}
 
-        {state.notification ? <Toast notification={state.notification} /> : null}
-        {debugOpen && state.ready && state.mode !== 'title' ? (
-          <DebugPanel
-            state={state}
-            controller={controller}
-            onClose={() => setDebugOpen(false)}
-          />
-        ) : null}
-      </div>
+          {state.notification ? <Toast notification={state.notification} /> : null}
+          {debugOpen && state.ready && state.mode !== 'title' ? (
+            <DebugPanel
+              state={state}
+              controller={controller}
+              onClose={() => setDebugOpen(false)}
+            />
+          ) : null}
+        </div>
+      </RpgI18nProvider>
     </RpgAssetProvider>
   );
 }

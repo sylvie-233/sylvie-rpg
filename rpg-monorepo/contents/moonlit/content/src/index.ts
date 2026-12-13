@@ -1,4 +1,5 @@
 export * from './content';
+export * from './i18n';
 
 export * from './data/achievements';
 export * from './data/characters';

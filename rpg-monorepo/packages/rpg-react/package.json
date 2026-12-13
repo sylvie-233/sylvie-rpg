@@ -13,7 +13,9 @@
     },
     "./styles.css": "./src/styles.css"
   },
-  "files": ["src"],
+  "files": [
+    "src"
+  ],
   "scripts": {
     "typecheck": "tsc --noEmit",
     "clean": "rimraf .turbo",
@@ -21,7 +23,8 @@
   },
   "dependencies": {
     "@sylvie/rpg-input": "workspace:*",
-    "@sylvie/types": "workspace:*"
+    "@sylvie/types": "workspace:*",
+    "@sylvie/rpg-i18n": "workspace:*"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0"

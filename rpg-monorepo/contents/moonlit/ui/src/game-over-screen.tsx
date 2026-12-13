@@ -3,7 +3,14 @@ import { useState } from 'react';
 import type { GameController, UiState } from '@sylvie/types';
 
 import { SaveSlotsPanel } from './save-slots';
-import { Button, ConfirmDialog, formatPlaytime, Modal, Portrait } from './ui-kit';
+import {
+  Button,
+  ConfirmDialog,
+  formatPlaytime,
+  Modal,
+  Portrait,
+  useTranslate,
+} from './ui-kit';
 
 export function GameOverScreen({
   state,
@@ -12,6 +19,7 @@ export function GameOverScreen({
   state: UiState;
   controller: GameController;
 }) {
+  const t = useTranslate();
   const [showLoad, setShowLoad] = useState(false);
   const [confirmTitle, setConfirmTitle] = useState(false);
 
@@ -19,7 +27,7 @@ export function GameOverScreen({
     <div className="rpg-gameover-layer">
       <div className="rpg-gameover">
         <p className="rpg-menu-kicker">THE PARTY HAS FALLEN</p>
-        <h1>全灭</h1>
+        <h1>{t('全灭')}</h1>
         <div className="rpg-gameover-party">
           {state.party.map((member) => (
             <div key={member.id} className="rpg-gameover-member">
@@ -29,32 +37,32 @@ export function GameOverScreen({
           ))}
         </div>
         <p className="rpg-gameover-text">
-          月光被黑暗遮蔽了……但旅途尚未结束。
+          {t('月光被黑暗遮蔽了……但旅途尚未结束。')}
           <br />
-          读取存档，或回到标题重新出发。
+          {t('读取存档，或回到标题重新出发。')}
         </p>
         <p className="rpg-muted">
-          {state.locationName} · 游戏时间 {formatPlaytime(state.playtime)}
+          {state.locationName} · {t('游戏时间')} {formatPlaytime(state.playtime)}
         </p>
         <div className="rpg-gameover-actions">
           <Button variant="primary" onClick={() => setShowLoad(true)}>
-            读取存档
+            {t('读取存档')}
           </Button>
           <Button variant="ghost" onClick={() => setConfirmTitle(true)}>
-            回到标题
+            {t('回到标题')}
           </Button>
         </div>
       </div>
 
       {showLoad ? (
-        <Modal title="读取存档" onClose={() => setShowLoad(false)} wide>
+        <Modal title={t('读取存档')} onClose={() => setShowLoad(false)} wide>
           <SaveSlotsPanel state={state} controller={controller} mode="load" />
         </Modal>
       ) : null}
 
       {confirmTitle ? (
         <ConfirmDialog
-          message="确定回到标题画面吗？当前战斗进度将会丢失。"
+          message={t('确定回到标题画面吗？当前战斗进度将会丢失。')}
           onConfirm={() => {
             setConfirmTitle(false);
             controller.returnToTitle();

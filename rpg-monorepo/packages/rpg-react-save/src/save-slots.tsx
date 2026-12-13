@@ -2,7 +2,15 @@ import { useState } from 'react';
 
 import type { SaveSummary } from '@sylvie/types';
 
-import { Button, ConfirmDialog, EmptyHint, formatDate, formatPlaytime, Icon } from '@sylvie/rpg-react';
+import {
+  Button,
+  ConfirmDialog,
+  EmptyHint,
+  formatPlaytime,
+  Icon,
+  useTranslate,
+  useTranslator,
+} from '@sylvie/rpg-react';
 
 export interface SaveSlotsPanelProps {
   slots: SaveSummary[];
@@ -20,13 +28,22 @@ interface PendingConfirm {
   action: () => void;
 }
 
-function slotLabel(slot: number, autoLabel: string): string {
-  return slot === 0 ? autoLabel : `存档 ${slot}`;
+function slotLabel(
+  slot: number,
+  autoLabel: string,
+  translate: (key: string, params?: Record<string, string | number>) => string,
+): string {
+  return slot === 0
+    ? translate(autoLabel)
+    : translate('存档 {slot}', { slot });
 }
 
-function slotDescription(slot: SaveSummary): string {
+function slotDescription(
+  slot: SaveSummary,
+  translate: (key: string) => string,
+): string {
   if (!slot.exists) {
-    return '空存档位';
+    return translate('空存档位');
   }
   return `${slot.leaderName} · Lv.${slot.leaderLevel} · ${slot.locationName}`;
 }
@@ -41,6 +58,8 @@ export function SaveSlotsPanel({
   autoSlotLabel = '自动存档',
   confirmLoad = true,
 }: SaveSlotsPanelProps) {
+  const t = useTranslate();
+  const translator = useTranslator();
   const [confirm, setConfirm] = useState<PendingConfirm | null>(null);
 
   const load = (slot: number): void => {
@@ -49,7 +68,9 @@ export function SaveSlotsPanel({
       return;
     }
     setConfirm({
-      message: `读取${slotLabel(slot, autoSlotLabel)}会替换当前冒险进度，确定读取吗？`,
+      message: t('读取{slot}会替换当前冒险进度，确定读取吗？', {
+        slot: slotLabel(slot, autoSlotLabel, t),
+      }),
       action: () => {
         onLoad(slot);
         setConfirm(null);
@@ -64,7 +85,9 @@ export function SaveSlotsPanel({
     const existing = slots.find((entry) => entry.slot === slot);
     if (existing?.exists) {
       setConfirm({
-        message: `${slotLabel(slot, autoSlotLabel)}已有记录，确定要覆盖吗？`,
+        message: t('{slot}已有记录，确定要覆盖吗？', {
+          slot: slotLabel(slot, autoSlotLabel, t),
+        }),
         action: () => {
           onSave(slot);
           setConfirm(null);
@@ -80,7 +103,9 @@ export function SaveSlotsPanel({
       return;
     }
     setConfirm({
-      message: `确定删除${slotLabel(slot, autoSlotLabel)}吗？此操作无法撤销。`,
+      message: t('确定删除{slot}吗？此操作无法撤销。', {
+        slot: slotLabel(slot, autoSlotLabel, t),
+      }),
       action: () => {
         onDelete(slot);
         setConfirm(null);
@@ -98,48 +123,55 @@ export function SaveSlotsPanel({
           <header>
             <span className="rpg-save-slot-label">
               <Icon name={slot.slot === 0 ? 'save' : 'quest'} size={22} />
-              {slotLabel(slot.slot, autoSlotLabel)}
+              {slotLabel(slot.slot, autoSlotLabel, t)}
             </span>
-            {slot.slot === 0 ? <span className="rpg-tag">自动</span> : null}
+            {slot.slot === 0 ? <span className="rpg-tag">{t('自动')}</span> : null}
           </header>
           {slot.exists ? (
             <>
               {slot.thumbnail ? (
                 <img className="rpg-save-thumb" src={slot.thumbnail} alt="" draggable={false} />
               ) : null}
-              <p className="rpg-save-main">{slotDescription(slot)}</p>
-              <p className="rpg-save-sub">队伍：{slot.partyNames.join('、')}</p>
+              <p className="rpg-save-main">{slotDescription(slot, t)}</p>
+              <p className="rpg-save-sub">{t('队伍：{names}', { names: slot.partyNames.join(t('、')) })}</p>
               <p className="rpg-save-sub">
-                游戏时间 {formatPlaytime(slot.playtime)} · {formatDate(slot.savedAt)}
+                {t('游戏时间')} {formatPlaytime(slot.playtime)} ·{' '}
+                {translator.formatDate(slot.savedAt, {
+                  year: 'numeric',
+                  month: '2-digit',
+                  day: '2-digit',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
               </p>
               <p className="rpg-save-sub">{slot.mainQuestTitle}</p>
               <div className="rpg-save-actions">
                 {mode === 'load' ? (
                   <Button variant="primary" onClick={() => load(slot.slot)}>
-                    读取
+                    {t('读取')}
                   </Button>
                 ) : slot.slot > 0 && onSave ? (
                   <Button variant="primary" onClick={() => save(slot.slot)}>
-                    覆盖保存
+                    {t('覆盖保存')}
                   </Button>
                 ) : (
-                  <span className="rpg-save-readonly">只读</span>
+                  <span className="rpg-save-readonly">{t('只读')}</span>
                 )}
                 {onDelete ? (
                   <Button variant="ghost" onClick={() => remove(slot.slot)}>
-                    删除
+                    {t('删除')}
                   </Button>
                 ) : null}
               </div>
             </>
           ) : (
             <>
-              <p className="rpg-save-main">空存档位</p>
-              <p className="rpg-save-sub">还没有冒险记录。</p>
+              <p className="rpg-save-main">{t('空存档位')}</p>
+              <p className="rpg-save-sub">{t('还没有冒险记录。')}</p>
               {mode === 'save' && slot.slot > 0 && onSave ? (
                 <div className="rpg-save-actions">
                   <Button variant="primary" onClick={() => save(slot.slot)}>
-                    保存到这里
+                    {t('保存到这里')}
                   </Button>
                 </div>
               ) : (

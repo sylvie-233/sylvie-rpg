@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import type { GameController, UiState } from '@sylvie/types';
 
-import { Button, ConfirmDialog, formatPlaytime, Icon } from './ui-kit';
+import { Button, ConfirmDialog, formatPlaytime, Icon, useTranslate } from './ui-kit';
 
 export function EndingScreen({
   state,
@@ -11,6 +11,7 @@ export function EndingScreen({
   state: UiState;
   controller: GameController;
 }) {
+  const t = useTranslate();
   const [confirmTitle, setConfirmTitle] = useState(false);
   const [confirmPlus, setConfirmPlus] = useState(false);
   const ending = state.ending;
@@ -32,38 +33,38 @@ export function EndingScreen({
         <div className="rpg-ending-stats">
           <div>
             <Icon name="moon-crystal" size={30} />
-            <span>通关时间</span>
+            <span>{t('通关时间')}</span>
             <strong>{formatPlaytime(ending.stats.playtime)}</strong>
           </div>
           <div>
             <Icon name="quest" size={30} />
-            <span>完成任务</span>
+            <span>{t('完成任务')}</span>
             <strong>{ending.stats.questsCompleted}</strong>
           </div>
           <div>
             <Icon name="silver-coin" size={30} />
-            <span>最终金币</span>
+            <span>{t('最终金币')}</span>
             <strong>{ending.stats.gold} G</strong>
           </div>
           <div>
             <Icon name="life-amulet" size={30} />
-            <span>队长等级</span>
+            <span>{t('队长等级')}</span>
             <strong>Lv.{ending.stats.leaderLevel}</strong>
           </div>
         </div>
         <div className="rpg-ending-actions">
           <Button variant="primary" onClick={() => setConfirmPlus(true)}>
-            继承冒险 · 二周目
+            {t('继承冒险 · 二周目')}
           </Button>
           <Button variant="ghost" onClick={() => setConfirmTitle(true)}>
-            回到标题
+            {t('回到标题')}
           </Button>
         </div>
       </div>
 
       {confirmPlus ? (
         <ConfirmDialog
-          message="继承等级、装备、背包、金币、成就与图鉴，从初始村庄开始二周目吗？"
+          message={t('继承等级、装备、背包、金币、成就与图鉴，从初始村庄开始二周目吗？')}
           onConfirm={() => {
             setConfirmPlus(false);
             controller.newGamePlus();
@@ -74,7 +75,7 @@ export function EndingScreen({
 
       {confirmTitle ? (
         <ConfirmDialog
-          message="确定回到标题画面吗？"
+          message={t('确定回到标题画面吗？')}
           onConfirm={() => {
             setConfirmTitle(false);
             controller.returnToTitle();

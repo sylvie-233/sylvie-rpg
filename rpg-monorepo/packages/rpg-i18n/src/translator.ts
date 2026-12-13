@@ -95,7 +95,7 @@ export function createTranslator(options: TranslatorOptions): Translator {
         }
       }
       onMissing?.(key, locale);
-      return fallback ?? key;
+      return interpolate(fallback ?? key, params);
     },
     has(key) {
       return (
@@ -128,4 +128,36 @@ export function createTranslator(options: TranslatorOptions): Translator {
     },
   };
   return translator;
+}
+
+/** 是否包含可翻译的 CJK 文本；用于只翻译展示文本而跳过 id/flag */
+export function containsCjk(text: string): boolean {
+  return /[\u3400-\u9fff\uf900-\ufaff]/.test(text);
+}
+
+/**
+ * 深度翻译展示数据：只处理字符串、数组与普通对象。
+ * 默认只翻译包含 CJK 的字符串，避免把 id、旗帜与资源名当作词条。
+ */
+export function translateDeep<T>(
+  value: T,
+  translator: Translator,
+  shouldTranslate: (text: string) => boolean = containsCjk,
+): T {
+  if (typeof value === 'string') {
+    return (
+      shouldTranslate(value) ? translator.t(value, undefined, value) : value
+    ) as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map((entry) => translateDeep(entry, translator, shouldTranslate)) as T;
+  }
+  if (value && typeof value === 'object') {
+    const result: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value)) {
+      result[key] = translateDeep(entry, translator, shouldTranslate);
+    }
+    return result as T;
+  }
+  return value;
 }

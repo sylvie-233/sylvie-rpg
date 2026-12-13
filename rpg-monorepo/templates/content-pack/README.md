@@ -28,3 +28,7 @@ session.newGame();
 ```
 
 然后按 `docs/架构与复用.md` 接入 Phaser 世界场景、资源清单与 React UI。
+
+## 本地化
+
+`content.ts` 的 `locales` 可声明多语言，`messages` 以中文原文为 key，缺失时回退中文；`rules.defaultLocaleId` 指定默认语言。React UI 通过 `@sylvie/rpg-react` 的 `RpgI18nProvider` / `useTranslate` 接入，详见 `docs/本地化.md`。

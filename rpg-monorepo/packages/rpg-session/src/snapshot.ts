@@ -33,6 +33,7 @@ import {
   companionStatBonuses,
 } from '@sylvie/rpg-companion';
 import { clockView, createGameTime, weatherView } from '@sylvie/rpg-world';
+import { createTranslator, translateDeep } from '@sylvie/rpg-i18n';
 import type { NormalizedTimeOfDayConfig } from '@sylvie/rpg-world';
 import { statusViews } from '@sylvie/rpg-status';
 import {
@@ -94,7 +95,11 @@ export function buildUiSnapshot(input: SnapshotInput): UiState {
       ? companionAffection(state?.companions, activeCompanion.id)
       : 0,
   );
-  return {
+  const locales = content.locales ?? [];
+  const defaultLocaleId =
+    content.rules.defaultLocaleId ?? locales[0]?.id ?? 'zh-CN';
+  const localeId = input.settings.localeId || defaultLocaleId;
+  const snapshot: UiState = {
     ready: input.ready,
     mode: input.mode,
     party: state ? buildPartyViews(content, state, state.party, companionAura) : [],
@@ -134,6 +139,11 @@ export function buildUiSnapshot(input: SnapshotInput): UiState {
       name: difficulty.name,
       ...(difficulty.description ? { description: difficulty.description } : {}),
     })),
+    locales: locales.map((locale) => ({
+      id: locale.id,
+      name: locale.name,
+      ...(locale.fontFamily ? { fontFamily: locale.fontFamily } : {}),
+    })),
     locationName: state ? (content.maps[state.currentMap]?.name ?? state.currentMap) : '',
     mapId: state?.currentMap,
     mapWidth: state ? content.maps[state.currentMap]?.width : undefined,
@@ -146,12 +156,24 @@ export function buildUiSnapshot(input: SnapshotInput): UiState {
     battle: input.battleView,
     shop: state ? buildShopView(content, state, input.mode, input.shopId) : null,
     saveSlots: input.saveSlots,
-    settings: { ...input.settings, difficultyId },
+    settings: { ...input.settings, difficultyId, localeId },
     notification: input.notification,
     ending: input.ending,
     hasSaves: input.hasSaves,
     menuTab: input.menuTab,
   };
+
+  if (localeId === defaultLocaleId || !locales.some((locale) => locale.id === localeId)) {
+    return snapshot;
+  }
+  const translator = createTranslator({
+    locale: localeId,
+    fallbackLocale: defaultLocaleId,
+    messages: Object.fromEntries(
+      locales.map((locale) => [locale.id, locale.messages ?? {}]),
+    ),
+  });
+  return translateDeep(snapshot, translator);
 }
 
 function buildAchievementViews(

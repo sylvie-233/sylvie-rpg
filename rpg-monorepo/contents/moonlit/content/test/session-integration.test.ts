@@ -363,6 +363,44 @@ describe('养成与背包', () => {
     expect(CONTENT.enemies.star_echo?.phases?.[0]?.name).toBe('星陨');
   });
 
+  it('切换英文后翻译内容快照与对话', () => {
+    const session = new RpgSession(CONTENT);
+    session.newGame();
+    session.setLocale('en');
+    const snapshot = session.buildSnapshot(true, [], false);
+    expect(snapshot.settings.localeId).toBe('en');
+    expect(snapshot.locationName).toBe('Kazami Village');
+    expect(snapshot.inventory.find((entry) => entry.item.id === 'herb')?.item.name).toBe(
+      'Herb',
+    );
+    expect(snapshot.quests.find((quest) => quest.id === 'main_moon')?.title).toBe(
+      'Tears of the Moon',
+    );
+    expect(snapshot.party[0]?.name).toBe('Allen');
+    expect(snapshot.difficulties?.find((entry) => entry.id === 'story')?.name).toBe(
+      'Story',
+    );
+
+    session.startDialogue('elder');
+    const dialogue = session.buildSnapshot(true, [], false).dialogue;
+    expect(dialogue?.speaker).toBe('Elder');
+    expect(dialogue?.text).toBe('Allen, you came at the right time.');
+
+    session.setLocale('zh-CN');
+    expect(session.buildSnapshot(true, [], false).locationName).toBe('风见村');
+  });
+
+  it('英文多行对话使用完整文本作为词条 key', () => {
+    const session = new RpgSession(CONTENT);
+    session.newGame();
+    session.setLocale('en');
+    session.startDialogue('star_seer');
+    const dialogue = session.buildSnapshot(true, [], false).dialogue;
+    expect(dialogue?.text).toBe(
+      'The lake has not answered you yet.\nReturn on the day the Tears of the Moon truly recovers.',
+    );
+  });
+
   it('星光试炼后可进入星见之间并获得星冠', () => {
     const session = new RpgSession(CONTENT);
     session.newGame();

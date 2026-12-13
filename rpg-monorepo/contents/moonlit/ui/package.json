@@ -29,7 +29,9 @@
     "@sylvie/rpg-react-dialogue": "workspace:*",
     "@sylvie/rpg-react-hud": "workspace:*",
     "@sylvie/rpg-react-save": "workspace:*",
-    "@sylvie/rpg-react-settings": "workspace:*"
+    "@sylvie/rpg-react-settings": "workspace:*",
+    "@sylvie/rpg-i18n": "workspace:*",
+    "@sylvie/content-moonlit": "workspace:*"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0"

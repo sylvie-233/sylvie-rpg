@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { BattleCommandPanel } from '@sylvie/rpg-react-battle';
 import type { BattlePartyView, GameController, UiState } from '@sylvie/types';
 
-import { Bar, Button, ELEMENT_LABEL, Icon, Portrait } from './ui-kit';
+import { Bar, Button, ELEMENT_LABEL, Icon, Portrait, useTranslate } from './ui-kit';
 
 /** 本作战斗 HUD：日志、敌方列表、队伍状态、胜利/逃跑结算；指令面板来自通用框架 */
 export function BattleScreen({
@@ -13,6 +13,7 @@ export function BattleScreen({
   state: UiState;
   controller: GameController;
 }) {
+  const t = useTranslate();
   const view = state.battle;
   const logRef = useRef<HTMLDivElement | null>(null);
 
@@ -52,9 +53,9 @@ export function BattleScreen({
 
         <div className="rpg-battle-enemies">
           <header>
-            <span>敌方</span>
+            <span>{t('敌方')}</span>
             {view.boss ? <span className="rpg-tag is-main">BOSS</span> : null}
-            <span className="rpg-muted">第 {view.round} 回合</span>
+            <span className="rpg-muted">{t('第 {round} 回合', { round: view.round })}</span>
           </header>
           {state.weather || view.modifiers ? (
             <div className="rpg-battle-environment">
@@ -66,7 +67,9 @@ export function BattleScreen({
               {Object.entries(view.modifiers?.elementDamage ?? {}).map(([element, value]) =>
                 value !== undefined && value !== 1 ? (
                   <span className="rpg-tag" key={element}>
-                    {ELEMENT_LABEL[element as keyof typeof ELEMENT_LABEL]}伤害{' '}
+                    {t('{element}伤害', {
+                      element: t(ELEMENT_LABEL[element as keyof typeof ELEMENT_LABEL]),
+                    })}{' '}
                     {value > 1 ? '+' : ''}
                     {Math.round((value - 1) * 100)}%
                   </span>
@@ -74,7 +77,9 @@ export function BattleScreen({
               )}
               {view.modifiers?.accuracyModifier ? (
                 <span className="rpg-tag">
-                  命中 {Math.round(view.modifiers.accuracyModifier * 100)}%
+                  {t('命中 {value}%', {
+                    value: Math.round(view.modifiers.accuracyModifier * 100),
+                  })}
                 </span>
               ) : null}
             </div>
@@ -85,7 +90,7 @@ export function BattleScreen({
                 <strong>{enemy.name}</strong>
                 {enemy.weakness ? (
                   <span className="rpg-tag is-element">
-                    弱点 {ELEMENT_LABEL[enemy.weakness]}
+                    {t('弱点 {element}', { element: t(ELEMENT_LABEL[enemy.weakness]) })}
                   </span>
                 ) : null}
                 {enemy.statuses.map((status) => (
@@ -121,7 +126,7 @@ export function BattleScreen({
         <div className="rpg-battle-result">
           <div className="rpg-result-card">
             <p className="rpg-menu-kicker">VICTORY</p>
-            <h2>战斗胜利</h2>
+            <h2>{t('战斗胜利')}</h2>
             {view.rewards ? (
               <>
                 <div className="rpg-result-rewards">
@@ -146,7 +151,10 @@ export function BattleScreen({
                   <div className="rpg-result-levels">
                     {view.rewards.levelUps.map((entry) => (
                       <span key={`${entry.name}-${entry.level}`}>
-                        {entry.name} 升到了 Lv.{entry.level}！
+                        {t('{name} 升到了 Lv.{level}！', {
+                          name: entry.name,
+                          level: entry.level,
+                        })}
                       </span>
                     ))}
                   </div>
@@ -154,7 +162,7 @@ export function BattleScreen({
               </>
             ) : null}
             <Button variant="primary" onClick={() => controller.battleFinish()}>
-              继续冒险
+              {t('继续冒险')}
             </Button>
           </div>
         </div>
@@ -164,10 +172,10 @@ export function BattleScreen({
         <div className="rpg-battle-result">
           <div className="rpg-result-card">
             <p className="rpg-menu-kicker">ESCAPE</p>
-            <h2>成功逃离战斗</h2>
-            <p className="rpg-muted">队伍平安地退回了安全的地方。</p>
+            <h2>{t('成功逃离战斗')}</h2>
+            <p className="rpg-muted">{t('队伍平安地退回了安全的地方。')}</p>
             <Button variant="primary" onClick={() => controller.battleFinish()}>
-              继续冒险
+              {t('继续冒险')}
             </Button>
           </div>
         </div>
@@ -177,6 +185,7 @@ export function BattleScreen({
 }
 
 function PartyCard({ member, active }: { member: BattlePartyView; active: boolean }) {
+  const t = useTranslate();
   return (
     <article
       className={`rpg-battle-party-card ${active ? 'is-active' : ''} ${member.alive ? '' : 'is-dead'}`}
@@ -190,12 +199,12 @@ function PartyCard({ member, active }: { member: BattlePartyView; active: boolea
         <header>
           <strong>{member.name}</strong>
           {member.guest ? (
-            <span className="rpg-tag">伙伴</span>
+            <span className="rpg-tag">{t('战斗伙伴')}</span>
           ) : (
             <span className="rpg-muted">Lv.{member.level}</span>
           )}
-          {member.row === 'back' ? <span className="rpg-tag">后排</span> : null}
-          {member.defending ? <span className="rpg-tag">防御</span> : null}
+          {member.row === 'back' ? <span className="rpg-tag">{t('后排')}</span> : null}
+          {member.defending ? <span className="rpg-tag">{t('防御')}</span> : null}
           {member.statuses.map((status) => (
             <span
               className={`rpg-tag is-status${status.id === 'poison' ? ' is-poison' : ''}`}

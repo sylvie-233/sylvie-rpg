@@ -32,7 +32,8 @@
     "@sylvie/rpg-status": "workspace:*",
     "@sylvie/rpg-puzzle": "workspace:*",
     "@sylvie/rpg-combat": "workspace:*",
-    "@sylvie/rpg-companion": "workspace:*"
+    "@sylvie/rpg-companion": "workspace:*",
+    "@sylvie/rpg-i18n": "workspace:*"
   },
   "devDependencies": {
     "@sylvie/eslint-config": "workspace:*",
