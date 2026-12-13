@@ -56,6 +56,29 @@ export function BattleScreen({
             {view.boss ? <span className="rpg-tag is-main">BOSS</span> : null}
             <span className="rpg-muted">第 {view.round} 回合</span>
           </header>
+          {state.weather || view.modifiers ? (
+            <div className="rpg-battle-environment">
+              {state.weather ? (
+                <span className="rpg-tag">
+                  <Icon name={state.weather.icon} size={14} /> {state.weather.name}
+                </span>
+              ) : null}
+              {Object.entries(view.modifiers?.elementDamage ?? {}).map(([element, value]) =>
+                value !== undefined && value !== 1 ? (
+                  <span className="rpg-tag" key={element}>
+                    {ELEMENT_LABEL[element as keyof typeof ELEMENT_LABEL]}伤害{' '}
+                    {value > 1 ? '+' : ''}
+                    {Math.round((value - 1) * 100)}%
+                  </span>
+                ) : null,
+              )}
+              {view.modifiers?.accuracyModifier ? (
+                <span className="rpg-tag">
+                  命中 {Math.round(view.modifiers.accuracyModifier * 100)}%
+                </span>
+              ) : null}
+            </div>
+          ) : null}
           {view.enemies.map((enemy) => (
             <div className={`rpg-enemy-card ${enemy.alive ? '' : 'is-dead'}`} key={enemy.instanceId}>
               <div className="rpg-enemy-card-head">
