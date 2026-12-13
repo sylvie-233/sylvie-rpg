@@ -1037,6 +1037,28 @@
             "next": "star_battle"
           },
           {
+            "label": "邀请星见者同行",
+            "condition": {
+              "flag": "star_echo_cleared",
+              "notFlag": "joined_star_seer"
+            },
+            "effects": [
+              {
+                "type": "joinParty",
+                "memberId": "star_seer"
+              },
+              {
+                "type": "setFlag",
+                "flag": "joined_star_seer"
+              },
+              {
+                "type": "affinity",
+                "memberId": "selene",
+                "amount": 20
+              }
+            ]
+          },
+          {
             "label": "离开"
           }
         ]

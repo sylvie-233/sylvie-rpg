@@ -67,6 +67,7 @@ export const MOONLIT_CONTENT: RpgContentPack = {
     joinRules: {
       selene: { minLevel: 2, levelOffset: 0 },
       gareth: { minLevel: 4, levelOffset: 0 },
+      star_seer: { minLevel: 12, levelOffset: 0 },
     },
     time: {
       startDay: 1,

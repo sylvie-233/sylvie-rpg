@@ -390,6 +390,27 @@ describe('养成与背包', () => {
     );
   });
 
+  it('星光试炼后可邀请星见者入队', () => {
+    const session = new RpgSession(CONTENT);
+    session.newGame();
+    session.debugSetFlag('eclipse_stone_found', true);
+    session.debugSetFlag('trial_moon_cleared', true);
+    session.debugSetFlag('star_echo_cleared', true);
+    runDialogue(session, 'star_seer', [1]);
+    const state = session.getState();
+    if (!state) {
+      throw new Error('缺少游戏状态');
+    }
+    expect(state.flags.joined_star_seer).toBe(true);
+    const member = [...state.party, ...state.reserve].find((entry) => entry.id === 'star_seer');
+    expect(member).toBeTruthy();
+    expect(member!.level).toBeGreaterThanOrEqual(12);
+    const snapshot = session.buildSnapshot(true, [], false);
+    expect(snapshot.party.concat(snapshot.reserve).some((view) => view.id === 'star_seer')).toBe(
+      true,
+    );
+  });
+
   it('升级时增加上限并回复差额，死亡成员不因升级复活', () => {
     const alive = createPartyMember(CONTENT, 'hero', 1)!;
     const before = memberStats(CONTENT, alive);

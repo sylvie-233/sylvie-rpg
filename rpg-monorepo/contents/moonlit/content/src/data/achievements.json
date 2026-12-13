@@ -189,5 +189,14 @@
       "type": "flag",
       "flag": "star_echo_cleared"
     }
+  },
+  {
+    "id": "star_companion",
+    "title": "星之同行",
+    "description": "邀请星见者加入队伍。",
+    "condition": {
+      "type": "flag",
+      "flag": "joined_star_seer"
+    }
   }
 ]
