@@ -157,7 +157,7 @@ python scripts/generate-icons.py
 
 - `AudioService` / `AudioSettings`：后端契约与音量分组，`getDebugState()` 仅供调试/冒烟；
 - `AudioAssetManifest`：外部 BGM/SFX 文件清单（URL + 相对增益）；
-- `AudioBufferStore` / `BufferedMusicPlayer`：按 URL 缓存并解码音频文件，循环 BGM 与淡入淡出；
+- `AudioBufferStore` / `BufferedMusicPlayer`：按 URL 缓存并解码音频文件，循环 BGM 与淡入淡出；`collectBgmPreloadAssets` 与 `preloadBgm` 支持预加载；
 - `SFX_DEFS`：程序化音效（光标/确认/攻击/治疗/升级/金币/开门/胜利等）；
 - `BGM_DEFS` + `SynthMusicPlayer`：程序化循环 BGM（title/field/battle/boss/gameover/ending），作为文件缺失时的回退；
 - `WebAudioManager`：文件优先、程序化回退、音量节点、自动播放解锁、SFX 预加载；
@@ -298,7 +298,7 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-random` / `@sylvie/rpg-narrative`：由 `rpg-core` 集成测试覆盖；
 - `@sylvie/content-moonlit`：49 项 vitest（6 项内容引用完整性 + 41 项月影会话集成 + 2 项 JSON Schema 校验，含第二章成就、商店限购/特殊货币、快捷道具、场景状态、套装、伙伴与二周目继承）；
 - `@sylvie/rpg-input`：10 项绑定/手柄/焦点导航测试；
-- `@sylvie/rpg-audio`：8 项混音/SFX/BGM/文件缓存/后端回退测试；
+- `@sylvie/rpg-audio`：9 项混音/SFX/BGM/文件缓存/预加载/后端回退测试；
 - `@sylvie/rpg-content-tools`：15 项校验/Schema/DSL/内容引用/资源清单/PNG 占位图/套装/伙伴校验测试；
 - `@sylvie/rpg-session`：11 项 vitest（通用会话、时间推进、天气推进、队伍互换、装备隔离与后备换装、天赋点与升级、状态机流转、旧档补全与净化，不依赖本作内容）；
 - `@sylvie/game`：7 项 vitest（桥接存档/继续、战斗指令、商店、音频设置、按键绑定、无 localStorage 存档失败、调试动作）；

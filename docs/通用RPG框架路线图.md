@@ -12,7 +12,7 @@
 - [x] React 子包：`rpg-react-dialogue` / `rpg-react-battle` / `rpg-react-save` / `rpg-react-settings` / `rpg-react-hud`
 - [x] 本作内容/配接层与框架层分离
 - [x] 成就、魔物图鉴实际接入
-- [x] 261 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
+- [x] 262 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
 
 ---
 
@@ -62,7 +62,8 @@
 
 - [x] 音频模块 `@sylvie/rpg-audio`：文件 BGM/音效优先、程序化回退、音量分组、淡入淡出、静音、WebAudio 解锁
 - [x] 外部 BGM/SFX 文件接入与音量设置迁移
-- [ ] 语音文件、更多外部战斗音效与音频预加载策略
+- [x] 音频预加载策略：解锁与地图切换时预取地图/战斗/BOSS BGM，缓冲按 URL 缓存
+- [ ] 语音文件与更多外部战斗音效
 - [x] 输入模块 `@sylvie/rpg-input`：动作绑定/冲突检测/序列化/手柄解析 + Phaser 网格世界接入
 - [x] 键盘按键重映射 UI（`KeyBindingPanel`、冲突提示、持久化、Phaser 运行时热更新）
 - [x] 完整手柄 UI 导航：方向键焦点移动、A 确认、B 取消、Start 开关菜单

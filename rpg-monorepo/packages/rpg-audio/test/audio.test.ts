@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   AudioBufferStore,
   BGM_DEFS,
+  collectBgmPreloadAssets,
   DEFAULT_AUDIO_SETTINGS,
   SFX_DEFS,
   SilentAudioManager,
@@ -136,4 +137,22 @@ describe('后端选择', () => {
     expect(() => audio.playBgm('title')).not.toThrow();
     audio.dispose();
   });
+
+describe('BGM 预加载', () => {
+  it('按名称收集文件资源并去重 URL', () => {
+    const assets = {
+      bgm: {
+        town: { url: '/town.mp3' },
+        battle: { url: '/battle.mp3' },
+        boss: { url: '/battle.mp3' },
+        synthOnly: { url: '' },
+      },
+    };
+    expect(collectBgmPreloadAssets(assets, ['town', 'battle', 'boss', 'synthOnly', 'missing'])).toEqual([
+      { url: '/town.mp3' },
+      { url: '/battle.mp3' },
+    ]);
+    expect(collectBgmPreloadAssets({}, ['town'])).toEqual([]);
+  });
+});
 });

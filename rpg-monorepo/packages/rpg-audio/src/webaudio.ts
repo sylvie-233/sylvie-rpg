@@ -1,4 +1,4 @@
-import { AudioBufferStore, BufferedMusicPlayer } from './file';
+import { AudioBufferStore, BufferedMusicPlayer, collectBgmPreloadAssets } from './file';
 import { BGM_DEFS, SynthMusicPlayer } from './music';
 import { DEFAULT_AUDIO_SETTINGS, normalizeAudioSettings } from './mixer';
 import { SFX_DEFS } from './sfx';
@@ -228,6 +228,15 @@ export class WebAudioManager implements AudioService {
     const definition = SFX_DEFS[name];
     if (definition) {
       definition(this.context, this.sfxGain, this.context.currentTime + 0.01);
+    }
+  }
+
+  preloadBgm(names: string[]): void {
+    if (this.disposed) {
+      return;
+    }
+    for (const asset of collectBgmPreloadAssets(this.assets, names)) {
+      void this.buffers.load(asset);
     }
   }
 

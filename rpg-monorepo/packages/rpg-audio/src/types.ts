@@ -24,6 +24,8 @@ export interface AudioService {
   playSfx(name: string): void;
   playBgm(name: string): void;
   stopBgm(fadeMs?: number): void;
+  /** 预加载 BGM 文件缓冲；缺省后端可忽略 */
+  preloadBgm?(names: string[]): void;
   dispose(): void;
   /** 仅用于调试与冒烟测试，不参与游戏逻辑 */
   getDebugState?(): AudioDebugState;

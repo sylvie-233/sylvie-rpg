@@ -1,4 +1,4 @@
-import type { AudioFileAsset } from './types';
+import type { AudioAssetManifest, AudioFileAsset } from './types';
 
 const MIN_GAIN = 0.0001;
 const MAX_GAIN = 4;
@@ -8,6 +8,23 @@ function safeGain(value: number | undefined): number {
     return 1;
   }
   return Math.max(MIN_GAIN, Math.min(MAX_GAIN, value ?? 1));
+}
+
+export function collectBgmPreloadAssets(
+  manifest: AudioAssetManifest,
+  names: string[],
+): AudioFileAsset[] {
+  const seen = new Set<string>();
+  const result: AudioFileAsset[] = [];
+  for (const name of names) {
+    const asset = manifest.bgm?.[name];
+    if (!asset?.url || seen.has(asset.url)) {
+      continue;
+    }
+    seen.add(asset.url);
+    result.push(asset);
+  }
+  return result;
 }
 
 /** 按 URL 缓存解码后的 AudioBuffer，重复播放不重复下载 */

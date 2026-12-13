@@ -530,6 +530,16 @@ export class RpgBridge implements GameController {
 
   unlockAudio(): void {
     this.audio.unlock();
+    this.preloadBgmForCurrentMap();
+  }
+
+  private preloadBgmForCurrentMap(): void {
+    const mapId = this.engine.getCurrentMap();
+    const names = new Set<string>();
+    names.add((mapId && this.bgmForMap?.(mapId)) || 'field');
+    names.add('battle');
+    names.add('boss');
+    this.audio.preloadBgm?.([...names]);
   }
 
   /** 调试钩子：查看当前音频后端、BGM 与加载状态 */
@@ -591,6 +601,7 @@ export class RpgBridge implements GameController {
     if (this.engine.markMapEntered()) {
       void this.autoSave();
     }
+    this.preloadBgmForCurrentMap();
   }
 
   interact(target: InteractionTarget): void {
