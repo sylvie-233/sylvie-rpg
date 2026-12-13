@@ -327,7 +327,7 @@ python scripts/generate-icons.py
 
 ## 已知范围
 
-- 音频已接入 7 个 BGM 与 2 个 SFX 文件，按地图/模式切换并循环；Game Over、菜单交互与多数战斗音效仍为程序化合成，暂无语音文件；
+- 音频已接入 7 个 BGM 与 20 个 SFX 文件，按地图/模式切换并循环；未覆盖的事件仍回退程序化合成，暂无语音文件；
 - 键盘按键重映射已接入设置与 Phaser 热更新；手柄方向键/A/B/Start 已接入 UI 焦点导航；设置支持界面文字缩放、减少动效与高对比度；无多语言、官方云后端；
 - 成就/图鉴已接入菜单与存档；内容包与通用会话已拆分；
 - 地图编辑器支持单 tileset、未压缩图块层与第一个对象层；不支持无限地图、自动图块与多对象层编辑；
@@ -344,6 +344,7 @@ python scripts/generate-icons.py
 
 - `docs/架构与复用.md`：分层、依赖方向、新 RPG 项目接入步骤与代码示例；
 - `docs/模块API.md`：各包主要 API 与注入契约速查；
+- `docs/音频系统.md`：BGM/SFX 映射、音效生成、音量与预加载；
 - `docs/打包与发布.md`：Windows NSIS 与 macOS/Linux ZIP/DEB/RPM 预留；
 - `CONTRIBUTING.md`：环境、检查、分层约定、新增模块与提交规范；
 - `docs/通用RPG框架路线图.md`：分阶段扩展/优化/编辑器/质量计划；
