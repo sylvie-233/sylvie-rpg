@@ -11,6 +11,18 @@ pnpm install
 pnpm dev:desktop
 ```
 
+## CI
+
+`.github/workflows/ci.yml` 在 push / PR 时执行：
+
+- `pnpm install --frozen-lockfile`
+- `pnpm typecheck` / `lint` / `test`
+- `pnpm validate:content` / `assets:check`
+- JSON Schema 与类型同步检查
+- 六个编辑器生产构建
+
+本地提交前至少跑一遍上述命令；桌面端修改额外运行 `pnpm build:desktop` 与 `pnpm test:e2e`。
+
 ## 提交前检查
 
 ```bash

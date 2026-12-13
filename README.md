@@ -138,6 +138,7 @@ sylvie-rpg/
 - [地图编辑器](docs/地图编辑器.md) / [对话编辑器](docs/对话编辑器.md) / [精灵表编辑器](docs/精灵表编辑器.md)
 - [任务编辑器](docs/任务编辑器.md) / [数据表编辑器](docs/数据表编辑器.md) / [成就编辑器](docs/成就编辑器.md)
 - [模块 API 速查](docs/模块API.md) / [打包与发布](docs/打包与发布.md) / [贡献指南](CONTRIBUTING.md)
+- CI：[.github/workflows/ci.yml](.github/workflows/ci.yml)
 - [编辑器部署与运维](scripts/README.md)
 
 ## 赞助支持
