@@ -234,6 +234,10 @@
         {
           "itemId": "elixir",
           "count": 3
+        },
+        {
+          "itemId": "star-pendant",
+          "count": 1
         }
       ]
     }

@@ -22,6 +22,16 @@ export const ITEM_SETS: Record<string, EquipmentSetDef> = {
       { pieces: 3, label: '秘仪圆满', stats: { magic: 12, spirit: 6, maxMp: 20 } },
     ],
   },
+  starlit_grace: {
+    id: 'starlit_grace',
+    name: '星辉秘仪',
+    description: '星辉坠饰、晶石杖与月华法袍共鸣的星之秘仪。',
+    members: ['star-pendant', 'crystal-staff', 'moon-robe'],
+    bonuses: [
+      { pieces: 2, label: '星辉', stats: { magic: 6, spirit: 4 } },
+      { pieces: 3, label: '秘仪', stats: { magic: 12, spirit: 8, maxMp: 30 } },
+    ],
+  },
   eclipse_regalia: {
     id: 'eclipse_regalia',
     name: '蚀月遗辉',

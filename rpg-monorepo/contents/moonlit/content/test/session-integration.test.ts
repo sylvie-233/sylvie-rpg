@@ -363,6 +363,33 @@ describe('养成与背包', () => {
     expect(CONTENT.enemies.star_echo?.phases?.[0]?.name).toBe('星陨');
   });
 
+  it('星辉秘仪套装与星见狐奖励生效', () => {
+    const bare = createPartyMember(CONTENT, 'hero', 5)!;
+    bare.equipment = { weapon: null, armor: null, accessory: null };
+    const baseline = memberStats(CONTENT, bare);
+
+    const equipped = createPartyMember(CONTENT, 'hero', 5)!;
+    equipped.equipment = {
+      weapon: 'crystal-staff',
+      armor: 'moon-robe',
+      accessory: 'star-pendant',
+    };
+    const stats = memberStats(CONTENT, equipped);
+    expect(stats.magic - baseline.magic).toBe(70);
+    expect(stats.spirit - baseline.spirit).toBe(34);
+    expect(stats.luck - baseline.luck).toBe(5);
+    expect(stats.maxMp - baseline.maxMp).toBe(30);
+    expect(stats.defense - baseline.defense).toBe(12);
+
+    const session = new RpgSession(CONTENT);
+    session.newGame();
+    session.debugSetFlag('star_echo_cleared', true);
+    const snapshot = session.buildSnapshot(true, [], false);
+    expect(snapshot.companions?.find((companion) => companion.id === 'star_fox')?.unlocked).toBe(
+      true,
+    );
+  });
+
   it('升级时增加上限并回复差额，死亡成员不因升级复活', () => {
     const alive = createPartyMember(CONTENT, 'hero', 1)!;
     const before = memberStats(CONTENT, alive);

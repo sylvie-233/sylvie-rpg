@@ -450,5 +450,18 @@
     "kind": "material",
     "icon": "crystal-shard",
     "price": 80
+  },
+  "star-pendant": {
+    "id": "star-pendant",
+    "name": "星辉坠饰",
+    "description": "星见者赠予的坠饰，内部封存着一缕不会熄灭的星光。",
+    "kind": "accessory",
+    "icon": "moon-crystal",
+    "price": 1500,
+    "stats": {
+      "magic": 10,
+      "spirit": 8,
+      "luck": 5
+    }
   }
 }
