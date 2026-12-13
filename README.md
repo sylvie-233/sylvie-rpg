@@ -137,6 +137,7 @@ sylvie-rpg/
 - [通用 RPG 框架路线图](docs/通用RPG框架路线图.md)：阶段规划与完成度
 - [地图编辑器](docs/地图编辑器.md) / [对话编辑器](docs/对话编辑器.md) / [精灵表编辑器](docs/精灵表编辑器.md)
 - [任务编辑器](docs/任务编辑器.md) / [数据表编辑器](docs/数据表编辑器.md) / [成就编辑器](docs/成就编辑器.md)
+- [模块 API 速查](docs/模块API.md) / [贡献指南](CONTRIBUTING.md)
 - [编辑器部署与运维](scripts/README.md)
 
 ## 赞助支持

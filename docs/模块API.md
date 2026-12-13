@@ -1,0 +1,118 @@
+# 模块 API 速查
+
+本文件按包列出主要入口与注入契约，详细用法见各包 `README.md` 与 `docs/架构与复用.md`。
+
+## 分层
+
+```text
+UI / 场景适配（contents/<game>/ui、contents/<game>/game）
+        │  GameController / GameEvent / 资产解析器
+        ▼
+会话引擎（@sylvie/rpg-session）
+        │  RpgContentPack / BattleHooks / SaveStorage
+        ▼
+细粒度领域包（rpg-items / rpg-combat / rpg-progression / ...）
+```
+
+框架包不 import 具体内容包；内容数据只放在 `contents/<game>/content/src/data`。
+
+## 运行时包
+
+| 包 | 主要 API | 说明 |
+| --- | --- | --- |
+| `@sylvie/types` | `RpgContentPack`、`GameState`、`UiState`、`GameController`、`BattleEvent` | 跨层契约 |
+| `@sylvie/rpg-random` | `createRng`、`pickWeighted` | 确定性随机 |
+| `@sylvie/rpg-save` | `SaveService`、`SaveCodec`、`createSaveMigrator`、`createHttpSaveStorage` | 槽位、校验和、迁移、云存档 |
+| `@sylvie/rpg-items` | `inventory`、`loot`、`shop`、`crafting`、`enhancement`、`sets` | 背包与物品经济 |
+| `@sylvie/rpg-companion` | `isCompanionUnlocked`、`buildCompanionViews`、`companionStatBonuses` | 伙伴解锁、好感、光环 |
+| `@sylvie/rpg-narrative` | `QuestLog`、`DialogueRunner` | 任务状态机与对话运行器 |
+| `@sylvie/rpg-progression` | `computeStats`、`grantExperience`、`party`、`skill-tree`、`affinity`、`achievements`、`bestiary` | 成长 |
+| `@sylvie/rpg-world` | `clock`、`weather`、`schedule`、`lighting`、`events` | 时间、天气、NPC 日程、环境光 |
+| `@sylvie/rpg-status` | `applyActiveStatus`、`statusEffectiveStats`、`tickActiveStatuses` | 状态效果 |
+| `@sylvie/rpg-puzzle` | `toggleSwitch`、`puzzleView` | 机关解谜 |
+| `@sylvie/rpg-combat` | `TurnBattle`、`chooseAutoBattleAction`、`BattleModifiers`、`PartyRow`、`SkillDef.cooldown` | 回合制战斗 |
+| `@sylvie/rpg-input` | `InputBindings`、`resolveGamepadActions`、`pickFocusTarget` | 键鼠 / 手柄 |
+| `@sylvie/rpg-audio` | `AudioService`、`createAudioManager`、`collectBgmPreloadAssets` | 文件音频 + 程序化回退 |
+| `@sylvie/rpg-core` | 转发以上运行时模块 | 兼容聚合 |
+| `@sylvie/rpg-session` | `RpgSession`、`createSaveCodec`、`createGameSaveService`、`memberStats`、`buildBattleParty` | 会话引擎 |
+
+## 表现层包
+
+| 包 | 主要 API |
+| --- | --- |
+| `@sylvie/rpg-phaser-world` | `GridWorldController`、`GridWorldConfig`、`GridWorldHooks`、`createWorldEntitySprite` |
+| `@sylvie/rpg-phaser-battle` | `BattleStage` |
+| `@sylvie/rpg-phaser-fx` | `ShaderEffectLayer`、`AmbientLightLayer` |
+| `@sylvie/rpg-phaser` | `AssetManifest`、`SceneRouter`（兼容聚合） |
+| `@sylvie/rpg-react` | `RpgAssetProvider`、`GameControllerProvider`、UI 原语、`useGameController` |
+| `@sylvie/rpg-react-dialogue` | `DialogueBox` |
+| `@sylvie/rpg-react-battle` | `BattleCommandPanel` |
+| `@sylvie/rpg-react-save` | `SaveSlotsPanel` |
+| `@sylvie/rpg-react-settings` | `SettingsPanel`、`KeyBindingPanel` |
+| `@sylvie/rpg-react-hud` | `Minimap`、`QuickBar` |
+
+## 核心注入契约
+
+### 内容包
+
+`RpgSession` 只接受 `RpgContentPack`：
+
+```ts
+const session = new RpgSession(content);
+session.newGame();
+```
+
+内容包包含角色、技能、物品、敌人、遭遇、任务、对话、商店、地图、成就、伙伴、套装、规则与初始状态。可选字段包括 `companions`、`itemSets`、`difficulties`、`recipes`、`enhancements`、`puzzles`、`statusEffects`、`skillTrees`。
+
+### 战斗注入
+
+```ts
+const battle = new TurnBattle({
+  encounter,
+  party,          // BattlePartyMember[]，可含 guest
+  seed,
+  content,        // BattleContent：getSkill/getItem/getEnemy/getStatusEffect
+  hooks,          // BattleHooks：背包、金币、经验、击杀、写回、通知
+  modifiers,      // 天气等 BattleModifiers
+});
+```
+
+### 存档注入
+
+```ts
+const service = createGameSaveService(content, storage, now, {
+  migrations: [/* SaveMigration[] */],
+});
+await service.write(1, state);
+const file = await service.read(1);
+```
+
+`SaveStorage` 可由 Electron IPC、localStorage 或 HTTP 实现。
+
+### Phaser 世界注入
+
+`GridWorldConfig` 注入 `parseObjects` / `createEntitySprite`；`GridWorldHooks` 注入模式、旗帜、昼夜阶段、位置、交互、传送、遇敌与地图进入回调。UI 不直接依赖 Phaser。
+
+### React / UI
+
+React 只依赖 `GameController` 与 `UiState`。新增交互时扩展 `@sylvie/types` 契约，在 `RpgBridge` 与场景两侧实现，不在 UI 中 import Phaser。
+
+## 内容工具
+
+| 包 / 应用 | 用途 |
+| --- | --- |
+| `@sylvie/rpg-content-tools` | 引用/数值/资源校验、JSON Schema、对话/任务 DSL、资源清单与占位图 |
+| `apps/map-editor` | 地图与对象编辑 |
+| `apps/dialogue-editor` | 对话节点图 |
+| `apps/sprite-editor` | 精灵表切分 / 打包 |
+| `apps/quest-editor` | 任务 JSON |
+| `apps/data-editor` | 物品 / 技能 / 敌人 JSON、CSV、战斗预览 |
+| `apps/achievement-editor` | 成就条件树与图鉴预览 |
+
+## 新项目接入
+
+1. `pnpm new:content <name> "显示名"` 生成内容包；
+2. 提供 `RpgContentPack`、贴图、地图与场景适配；
+3. 用 `RpgSession` 驱动状态，用 `RpgBridge` 连接 Phaser / React；
+4. 运行 `pnpm typecheck`、`pnpm test`、`pnpm validate:content`；
+5. 按需启用存档、音频、输入、伙伴、天气、难度等模块。

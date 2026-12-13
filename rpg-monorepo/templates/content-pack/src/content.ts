@@ -1,7 +1,9 @@
 import { defineDialogue } from '@sylvie/rpg-content-tools';
 import type {
   CharacterDef,
+  CompanionDef,
   EnemyDef,
+  EquipmentSetDef,
   ItemDef,
   MapMeta,
   QuestDef,
@@ -32,6 +34,26 @@ const GROWTH: Stats = {
   luck: 0.5,
 };
 
+const trainingSword: ItemDef = {
+  id: 'training-sword',
+  name: '训练剑',
+  description: '新手的木制训练剑。',
+  kind: 'weapon',
+  icon: 'wooden-sword',
+  price: 15,
+  stats: { attack: 3 },
+};
+
+const trainingVest: ItemDef = {
+  id: 'training-vest',
+  name: '训练背心',
+  description: '轻便的布制护具。',
+  kind: 'armor',
+  icon: 'cloth-robe',
+  price: 15,
+  stats: { defense: 2 },
+};
+
 const hero: CharacterDef = {
   id: 'hero',
   name: '主角',
@@ -40,7 +62,10 @@ const hero: CharacterDef = {
   sprite: 'hero',
   baseStats: STATS,
   growth: GROWTH,
-  initialEquipment: {},
+  initialEquipment: {
+    weapon: 'training-sword',
+    armor: 'training-vest',
+  },
   skills: [{ level: 1, skillId: 'slash' }],
 };
 
@@ -79,6 +104,14 @@ const slime: EnemyDef = {
   gold: 5,
   actions: [],
   drops: [{ itemId: 'herb', chance: 0.2 }],
+  phases: [
+    {
+      id: 'wobble',
+      name: '颤抖',
+      hpBelow: 0.4,
+      message: '史莱姆剧烈颤抖起来！',
+    },
+  ],
 };
 
 const quest: QuestDef = {
@@ -98,6 +131,47 @@ const village: MapMeta = {
   safe: true,
   encounterRate: 0,
   encounters: [],
+};
+
+const trainingSet: EquipmentSetDef = {
+  id: 'training',
+  name: '训练套装',
+  description: '训练剑与训练背心组成的入门套装。',
+  members: ['training-sword', 'training-vest'],
+  bonuses: [{ pieces: 2, label: '训练有素', stats: { attack: 2, defense: 2 } }],
+};
+
+const moonSprite: CompanionDef = {
+  id: 'moon_sprite',
+  name: '月光精灵',
+  description: '跟随冒险者的微光精灵。',
+  icon: 'moon-crystal',
+  unlockFlag: 'met_villager',
+  unlockHint: '与村民交谈后加入',
+  stats: { maxMp: 4, magic: 1 },
+  portrait: 'hero',
+  favoriteItemId: 'herb',
+  fieldSkill: {
+    id: 'sprite_heal',
+    name: '月光治愈',
+    description: '回复全队 20% 最大 HP。',
+    type: 'heal',
+    healRatio: 0.2,
+    cooldownDays: 1,
+  },
+  battle: {
+    stats: {
+      maxHp: 30,
+      maxMp: 10,
+      attack: 5,
+      defense: 3,
+      magic: 6,
+      spirit: 4,
+      speed: 5,
+      luck: 3,
+    },
+    skills: ['slash'],
+  },
 };
 
 const intro = defineDialogue({
@@ -124,7 +198,7 @@ export const CONTENT: RpgContentPack = {
   name: '__DISPLAY_NAME__',
   characters: { hero },
   skills: { slash },
-  items: { herb },
+  items: { herb, 'training-sword': trainingSword, 'training-vest': trainingVest },
   enemies: { slime },
   encounters: {
     slime1: { id: 'slime1', enemies: ['slime'], background: 'plains' },
@@ -135,7 +209,7 @@ export const CONTENT: RpgContentPack = {
     shop1: {
       id: 'shop1',
       name: '杂货店',
-      itemIds: ['herb'],
+      itemIds: ['herb', 'training-sword', 'training-vest'],
     },
   },
   maps: { village },
@@ -147,6 +221,8 @@ export const CONTENT: RpgContentPack = {
       condition: { type: 'flag', flag: 'met_villager' },
     },
   ],
+  itemSets: { training: trainingSet },
+  companions: { moon_sprite: moonSprite },
   initial: {
     party: [{ characterId: 'hero', level: 1 }],
     inventory: [{ itemId: 'herb', count: 3 }],
@@ -159,10 +235,27 @@ export const CONTENT: RpgContentPack = {
   rules: {
     maxParty: 3,
     maxLevel: 20,
-    saveVersion: 1,
+    saveVersion: 2,
     expCurve: { base: 24, exponent: 1.55, maxLevel: 20 },
     mainQuestId: 'main_quest',
     display: { width: 960, height: 540, tileSize: 32 },
+    newGamePlus: { enemyStatsMultiplier: 1.2, expMultiplier: 1.1, goldMultiplier: 1.1 },
+    difficulties: {
+      story: {
+        id: 'story',
+        name: '故事',
+        description: '敌人更弱。',
+        enemyStatsMultiplier: 0.8,
+      },
+      normal: { id: 'normal', name: '标准', description: '推荐难度。' },
+      hard: {
+        id: 'hard',
+        name: '困难',
+        description: '敌人更强。',
+        enemyStatsMultiplier: 1.2,
+      },
+    },
+    defaultDifficultyId: 'normal',
     ending: {
       title: '__DISPLAY_NAME__ · 完',
       paragraphs: ['感谢游玩。'],

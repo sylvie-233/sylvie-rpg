@@ -340,6 +340,8 @@ python scripts/generate-icons.py
 ## 重要文档
 
 - `docs/架构与复用.md`：分层、依赖方向、新 RPG 项目接入步骤与代码示例；
+- `docs/模块API.md`：各包主要 API 与注入契约速查；
+- `CONTRIBUTING.md`：环境、检查、分层约定、新增模块与提交规范；
 - `docs/通用RPG框架路线图.md`：分阶段扩展/优化/编辑器/质量计划；
 - `docs/内容创作指南.md`：内容包、对话 DSL、校验 CLI 与脚手架使用说明；
 - `docs/地图编辑器.md`：Web 地图编辑器的功能、快捷键、保存 API 与代码结构；
