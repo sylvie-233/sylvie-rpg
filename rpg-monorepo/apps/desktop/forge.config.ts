@@ -2,6 +2,9 @@ import path from 'node:path';
 
 import type { ForgeConfig } from '@electron-forge/shared-types';
 import { VitePlugin } from '@electron-forge/plugin-vite';
+import MakerDeb from '@electron-forge/maker-deb';
+import MakerRpm from '@electron-forge/maker-rpm';
+import MakerZIP from '@electron-forge/maker-zip';
 import MakerNsis from 'electron-forge-maker-nsis';
 
 const config: ForgeConfig = {
@@ -37,6 +40,10 @@ const config: ForgeConfig = {
       uninstallerIcon: path.resolve(__dirname, 'assets/icon.ico'),
       language: '2052',
     }),
+    // macOS / Linux 预留：在对应平台执行 pnpm make 时生效
+    new MakerZIP({}, ['darwin', 'linux']),
+    new MakerDeb({}),
+    new MakerRpm({}),
   ],
   plugins: [
     new VitePlugin({
