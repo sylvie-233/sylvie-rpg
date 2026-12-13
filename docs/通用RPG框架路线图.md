@@ -12,7 +12,7 @@
 - [x] React 子包：`rpg-react-dialogue` / `rpg-react-battle` / `rpg-react-save` / `rpg-react-settings` / `rpg-react-hud`
 - [x] 本作内容/配接层与框架层分离
 - [x] 成就、魔物图鉴实际接入
-- [x] 268 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
+- [x] 270 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
 
 ---
 
@@ -117,7 +117,8 @@
 - [x] 会话状态机测试：对话/商店/存档/读档/结局/回标题完整流转
 - [x] Playwright E2E：标题 → 新游戏 → 存档 → 回标题 → 读档 → 对话 → 商店 → 战斗 → 结局（临时 userData）
 - [x] 存档迁移框架：`@sylvie/rpg-save` 单步迁移链、SaveService/parse 接入、v1→v2 伙伴字段迁移与测试
-- [ ] 性能：资源分包加载、地图按需加载、对象池
+- [x] 对象池：战斗飘字 Text 复用（`createObjectPool`）
+- [ ] 性能：资源分包加载与地图按需加载
 - [x] 可访问性：键盘/手柄焦点导航、界面文字缩放、减少动效、高对比度
 - [x] 多分辨率/窗口缩放回归：960×540 / 1280×720 / 1920×1080，HUD 宽度与提示位置自适应
 - [ ] 打包：Windows NSIS、macOS/Linux 预留

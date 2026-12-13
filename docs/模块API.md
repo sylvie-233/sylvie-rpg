@@ -42,7 +42,7 @@ UI / 场景适配（contents/<game>/ui、contents/<game>/game）
 | 包 | 主要 API |
 | --- | --- |
 | `@sylvie/rpg-phaser-world` | `GridWorldController`、`GridWorldConfig`、`GridWorldHooks`、`createWorldEntitySprite` |
-| `@sylvie/rpg-phaser-battle` | `BattleStage` |
+| `@sylvie/rpg-phaser-battle` | `BattleStage`、`createObjectPool` |
 | `@sylvie/rpg-phaser-fx` | `ShaderEffectLayer`、`AmbientLightLayer` |
 | `@sylvie/rpg-phaser` | `AssetManifest`、`SceneRouter`（兼容聚合） |
 | `@sylvie/rpg-react` | `RpgAssetProvider`、`GameControllerProvider`、UI 原语、`useGameController` |

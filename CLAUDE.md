@@ -309,6 +309,7 @@ python scripts/generate-icons.py
 - `@sylvie/sprite-editor`：5 项 vitest（网格切分、连通区域自动查找、打包与 JSON、唯一帧名/动画分组、统一帧画布 trim）；
 - `@sylvie/quest-editor`：5 项 vitest（新建/规范化/引用校验/阶段移动/条件类型）；
 - `@sylvie/data-editor`：16 项 vitest（默认值、规范化、引用校验、CSV 往返、自动战斗、确定性种子、未保存数值覆盖）；
+- `@sylvie/rpg-phaser-battle`：2 项对象池测试；
 - `@sylvie/achievement-editor`：7 项 vitest（默认值、规范化、嵌套条件校验、深度限制、摘要与敌人引用索引）；
 - `apps/desktop/scripts/e2e-smoke.mjs`：真实打包产物的 Electron Playwright E2E（标题 → 新游戏 → 存档 → 回标题 → 读档 → 对话 → 商店 → 战斗 → 结局），使用临时 userData；
 - 打包后的 Electron 已通过 Playwright `_electron` 验证窗口、资源与 IPC 存档文件。

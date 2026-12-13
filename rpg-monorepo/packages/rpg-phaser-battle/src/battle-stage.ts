@@ -2,6 +2,9 @@ import Phaser from 'phaser';
 
 import type { BattleEvent, BattleView } from '@sylvie/types';
 
+import { createObjectPool } from './object-pool';
+import type { ObjectPool } from './object-pool';
+
 interface FormationSlot {
   x: number;
   y: number;
@@ -72,12 +75,18 @@ export class BattleStage {
   private busy = false;
   private destroyed = false;
   private readonly eventDelay: () => number;
+  private readonly textPool: ObjectPool<Phaser.GameObjects.Text>;
 
   constructor(private readonly options: BattleStageOptions) {
     this.scene = options.scene;
     this.view = options.view;
     this.fontFamily = options.fontFamily ?? '"Microsoft YaHei", "PingFang SC", sans-serif';
     this.eventDelay = options.eventDelay ?? (() => 260);
+    this.textPool = createObjectPool(
+      () => this.scene.add.text(0, 0, '', { fontFamily: this.fontFamily }),
+      (text) => text.destroy(),
+      24,
+    );
     this.createBackground();
     this.spawnEnemies();
     this.spawnParty();
@@ -98,6 +107,7 @@ export class BattleStage {
     this.partySprites.clear();
     this.enemySprites.clear();
     this.enemyLabels.clear();
+    this.textPool.clear();
   }
 
   private createBackground(): void {
@@ -341,8 +351,10 @@ export class BattleStage {
     color: string,
     size: number,
   ): void {
-    const label = this.scene.add
-      .text(x, y, text, {
+    const label = this.textPool.acquire();
+    label
+      .setText(text)
+      .setStyle({
         fontFamily: this.fontFamily,
         fontSize: `${size}px`,
         fontStyle: 'bold',
@@ -350,8 +362,11 @@ export class BattleStage {
         stroke: '#0b0f1e',
         strokeThickness: 5,
       })
+      .setPosition(x, y)
       .setOrigin(0.5)
-      .setDepth(1000);
+      .setDepth(1000)
+      .setAlpha(1)
+      .setVisible(true);
     this.scene.tweens.add({
       targets: label,
       y: y - 46,
@@ -359,7 +374,12 @@ export class BattleStage {
       duration: 640,
       ease: 'Sine.easeOut',
       onComplete: () => {
-        label.destroy();
+        if (this.destroyed) {
+          label.destroy();
+          return;
+        }
+        label.setVisible(false);
+        this.textPool.release(label);
       },
     });
   }
