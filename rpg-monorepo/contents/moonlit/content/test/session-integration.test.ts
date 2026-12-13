@@ -345,6 +345,24 @@ describe('养成与背包', () => {
     expect(parsed?.state.party[0]?.row).toBe('back');
   });
 
+  it('星光试炼需要先通过月影试炼', () => {
+    const locked = new RpgSession(CONTENT);
+    locked.newGame();
+    locked.debugSetFlag('eclipse_stone_found', true);
+    runDialogue(locked, 'star_seer', [0]);
+    expect(locked.getMode()).toBe('explore');
+    expect(locked.getState()?.quests.star_trial).toBeUndefined();
+
+    const unlocked = new RpgSession(CONTENT);
+    unlocked.newGame();
+    unlocked.debugSetFlag('eclipse_stone_found', true);
+    unlocked.debugSetFlag('trial_moon_cleared', true);
+    runDialogue(unlocked, 'star_seer', [0]);
+    expect(unlocked.getMode()).toBe('battle');
+    expect(unlocked.getState()?.quests.star_trial?.status).toBe('active');
+    expect(CONTENT.enemies.star_echo?.phases?.[0]?.name).toBe('星陨');
+  });
+
   it('升级时增加上限并回复差额，死亡成员不因升级复活', () => {
     const alive = createPartyMember(CONTENT, 'hero', 1)!;
     const before = memberStats(CONTENT, alive);

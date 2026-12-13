@@ -206,5 +206,36 @@
         }
       ]
     }
+  },
+  "star_trial": {
+    "id": "star_trial",
+    "title": "星光试炼",
+    "summary": "星见者在星落湖畔留下了最后的试炼，击败星之回响。",
+    "kind": "side",
+    "stages": [
+      {
+        "objective": "击败星之回响",
+        "requirement": {
+          "type": "kill",
+          "enemyId": "star_echo",
+          "count": 1,
+          "label": "击败星之回响"
+        }
+      }
+    ],
+    "rewards": {
+      "gold": 1000,
+      "exp": 800,
+      "items": [
+        {
+          "itemId": "moon-crystal",
+          "count": 2
+        },
+        {
+          "itemId": "elixir",
+          "count": 3
+        }
+      ]
+    }
   }
 }

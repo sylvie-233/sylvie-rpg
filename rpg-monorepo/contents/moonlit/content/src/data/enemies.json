@@ -667,5 +667,73 @@
         "chance": 1
       }
     ]
+  },
+  "star_echo": {
+    "id": "star_echo",
+    "name": "星之回响",
+    "description": "星见者留在湖底的星光残响，会以治愈与圣光考验挑战者。",
+    "sprite": "wraith",
+    "stats": {
+      "maxHp": 720,
+      "maxMp": 120,
+      "attack": 32,
+      "defense": 26,
+      "magic": 30,
+      "spirit": 24,
+      "speed": 14,
+      "luck": 12
+    },
+    "element": "holy",
+    "weakness": "dark",
+    "resist": "holy",
+    "exp": 650,
+    "gold": 500,
+    "boss": true,
+    "actions": [
+      {
+        "skillId": "crystal_beam",
+        "weight": 3
+      },
+      {
+        "skillId": "shadow_bolt",
+        "weight": 2
+      },
+      {
+        "skillId": "heal_all",
+        "weight": 2
+      }
+    ],
+    "phases": [
+      {
+        "id": "starfall",
+        "name": "星陨",
+        "hpBelow": 0.5,
+        "message": "星之回响化作漫天星屑，圣光开始灼烧湖面！",
+        "actions": [
+          {
+            "skillId": "crystal_beam",
+            "weight": 3
+          },
+          {
+            "skillId": "shadow_bolt",
+            "weight": 3
+          },
+          {
+            "skillId": "heal_all",
+            "weight": 1
+          }
+        ]
+      }
+    ],
+    "drops": [
+      {
+        "itemId": "elixir",
+        "chance": 1
+      },
+      {
+        "itemId": "moon-crystal",
+        "chance": 1
+      }
+    ]
   }
 }

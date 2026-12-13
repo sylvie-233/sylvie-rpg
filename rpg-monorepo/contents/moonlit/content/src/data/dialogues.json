@@ -1017,7 +1017,32 @@
         ]
       },
       "after": {
-        "text": "星见石会指引你。\n愿星光替你照亮蚀月之下的一小段路。"
+        "text": "星见石会指引你。\n愿星光替你照亮蚀月之下的一小段路。",
+        "choices": [
+          {
+            "label": "接受星光试炼",
+            "condition": {
+              "flag": "trial_moon_cleared"
+            },
+            "effects": [
+              {
+                "type": "startQuest",
+                "questId": "star_trial"
+              },
+              {
+                "type": "startBattle",
+                "encounterId": "boss_star_echo"
+              }
+            ],
+            "next": "star_battle"
+          },
+          {
+            "label": "离开"
+          }
+        ]
+      },
+      "star_battle": {
+        "text": "星光会记住每一位挑战者。"
       }
     },
     "speaker": "星见者",

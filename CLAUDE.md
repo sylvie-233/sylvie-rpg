@@ -297,7 +297,7 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-puzzle`：4 项机关开关/完成/视图测试；
 - `@sylvie/rpg-combat`：16 项自动战斗/敌人阶段/伙伴参战/环境修正/前后排/技能冷却测试；
 - `@sylvie/rpg-random` / `@sylvie/rpg-narrative`：由 `rpg-core` 集成测试覆盖；
-- `@sylvie/content-moonlit`：49 项 vitest（6 项内容引用完整性 + 41 项月影会话集成 + 2 项 JSON Schema 校验，含第二章成就、商店限购/特殊货币、快捷道具、场景状态、套装、伙伴与二周目继承）；
+- `@sylvie/content-moonlit`：50 项 vitest（6 项内容引用完整性 + 42 项月影会话集成 + 2 项 JSON Schema 校验，含第二章成就、商店限购/特殊货币、快捷道具、场景状态、套装、伙伴与二周目继承）；
 - `@sylvie/rpg-input`：10 项绑定/手柄/焦点导航测试；
 - `@sylvie/rpg-audio`：9 项混音/SFX/BGM/文件缓存/预加载/后端回退测试；
 - `@sylvie/rpg-i18n`：6 项回退/插值/复数/格式化/语言注册表/字体测试；

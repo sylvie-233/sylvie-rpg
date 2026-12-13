@@ -180,5 +180,14 @@
       "type": "flag",
       "flag": "trial_moon_cleared"
     }
+  },
+  {
+    "id": "star_echo_cleared",
+    "title": "星之回响",
+    "description": "通过星见者的最终试炼，击败星之回响。",
+    "condition": {
+      "type": "flag",
+      "flag": "star_echo_cleared"
+    }
   }
 ]

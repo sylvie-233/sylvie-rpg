@@ -129,6 +129,20 @@ export const ENCOUNTERS: Record<string, EncounterDef> = {
       { type: 'notify', text: '月影回响消散了。月影祭司向你们微微颔首。' },
     ],
   },
+  boss_star_echo: {
+    id: 'boss_star_echo',
+    enemies: ['star_echo'],
+    background: 'plains',
+    boss: true,
+    noFlee: true,
+    victoryFlag: 'star_echo_cleared',
+    intro: '湖面亮起星图，星之回响回应了试炼。',
+    victoryEffects: [
+      { type: 'setFlag', flag: 'star_echo_cleared' },
+      { type: 'completeQuest', questId: 'star_trial' },
+      { type: 'notify', text: '星之回响化作星光散去，星见者留下了最后的祝福。' },
+    ],
+  },
   boss_treant: {
     id: 'boss_treant',
     enemies: ['treant'],
