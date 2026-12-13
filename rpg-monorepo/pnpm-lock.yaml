@@ -852,6 +852,9 @@ importers:
 
   packages/rpg-phaser-fx:
     dependencies:
+      '@sylvie/rpg-world':
+        specifier: workspace:*
+        version: link:../rpg-world
       '@sylvie/types':
         specifier: workspace:*
         version: link:../types

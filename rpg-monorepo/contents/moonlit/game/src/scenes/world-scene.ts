@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
 import { GridWorldController } from '@sylvie/rpg-phaser-world';
 import type { GridWorldConfig, GridWorldHooks, WorldEntity } from '@sylvie/rpg-phaser-world';
-import { ShaderEffectLayer } from '@sylvie/rpg-phaser-fx';
+import { AmbientLightLayer, ShaderEffectLayer } from '@sylvie/rpg-phaser-fx';
 import type { Direction } from '@sylvie/types';
 
 import type { RpgBridge } from '../bridge';
@@ -25,6 +25,7 @@ export class WorldScene extends Phaser.Scene {
   private unsubscribeBindings: (() => void) | null = null;
   private unsubscribeWeather: (() => void) | null = null;
   private weatherShader: ShaderEffectLayer | null = null;
+  private ambientLight: AmbientLightLayer | null = null;
 
   constructor() {
     super('world');
@@ -59,9 +60,14 @@ export class WorldScene extends Phaser.Scene {
     this.unsubscribeBindings = this.bridge.subscribeInputBindings(() => {
       this.controller?.setInputBindings(this.bridge.getInputBindings());
     });
+    this.ambientLight = new AmbientLightLayer(this);
     this.weatherShader = new ShaderEffectLayer(this);
+    this.syncAmbientLight();
     this.syncWeatherShader();
-    this.unsubscribeWeather = this.bridge.subscribe(() => this.syncWeatherShader());
+    this.unsubscribeWeather = this.bridge.subscribe(() => {
+      this.syncAmbientLight();
+      this.syncWeatherShader();
+    });
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unsubscribeBindings?.();
@@ -70,6 +76,8 @@ export class WorldScene extends Phaser.Scene {
       this.unsubscribeWeather = null;
       this.weatherShader?.destroy();
       this.weatherShader = null;
+      this.ambientLight?.destroy();
+      this.ambientLight = null;
       this.controller?.destroy();
       this.controller = null;
     });
@@ -83,6 +91,10 @@ export class WorldScene extends Phaser.Scene {
 
   private syncWeatherShader(): void {
     this.weatherShader?.setEffect(this.bridge.getState().weather?.effect ?? 'none');
+  }
+
+  private syncAmbientLight(): void {
+    this.ambientLight?.setPhase(this.bridge.getState().clock.phase);
   }
 
   get debugState(): { x: number; y: number; facing: Direction; moving: boolean } {

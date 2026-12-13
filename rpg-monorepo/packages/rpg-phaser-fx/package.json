@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Phaser 全屏 Shader 效果层：雨雪雾雷雨与暗角",
+  "description": "Phaser 全屏效果层：天气 Shader、暗角与昼夜环境光",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
@@ -22,7 +22,8 @@
   },
   "dependencies": {
     "@sylvie/types": "workspace:*",
-    "phaser": "^4.2.1"
+    "phaser": "^4.2.1",
+    "@sylvie/rpg-world": "workspace:*"
   },
   "devDependencies": {
     "@sylvie/eslint-config": "workspace:*",
