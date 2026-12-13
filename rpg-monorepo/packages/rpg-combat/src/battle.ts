@@ -10,6 +10,7 @@ import type {
   BattleRewardView,
   BattleView,
   Element,
+  PartyRow,
   EncounterDef,
   EnemyDef,
   GameEffect,
@@ -46,6 +47,8 @@ export interface BattlePartyMember {
   name: string;
   portrait: string;
   sprite: string;
+  /** 战斗站位；缺省前排 */
+  row?: PartyRow;
   /** 伙伴/召唤物：由引擎自动行动，不占用玩家指令 */
   guest?: boolean;
   level: number;
@@ -101,6 +104,7 @@ export interface BattleCombatant {
   name: string;
   portrait: string;
   sprite: string;
+  row?: PartyRow;
   level: number;
   stats: Stats;
   hp: number;
@@ -248,6 +252,7 @@ export class TurnBattle {
         name: member.name,
         portrait: member.portrait,
         sprite: member.sprite,
+        row: member.row ?? 'front',
         guest: member.guest,
         level: member.level,
         stats: member.stats,
@@ -454,6 +459,7 @@ export class TurnBattle {
       id: member.id,
       name: member.name,
       portrait: member.portrait,
+      row: member.row ?? 'front',
       ...(member.guest ? { guest: true, icon: member.sprite } : {}),
       level: member.level,
       hp: member.hp,
@@ -952,7 +958,9 @@ export class TurnBattle {
     if (living.length === 0) {
       return 0;
     }
-    const target = living[Math.min(living.length - 1, Math.floor(this.rng() * living.length))];
+    const front = living.filter((member) => member.row !== 'back');
+    const pool = front.length > 0 ? front : living;
+    const target = pool[Math.min(pool.length - 1, Math.floor(this.rng() * pool.length))];
     return target ? this.battle.party.indexOf(target) : 0;
   }
 
@@ -1127,6 +1135,7 @@ export class TurnBattle {
     raw *= variance;
     raw *= this.elementMultiplier(target, skill.element);
     raw *= this.environmentElementMultiplier(skill.element);
+    raw *= this.rowDamageMultiplier(actor, target, skill);
     raw *= statusDamageMultiplier(target.statuses, this.statusRegistry);
     if (target.defending) {
       raw *= 0.5;
@@ -1297,6 +1306,20 @@ export class TurnBattle {
         this.log(`${target.name} 的「${this.statusDef(statusId).name}」状态解除了。`, 'heal');
       }
     }
+  }
+
+  /** 后排降低物理输出与承受；魔法/治疗不受影响 */
+  private rowDamageMultiplier(
+    actor: BattleCombatant,
+    target: BattleCombatant,
+    skill: SkillDef,
+  ): number {
+    if (skill.kind !== 'physical') {
+      return 1;
+    }
+    const dealt = actor.row === 'back' ? 0.75 : 1;
+    const taken = target.row === 'back' ? 0.8 : 1;
+    return dealt * taken;
   }
 
   private environmentElementMultiplier(element: Element): number {

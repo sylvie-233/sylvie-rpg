@@ -14,6 +14,7 @@ import type {
   InteractionTarget,
   MenuTab,
   NotificationView,
+  PartyRow,
   SaveSummary,
   Settings,
   TextSpeed,
@@ -367,6 +368,12 @@ export class RpgBridge implements GameController {
   setPartyLeader(memberId: string): void {
     this.engine.setPartyLeader(memberId);
     this.playSfx('confirm');
+    this.rebuild();
+  }
+
+  setPartyRow(memberId: string, row: PartyRow): void {
+    this.engine.setPartyRow(memberId, row);
+    this.playSfx('cursor');
     this.rebuild();
   }
 

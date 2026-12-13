@@ -326,6 +326,25 @@ describe('养成与背包', () => {
     expect(battle?.enemies[0]?.maxHp).toBeGreaterThan(base);
   });
 
+  it('队伍前后排设置进入面板、战斗与存档', () => {
+    const session = new RpgSession(CONTENT);
+    session.newGame();
+    session.setPartyRow('hero', 'back');
+    const snapshot = session.buildSnapshot(true, [], false);
+    expect(snapshot.party[0]?.row).toBe('back');
+
+    const state = session.getState();
+    if (!state) {
+      throw new Error('缺少游戏状态');
+    }
+    expect(buildBattleParty(CONTENT, state)[0]?.row).toBe('back');
+    const parsed = parseSavePayload(
+      CONTENT,
+      serializeSavePayload(createSavePayload(CONTENT, state, 1, 1)),
+    );
+    expect(parsed?.state.party[0]?.row).toBe('back');
+  });
+
   it('升级时增加上限并回复差额，死亡成员不因升级复活', () => {
     const alive = createPartyMember(CONTENT, 'hero', 1)!;
     const before = memberStats(CONTENT, alive);

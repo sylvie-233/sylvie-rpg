@@ -14,6 +14,7 @@ import type {
   MenuTab,
   NotificationView,
   PartyMemberState,
+  PartyRow,
   RpgContentPack,
   SaveSummary,
   Settings,
@@ -969,6 +970,21 @@ export class RpgSession {
       isQuestCompleted: (questId) => state?.quests[questId]?.status === 'completed',
       countItem: (itemId) => (state ? countItem(state, itemId) : 0),
     };
+  }
+
+  /** 切换出战成员的前排/后排站位。 */
+  setPartyRow(memberId: string, row: PartyRow): void {
+    if (!this.state || (this.mode !== 'explore' && this.mode !== 'menu')) {
+      return;
+    }
+    const member = this.state.party.find((entry) => entry.id === memberId);
+    if (!member || member.row === row) {
+      return;
+    }
+    member.row = row;
+    this.state.updatedAt = this.now();
+    const name = this.content.characters[memberId]?.name ?? memberId;
+    this.notify(`${name} 移动到${row === 'back' ? '后排' : '前排'}。`, 'info');
   }
 
   /** 将出战成员移到队伍首位，成为队长。 */

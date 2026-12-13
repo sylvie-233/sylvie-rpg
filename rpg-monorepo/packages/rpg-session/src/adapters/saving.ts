@@ -188,6 +188,7 @@ export function normalizeLoadedState(
       exp: Math.max(0, Math.floor(Number.isFinite(member.exp) ? member.exp : 0)),
       hp: Math.max(0, Math.floor(Number.isFinite(member.hp) ? member.hp : 1)),
       mp: Math.max(0, Math.floor(Number.isFinite(member.mp) ? member.mp : 0)),
+      row: member.row === 'back' ? 'back' : 'front',
       equipment: {
         weapon: equipment.weapon ?? null,
         armor: equipment.armor ?? null,

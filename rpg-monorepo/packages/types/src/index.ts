@@ -102,6 +102,9 @@ export interface BattleStatusView {
 
 export type EquipmentSlot = 'weapon' | 'armor' | 'accessory';
 
+/** 战斗站位：后排降低物理伤害输出与承受 */
+export type PartyRow = 'front' | 'back';
+
 export interface EquipmentSet {
   weapon: string | null;
   armor: string | null;
@@ -579,6 +582,8 @@ export interface Settings {
 export interface PartyMemberState {
   id: string;
   level: number;
+  /** 战斗站位；缺省前排 */
+  row?: PartyRow;
   exp: number;
   hp: number;
   mp: number;
@@ -972,6 +977,7 @@ export interface PartyMemberView {
   maxMp: number;
   stats: Stats;
   equipment: EquipmentSet;
+  row: PartyRow;
   skillTree?: SkillTreeState;
   skills: SkillDef[];
   portrait: string;
@@ -1054,6 +1060,7 @@ export interface BattlePartyView {
   id: string;
   name: string;
   portrait: string;
+  row: PartyRow;
   /** 伙伴/召唤物；不参与玩家指令选择 */
   guest?: boolean;
   /** 伙伴 UI 图标 */
@@ -1310,6 +1317,7 @@ export interface GameController {
   enhanceItem(enhancementId: string): void;
   swapPartyMember(activeId: string, reserveId: string): void;
   setPartyLeader(memberId: string): void;
+  setPartyRow(memberId: string, row: PartyRow): void;
   setActiveCompanion(companionId: string): void;
   feedCompanion(companionId: string): void;
   useCompanionSkill(): void;

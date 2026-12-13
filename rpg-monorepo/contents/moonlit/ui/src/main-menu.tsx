@@ -642,7 +642,9 @@ function PartyTab({
     <div className="rpg-party-tab">
       <div className="rpg-party-column">
         <h3 className="rpg-section-title">出战队伍</h3>
-        <p className="rpg-muted">出战成员参与战斗；队长由队伍首位决定。</p>
+        <p className="rpg-muted">
+          出战成员参与战斗；队长由队伍首位决定。后排降低物理输出与承受，魔法不受影响。
+        </p>
         {state.party.map((member, index) => (
           <article className="rpg-party-card" key={member.id}>
             <Portrait name={member.portrait} size={54} />
@@ -650,11 +652,26 @@ function PartyTab({
               <header>
                 <h4>{member.name}</h4>
                 <span className="rpg-tag">Lv.{member.level}</span>
+                <span className={`rpg-tag${member.row === 'back' ? ' is-main' : ''}`}>
+                  {member.row === 'back' ? '后排' : '前排'}
+                </span>
                 {index === 0 ? <span className="rpg-tag is-main">队长</span> : null}
               </header>
               <Bar value={member.hp} max={member.maxHp} tone="hp" compact />
               <Bar value={member.mp} max={member.maxMp} tone="mp" compact />
               <div className="rpg-party-actions">
+                <Button
+                  variant={member.row === 'front' ? 'primary' : 'ghost'}
+                  onClick={() => controller.setPartyRow(member.id, 'front')}
+                >
+                  前排
+                </Button>
+                <Button
+                  variant={member.row === 'back' ? 'primary' : 'ghost'}
+                  onClick={() => controller.setPartyRow(member.id, 'back')}
+                >
+                  后排
+                </Button>
                 {index > 0 ? (
                   <Button
                     variant="ghost"

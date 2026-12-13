@@ -171,6 +171,7 @@ function PartyCard({ member, active }: { member: BattlePartyView; active: boolea
           ) : (
             <span className="rpg-muted">Lv.{member.level}</span>
           )}
+          {member.row === 'back' ? <span className="rpg-tag">后排</span> : null}
           {member.defending ? <span className="rpg-tag">防御</span> : null}
           {member.statuses.map((status) => (
             <span

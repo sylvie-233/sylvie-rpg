@@ -214,6 +214,7 @@ function buildPartyViews(
       maxMp: stats.maxMp,
       stats,
       equipment: { ...member.equipment },
+      row: member.row === 'back' ? 'back' : 'front',
       skillTree: member.skillTree
         ? {
             points: member.skillTree.points,

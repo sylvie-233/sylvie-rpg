@@ -29,6 +29,7 @@ function member(id: string, patch: Partial<BattlePartyView> = {}): BattlePartyVi
     id,
     name: id,
     portrait: id,
+    row: 'front',
     level: 5,
     hp: 40,
     maxHp: 40,
