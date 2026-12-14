@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -32,12 +32,24 @@ const ACHIEVEMENTS_PATH = path.join(
 
 const contentReferences = buildContentReferences(MOONLIT_CONTENT);
 
+function readIconNames(): string[] {
+  const dir = path.join(REPO_ROOT, 'contents/moonlit/ui/assets/icons');
+  if (!existsSync(dir)) {
+    return [];
+  }
+  return readdirSync(dir)
+    .filter((file) => file.toLowerCase().endsWith('.png'))
+    .map((file) => file.replace(/\.png$/i, ''))
+    .sort();
+}
+
 export const ACHIEVEMENT_REFERENCES: AchievementReferences = {
   quests: contentReferences.quests.map(({ id, name }) => ({ id, name })),
   items: contentReferences.items.map(({ id, name }) => ({ id, name })),
   enemies: contentReferences.enemies.map(({ id, name }) => ({ id, name })),
   skills: contentReferences.skills.map(({ id, name }) => ({ id, name })),
   flags: contentReferences.flags,
+  icons: readIconNames(),
 };
 
 export const BESTIARY_ENTRIES: EnemyDef[] = Object.values(MOONLIT_CONTENT.enemies).sort(

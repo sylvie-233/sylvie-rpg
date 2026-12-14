@@ -23,6 +23,7 @@ import {
   isTileLayer,
   MAX_ZOOM,
   MIN_ZOOM,
+  moveMapLayer,
   moveObjectToTile,
   objectLayer,
   objectTypeDef,
@@ -204,6 +205,7 @@ export interface EditorApi {
   toggleLayerLocked: (name: string) => void;
   addTileLayer: () => void;
   removeLayer: (name: string) => void;
+  moveLayer: (name: string, delta: number) => void;
   loadFile: (file: MapFile) => void;
   importMap: (text: string, fileName: string) => void;
   createNewMap: (input: NewMapInput) => void;
@@ -822,6 +824,16 @@ export function useEditor(
     [activeLayer, applyMap, notify],
   );
 
+  const moveLayer = useCallback(
+    (name: string, delta: number) => {
+      const ok = applyMap((draft) => moveMapLayer(draft, name, delta));
+      if (ok) {
+        notify(`已${delta < 0 ? '上移' : '下移'}图层 ${name}`);
+      }
+    },
+    [applyMap, notify],
+  );
+
   const loadFile = useCallback(
     (file: MapFile) => {
       mapRef.current = file.map;
@@ -1050,6 +1062,7 @@ export function useEditor(
     toggleLayerLocked,
     addTileLayer,
     removeLayer,
+    moveLayer,
     loadFile,
     importMap,
     createNewMap,

@@ -429,3 +429,83 @@ export function animationSequence<T extends { name: string }>(
     .map((name) => byName.get(name))
     .filter((frame): frame is T => Boolean(frame));
 }
+
+export interface AtlasValidationIssue {
+  severity: 'error' | 'warning';
+  message: string;
+}
+
+/** 校验 TexturePacker JSON Hash 图集结构、帧边界与动画引用 */
+export function validateAtlasDocument(atlas: AtlasDocument): AtlasValidationIssue[] {
+  const issues: AtlasValidationIssue[] = [];
+  const frames = atlas.frames && typeof atlas.frames === 'object' ? atlas.frames : {};
+  const frameNames = Object.keys(frames);
+  if (frameNames.length === 0) {
+    issues.push({ severity: 'error', message: '图集中没有帧' });
+  }
+  const size = atlas.meta?.size;
+  if (!size || size.w <= 0 || size.h <= 0) {
+    issues.push({ severity: 'error', message: '图集 meta.size 必须大于 0' });
+  }
+  if (!atlas.meta?.image?.trim()) {
+    issues.push({ severity: 'error', message: '图集 meta.image 不能为空' });
+  }
+  for (const name of frameNames) {
+    const entry = frames[name];
+    if (!entry || !entry.frame) {
+      issues.push({ severity: 'error', message: `帧 ${name} 缺少 frame 信息` });
+      continue;
+    }
+    const { x, y, w, h } = entry.frame;
+    if (w <= 0 || h <= 0) {
+      issues.push({ severity: 'error', message: `帧 ${name} 尺寸必须大于 0` });
+    }
+    if (x < 0 || y < 0) {
+      issues.push({ severity: 'error', message: `帧 ${name} 坐标不能为负数` });
+    }
+    if (size && size.w > 0 && size.h > 0 && (x + w > size.w || y + h > size.h)) {
+      issues.push({
+        severity: 'error',
+        message: `帧 ${name} 超出图集尺寸 ${size.w}×${size.h}`,
+      });
+    }
+    if (!entry.sourceSize || entry.sourceSize.w <= 0 || entry.sourceSize.h <= 0) {
+      issues.push({ severity: 'error', message: `帧 ${name} 的 sourceSize 必须大于 0` });
+    } else if (
+      entry.trimmed &&
+      entry.spriteSourceSize &&
+      (entry.spriteSourceSize.x < 0 ||
+        entry.spriteSourceSize.y < 0 ||
+        entry.spriteSourceSize.x + entry.spriteSourceSize.w > entry.sourceSize.w ||
+        entry.spriteSourceSize.y + entry.spriteSourceSize.h > entry.sourceSize.h)
+    ) {
+      issues.push({
+        severity: 'warning',
+        message: `帧 ${name} 的 trim 区域超出源画布`,
+      });
+    }
+  }
+  for (const [animation, names] of Object.entries(atlas.animations ?? {})) {
+    if (!Array.isArray(names) || names.length === 0) {
+      issues.push({ severity: 'warning', message: `动画 ${animation} 没有帧` });
+      continue;
+    }
+    const seen = new Set<string>();
+    for (const frameName of names) {
+      if (!frames[frameName]) {
+        issues.push({
+          severity: 'error',
+          message: `动画 ${animation} 引用了不存在的帧：${frameName}`,
+        });
+      }
+      if (seen.has(frameName)) {
+        issues.push({
+          severity: 'warning',
+          message: `动画 ${animation} 重复引用帧：${frameName}`,
+        });
+      }
+      seen.add(frameName);
+    }
+  }
+  return issues;
+}

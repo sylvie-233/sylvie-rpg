@@ -713,3 +713,24 @@ select:focus-visible {
   border-color: #e6b450;
   color: #f5e6a8;
 }
+
+.sprite-count.is-error {
+  color: #ff8a8a;
+}
+
+.sprite-atlas-issues {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.sprite-atlas-issues li.error {
+  color: #ff8a8a;
+}
+
+.sprite-atlas-issues li.warning {
+  color: #e6b450;
+}

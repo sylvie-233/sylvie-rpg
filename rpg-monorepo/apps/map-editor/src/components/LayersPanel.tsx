@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+
 import {
   isObjectLayer,
   isTileLayer,
@@ -13,6 +15,7 @@ interface LayersPanelProps {
 }
 
 export function LayersPanel({ editor }: LayersPanelProps) {
+  const [objectQuery, setObjectQuery] = useState('');
   const objectGroup = objectLayer(editor.map);
   const layers = editor.map.layers.filter(
     (layer) =>
@@ -86,6 +89,34 @@ export function LayersPanel({ editor }: LayersPanelProps) {
                   {layer.name === 'collision' ? ' · 碰撞' : ''}
                 </small>
               </div>
+              <div className="layer-order">
+                <button
+                  type="button"
+                  className="layer-order-button"
+                  title="上移图层"
+                  disabled={layers.findIndex((entry) => entry.name === layer.name) === 0}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    editor.moveLayer(layer.name, -1);
+                  }}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="layer-order-button"
+                  title="下移图层"
+                  disabled={
+                    layers.findIndex((entry) => entry.name === layer.name) === layers.length - 1
+                  }
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    editor.moveLayer(layer.name, 1);
+                  }}
+                >
+                  ↓
+                </button>
+              </div>
               {!['ground', 'decor', 'collision', 'objects'].includes(layer.name) &&
               isTileLayer(layer) ? (
                 <button
@@ -134,11 +165,41 @@ export function LayersPanel({ editor }: LayersPanelProps) {
             <h3>对象</h3>
             <span className="muted">{objectGroup.objects.length}</span>
           </div>
+          <input
+            className="editor-input object-filter-input"
+            placeholder="筛选对象名 / 类型…"
+            value={objectQuery}
+            onChange={(event) => setObjectQuery(event.target.value)}
+          />
           <div className="object-list">
             {objectGroup.objects.length === 0 ? (
               <p className="panel-hint">还没有对象。用对象工具在画布上点击放置。</p>
+            ) : objectGroup.objects.filter((object) => {
+                const keyword = objectQuery.trim().toLowerCase();
+                if (!keyword) {
+                  return true;
+                }
+                const def = objectTypeDef(object.type);
+                return (
+                  (object.name ?? '').toLowerCase().includes(keyword) ||
+                  def.label.toLowerCase().includes(keyword) ||
+                  object.type.toLowerCase().includes(keyword)
+                );
+              }).length === 0 ? (
+              <p className="panel-hint">没有匹配的对象。</p>
             ) : (
-              objectGroup.objects.map((object) => {
+              objectGroup.objects.filter((object) => {
+                const keyword = objectQuery.trim().toLowerCase();
+                if (!keyword) {
+                  return true;
+                }
+                const def = objectTypeDef(object.type);
+                return (
+                  (object.name ?? '').toLowerCase().includes(keyword) ||
+                  def.label.toLowerCase().includes(keyword) ||
+                  object.type.toLowerCase().includes(keyword)
+                );
+              }).map((object) => {
                 const def = objectTypeDef(object.type);
                 return (
                   <button

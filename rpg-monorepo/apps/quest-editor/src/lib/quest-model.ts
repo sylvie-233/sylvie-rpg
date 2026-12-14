@@ -200,6 +200,38 @@ export function moveStage(
   return next;
 }
 
+export function duplicateStage(
+  stages: QuestStageDef[],
+  index: number,
+): QuestStageDef[] {
+  const stage = stages[index];
+  if (!stage) {
+    return stages;
+  }
+  const copy = structuredClone(stage);
+  copy.objective = `${copy.objective}（副本）`;
+  const next = [...stages];
+  next.splice(index + 1, 0, copy);
+  return next;
+}
+
+export function reorderStage(
+  stages: QuestStageDef[],
+  from: number,
+  to: number,
+): QuestStageDef[] {
+  if (from < 0 || to < 0 || from >= stages.length || to >= stages.length || from === to) {
+    return stages;
+  }
+  const next = [...stages];
+  const [entry] = next.splice(from, 1);
+  if (!entry) {
+    return stages;
+  }
+  next.splice(to, 0, entry);
+  return next;
+}
+
 export function validateQuestMap(
   quests: Record<string, QuestDef>,
   references: QuestReferences,

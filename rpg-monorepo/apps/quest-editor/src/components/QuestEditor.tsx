@@ -1,15 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { QuestDef, QuestRequirement, QuestStageDef } from '@sylvie/types';
 
 import {
   createQuest,
   createStage,
+  duplicateStage,
   makeRequirement,
   moveStage,
   normalizeQuest,
+  reorderStage,
   requirementKind,
   STAGE_REQUIREMENT_KINDS,
   validateQuestMap,
@@ -82,6 +84,7 @@ export function QuestEditor({
     initialSelected ?? Object.keys(initialQuests)[0] ?? '',
   );
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(initialQuests));
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const quest = quests[selected];
   const clientIssues = useMemo(
@@ -162,6 +165,43 @@ export function QuestEditor({
     setIdDraft(id);
     setIssues([]);
     setMessage('');
+  };
+
+  const downloadJson = (): void => {
+    const normalized = Object.fromEntries(
+      Object.entries(quests).map(([id, entry]) => [id, normalizeQuest(id, entry)]),
+    );
+    const blob = new Blob([`${JSON.stringify(normalized, null, 2)}\n`], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'quests.json';
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setMessage('已导出 quests.json');
+  };
+
+  const importJson = async (file: File): Promise<void> => {
+    try {
+      const parsed = JSON.parse(await file.text()) as unknown;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('任务 JSON 必须是以任务 ID 为键的对象');
+      }
+      if (dirty && !window.confirm('导入会替换当前所有任务，确定继续？')) {
+        return;
+      }
+      const next = parsed as Record<string, QuestDef>;
+      setQuests(next);
+      const first = Object.keys(next)[0] ?? '';
+      setSelected(first);
+      setIdDraft(first);
+      setIssues([]);
+      setMessage(`已导入 ${Object.keys(next).length} 个任务（尚未保存）`);
+    } catch (error) {
+      setIssues([error instanceof Error ? error.message : '导入失败']);
+    }
   };
 
   const deleteQuest = (): void => {
@@ -288,6 +328,24 @@ export function QuestEditor({
           >
             刷新
           </button>
+          <button type="button" className="editor-button" onClick={downloadJson}>
+            导出 JSON
+          </button>
+          <label className="editor-button editor-file">
+            导入 JSON
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (file) {
+                  void importJson(file);
+                }
+              }}
+            />
+          </label>
           <button type="button" className="editor-button" onClick={addQuest}>
             新建任务
           </button>
@@ -429,10 +487,45 @@ export function QuestEditor({
                     const requirement = stageRequirement(stage);
                     const kind = requirementKind(requirement);
                     return (
-                      <div className="editor-stage" key={index}>
+                      <div
+                        className="editor-stage"
+                        key={index}
+                        onDragOver={(event) => {
+                          event.preventDefault();
+                          event.dataTransfer.dropEffect = 'move';
+                        }}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          const from = Number(event.dataTransfer.getData('text/plain'));
+                          if (Number.isInteger(from)) {
+                            updateQuest({ stages: reorderStage(quest.stages, from, index) });
+                          }
+                        }}
+                      >
                         <div className="editor-stage-head">
+                          <span
+                            className="editor-stage-handle"
+                            draggable
+                            title="拖拽调整阶段顺序"
+                            onDragStart={(event) => {
+                              event.dataTransfer.effectAllowed = 'move';
+                              event.dataTransfer.setData('text/plain', String(index));
+                            }}
+                          >
+                            ⋮⋮
+                          </span>
                           <strong>阶段 {index + 1}</strong>
                           <div className="editor-stage-tools">
+                            <button
+                              type="button"
+                              className="editor-icon-button"
+                              title="复制阶段"
+                              onClick={() =>
+                                updateQuest({ stages: duplicateStage(quest.stages, index) })
+                              }
+                            >
+                              ⧉
+                            </button>
                             <button
                               type="button"
                               className="editor-icon-button"

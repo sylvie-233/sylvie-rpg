@@ -6,6 +6,8 @@ export interface AchievementReferences {
   enemies: { id: string; name: string }[];
   skills: { id: string; name: string }[];
   flags: string[];
+  /** 可选：可用图标资源名，用于校验成就图标 */
+  icons?: string[];
 }
 
 export const CONDITION_TYPES = [
@@ -146,6 +148,13 @@ export function validateAchievements(
     }
     if (!achievement.description.trim()) {
       issues.push(`${label} 缺少描述`);
+    }
+    if (
+      achievement.icon?.trim() &&
+      references.icons &&
+      !references.icons.includes(achievement.icon.trim())
+    ) {
+      issues.push(`${label} 的图标资源不存在：${achievement.icon}`);
     }
     if (
       achievement.points !== undefined &&
@@ -300,4 +309,28 @@ export function achievementsByEnemy(
     visit(achievement.condition, achievement);
   }
   return index;
+}
+
+/** 将成就从 from 移动到 to，越界时保持原顺序 */
+export function reorderAchievements(
+  achievements: AchievementDef[],
+  from: number,
+  to: number,
+): AchievementDef[] {
+  if (
+    from < 0 ||
+    to < 0 ||
+    from >= achievements.length ||
+    to >= achievements.length ||
+    from === to
+  ) {
+    return achievements;
+  }
+  const next = [...achievements];
+  const [entry] = next.splice(from, 1);
+  if (!entry) {
+    return achievements;
+  }
+  next.splice(to, 0, entry);
+  return next;
 }

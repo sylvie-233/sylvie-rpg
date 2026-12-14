@@ -22,6 +22,11 @@ export interface DataReferences {
   statuses: ReferenceOption[];
 }
 
+export interface DataResources {
+  icons: string[];
+  enemySprites: string[];
+}
+
 export const TABLE_KINDS: readonly TableKind[] = ['items', 'skills', 'enemies'];
 
 export const TABLE_LABELS: Record<TableKind, string> = {
@@ -336,11 +341,14 @@ export function validateEntries(
   kind: TableKind,
   entries: Record<string, TableEntry>,
   references: DataReferences,
+  resources?: DataResources,
 ): string[] {
   const issues: string[] = [];
   const itemIds = referenceIds(references.items);
   const skillIds = referenceIds(references.skills);
   const statusIds = referenceIds(references.statuses);
+  const icons = resources ? new Set(resources.icons) : null;
+  const sprites = resources ? new Set(resources.enemySprites) : null;
 
   for (const [key, entry] of Object.entries(entries)) {
     const label = `${TABLE_LABELS[kind]}「${key || '未命名'}」`;
@@ -362,6 +370,8 @@ export function validateEntries(
       }
       if (!item.icon?.trim()) {
         issues.push(`${label} 缺少图标资源名`);
+      } else if (icons && !icons.has(item.icon.trim())) {
+        issues.push(`${label} 的图标资源不存在：${item.icon}`);
       }
       if (!Number.isFinite(item.price) || item.price < 0) {
         issues.push(`${label} 的价格必须为非负数`);
@@ -394,6 +404,8 @@ export function validateEntries(
       }
       if (!skill.icon?.trim()) {
         issues.push(`${label} 缺少图标资源名`);
+      } else if (icons && !icons.has(skill.icon.trim())) {
+        issues.push(`${label} 的图标资源不存在：${skill.icon}`);
       }
       if (!Number.isFinite(skill.mpCost) || skill.mpCost < 0) {
         issues.push(`${label} 的 MP 消耗必须为非负数`);
@@ -430,6 +442,8 @@ export function validateEntries(
       }
       if (!enemy.sprite?.trim()) {
         issues.push(`${label} 缺少贴图资源名`);
+      } else if (sprites && !sprites.has(enemy.sprite.trim())) {
+        issues.push(`${label} 的贴图资源不存在：${enemy.sprite}`);
       }
       for (const statKey of STAT_KEYS) {
         const value = enemy.stats?.[statKey];
@@ -464,9 +478,18 @@ export function validateEntries(
   return issues;
 }
 
-export function validateTables(tables: DataTables, references: DataReferences): string[] {
+export function validateTables(
+  tables: DataTables,
+  references: DataReferences,
+  resources?: DataResources,
+): string[] {
   return TABLE_KINDS.flatMap((kind) =>
-    validateEntries(kind, tables[kind] as unknown as Record<string, TableEntry>, references),
+    validateEntries(
+      kind,
+      tables[kind] as unknown as Record<string, TableEntry>,
+      references,
+      resources,
+    ),
   );
 }
 

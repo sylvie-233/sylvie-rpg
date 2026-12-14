@@ -11,6 +11,7 @@ import {
   describeCondition,
   normalizeAchievement,
   normalizeAchievements,
+  reorderAchievements,
   validateAchievements,
 } from '../src/lib/achievement-model';
 import type { AchievementReferences } from '../src/lib/achievement-model';
@@ -199,5 +200,28 @@ describe('条件摘要与统计', () => {
     const second = achievement('second', { type: 'kill', enemyId: 'wolf', count: 3 });
     const index = achievementsByEnemy([first, second]);
     expect(index.get('wolf')).toEqual([first, second]);
+  });
+
+  it('校验图标资源并支持拖拽重排', () => {
+    const withResource = { ...references, icons: ['moon-crystal', 'quest'] };
+    expect(
+      validateAchievements(
+        [{ ...achievement('icon', { type: 'flag', flag: 'x' }), icon: 'moon-crystal' }],
+        withResource,
+      ),
+    ).toEqual([]);
+    const issues = validateAchievements(
+      [{ ...achievement('icon', { type: 'flag', flag: 'x' }), icon: 'missing-icon' }],
+      withResource,
+    );
+    expect(issues.some((issue) => issue.includes('图标资源不存在：missing-icon'))).toBe(true);
+    const list = [
+      achievement('a', { type: 'flag', flag: 'a' }),
+      achievement('b', { type: 'flag', flag: 'b' }),
+      achievement('c', { type: 'flag', flag: 'c' }),
+    ];
+    expect(reorderAchievements(list, 0, 2).map((item) => item.id)).toEqual(['b', 'c', 'a']);
+    expect(reorderAchievements(list, 0, 0)).toBe(list);
+    expect(reorderAchievements(list, -1, 1)).toBe(list);
   });
 });

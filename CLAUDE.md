@@ -304,13 +304,13 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-content-tools`：15 项校验/Schema/DSL/内容引用/资源清单/PNG 占位图/套装/伙伴校验测试；
 - `@sylvie/rpg-session`：12 项 vitest（通用会话、时间推进、天气推进、队伍互换、装备隔离与后备换装、天赋点与升级、状态机流转、旧档补全与净化、语言切换快照翻译，不依赖本作内容）；
 - `@sylvie/game`：8 项 vitest（桥接存档/继续、战斗指令、商店、音频设置、无障碍设置、按键绑定、无 localStorage 存档失败、调试动作）；
-- `@sylvie/map-editor`：10 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象、尺寸调整、序列化、对象引用校验、方形笔刷、对象复制）；
-- `@sylvie/dialogue-editor`：11 项 vitest（节点改名/删除、端口连线、校验、自动布局、规范化、条件预览、标签备注、节点搜索、对话统计）；
-- `@sylvie/sprite-editor`：6 项 vitest（网格切分、连通区域自动查找、打包与 JSON、唯一帧名/动画分组、统一帧画布 trim、重排与动画序列）；
-- `@sylvie/quest-editor`：6 项 vitest（新建/规范化/引用校验/阶段移动/条件类型/引用流程汇总）；
-- `@sylvie/data-editor`：16 项 vitest（默认值、规范化、引用校验、CSV 往返、自动战斗、确定性种子、未保存数值覆盖）；
+- `@sylvie/map-editor`：11 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象、尺寸调整、序列化、对象引用校验、方形笔刷、对象复制、图层重排）；
+- `@sylvie/dialogue-editor`：12 项 vitest（节点改名/删除、端口连线、校验、自动布局、规范化、条件预览、标签备注、节点搜索、对话统计、预览路径覆盖）；
+- `@sylvie/sprite-editor`：7 项 vitest（网格切分、连通区域自动查找、打包与 JSON、唯一帧名/动画分组、统一帧画布 trim、重排与动画序列、图集校验）；
+- `@sylvie/quest-editor`：7 项 vitest（新建/规范化/引用校验/阶段移动与复制重排/条件类型/引用流程汇总）；
+- `@sylvie/data-editor`：17 项 vitest（默认值、规范化、引用校验、资源校验、CSV 往返、自动战斗、确定性种子、未保存数值覆盖）；
 - `@sylvie/rpg-phaser-battle`：2 项对象池测试；
-- `@sylvie/achievement-editor`：8 项 vitest（默认值、规范化、嵌套条件校验、深度限制、摘要、敌人引用索引、点数/图标/分类）；
+- `@sylvie/achievement-editor`：9 项 vitest（默认值、规范化、嵌套条件校验、深度限制、摘要、敌人引用索引、点数/图标/分类、图标校验与拖拽重排）；
 - `apps/desktop/scripts/e2e-smoke.mjs`：真实打包产物的 Electron Playwright E2E（标题 → 新游戏 → 存档 → 回标题 → 读档 → 切换地图 → 对话 → 商店 → 战斗（按需纹理）→ 结局），使用临时 userData；
 - 打包后的 Electron 已通过 Playwright `_electron` 验证窗口、资源与 IPC 存档文件。
 

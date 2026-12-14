@@ -143,6 +143,40 @@ describe('validateEntries', () => {
     expect(issues.some((issue) => issue.includes('状态概率必须在 0–1'))).toBe(true);
   });
 
+  it('校验图标与敌人贴图资源是否存在', () => {
+    const resources = { icons: ['herb', 'fire'], enemySprites: ['slime'] };
+    const itemIssues = validateEntries(
+      'items',
+      {
+        herb: {
+          id: 'herb',
+          name: '药草',
+          description: '',
+          kind: 'consumable',
+          icon: 'missing-icon',
+          price: 10,
+        } as ItemDef,
+      },
+      references,
+      resources,
+    );
+    expect(itemIssues.some((issue) => issue.includes('图标资源不存在：missing-icon'))).toBe(
+      true,
+    );
+    const enemyIssues = validateEntries(
+      'enemies',
+      enemy({ sprite: 'missing-sprite' }),
+      references,
+      resources,
+    );
+    expect(enemyIssues.some((issue) => issue.includes('贴图资源不存在：missing-sprite'))).toBe(
+      true,
+    );
+    expect(validateEntries('enemies', enemy({ sprite: 'slime' }), references, resources)).toEqual(
+      [],
+    );
+  });
+
   it('汇总三张表的校验结果', () => {
     const tables: DataTables = {
       items: {

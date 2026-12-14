@@ -1086,3 +1086,30 @@ textarea.editor-input {
 .object-actions {
   margin-top: 12px;
 }
+
+.layer-order {
+  display: flex;
+  gap: 2px;
+}
+
+.layer-order-button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.layer-order-button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.object-filter-input,
+.tile-search-input {
+  margin-bottom: 8px;
+}

@@ -15,6 +15,7 @@ import {
   reorderItems,
   sanitizeFrameName,
   uniqueFrameNames,
+  validateAtlasDocument,
 } from '@/lib/sprite-model';
 import type { SpriteAnchor, SpriteFrame, SpriteRect } from '@/lib/sprite-model';
 
@@ -1119,6 +1120,10 @@ export function SpriteEditorApp() {
       showNotice('没有可导出的图集。');
       return;
     }
+    if (validateAtlasDocument(json).some((issue) => issue.severity === 'error')) {
+      showNotice('图集校验存在错误，请先修复。');
+      return;
+    }
     const name = sanitizeFrameName(mode === 'slice' ? sliceName : makerName);
     let atlasImage = '';
     if (mode === 'slice' && sliceImage) {
@@ -1183,6 +1188,10 @@ export function SpriteEditorApp() {
       showNotice('没有可保存的图集。');
       return;
     }
+    if (validateAtlasDocument(json).some((issue) => issue.severity === 'error')) {
+      showNotice('图集校验存在错误，请先修复。');
+      return;
+    }
     let imageData = '';
     if (mode === 'slice' && sliceImage) {
       imageData = imageDataUrlFromElement(sliceImage.image);
@@ -1235,6 +1244,11 @@ export function SpriteEditorApp() {
   const sliceFrame = sliceFrames[sliceSelected];
   const makerFrame = makerPacked.frames[makerSelected];
   const activeJson = mode === 'slice' ? sliceJson : makerJson;
+  const atlasIssues = useMemo(
+    () => (activeJson ? validateAtlasDocument(activeJson) : []),
+    [activeJson],
+  );
+  const atlasErrors = atlasIssues.filter((issue) => issue.severity === 'error').length;
 
   return (
     <div className="sprite-editor" onDragOver={(event) => event.preventDefault()} onDrop={handleDrop}>
@@ -1667,6 +1681,28 @@ export function SpriteEditorApp() {
                   ))}
               {totalFrameCount === 0 ? <p className="sprite-hint">暂无帧。</p> : null}
             </div>
+          </section>
+
+          <section className="sprite-section">
+            <div className="sprite-section-head">
+              <h2>图集校验</h2>
+              <span className={`sprite-count${atlasErrors > 0 ? ' is-error' : ''}`}>
+                {atlasErrors > 0 ? `${atlasErrors} 错误` : '通过'}
+              </span>
+            </div>
+            {!activeJson ? (
+              <p className="sprite-hint">生成图集后在此显示校验结果。</p>
+            ) : atlasIssues.length === 0 ? (
+              <p className="sprite-hint">帧边界、trim 区域与动画引用均通过检查。</p>
+            ) : (
+              <ul className="sprite-atlas-issues">
+                {atlasIssues.map((issue, index) => (
+                  <li key={`${issue.message}-${index}`} className={issue.severity}>
+                    {issue.message}
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
 
           <section className="sprite-section">

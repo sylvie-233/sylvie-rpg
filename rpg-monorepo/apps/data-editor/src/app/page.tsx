@@ -1,5 +1,10 @@
 import { DataEditor } from '@/components/DataEditor';
-import { DATA_REFERENCES, DATA_USAGE_INDEX, loadTables } from '@/lib/server-content';
+import {
+  DATA_REFERENCES,
+  DATA_RESOURCES,
+  DATA_USAGE_INDEX,
+  loadTables,
+} from '@/lib/server-content';
 import { isTableKind } from '@/lib/table-model';
 import type { TableKind } from '@/lib/table-model';
 
@@ -26,6 +31,7 @@ export default async function Page({ searchParams }: PageProps) {
       initialSelected={selected}
       references={DATA_REFERENCES}
       usageIndex={DATA_USAGE_INDEX}
+      resources={DATA_RESOURCES}
     />
   );
 }

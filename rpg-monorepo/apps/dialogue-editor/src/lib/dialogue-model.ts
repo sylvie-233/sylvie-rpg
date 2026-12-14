@@ -74,6 +74,8 @@ export interface PreviewResult {
   ended: boolean;
   stopped?: string;
   logs: string[];
+  /** 本次预览已访问过的节点（去重，按首次访问顺序） */
+  visited: string[];
 }
 
 export interface DialogueNodeMatch {
@@ -973,6 +975,13 @@ function resolvePreviewNode(
   return { nodeId: null, node: null };
 }
 
+function nextVisited(visited: string[], nodeId: string | null): string[] {
+  if (!nodeId || visited.includes(nodeId)) {
+    return visited;
+  }
+  return [...visited, nodeId];
+}
+
 export function startPreview(
   dialogue: DialogueDef,
   resources: PreviewResources,
@@ -984,6 +993,7 @@ export function startPreview(
     node: resolved.node,
     ended: resolved.nodeId === null,
     logs: [],
+    visited: nextVisited([], resolved.nodeId),
   };
 }
 
@@ -1016,6 +1026,7 @@ export function advancePreview(
       ended: true,
       stopped: applied.stopped,
       logs,
+      visited: result.visited,
     };
   }
   const resolved = resolvePreviewNode(dialogue, result.node.next, applied.state);
@@ -1025,6 +1036,7 @@ export function advancePreview(
     node: resolved.node,
     ended: resolved.nodeId === null,
     logs,
+    visited: nextVisited(result.visited, resolved.nodeId),
   };
 }
 
@@ -1050,6 +1062,7 @@ export function choosePreview(
       ended: true,
       stopped: nodeEffects.stopped,
       logs: nodeEffects.logs,
+      visited: result.visited,
     };
   }
   const choiceEffects = applyPreviewEffects(choice.effects, nodeEffects.state);
@@ -1062,6 +1075,7 @@ export function choosePreview(
       ended: true,
       stopped: choiceEffects.stopped,
       logs,
+      visited: result.visited,
     };
   }
   const resolved = resolvePreviewNode(dialogue, choice.next, choiceEffects.state);
@@ -1071,6 +1085,7 @@ export function choosePreview(
     node: resolved.node,
     ended: resolved.nodeId === null,
     logs,
+    visited: nextVisited(result.visited, resolved.nodeId),
   };
 }
 

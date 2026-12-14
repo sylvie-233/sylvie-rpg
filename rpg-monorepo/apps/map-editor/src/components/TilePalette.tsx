@@ -14,21 +14,24 @@ interface TilePaletteProps {
 
 export function TilePalette({ editor, tilesetImageUrl }: TilePaletteProps) {
   const [filter, setFilter] = useState<TileFilter>('all');
+  const [tileQuery, setTileQuery] = useState('');
   const meta = editor.tilesetMeta;
   const rows = Math.max(1, Math.ceil(meta.tileCount / meta.columns));
 
   const tiles = useMemo(
-    () =>
-      meta.tiles.filter((tile) => {
-        if (filter === 'solid') {
-          return tile.solid;
+    () => {
+      const keyword = tileQuery.trim().toLowerCase();
+      return meta.tiles.filter((tile) => {
+        if (filter === 'solid' && !tile.solid) {
+          return false;
         }
-        if (filter === 'walkable') {
-          return !tile.solid;
+        if (filter === 'walkable' && tile.solid) {
+          return false;
         }
-        return true;
-      }),
-    [filter, meta.tiles],
+        return !keyword || tile.name.toLowerCase().includes(keyword);
+      });
+    },
+    [filter, meta.tiles, tileQuery],
   );
 
   return (
@@ -91,6 +94,12 @@ export function TilePalette({ editor, tilesetImageUrl }: TilePaletteProps) {
             </button>
           ))}
         </div>
+        <input
+          className="editor-input tile-search-input"
+          placeholder="搜索图块名称…"
+          value={tileQuery}
+          onChange={(event) => setTileQuery(event.target.value)}
+        />
         <div className="tile-palette-grid">
           {tiles.map((tile) => {
             const column = tile.index % meta.columns;

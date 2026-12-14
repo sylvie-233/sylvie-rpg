@@ -8,6 +8,7 @@ import {
   floodFill,
   gidFromTileIndex,
   hitTestObject,
+  moveMapLayer,
   isSolidTileIndex,
   normalizeMap,
   objectLayer,
@@ -242,5 +243,17 @@ describe('地图数据工具', () => {
     const second = duplicateObject(map, npc.id)!;
     expect(second.name).toBe(`${npc.name}_copy_2`);
     expect(duplicateObject(map, 9999)).toBeNull();
+  });
+
+  it('图层可以在图层列表中上移或下移', () => {
+    const map = createTestMap();
+    const before = map.layers.map((layer) => layer.name);
+    expect(before[0]).toBe('ground');
+    expect(moveMapLayer(map, 'decor', -1)).toBe(true);
+    expect(map.layers.map((layer) => layer.name).slice(0, 2)).toEqual(['decor', 'ground']);
+    expect(moveMapLayer(map, 'decor', 1)).toBe(true);
+    expect(map.layers.map((layer) => layer.name)).toEqual(before);
+    expect(moveMapLayer(map, 'ground', -1)).toBe(false);
+    expect(moveMapLayer(map, 'missing', 1)).toBe(false);
   });
 });

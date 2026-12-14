@@ -13,6 +13,7 @@ import {
   createCondition,
   describeCondition,
   normalizeAchievements,
+  reorderAchievements,
   QUEST_STATUSES,
   MAX_CONDITION_DEPTH,
   validateAchievements,
@@ -566,6 +567,11 @@ export function AchievementEditor({
 
   return (
     <div className="editor-shell">
+      <datalist id="achievement-icon-options">
+        {(references.icons ?? []).map((icon) => (
+          <option key={icon} value={icon} />
+        ))}
+      </datalist>
       <datalist id="achievement-flag-options">
         {references.flags.map((flag) => (
           <option key={flag} value={flag} />
@@ -674,6 +680,29 @@ export function AchievementEditor({
               <button
                 key={`${achievement.id}-${index}`}
                 type="button"
+                draggable
+                onDragStart={(event) => {
+                  event.dataTransfer.effectAllowed = 'move';
+                  event.dataTransfer.setData('text/plain', String(index));
+                }}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = 'move';
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  const from = Number(event.dataTransfer.getData('text/plain'));
+                  if (Number.isInteger(from)) {
+                    const next = reorderAchievements(achievements, from, index);
+                    if (next !== achievements) {
+                      setAchievements(next);
+                      setSelected(index);
+                      setIssues([]);
+                      setNotice('');
+                    }
+                  }
+                }}
                 className={`editor-list-item${index === selected ? ' is-active' : ''}`}
                 onClick={() => {
                   setSelected(index);
@@ -807,6 +836,7 @@ export function AchievementEditor({
                       图标资源名
                       <input
                         className="editor-input"
+                        list="achievement-icon-options"
                         placeholder="缺省使用通用图标"
                         value={entry.icon ?? ''}
                         onChange={(event) =>

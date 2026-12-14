@@ -28,6 +28,18 @@ export function DialogueList({ editor }: { editor: DialogueEditorApi }) {
     () => searchDialogueNodes(editor.dialogues, nodeQuery),
     [editor.dialogues, nodeQuery],
   );
+  const allTags = useMemo(() => {
+    const tags = new Set<string>();
+    for (const dialogue of Object.values(editor.dialogues)) {
+      for (const node of Object.values(dialogue.nodes)) {
+        for (const tag of node.tags ?? []) {
+          tags.add(tag);
+        }
+      }
+    }
+    return [...tags].sort((left, right) => left.localeCompare(right));
+  }, [editor.dialogues]);
+
   const activeDialogue = editor.activeDialogue;
   const activeIssues = editor.issues.filter(
     (issue) => issue.dialogueId === editor.activeId,
@@ -107,6 +119,20 @@ export function DialogueList({ editor }: { editor: DialogueEditorApi }) {
           value={nodeQuery}
           onChange={(event) => setNodeQuery(event.target.value)}
         />
+        {allTags.length > 0 ? (
+          <div className="node-tag-filter">
+            {allTags.slice(0, 16).map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                className={`node-tag-chip${nodeQuery === `#${tag}` ? ' active' : ''}`}
+                onClick={() => setNodeQuery(`#${tag}`)}
+              >
+                #{tag}
+              </button>
+            ))}
+          </div>
+        ) : null}
         {nodeQuery.trim() ? (
           nodeMatches.length === 0 ? (
             <p className="panel-hint">没有匹配的节点。</p>

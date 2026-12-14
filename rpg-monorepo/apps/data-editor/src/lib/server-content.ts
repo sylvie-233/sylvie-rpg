@@ -6,7 +6,13 @@ import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
 import type { EnemyDef, ItemDef, SkillDef } from '@sylvie/types';
 
 import { normalizeEntries, validateTables } from './table-model';
-import type { DataReferences, DataTables, TableEntry, TableKind } from './table-model';
+import type {
+  DataReferences,
+  DataResources,
+  DataTables,
+  TableEntry,
+  TableKind,
+} from './table-model';
 import { buildDataUsageIndex } from './usage-index';
 import type { DataUsageIndex, MapChestUsage } from './usage-index';
 
@@ -27,6 +33,21 @@ function findRepoRoot(): string {
 
 const REPO_ROOT = findRepoRoot();
 const DATA_DIR = path.join(REPO_ROOT, 'contents/moonlit/content/src/data');
+
+function readPngNames(dir: string): string[] {
+  if (!existsSync(dir)) {
+    return [];
+  }
+  return readdirSync(dir)
+    .filter((file) => file.toLowerCase().endsWith('.png'))
+    .map((file) => file.replace(/\.png$/i, ''))
+    .sort();
+}
+
+export const DATA_RESOURCES: DataResources = {
+  icons: readPngNames(path.join(REPO_ROOT, 'contents/moonlit/ui/assets/icons')),
+  enemySprites: readPngNames(path.join(REPO_ROOT, 'contents/moonlit/game/assets/enemies')),
+};
 
 export const TABLE_PATHS: Record<TableKind, string> = {
   items: path.join(DATA_DIR, 'items.json'),
@@ -142,7 +163,7 @@ export async function saveTables(
   input: DataTables,
 ): Promise<{ ok: true } | { ok: false; issues: string[] }> {
   const tables = normalizeTables(input);
-  const issues = validateTables(tables, DATA_REFERENCES);
+  const issues = validateTables(tables, DATA_REFERENCES, DATA_RESOURCES);
   if (issues.length > 0) {
     return { ok: false, issues };
   }

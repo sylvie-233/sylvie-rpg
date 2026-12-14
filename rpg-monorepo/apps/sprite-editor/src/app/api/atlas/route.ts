@@ -4,6 +4,9 @@ import path from 'node:path';
 
 import { NextResponse } from 'next/server';
 
+import { validateAtlasDocument } from '@/lib/sprite-model';
+import type { AtlasDocument } from '@/lib/sprite-model';
+
 const MAX_IMAGE_BYTES = 32 * 1024 * 1024;
 const NAME_PATTERN = /^[A-Za-z0-9_-]+$/;
 
@@ -76,6 +79,15 @@ export async function POST(request: Request) {
       ...(atlas.meta ?? {}),
       image: imageName,
     };
+    const issues = validateAtlasDocument(atlas as unknown as AtlasDocument).filter(
+      (issue) => issue.severity === 'error',
+    );
+    if (issues.length > 0) {
+      return NextResponse.json(
+        { ok: false, error: issues.map((issue) => issue.message).join('；') },
+        { status: 400 },
+      );
+    }
     await fs.writeFile(path.join(targetDir, imageName), bytes);
     await fs.writeFile(
       path.join(targetDir, `${name}.json`),

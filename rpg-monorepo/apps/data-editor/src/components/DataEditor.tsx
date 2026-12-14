@@ -36,6 +36,7 @@ import { BattlePreviewPanel } from '@/components/BattlePreviewPanel';
 import { usageHref } from '@/lib/editor-links';
 import type {
   DataReferences,
+  DataResources,
   DataTables,
   FieldDef,
   TableEntry,
@@ -49,6 +50,7 @@ interface DataEditorProps {
   initialSelected: string;
   references: DataReferences;
   usageIndex: DataUsageIndex;
+  resources: DataResources;
 }
 
 type MutableTables = Record<TableKind, Record<string, TableEntry>>;
@@ -344,6 +346,7 @@ export function DataEditor({
   initialSelected,
   references,
   usageIndex,
+  resources,
 }: DataEditorProps) {
   const [tables, setTables] = useState<MutableTables>(
     () => initialTables as unknown as MutableTables,
@@ -373,8 +376,8 @@ export function DataEditor({
   const usages = usageIndex[kind][selected] ?? [];
   const fields = FIELDS[kind];
   const clientIssues = useMemo(
-    () => validateTables(tables as unknown as DataTables, references),
-    [tables, references],
+    () => validateTables(tables as unknown as DataTables, references, resources),
+    [tables, references, resources],
   );
   const visibleEntries = useMemo(() => {
     const keyword = search.trim().toLowerCase();
@@ -905,6 +908,13 @@ export function DataEditor({
           step={field.step}
           min={field.min}
           max={field.max}
+          list={
+            field.key === 'icon'
+              ? 'data-icon-options'
+              : field.key === 'sprite'
+                ? 'data-sprite-options'
+                : undefined
+          }
           value={value === undefined || value === null ? '' : String(value)}
           onChange={(event) => updateField(field, event.target.value)}
         />
@@ -1410,6 +1420,16 @@ export function DataEditor({
         </section>
       </div>
       )}
+      <datalist id="data-icon-options">
+        {resources.icons.map((icon) => (
+          <option key={icon} value={icon} />
+        ))}
+      </datalist>
+      <datalist id="data-sprite-options">
+        {resources.enemySprites.map((sprite) => (
+          <option key={sprite} value={sprite} />
+        ))}
+      </datalist>
     </div>
   );
 }

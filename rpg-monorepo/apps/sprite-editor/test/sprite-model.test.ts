@@ -7,6 +7,7 @@ import {
   gridFrames,
   groupAnimations,
   packFrames,
+  validateAtlasDocument,
   reorderItems,
   uniqueFrameNames,
 } from '../src/lib/sprite-model';
@@ -160,5 +161,26 @@ describe('精灵表模型', () => {
     ]);
     expect(animationSequence(frames, animations, 'missing')).toEqual([]);
     expect(animationSequence(frames, animations, '')).toEqual(frames);
+  });
+
+  it('校验图集帧边界、trim 区域与动画引用', () => {
+    const atlas = buildAtlasJson(
+      [{ name: 'hero_000', x: 0, y: 0, w: 16, h: 16 }],
+      'hero.png',
+      16,
+      16,
+      { hero: ['hero_000'] },
+    );
+    expect(validateAtlasDocument(atlas)).toEqual([]);
+    atlas.frames.hero_000!.frame.x = 8;
+    atlas.animations = { hero: ['hero_000', 'missing_001'] };
+    const issues = validateAtlasDocument(atlas);
+    expect(issues.some((issue) => issue.message.includes('超出图集尺寸'))).toBe(true);
+    expect(issues.some((issue) => issue.message.includes('missing_001'))).toBe(true);
+    const empty = validateAtlasDocument({
+      frames: {},
+      meta: { app: 'x', version: '1', image: '', format: 'RGBA8888', size: { w: 0, h: 0 }, scale: '1' },
+    });
+    expect(empty.some((issue) => issue.message.includes('没有帧'))).toBe(true);
   });
 });

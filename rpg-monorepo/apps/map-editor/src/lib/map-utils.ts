@@ -628,6 +628,25 @@ export function deleteObject(map: TiledMap, id: number): boolean {
   return true;
 }
 
+/** 在当前地图的图层列表中上移/下移指定图层 */
+export function moveMapLayer(
+  map: TiledMap,
+  name: string,
+  delta: number,
+): boolean {
+  const index = map.layers.findIndex((layer) => layer.name === name);
+  const target = index + delta;
+  if (index < 0 || target < 0 || target >= map.layers.length || delta === 0) {
+    return false;
+  }
+  const [layer] = map.layers.splice(index, 1);
+  if (!layer) {
+    return false;
+  }
+  map.layers.splice(target, 0, layer);
+  return true;
+}
+
 export function updateObjectProperty(
   object: TiledObject,
   name: string,

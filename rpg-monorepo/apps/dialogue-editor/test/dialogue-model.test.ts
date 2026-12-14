@@ -151,6 +151,28 @@ describe('对话模型', () => {
     expect(refs.maps).toContain('village');
   });
 
+  it('预览记录已访问节点并去重', () => {
+    const dialogue = fixture().intro;
+    const resources = createPreviewResources();
+    const start = startPreview(dialogue, resources);
+    expect(start.visited).toEqual(['start']);
+    // start → gate 条件不满足，解析后直接落到 fallback 的 closed
+    const closed = advancePreview(dialogue, start);
+    expect(closed.nodeId).toBe('closed');
+    expect(closed.visited).toEqual(['start', 'closed']);
+
+    // 满足 gate 条件时解析到 open，再选择选项进入 end
+    const openedResources = createPreviewResources();
+    openedResources.flags.opened = true;
+    const openedStart = startPreview(dialogue, openedResources);
+    const open = advancePreview(dialogue, openedStart);
+    expect(open.nodeId).toBe('open');
+    expect(open.visited).toEqual(['start', 'open']);
+    const end = choosePreview(dialogue, open, 0);
+    expect(end.nodeId).toBe('end');
+    expect(end.visited).toEqual(['start', 'open', 'end']);
+  });
+
   it('预览按条件路由、应用效果并处理选项', () => {
     const dialogue = fixture().intro;
     dialogue.entry = 'gate';

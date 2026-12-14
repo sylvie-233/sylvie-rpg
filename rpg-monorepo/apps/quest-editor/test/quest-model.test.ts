@@ -4,9 +4,11 @@ import type { AchievementDef, DialogueDef } from '@sylvie/types';
 
 import {
   createQuest,
+  duplicateStage,
   makeRequirement,
   moveStage,
   normalizeQuest,
+  reorderStage,
   requirementKind,
   validateQuest,
   validateQuestMap,
@@ -121,5 +123,20 @@ describe('任务编辑模型', () => {
     expect(flow.main?.achievements).toEqual([{ id: 'done', title: '完成' }]);
     expect(flow.side?.dialogues.map((link) => link.kind)).toEqual(['complete']);
     expect(flow.side?.achievements).toEqual([]);
+  });
+
+  it('阶段支持复制与拖拽重排', () => {
+    const stages = [
+      { objective: 'A', requirement: { type: 'flag' as const, flag: 'a', label: '' } },
+      { objective: 'B' },
+      { objective: 'C' },
+    ];
+    const duplicated = duplicateStage(stages, 0);
+    expect(duplicated.map((stage) => stage.objective)).toEqual(['A', 'A（副本）', 'B', 'C']);
+    expect(duplicated[1]?.requirement).toEqual(stages[0]?.requirement);
+    expect(reorderStage(stages, 2, 0).map((stage) => stage.objective)).toEqual(['C', 'A', 'B']);
+    expect(reorderStage(stages, -1, 0)).toBe(stages);
+    expect(reorderStage(stages, 0, 0)).toBe(stages);
+    expect(duplicateStage(stages, 9)).toBe(stages);
   });
 });

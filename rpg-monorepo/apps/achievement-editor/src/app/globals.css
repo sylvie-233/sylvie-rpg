@@ -585,3 +585,7 @@ textarea.editor-input {
 .editor-link:hover {
   text-decoration: underline;
 }
+
+.editor-list-item[draggable='true'] {
+  cursor: grab;
+}

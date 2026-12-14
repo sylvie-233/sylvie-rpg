@@ -15,6 +15,8 @@ export function PreviewPanel({ editor }: { editor: DialogueEditorApi }) {
   const hiddenChoices = node
     ? (node.choices?.length ?? 0) - editor.previewChoices.length
     : 0;
+  const totalNodes = dialogue ? Object.keys(dialogue.nodes).length : 0;
+  const coveredNodes = preview?.visited.length ?? 0;
 
   if (!editor.previewActive || !preview) {
     return (
@@ -47,6 +49,9 @@ export function PreviewPanel({ editor }: { editor: DialogueEditorApi }) {
           <h2>{preview.nodeId ?? '对话结束'}</h2>
         </div>
         <div className="preview-actions">
+          <span className="preview-coverage" title="本次预览访问过的节点比例">
+            覆盖 {coveredNodes}/{totalNodes}
+          </span>
           <button
             type="button"
             className="mini-button"
@@ -112,6 +117,26 @@ export function PreviewPanel({ editor }: { editor: DialogueEditorApi }) {
           <span className="panel-hint">选项全部被条件隐藏，可继续。</span>
         ) : null}
       </div>
+
+      {preview.visited.length > 0 ? (
+        <div className="preview-visited">
+          <span className="subsection-label">已访问</span>
+          <div className="preview-visited-list">
+            {preview.visited.map((nodeId) => (
+              <button
+                key={nodeId}
+                type="button"
+                className={`preview-visited-node${
+                  nodeId === preview.nodeId ? ' is-current' : ''
+                }`}
+                onClick={() => editor.selectNode(nodeId)}
+              >
+                {nodeId}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       {preview.logs.length > 0 ? (
         <div className="preview-logs">
