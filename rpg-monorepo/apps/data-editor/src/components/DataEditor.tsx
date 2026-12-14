@@ -318,6 +318,18 @@ function EnemyPhasesEditor({
   );
 }
 
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  return (
+    target.tagName === 'INPUT' ||
+    target.tagName === 'TEXTAREA' ||
+    target.tagName === 'SELECT' ||
+    target.isContentEditable
+  );
+}
+
 function numberOrUndefined(raw: string): number | undefined {
   if (raw.trim() === '') {
     return undefined;
@@ -351,6 +363,10 @@ export function DataEditor({
   const fileInput = useRef<HTMLInputElement>(null);
   const initialJson = useMemo(() => JSON.stringify(initialTables), [initialTables]);
   const [savedJson, setSavedJson] = useState(initialJson);
+  const [undoStack, setUndoStack] = useState<MutableTables[]>([]);
+  const [redoStack, setRedoStack] = useState<MutableTables[]>([]);
+  const tablesRef = useRef<MutableTables>(initialTables as unknown as MutableTables);
+  tablesRef.current = tables;
 
   const entries = tables[kind];
   const entry = entries[selected];
@@ -378,12 +394,27 @@ export function DataEditor({
   const dirty = useMemo(() => JSON.stringify(tables) !== savedJson, [tables, savedJson]);
   const shownIssues = issues.length > 0 ? issues : clientIssues;
 
+  const commitTables = useCallback(
+    (updater: (current: MutableTables) => MutableTables): void => {
+      const current = tablesRef.current;
+      const next = updater(current);
+      if (next === current) {
+        return;
+      }
+      tablesRef.current = next;
+      setUndoStack((stack) => [...stack.slice(-49), current]);
+      setRedoStack([]);
+      setTables(next);
+    },
+    [],
+  );
+
   const replaceKindEntries = (next: Record<string, TableEntry>): void => {
-    setTables((current) => ({ ...current, [kind]: next }));
+    commitTables((current) => ({ ...current, [kind]: next }));
   };
 
   const replaceEntry = (next: TableEntry): void => {
-    setTables((current) => ({
+    commitTables((current) => ({
       ...current,
       [kind]: { ...current[kind], [selected]: next },
     }));
@@ -410,7 +441,7 @@ export function DataEditor({
   const addEntry = (): void => {
     const id = defaultNewId(tables, kind);
     const next = createEntry(kind, id);
-    setTables((current) => ({
+    commitTables((current) => ({
       ...current,
       [kind]: { ...current[kind], [id]: next },
     }));
@@ -674,7 +705,10 @@ export function DataEditor({
       const result = (await response.json()) as { ok: boolean; issues?: string[] };
       if (result.ok) {
         setIssues([]);
-        setTables(normalized);
+        tablesRef.current = normalized as unknown as MutableTables;
+        setTables(normalized as unknown as MutableTables);
+        setUndoStack([]);
+        setRedoStack([]);
         setSavedJson(JSON.stringify(normalized));
         setNotice('已保存 items.json / skills.json / enemies.json');
       } else {
@@ -699,19 +733,76 @@ export function DataEditor({
     return () => window.removeEventListener('beforeunload', handler);
   }, [dirty]);
 
+  const focusExisting = useCallback((next: MutableTables, preferred: string): void => {
+    if (next[kind][preferred]) {
+      return;
+    }
+    const first = Object.keys(next[kind])[0] ?? '';
+    setSelected(first);
+    setIdDraft(first);
+  }, [kind]);
+
+  const undo = useCallback(() => {
+    const previous = undoStack[undoStack.length - 1];
+    if (!previous) {
+      return;
+    }
+    const current = tablesRef.current;
+    tablesRef.current = previous;
+    setUndoStack((stack) => stack.slice(0, -1));
+    setRedoStack((stack) => [...stack.slice(-49), current]);
+    setTables(previous);
+    focusExisting(previous, selected);
+    setIssues([]);
+    setNotice('已撤销');
+  }, [focusExisting, selected, undoStack]);
+
+  const redo = useCallback(() => {
+    const next = redoStack[redoStack.length - 1];
+    if (!next) {
+      return;
+    }
+    const current = tablesRef.current;
+    tablesRef.current = next;
+    setRedoStack((stack) => stack.slice(0, -1));
+    setUndoStack((stack) => [...stack.slice(-49), current]);
+    setTables(next);
+    focusExisting(next, selected);
+    setIssues([]);
+    setNotice('已重做');
+  }, [focusExisting, redoStack, selected]);
+
   useEffect(() => {
     const handler = (event: KeyboardEvent): void => {
-      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') {
+      const modifier = event.ctrlKey || event.metaKey;
+      const key = event.key.toLowerCase();
+      if (modifier && key === 's') {
+        event.preventDefault();
+        if (!saving && clientIssues.length === 0) {
+          void save();
+        }
         return;
       }
-      event.preventDefault();
-      if (!saving && clientIssues.length === 0) {
-        void save();
+      if (isEditableTarget(event.target) || !modifier) {
+        return;
+      }
+      if (key === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) {
+          redo();
+        } else {
+          undo();
+        }
+        return;
+      }
+      if (key === 'y') {
+        event.preventDefault();
+        redo();
       }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [clientIssues.length, save, saving]);
+  }, [clientIssues.length, redo, save, saving, undo]);
 
   const exportCsv = (): void => {
     const content = '\uFEFF' + toCsv(kind, entries);
@@ -830,12 +921,30 @@ export function DataEditor({
           <p className="editor-kicker">DATA TABLE EDITOR</p>
           <h1>数据表编辑器</h1>
           <p className="editor-muted">
-            直接读写 items.json / skills.json / enemies.json · CSV · 引用分析 · 战斗预览 · Ctrl+S 保存
+            直接读写 items.json / skills.json / enemies.json · CSV · 引用分析 · 战斗预览 · Ctrl+Z/Ctrl+Y 撤销重做 · Ctrl+S 保存
           </p>
         </div>
         <div className="editor-actions">
           {dirty ? <span className="editor-dirty">未保存更改</span> : null}
           {notice ? <span className="editor-saved">{notice}</span> : null}
+          <button
+            type="button"
+            className="editor-button"
+            title="撤销 Ctrl+Z"
+            disabled={undoStack.length === 0}
+            onClick={undo}
+          >
+            ↶ 撤销
+          </button>
+          <button
+            type="button"
+            className="editor-button"
+            title="重做 Ctrl+Shift+Z / Ctrl+Y"
+            disabled={redoStack.length === 0}
+            onClick={redo}
+          >
+            ↷ 重做
+          </button>
           <button
             type="button"
             className="editor-button"

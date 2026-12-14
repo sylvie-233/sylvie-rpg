@@ -294,6 +294,7 @@ export const UI_MESSAGES: LocaleCatalogs = {
     '已满': 'Max',
     '已解锁': 'Unlocked',
     '已解锁 {unlocked} / {total}': 'Unlocked {unlocked} / {total}',
+    '{points} 点': '{points} pts',
     '当前内容包没有伙伴。': 'This content pack has no companions.',
     '当前没有可用的合成配方。': 'No crafting recipes available.',
     '当前没有可用的强化方案。': 'No enhancement plans available.',

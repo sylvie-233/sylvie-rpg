@@ -1516,3 +1516,76 @@ textarea.editor-input {
 .ref-link:hover {
   text-decoration: underline;
 }
+
+.node-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.node-tags span {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(121, 192, 255, 0.16);
+  color: #9ecbff;
+  font-size: 11px;
+}
+
+.node-search-section {
+  min-height: 0;
+}
+
+.node-match-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.node-match-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.45);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.node-match-row:hover {
+  border-color: rgba(121, 192, 255, 0.55);
+}
+
+.node-match-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.node-match-head small {
+  color: #94a3b8;
+}
+
+.node-match-head em {
+  margin-left: auto;
+  color: #7ee787;
+  font-style: normal;
+  font-size: 11px;
+}
+
+.node-match-snippet {
+  color: #cbd5e1;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.status-warning {
+  color: #e6b450;
+}

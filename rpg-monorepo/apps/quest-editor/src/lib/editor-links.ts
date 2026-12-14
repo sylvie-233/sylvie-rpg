@@ -8,3 +8,20 @@ export function itemHref(itemId: string): string {
 export function enemyHref(enemyId: string): string {
   return `${DATA_EDITOR_URL}/?kind=enemies&id=${encodeURIComponent(enemyId)}`;
 }
+
+export const DIALOGUE_EDITOR_URL =
+  process.env.NEXT_PUBLIC_DIALOGUE_EDITOR_URL ?? 'http://localhost:5176';
+export const ACHIEVEMENT_EDITOR_URL =
+  process.env.NEXT_PUBLIC_ACHIEVEMENT_EDITOR_URL ?? 'http://localhost:5180';
+
+export function dialogueHref(dialogueId: string, nodeId?: string): string {
+  const query = new URLSearchParams({ dialogue: dialogueId });
+  if (nodeId) {
+    query.set('node', nodeId);
+  }
+  return `${DIALOGUE_EDITOR_URL}/?${query.toString()}`;
+}
+
+export function achievementHref(achievementId: string): string {
+  return `${ACHIEVEMENT_EDITOR_URL}/?id=${encodeURIComponent(achievementId)}`;
+}

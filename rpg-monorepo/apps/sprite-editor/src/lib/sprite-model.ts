@@ -394,3 +394,38 @@ export function buildAtlasJson(
     },
   };
 }
+
+/** 将数组中的元素从 from 移动到 to，越界时保持原顺序 */
+export function reorderItems<T>(items: T[], from: number, to: number): T[] {
+  if (
+    from < 0 ||
+    to < 0 ||
+    from >= items.length ||
+    to >= items.length ||
+    from === to
+  ) {
+    return [...items];
+  }
+  const next = [...items];
+  const [entry] = next.splice(from, 1);
+  if (entry === undefined) {
+    return [...items];
+  }
+  next.splice(to, 0, entry);
+  return next;
+}
+
+/** 按动画组名顺序取出帧；未指定组或组不存在时返回全部帧 */
+export function animationSequence<T extends { name: string }>(
+  frames: T[],
+  animations: Record<string, string[]> | undefined,
+  group: string,
+): T[] {
+  if (!group || !animations?.[group]) {
+    return frames;
+  }
+  const byName = new Map(frames.map((frame) => [frame.name, frame]));
+  return (animations[group] ?? [])
+    .map((name) => byName.get(name))
+    .filter((frame): frame is T => Boolean(frame));
+}

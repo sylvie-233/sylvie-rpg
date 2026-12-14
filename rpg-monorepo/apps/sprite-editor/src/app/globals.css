@@ -700,3 +700,16 @@ select:focus-visible {
     min-width: 180px;
   }
 }
+
+.sprite-animation-group {
+  margin-top: 8px;
+}
+
+.sprite-frame-row[draggable='true'] {
+  cursor: grab;
+}
+
+.sprite-animation-controls button.active {
+  border-color: #e6b450;
+  color: #f5e6a8;
+}

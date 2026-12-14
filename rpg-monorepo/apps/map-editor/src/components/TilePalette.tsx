@@ -52,6 +52,20 @@ export function TilePalette({ editor, tilesetImageUrl }: TilePaletteProps) {
             </button>
           ))}
         </div>
+        <div className="filter-row brush-size-row">
+          <span className="muted">笔刷</span>
+          {([1, 2, 3] as const).map((size) => (
+            <button
+              key={size}
+              type="button"
+              className={`filter-chip${editor.brushSize === size ? ' active' : ''}`}
+              title={`${size}×${size} 格笔刷`}
+              onClick={() => editor.setBrushSize(size)}
+            >
+              {size}×{size}
+            </button>
+          ))}
+        </div>
       </section>
 
       <section className="panel-section palette-section">

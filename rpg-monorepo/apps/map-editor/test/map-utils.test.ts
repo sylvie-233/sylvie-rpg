@@ -4,12 +4,14 @@ import {
   createMap,
   createObject,
   deleteObject,
+  duplicateObject,
   floodFill,
   gidFromTileIndex,
   hitTestObject,
   isSolidTileIndex,
   normalizeMap,
   objectLayer,
+  paintBrush,
   paintCell,
   parseMapJson,
   resizeMap,
@@ -203,5 +205,42 @@ describe('地图数据工具', () => {
     expect(errors.map((issue) => issue.message).join(' ')).toContain(
       'missing_dialogue',
     );
+  });
+
+  it('方形笔刷按光标居中绘制并同步碰撞', () => {
+    const map = createTestMap();
+    const waterGid = gidFromTileIndex(map, 1);
+    expect(paintBrush(map, 'ground', 0, 0, waterGid, 3)).toBe(true);
+    const ground = map.layers.find((layer) => layer.name === 'ground');
+    const collision = map.layers.find((layer) => layer.name === 'collision');
+    expect(ground?.type).toBe('tilelayer');
+    expect(collision?.type).toBe('tilelayer');
+    if (ground?.type !== 'tilelayer' || collision?.type !== 'tilelayer') {
+      return;
+    }
+    // 3×3 以 (0,0) 为中心，负坐标被裁剪，只有 4 格落在画布内
+    expect(ground.data[0]).toBe(waterGid);
+    expect(ground.data[1]).toBe(waterGid);
+    expect(ground.data[6]).toBe(waterGid);
+    expect(ground.data[7]).toBe(waterGid);
+    expect(ground.data[2]).toBe(1);
+    expect(collision.data[0]).toBeGreaterThan(0);
+    expect(collision.data[2]).toBe(0);
+  });
+
+  it('复制对象生成唯一名称、新 ID 与偏移位置', () => {
+    const map = createTestMap();
+    const npc = createObject(map, 'npc', 1, 1)!;
+    const copy = duplicateObject(map, npc.id)!;
+    expect(copy.id).toBe(npc.id + 1);
+    expect(copy.name).toBe(`${npc.name}_copy`);
+    expect(copy.x).toBe(npc.x + 32);
+    expect(copy.y).toBe(npc.y);
+    expect(objectLayer(map)?.objects).toHaveLength(2);
+    expect(map.nextobjectid).toBe(copy.id + 1);
+
+    const second = duplicateObject(map, npc.id)!;
+    expect(second.name).toBe(`${npc.name}_copy_2`);
+    expect(duplicateObject(map, 9999)).toBeNull();
   });
 });

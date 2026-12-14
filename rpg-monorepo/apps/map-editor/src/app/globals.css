@@ -1077,3 +1077,12 @@ textarea.editor-input {
   align-items: center;
   text-decoration: none;
 }
+
+.brush-size-row {
+  margin-top: 10px;
+  align-items: center;
+}
+
+.object-actions {
+  margin-top: 12px;
+}

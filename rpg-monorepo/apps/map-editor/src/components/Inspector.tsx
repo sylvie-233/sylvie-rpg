@@ -394,13 +394,22 @@ export function Inspector({ editor }: InspectorProps) {
               </label>
             </div>
           ) : null}
-          <button
-            type="button"
-            className="danger-button"
-            onClick={() => editor.deleteSelectedObject()}
-          >
-            删除对象
-          </button>
+          <div className="field-row object-actions">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => editor.duplicateSelectedObject()}
+            >
+              复制对象（Ctrl+D）
+            </button>
+            <button
+              type="button"
+              className="danger-button"
+              onClick={() => editor.deleteSelectedObject()}
+            >
+              删除对象
+            </button>
+          </div>
         </div>
       ) : (
         <div className="empty-inspector">

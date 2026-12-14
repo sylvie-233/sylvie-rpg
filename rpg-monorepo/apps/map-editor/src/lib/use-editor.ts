@@ -11,6 +11,8 @@ import {
   createMap,
   createObject,
   deleteObject,
+  duplicateObject,
+  paintBrush,
   findObject,
   findTileLayer,
   floodFill,
@@ -37,6 +39,7 @@ import {
   type CreateMapOptions,
 } from './map-utils';
 import type {
+  BrushSize,
   EditorTool,
   MapEditorReferences,
   MapFile,
@@ -145,6 +148,7 @@ export interface EditorApi {
   fileName: string;
   dirty: boolean;
   tool: EditorTool;
+  brushSize: BrushSize;
   activeLayer: string;
   selectedTile: number;
   selectedTileMeta: TilesetMetaTile | null;
@@ -165,6 +169,7 @@ export interface EditorApi {
   references: MapEditorReferences;
   issues: MapValidationIssue[];
   setTool: (tool: EditorTool) => void;
+  setBrushSize: (size: BrushSize) => void;
   setActiveLayer: (name: string) => void;
   setSelectedTile: (index: number) => void;
   setObjectType: (type: string) => void;
@@ -190,6 +195,7 @@ export interface EditorApi {
   setObjectField: (id: number, name: string, value: TiledPropertyValue) => void;
   setObjectSize: (id: number, widthTiles: number, heightTiles: number) => void;
   deleteSelectedObject: () => void;
+  duplicateSelectedObject: () => void;
   undo: () => void;
   redo: () => void;
   updateMapMeta: (patch: Partial<MapMeta>) => void;
@@ -223,6 +229,7 @@ export function useEditor(
   const [fileName, setFileName] = useState(initial.fileName);
   const [dirty, setDirty] = useState(initial.dirty);
   const [tool, setToolState] = useState<EditorTool>('brush');
+  const [brushSize, setBrushSize] = useState<BrushSize>(1);
   const [activeLayer, setActiveLayerState] = useState('ground');
   const [selectedTile, setSelectedTile] = useState(0);
   const [objectType, setObjectType] = useState('npc');
@@ -417,11 +424,11 @@ export function useEditor(
         gid = gidFromTileIndex(current, selectedTile);
       }
       const next = cloneMap(current);
-      if (paintCell(next, layer.name, tx, ty, gid)) {
+      if (paintBrush(next, layer.name, tx, ty, gid, brushSize)) {
         adoptMap(next);
       }
     },
-    [activeLayer, adoptMap, selectedTile, tool],
+    [activeLayer, adoptMap, brushSize, selectedTile, tool],
   );
 
   const toggleCollisionAt = useCallback(
@@ -637,6 +644,30 @@ export function useEditor(
     if (applyMap((draft) => deleteObject(draft, selectedObjectId))) {
       setSelectedObjectId(null);
       notify('已删除对象');
+    }
+  }, [applyMap, notify, selectedObjectId]);
+
+  const duplicateSelectedObject = useCallback(() => {
+    if (selectedObjectId === null) {
+      return;
+    }
+    const layer = objectLayer(mapRef.current);
+    if (!layer || layer.locked) {
+      notify('对象图层已锁定');
+      return;
+    }
+    let createdId = 0;
+    const ok = applyMap((draft) => {
+      const copy = duplicateObject(draft, selectedObjectId);
+      if (!copy) {
+        return false;
+      }
+      createdId = copy.id;
+      return true;
+    });
+    if (ok && createdId > 0) {
+      setSelectedObjectId(createdId);
+      notify('已复制对象');
     }
   }, [applyMap, notify, selectedObjectId]);
 
@@ -963,6 +994,7 @@ export function useEditor(
     fileName,
     dirty,
     tool,
+    brushSize,
     activeLayer,
     selectedTile,
     selectedTileMeta,
@@ -983,6 +1015,7 @@ export function useEditor(
     references: effectiveReferences,
     issues,
     setTool,
+    setBrushSize,
     setActiveLayer,
     setSelectedTile: setSelectedTileSafe,
     setObjectType,
@@ -1008,6 +1041,7 @@ export function useEditor(
     setObjectField,
     setObjectSize,
     deleteSelectedObject,
+    duplicateSelectedObject,
     undo,
     redo,
     updateMapMeta,

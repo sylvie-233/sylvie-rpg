@@ -1977,6 +1977,17 @@
                     "fallback": {
                       "type": "string",
                       "description": "条件不满足时的跳转目标（用于分支路由节点）"
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "编辑器标签（如 #start、#shop）；运行时忽略"
+                    },
+                    "note": {
+                      "type": "string",
+                      "description": "编辑器备注；运行时忽略"
                     }
                   },
                   "required": [
@@ -2159,6 +2170,18 @@
               "hidden": {
                 "type": "boolean"
               },
+              "points": {
+                "type": "number",
+                "description": "成就点数；缺省按 0 处理"
+              },
+              "icon": {
+                "type": "string",
+                "description": "图标资源名；缺省使用通用成就图标"
+              },
+              "category": {
+                "type": "string",
+                "description": "分组/平台/章节分类；缺省未分类"
+              },
               "condition": {
                 "anyOf": [
                   {
@@ -2257,7 +2280,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--15820-16243--0-33884"
+                          "$ref": "#/definitions/alias--15918-16341--0-34180"
                         }
                       }
                     },
@@ -2277,7 +2300,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--15820-16243--0-33884"
+                          "$ref": "#/definitions/alias--15918-16341--0-34180"
                         }
                       }
                     },
@@ -3476,7 +3499,7 @@
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
     },
-    "alias--15820-16243--0-33884": {
+    "alias--15918-16341--0-34180": {
       "anyOf": [
         {
           "type": "object",
@@ -3574,7 +3597,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--15820-16243--0-33884"
+                "$ref": "#/definitions/alias--15918-16341--0-34180"
               }
             }
           },
@@ -3594,7 +3617,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--15820-16243--0-33884"
+                "$ref": "#/definitions/alias--15918-16341--0-34180"
               }
             }
           },

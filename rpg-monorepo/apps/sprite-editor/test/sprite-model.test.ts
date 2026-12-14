@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  animationSequence,
   buildAtlasJson,
   detectSpriteRegions,
   gridFrames,
   groupAnimations,
   packFrames,
+  reorderItems,
   uniqueFrameNames,
 } from '../src/lib/sprite-model';
 
@@ -128,5 +130,35 @@ describe('精灵表模型', () => {
     });
     expect(raw.frames.a?.sourceSize).toEqual({ w: 16, h: 12 });
     expect(raw.frames.a?.trimmed).toBe(false);
+  });
+
+  it('重排帧顺序并按动画组筛选序列', () => {
+    const frames = [
+      { name: 'hero_000' },
+      { name: 'hero_001' },
+      { name: 'hero_002' },
+      { name: 'enemy_000' },
+    ];
+    const moved = reorderItems(frames, 3, 0);
+    expect(moved.map((frame) => frame.name)).toEqual([
+      'enemy_000',
+      'hero_000',
+      'hero_001',
+      'hero_002',
+    ]);
+    expect(reorderItems(frames, -1, 2).map((frame) => frame.name)).toEqual(
+      frames.map((frame) => frame.name),
+    );
+    const animations = {
+      hero: ['hero_001', 'hero_000', 'hero_002'],
+      missing: ['ghost_000'],
+    };
+    expect(animationSequence(frames, animations, 'hero').map((f) => f.name)).toEqual([
+      'hero_001',
+      'hero_000',
+      'hero_002',
+    ]);
+    expect(animationSequence(frames, animations, 'missing')).toEqual([]);
+    expect(animationSequence(frames, animations, '')).toEqual(frames);
   });
 });

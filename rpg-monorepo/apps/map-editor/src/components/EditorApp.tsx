@@ -228,6 +228,13 @@ export function EditorApp({
         setNewOpen(true);
         return;
       }
+      if (modifier && key === 'd') {
+        if (editor.selectedObjectId !== null) {
+          event.preventDefault();
+          editor.duplicateSelectedObject();
+        }
+        return;
+      }
       if (modifier) {
         return;
       }

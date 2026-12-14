@@ -10,10 +10,12 @@ import {
   collectReferences,
   createPreviewResources,
   deleteNode,
+  dialogueStats,
   normalizeDialogues,
   outgoingPorts,
   reachableNodes,
   renameNode,
+  searchDialogueNodes,
   startPreview,
   validateDialogues,
 } from '../src/lib/dialogue-model';
@@ -178,5 +180,69 @@ describe('对话模型', () => {
     const next = advancePreview(dialogue, preview);
     expect(next.ended).toBe(true);
     expect(next.stopped).toBe('进入结局');
+  });
+
+  it('规范化节点标签与备注并校验无效标签', () => {
+    const normalized = normalizeDialogues({
+      demo: {
+        entry: 'a',
+        nodes: {
+          a: {
+            text: 'hello',
+            tags: ['#start', 'shop', 'start', '', 'bad tag', 'bad tag'],
+            note: '  测试备注  ',
+          },
+        },
+      },
+    });
+    expect(normalized.demo?.nodes.a?.tags).toEqual(['start', 'shop', 'bad tag']);
+    expect(normalized.demo?.nodes.a?.note).toBe('测试备注');
+    const issues = validateDialogues({
+      demo: {
+        id: 'demo',
+        entry: 'a',
+        nodes: {
+          a: { text: 'hello', tags: ['bad tag', 'bad tag', ''] },
+        },
+      },
+    });
+    expect(issues.some((issue) => issue.message.includes('包含空白字符'))).toBe(true);
+    expect(issues.some((issue) => issue.message.includes('重复'))).toBe(true);
+    expect(issues.some((issue) => issue.message.includes('空标签'))).toBe(true);
+  });
+
+  it('跨对话搜索节点文本、选项与标签', () => {
+    const dialogues = fixture();
+    dialogues.intro.nodes.open!.tags = ['shop'];
+    dialogues.intro.nodes.closed!.note = '需要先找钥匙';
+    expect(searchDialogueNodes(dialogues, '钥匙')).toEqual([
+      {
+        dialogueId: 'intro',
+        nodeId: 'closed',
+        field: 'note',
+        snippet: '需要先找钥匙',
+      },
+    ]);
+    const tagMatch = searchDialogueNodes(dialogues, 'shop');
+    expect(tagMatch[0]).toMatchObject({
+      dialogueId: 'intro',
+      nodeId: 'open',
+      field: 'tag',
+    });
+    expect(searchDialogueNodes(dialogues, '告别')).toEqual([]);
+    expect(searchDialogueNodes(dialogues, '   ')).toEqual([]);
+  });
+
+  it('统计节点、分支、结局、字数与最大深度', () => {
+    const dialogue = fixture().intro;
+    const stats = dialogueStats(dialogue);
+    expect(stats.nodes).toBe(5);
+    expect(stats.reachable).toBe(5);
+    expect(stats.unreachable).toBe(0);
+    expect(stats.choices).toBe(2);
+    expect(stats.branches).toBe(1);
+    expect(stats.endings).toBe(2);
+    expect(stats.maxDepth).toBeGreaterThanOrEqual(2);
+    expect(stats.characters).toBeGreaterThan(0);
   });
 });

@@ -76,6 +76,25 @@ export interface PreviewResult {
   logs: string[];
 }
 
+export interface DialogueNodeMatch {
+  dialogueId: string;
+  nodeId: string;
+  field: 'text' | 'choice' | 'tag' | 'speaker' | 'note';
+  snippet: string;
+}
+
+export interface DialogueStats {
+  nodes: number;
+  reachable: number;
+  unreachable: number;
+  choices: number;
+  endings: number;
+  branches: number;
+  tags: number;
+  characters: number;
+  maxDepth: number;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
@@ -461,6 +480,21 @@ function normalizeChoices(value: unknown): DialogueChoiceDef[] | undefined {
   return choices.length > 0 ? choices : undefined;
 }
 
+function normalizeTags(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const tags = [
+    ...new Set(
+      value
+        .filter((tag): tag is string => typeof tag === 'string')
+        .map((tag) => tag.trim().replace(/^#+/, '').trim())
+        .filter((tag) => tag.length > 0),
+    ),
+  ];
+  return tags.length > 0 ? tags : undefined;
+}
+
 function normalizeNode(value: unknown): DialogueNodeDef {
   const record = isRecord(value) ? value : {};
   const node: DialogueNodeDef = {
@@ -489,6 +523,13 @@ function normalizeNode(value: unknown): DialogueNodeDef {
   const choices = normalizeChoices(record.choices);
   if (choices) {
     node.choices = choices;
+  }
+  const tags = normalizeTags(record.tags);
+  if (tags) {
+    node.tags = tags;
+  }
+  if (typeof record.note === 'string' && record.note.trim()) {
+    node.note = record.note.trim();
   }
   return node;
 }
@@ -583,6 +624,36 @@ export function validateDialogues(
           nodeId,
           message: '条件不满足时没有 fallback 或 next',
         });
+      }
+      const seenTags = new Set<string>();
+      for (const rawTag of node.tags ?? []) {
+        const tag = rawTag.trim();
+        if (!tag) {
+          issues.push({
+            severity: 'warning',
+            dialogueId,
+            nodeId,
+            message: '存在空标签',
+          });
+          continue;
+        }
+        if (/\s/.test(tag)) {
+          issues.push({
+            severity: 'warning',
+            dialogueId,
+            nodeId,
+            message: `标签「${tag}」包含空白字符`,
+          });
+        }
+        if (seenTags.has(tag)) {
+          issues.push({
+            severity: 'warning',
+            dialogueId,
+            nodeId,
+            message: `标签「${tag}」重复`,
+          });
+        }
+        seenTags.add(tag);
       }
       const checkTarget = (target: string | undefined, label: string): void => {
         if (target && !dialogue.nodes[target]) {
@@ -1063,4 +1134,127 @@ export function effectSummary(effect: GameEffect): string {
     default:
       return '未知效果';
   }
+}
+
+function snippetAround(text: string, keyword: string): string {
+  const normalized = text.replace(/\s+/g, ' ').trim();
+  const index = normalized.toLowerCase().indexOf(keyword);
+  if (index < 0 || normalized.length <= 44) {
+    return normalized.length > 44 ? `${normalized.slice(0, 44)}…` : normalized;
+  }
+  const start = Math.max(0, index - 14);
+  const end = Math.min(normalized.length, index + keyword.length + 22);
+  return `${start > 0 ? '…' : ''}${normalized.slice(start, end)}${
+    end < normalized.length ? '…' : ''
+  }`;
+}
+
+/** 跨全部对话搜索节点文本、选项、标签、说话人与备注 */
+export function searchDialogueNodes(
+  dialogues: Record<string, DialogueDef>,
+  query: string,
+): DialogueNodeMatch[] {
+  const keyword = query.trim().toLowerCase();
+  if (!keyword) {
+    return [];
+  }
+  const matches: DialogueNodeMatch[] = [];
+  const push = (
+    dialogueId: string,
+    nodeId: string,
+    field: DialogueNodeMatch['field'],
+    text: string,
+  ): void => {
+    if (text.toLowerCase().includes(keyword)) {
+      matches.push({
+        dialogueId,
+        nodeId,
+        field,
+        snippet: snippetAround(text, keyword),
+      });
+    }
+  };
+  for (const [dialogueId, dialogue] of Object.entries(dialogues)) {
+    for (const [nodeId, node] of Object.entries(dialogue.nodes)) {
+      push(dialogueId, nodeId, 'text', node.text);
+      if (node.speaker) {
+        push(dialogueId, nodeId, 'speaker', node.speaker);
+      }
+      if (node.note) {
+        push(dialogueId, nodeId, 'note', node.note);
+      }
+      for (const tag of node.tags ?? []) {
+        push(dialogueId, nodeId, 'tag', `#${tag}`);
+      }
+      for (const choice of node.choices ?? []) {
+        push(dialogueId, nodeId, 'choice', choice.label);
+      }
+    }
+  }
+  return matches;
+}
+
+/** 统计单个对话的节点、分支、结局、文本量与最大分支深度 */
+export function dialogueStats(dialogue: DialogueDef): DialogueStats {
+  const entries = Object.entries(dialogue.nodes);
+  const reachable = reachableNodes(dialogue);
+  let choices = 0;
+  let endings = 0;
+  let branches = 0;
+  let tags = 0;
+  let characters = 0;
+  for (const [, node] of entries) {
+    characters += node.text.replace(/\s+/g, '').length;
+    if (node.tags) {
+      tags += new Set(node.tags).size;
+    }
+    if (node.choices && node.choices.length > 0) {
+      choices += node.choices.length;
+      branches += 1;
+      characters += node.choices.reduce(
+        (sum, choice) => sum + choice.label.replace(/\s+/g, '').length,
+        0,
+      );
+    } else if (!node.next) {
+      endings += 1;
+    }
+  }
+  const depths = new Map<string, number>();
+  const queue: [string, number][] = [[dialogue.entry, 0]];
+  let maxDepth = 0;
+  while (queue.length > 0) {
+    const [nodeId, depth] = queue.shift()!;
+    const node = dialogue.nodes[nodeId];
+    if (!node) {
+      continue;
+    }
+    const previous = depths.get(nodeId);
+    if (previous !== undefined && previous <= depth) {
+      continue;
+    }
+    depths.set(nodeId, depth);
+    maxDepth = Math.max(maxDepth, depth);
+    const targets = new Set<string>();
+    if (node.next) targets.add(node.next);
+    if (node.fallback) targets.add(node.fallback);
+    for (const choice of node.choices ?? []) {
+      if (choice.next) targets.add(choice.next);
+    }
+    for (const target of targets) {
+      if (dialogue.nodes[target]) {
+        queue.push([target, depth + 1]);
+      }
+    }
+  }
+  return {
+    nodes: entries.length,
+    reachable: reachable.size,
+    unreachable: Math.max(0, entries.length - reachable.size),
+    choices,
+    endings,
+    branches,
+    tags,
+    characters,
+    maxDepth,
+  };
 }

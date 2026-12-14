@@ -1195,11 +1195,25 @@ function AchievementsTab({ state }: { state: UiState }) {
                 className={`rpg-achievement-card ${achievement.unlocked ? 'is-unlocked' : ''}`}
                 key={achievement.id}
               >
-                <Icon name={achievement.unlocked ? 'quest' : 'moon-crystal'} size={38} />
+                <Icon
+                  name={
+                    achievement.icon ??
+                    (achievement.unlocked ? 'quest' : 'moon-crystal')
+                  }
+                  size={38}
+                />
                 <div>
                   <header>
                     <h4>{hidden ? t('？？？') : achievement.title}</h4>
                     {achievement.unlocked ? <span className="rpg-tag">{t('已解锁')}</span> : null}
+                    {achievement.category && !hidden ? (
+                      <span className="rpg-tag">{achievement.category}</span>
+                    ) : null}
+                    {achievement.points ? (
+                      <span className="rpg-tag">
+                        {t('{points} 点', { points: achievement.points })}
+                      </span>
+                    ) : null}
                   </header>
                   <p>{hidden ? t('隐藏成就') : achievement.description}</p>
                 </div>

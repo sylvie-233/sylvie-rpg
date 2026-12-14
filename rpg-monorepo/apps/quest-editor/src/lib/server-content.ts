@@ -3,10 +3,15 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
+import { buildContentReferences } from '@sylvie/rpg-content-tools';
 import type { QuestDef } from '@sylvie/types';
 
-import { normalizeQuest, validateQuestMap } from './quest-model';
-import type { QuestReferences } from './quest-model';
+import {
+  buildQuestFlowIndex,
+  normalizeQuest,
+  validateQuestMap,
+} from './quest-model';
+import type { QuestFlowIndex, QuestReferences } from './quest-model';
 
 function findRepoRoot(): string {
   const candidates = [
@@ -38,7 +43,18 @@ export const QUEST_REFERENCES: QuestReferences = {
     id: enemy.id,
     name: enemy.name,
   })),
+  flags: buildContentReferences(MOONLIT_CONTENT).flags,
 };
+
+export function buildQuestFlow(
+  quests: Record<string, QuestDef>,
+): QuestFlowIndex {
+  return buildQuestFlowIndex(
+    quests,
+    MOONLIT_CONTENT.dialogues,
+    MOONLIT_CONTENT.achievements,
+  );
+}
 
 export async function loadQuests(): Promise<Record<string, QuestDef>> {
   return JSON.parse(await fs.readFile(QUESTS_PATH, 'utf8')) as Record<string, QuestDef>;

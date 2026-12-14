@@ -50,6 +50,36 @@ describe('默认值与规范化', () => {
     expect(createAchievement('a').id).toBe('a');
   });
 
+  it('规范化点数、图标与分类并校验非法点数', () => {
+    const normalized = normalizeAchievement({
+      id: ' star ',
+      title: ' 星之回响 ',
+      description: ' 描述 ',
+      points: 12.9,
+      icon: ' moon-crystal ',
+      category: ' 主线 ',
+      condition: { type: 'flag', flag: 'star' },
+    });
+    expect(normalized.points).toBe(12);
+    expect(normalized.icon).toBe('moon-crystal');
+    expect(normalized.category).toBe('主线');
+
+    const zero = normalizeAchievement({
+      ...achievement('zero', { type: 'flag', flag: 'zero' }),
+      points: 0,
+      icon: '  ',
+    });
+    expect(zero.points).toBeUndefined();
+    expect(zero.icon).toBeUndefined();
+
+    const issues = validateAchievements(
+      [{ ...achievement('bad', { type: 'flag', flag: 'bad' }), points: 1.5 }],
+      references,
+    );
+    expect(issues.some((issue) => issue.includes('点数'))).toBe(true);
+    expect(createAchievement('a').points).toBe(10);
+  });
+
   it('修剪文本、限制数量并只保留显式 hidden', () => {
     const normalized = normalizeAchievement({
       id: ' wolf_hunter ',

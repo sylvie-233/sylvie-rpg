@@ -351,6 +351,7 @@ export function AchievementEditor({
   });
   const [tab, setTab] = useState<'achievements' | 'bestiary'>('achievements');
   const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
   const [issues, setIssues] = useState<string[]>([]);
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
@@ -368,21 +369,43 @@ export function AchievementEditor({
   );
   const shownIssues = issues.length > 0 ? issues : clientIssues;
 
+  const categories = useMemo(
+    () =>
+      [
+        ...new Set(
+          achievements
+            .map((achievement) => achievement.category?.trim() ?? '')
+            .filter((category) => category.length > 0),
+        ),
+      ].sort((left, right) => left.localeCompare(right, 'zh-CN')),
+    [achievements],
+  );
+
   const visibleAchievements = useMemo(() => {
     const keyword = search.trim().toLowerCase();
     return achievements
       .map((achievement, index) => ({ achievement, index }))
       .filter(({ achievement }) => {
+        if (categoryFilter !== 'all' && (achievement.category?.trim() || '未分类') !== categoryFilter) {
+          return false;
+        }
         if (!keyword) {
           return true;
         }
         return (
           achievement.id.toLowerCase().includes(keyword) ||
           achievement.title.toLowerCase().includes(keyword) ||
-          achievement.description.toLowerCase().includes(keyword)
+          achievement.description.toLowerCase().includes(keyword) ||
+          (achievement.category ?? '').toLowerCase().includes(keyword)
         );
       });
-  }, [achievements, search]);
+  }, [achievements, categoryFilter, search]);
+
+  const hiddenCount = achievements.filter((achievement) => achievement.hidden).length;
+  const totalPoints = achievements.reduce(
+    (sum, achievement) => sum + (achievement.points ?? 0),
+    0,
+  );
 
   const visibleEnemies = useMemo(() => {
     const keyword = search.trim().toLowerCase();
@@ -450,6 +473,19 @@ export function AchievementEditor({
     setNotice('');
   };
 
+  const moveAchievement = (index: number, delta: number): void => {
+    const target = index + delta;
+    if (target < 0 || target >= achievements.length) {
+      return;
+    }
+    const next = [...achievements];
+    [next[index], next[target]] = [next[target]!, next[index]!];
+    setAchievements(next);
+    setSelected(target);
+    setIssues([]);
+    setNotice('');
+  };
+
   const deleteAchievement = (): void => {
     if (!entry) {
       return;
@@ -466,6 +502,7 @@ export function AchievementEditor({
   const switchTab = (next: 'achievements' | 'bestiary'): void => {
     setTab(next);
     setSearch('');
+    setCategoryFilter('all');
     setIssues([]);
     setNotice('');
   };
@@ -612,10 +649,26 @@ export function AchievementEditor({
             <div className="editor-list-search">
               <input
                 className="editor-input"
-                placeholder="搜索成就 ID / 标题 / 描述"
+                placeholder="搜索成就 ID / 标题 / 描述 / 分类"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
               />
+              <select
+                className="editor-input"
+                value={categoryFilter}
+                onChange={(event) => setCategoryFilter(event.target.value)}
+              >
+                <option value="all">全部分类</option>
+                {categories.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+                <option value="未分类">未分类</option>
+              </select>
+              <small className="editor-hint">
+                {visibleAchievements.length} 项 · 隐藏 {hiddenCount} · 总点数 {totalPoints}
+              </small>
             </div>
             {visibleAchievements.map(({ achievement, index }) => (
               <button
@@ -651,6 +704,22 @@ export function AchievementEditor({
                   <div className="editor-card-head">
                     <h2>成就 · {entry.title || '未命名'}</h2>
                     <div className="editor-card-head-tools">
+                      <button
+                        type="button"
+                        className="editor-button"
+                        disabled={selected === 0}
+                        onClick={() => moveAchievement(selected, -1)}
+                      >
+                        上移
+                      </button>
+                      <button
+                        type="button"
+                        className="editor-button"
+                        disabled={selected === achievements.length - 1}
+                        onClick={() => moveAchievement(selected, 1)}
+                      >
+                        下移
+                      </button>
                       <button
                         type="button"
                         className="editor-button"
@@ -704,6 +773,44 @@ export function AchievementEditor({
                         value={entry.description}
                         onChange={(event) =>
                           updateAchievement({ description: event.target.value })
+                        }
+                      />
+                    </label>
+                    <label>
+                      成就点数
+                      <input
+                        className="editor-input"
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={entry.points ?? 0}
+                        onChange={(event) => {
+                          const value = Number(event.target.value);
+                          updateAchievement({
+                            points: Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0,
+                          });
+                        }}
+                      />
+                    </label>
+                    <label>
+                      分类 / 平台
+                      <input
+                        className="editor-input"
+                        placeholder="如 主线、支线、Steam"
+                        value={entry.category ?? ''}
+                        onChange={(event) =>
+                          updateAchievement({ category: event.target.value || undefined })
+                        }
+                      />
+                    </label>
+                    <label>
+                      图标资源名
+                      <input
+                        className="editor-input"
+                        placeholder="缺省使用通用图标"
+                        value={entry.icon ?? ''}
+                        onChange={(event) =>
+                          updateAchievement({ icon: event.target.value || undefined })
                         }
                       />
                     </label>

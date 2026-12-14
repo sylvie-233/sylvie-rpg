@@ -1,18 +1,28 @@
 'use client';
 
+import { dialogueStats } from '@/lib/dialogue-model';
 import type { DialogueEditorApi } from '@/lib/use-dialogue-editor';
 
 export function StatusBar({ editor }: { editor: DialogueEditorApi }) {
   const dialogueCount = Object.keys(editor.dialogues).length;
-  const nodeCount = editor.activeDialogue
-    ? Object.keys(editor.activeDialogue.nodes).length
-    : 0;
+  const stats = editor.activeDialogue ? dialogueStats(editor.activeDialogue) : null;
 
   return (
     <footer className="editor-status">
       <div className="status-group">
         <span>对话 {dialogueCount}</span>
-        <span>节点 {nodeCount}</span>
+        <span>节点 {stats?.nodes ?? 0}</span>
+        {stats ? (
+          <>
+            <span>分支 {stats.branches}</span>
+            <span>结局 {stats.endings}</span>
+            <span>字数 {stats.characters}</span>
+            <span>标签 {stats.tags}</span>
+            {stats.unreachable > 0 ? (
+              <span className="status-warning">不可达 {stats.unreachable}</span>
+            ) : null}
+          </>
+        ) : null}
         <span>选中 {editor.selectedNodeId ?? '—'}</span>
         {editor.previewActive ? (
           <span className="preview-status">

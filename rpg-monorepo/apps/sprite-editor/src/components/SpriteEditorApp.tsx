@@ -5,12 +5,14 @@ import type { DragEvent } from 'react';
 import { strToU8, zipSync } from 'fflate';
 
 import {
+  animationSequence,
   buildAtlasJson,
   detectSpriteRegions,
   gridFrames,
   groupAnimations,
   packFrames,
   placeFrame,
+  reorderItems,
   sanitizeFrameName,
   uniqueFrameNames,
 } from '@/lib/sprite-model';
@@ -294,6 +296,7 @@ function AnimationPreview({
   anchor,
   sourceSize,
   zoom,
+  animations,
 }: {
   source: CanvasImageSource | null;
   frames: { name: string; rect: SpriteRect }[];
@@ -303,28 +306,48 @@ function AnimationPreview({
   anchor: SpriteAnchor;
   sourceSize: { w: number; h: number };
   zoom: number;
+  animations?: Record<string, string[]>;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [playing, setPlaying] = useState(true);
-  const [current, setCurrent] = useState(0);
+  const [pingpong, setPingpong] = useState(false);
+  const [group, setGroup] = useState('');
+  const [tick, setTick] = useState(selected);
+
+  const groups = useMemo(() => Object.keys(animations ?? {}), [animations]);
+  const activeFrames = useMemo(
+    () => animationSequence(frames, animations, group),
+    [animations, frames, group],
+  );
+  const count = activeFrames.length;
+  const period = pingpong && count > 1 ? 2 * count - 2 : Math.max(1, count);
+  const normalized = count > 0 ? ((tick % period) + period) % period : 0;
+  const current =
+    pingpong && count > 1 && normalized >= count ? period - normalized : normalized;
 
   useEffect(() => {
-    setCurrent(Math.min(selected, Math.max(0, frames.length - 1)));
-  }, [frames.length, selected]);
+    if (group && !animations?.[group]) {
+      setGroup('');
+    }
+  }, [animations, group]);
 
   useEffect(() => {
-    if (!playing || frames.length <= 1) {
+    setTick(Math.min(selected, Math.max(0, count - 1)));
+  }, [count, selected]);
+
+  useEffect(() => {
+    if (!playing || count <= 1) {
       return undefined;
     }
     const timer = window.setInterval(() => {
-      setCurrent((value) => (value + 1) % frames.length);
+      setTick((value) => value + 1);
     }, Math.max(33, 1000 / Math.max(1, fps)));
     return () => window.clearInterval(timer);
-  }, [fps, frames.length, playing]);
+  }, [count, fps, playing]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const frame = frames[current];
+    const frame = activeFrames[current];
     if (!canvas || !source || !frame) {
       return;
     }
@@ -354,9 +377,9 @@ function AnimationPreview({
       frame.rect.w,
       frame.rect.h,
     );
-  }, [align, anchor, current, frames, source, sourceSize.h, sourceSize.w]);
+  }, [activeFrames, align, anchor, current, source, sourceSize.h, sourceSize.w]);
 
-  const activeFrame = frames[current];
+  const activeFrame = activeFrames[current];
   const canvasWidth = align
     ? sourceSize.w
     : Math.max(1, activeFrame?.rect.w ?? sourceSize.w);
@@ -372,12 +395,59 @@ function AnimationPreview({
           style={{ width: canvasWidth * zoom, height: canvasHeight * zoom }}
         />
       </div>
+      {groups.length > 0 ? (
+        <div className="sprite-animation-group">
+          <label className="sprite-inline-field">
+            <span>动画组</span>
+            <select
+              value={group}
+              onChange={(event) => {
+                setGroup(event.target.value);
+                setTick(0);
+              }}
+            >
+              <option value="">全部帧</option>
+              {groups.map((name) => (
+                <option key={name} value={name}>
+                  {name}（{animations?.[name]?.length ?? 0}）
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      ) : null}
       <div className="sprite-animation-controls">
         <button type="button" className="tiny-button" onClick={() => setPlaying(!playing)}>
           {playing ? '暂停' : '播放'}
         </button>
+        <button
+          type="button"
+          className="tiny-button"
+          title="上一帧"
+          disabled={count <= 1}
+          onClick={() => setTick((value) => value - 1)}
+        >
+          ‹
+        </button>
+        <button
+          type="button"
+          className="tiny-button"
+          title="下一帧"
+          disabled={count <= 1}
+          onClick={() => setTick((value) => value + 1)}
+        >
+          ›
+        </button>
+        <button
+          type="button"
+          className={`tiny-button${pingpong ? ' active' : ''}`}
+          title="往返播放"
+          onClick={() => setPingpong((value) => !value)}
+        >
+          往返
+        </button>
         <span>
-          {frames[current]?.name ?? '—'} · {current + 1}/{frames.length}
+          {activeFrame?.name ?? '—'} · {count > 0 ? current + 1 : 0}/{count}
         </span>
       </div>
     </div>
@@ -879,6 +949,47 @@ export function SpriteEditorApp() {
     },
     [makerFrames],
   );
+
+  const reorderSliceFrame = useCallback(
+    (from: number, to: number) => {
+      const next = reorderItems(sliceFrames, from, to);
+      if (next.every((frame, index) => frame.id === sliceFrames[index]?.id)) {
+        return;
+      }
+      setSliceOrder(next.map((frame) => frame.id));
+      setSliceSelected(to);
+    },
+    [sliceFrames],
+  );
+
+  const reorderMakerFrame = useCallback(
+    (from: number, to: number) => {
+      const next = reorderItems(makerFrames, from, to);
+      if (next.every((frame, index) => frame.id === makerFrames[index]?.id)) {
+        return;
+      }
+      setMakerFrames(next);
+      setMakerSelected(to);
+    },
+    [makerFrames],
+  );
+
+  const reverseFrames = useCallback(() => {
+    if (mode === 'slice') {
+      if (sliceFrames.length <= 1) {
+        return;
+      }
+      setSliceOrder([...sliceFrames].reverse().map((frame) => frame.id));
+      setSliceSelected(0);
+    } else {
+      if (makerFrames.length <= 1) {
+        return;
+      }
+      setMakerFrames([...makerFrames].reverse());
+      setMakerSelected(0);
+    }
+    showNotice('已倒序排列帧');
+  }, [makerFrames, mode, showNotice, sliceFrames]);
 
   const toggleSliceExport = useCallback((id: string) => {
     setExcludedSliceIds((previous) => {
@@ -1410,6 +1521,9 @@ export function SpriteEditorApp() {
               <button type="button" className="tiny-button" onClick={renumberFrames}>
                 顺序编号
               </button>
+              <button type="button" className="tiny-button" onClick={reverseFrames}>
+                倒序
+              </button>
             </div>
             <div className="sprite-selection-bar">
               <span>
@@ -1430,6 +1544,23 @@ export function SpriteEditorApp() {
                 ? sliceFrames.map((frame, index) => (
                     <div
                       key={frame.id}
+                      draggable
+                      onDragStart={(event) => {
+                        event.dataTransfer.effectAllowed = 'move';
+                        event.dataTransfer.setData('text/plain', String(index));
+                      }}
+                      onDragOver={(event) => {
+                        event.preventDefault();
+                        event.dataTransfer.dropEffect = 'move';
+                      }}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        const from = Number(event.dataTransfer.getData('text/plain'));
+                        if (Number.isInteger(from)) {
+                          reorderSliceFrame(from, index);
+                        }
+                      }}
                       className={`sprite-frame-row${index === sliceSelected ? ' active' : ''}`}
                     >
                       <input
@@ -1465,6 +1596,23 @@ export function SpriteEditorApp() {
                   ))
                 : makerFrames.map((frame, index) => (
                     <div
+                      draggable
+                      onDragStart={(event) => {
+                        event.dataTransfer.effectAllowed = 'move';
+                        event.dataTransfer.setData('text/plain', String(index));
+                      }}
+                      onDragOver={(event) => {
+                        event.preventDefault();
+                        event.dataTransfer.dropEffect = 'move';
+                      }}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        const from = Number(event.dataTransfer.getData('text/plain'));
+                        if (Number.isInteger(from)) {
+                          reorderMakerFrame(from, index);
+                        }
+                      }}
                       className={`sprite-frame-row${index === makerSelected ? ' active' : ''}`}
                       key={frame.id}
                     >
@@ -1586,6 +1734,7 @@ export function SpriteEditorApp() {
               anchor={spriteAnchor}
               sourceSize={animationSourceSize}
               zoom={effectivePreviewZoom}
+              animations={activeJson?.animations}
             />
             {activeJson?.animations ? (
               <p className="sprite-hint">

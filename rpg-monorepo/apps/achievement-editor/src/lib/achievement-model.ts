@@ -55,16 +55,26 @@ export function createAchievement(id = 'new_achievement'): AchievementDef {
     title: '新成就',
     description: '',
     hidden: false,
+    points: 10,
     condition: createCondition('flag'),
   };
 }
 
 export function normalizeAchievement(achievement: AchievementDef): AchievementDef {
+  const points =
+    typeof achievement.points === 'number' && Number.isFinite(achievement.points)
+      ? Math.max(0, Math.floor(achievement.points))
+      : undefined;
+  const icon = achievement.icon?.trim();
+  const category = achievement.category?.trim();
   return {
     id: achievement.id.trim(),
     title: achievement.title.trim(),
     description: achievement.description.trim(),
     ...(achievement.hidden ? { hidden: true } : {}),
+    ...(points !== undefined && points > 0 ? { points } : {}),
+    ...(icon ? { icon } : {}),
+    ...(category ? { category } : {}),
     condition: normalizeCondition(achievement.condition),
   };
 }
@@ -136,6 +146,14 @@ export function validateAchievements(
     }
     if (!achievement.description.trim()) {
       issues.push(`${label} 缺少描述`);
+    }
+    if (
+      achievement.points !== undefined &&
+      (!Number.isFinite(achievement.points) ||
+        achievement.points < 0 ||
+        Math.floor(achievement.points) !== achievement.points)
+    ) {
+      issues.push(`${label} 的点数必须是非负整数`);
     }
     validateCondition(achievement.condition, references, `${label} 的解锁条件`, 1, issues);
   });

@@ -282,6 +282,60 @@ export function paintCell(
   return true;
 }
 
+/** 以光标为中心按方形笔刷绘制；大小为 1/2/3 格 */
+export function paintBrush(
+  map: TiledMap,
+  layerName: string,
+  tx: number,
+  ty: number,
+  gid: number,
+  size = 1,
+): boolean {
+  const span = clamp(Math.round(size), 1, 5);
+  const start = Math.floor((span - 1) / 2);
+  let changed = false;
+  for (let offsetY = 0; offsetY < span; offsetY += 1) {
+    for (let offsetX = 0; offsetX < span; offsetX += 1) {
+      if (paintCell(map, layerName, tx - start + offsetX, ty - start + offsetY, gid)) {
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
+/** 复制对象并生成唯一名称，新对象相对原对象偏移一格，避免完全重叠 */
+export function duplicateObject(
+  map: TiledMap,
+  id: number,
+): TiledObject | null {
+  const layer = objectLayer(map);
+  if (!layer) {
+    return null;
+  }
+  const source = layer.objects.find((object) => object.id === id);
+  if (!source) {
+    return null;
+  }
+  const names = new Set(layer.objects.map((object) => object.name));
+  const base = source.name.trim() ? `${source.name}_copy` : 'object_copy';
+  let name = base;
+  let suffix = 2;
+  while (names.has(name)) {
+    name = `${base}_${suffix}`;
+    suffix += 1;
+  }
+  const size = tileSize(map);
+  const copy = structuredClone(source);
+  copy.id = map.nextobjectid;
+  copy.name = name;
+  copy.x = source.x + size;
+  copy.y = source.point ? source.y : source.y + size;
+  map.nextobjectid += 1;
+  layer.objects.push(copy);
+  return copy;
+}
+
 export function floodFill(
   map: TiledMap,
   layerName: string,

@@ -92,6 +92,13 @@ function DialogueNodeCard({ data, selected }: NodeProps<DialogueFlowNode>) {
         {node.portrait ? <span> · {node.portrait}</span> : null}
       </div>
       <div className="node-text">{node.text || '（空文本）'}</div>
+      {node.tags && node.tags.length > 0 ? (
+        <div className="node-tags">
+          {node.tags.map((tag) => (
+            <span key={tag}>#{tag}</span>
+          ))}
+        </div>
+      ) : null}
       {node.condition ? (
         <div className="node-condition">◇ {conditionSummary(node.condition)}</div>
       ) : null}

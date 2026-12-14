@@ -106,6 +106,8 @@ export interface TilesetMeta {
   tiles: TilesetMetaTile[];
 }
 
+export type BrushSize = 1 | 2 | 3;
+
 export type EditorTool =
   | 'brush'
   | 'eraser'

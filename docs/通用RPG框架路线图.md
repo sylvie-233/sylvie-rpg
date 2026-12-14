@@ -12,7 +12,7 @@
 - [x] React 子包：`rpg-react-dialogue` / `rpg-react-battle` / `rpg-react-save` / `rpg-react-settings` / `rpg-react-hud`
 - [x] 本作内容/配接层与框架层分离
 - [x] 成就、魔物图鉴实际接入
-- [x] 278 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
+- [x] 284 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
 
 ---
 
@@ -96,17 +96,17 @@
 
 **目标**：让非程序内容作者也能生产内容。，编辑器应用在apps下形成单独应用模块（可使用next.js技术栈）
 
-- [x] 地图编辑器（Next.js Web）：Tiled 预设模板、图块/图层/对象编辑、碰撞同步、地图元数据、实时保存到内容包；详见 `docs/地图编辑器.md`
-- [x] 对话编辑器（Next.js + React Flow）：Yarn Spinner 风格节点图、端口连线、选项/条件/效果、自动布局、校验与模拟预览；详见 `docs/对话编辑器.md`
-- [x] 精灵表编辑器（Next.js Web）：网格/alpha 连通区域切分、逐帧 PNG ZIP、多帧打包、统一帧画布/trim 对齐、动画预览、TexturePacker JSON Hash、写回 `game/assets/atlases`，运行时自动注册；详见 `docs/精灵表编辑器.md`
-- [x] 任务编辑器：阶段、目标条件、奖励配置，直接读写 quests.json
-- [x] 物品/技能/敌人数据表编辑器：JSON 单一数据源、跨表引用校验、CSV 导入导出；详见 `docs/数据表编辑器.md`
-- [x] 图鉴/成就配置器：成就 JSON、AND/OR 嵌套条件树、引用校验与魔物图鉴预览；详见 `docs/成就编辑器.md`
+- [x] 地图编辑器（Next.js Web）：Tiled 预设模板、图块/图层/对象编辑、碰撞同步、1–3 格笔刷、对象复制、地图元数据、实时保存到内容包；详见 `docs/地图编辑器.md`
+- [x] 对话编辑器（Next.js + React Flow）：Yarn Spinner 风格节点图、端口连线、选项/条件/效果、节点标签/备注、跨对话搜索与统计、自动布局、校验与模拟预览；详见 `docs/对话编辑器.md`
+- [x] 精灵表编辑器（Next.js Web）：网格/alpha 连通区域切分、逐帧 PNG ZIP、多帧打包、统一帧画布/trim 对齐、动画组/往返预览、拖拽排序、TexturePacker JSON Hash、写回 `game/assets/atlases`，运行时自动注册；详见 `docs/精灵表编辑器.md`
+- [x] 任务编辑器：阶段、目标条件、奖励配置、搜索筛选、游戏内预览、对话/成就引用流程与跳转，直接读写 quests.json
+- [x] 物品/技能/敌人数据表编辑器：JSON 单一数据源、跨表引用校验、CSV 导入导出、撤销重做；详见 `docs/数据表编辑器.md`
+- [x] 图鉴/成就配置器：成就 JSON、AND/OR 嵌套条件树、点数/分类/图标、排序与筛选、引用校验与魔物图鉴预览；详见 `docs/成就编辑器.md`
 - [x] 编辑器内内容预览：地图编辑器可视化地图、对话编辑器模拟对话、数据表编辑器自动战斗预览（不启动完整游戏）
 - [x] 调试面板：F2 开关，传送/开战、给物品、金币、等级、旗帜、回满、遇敌开关
 - [x] 资源缺失检查与占位图：内容资源清单、`assets:check`、`assets:placeholders` 生成带网格占位 PNG；详见 `docs/内容创作指南.md`
 
-**进度**：地图编辑器已完成，可编辑现有 10 张地图并导出 Tiled JSON + `maps.json`；对话编辑器已完成，可编辑 18 个对话节点图并写回 `dialogues.json`；精灵表编辑器已完成，可切分/打包图集、预览动画并写回 `game/assets/atlases`，游戏资源清单自动识别。它们已共享内容/资源目录并接入统一内容校验，形成地图/对话/图集/任务/数据表/成就内容闭环。详见 `docs/内容开发闭环.md`、`docs/数据表编辑器.md`、`docs/成就编辑器.md` 与 `docs/精灵表编辑器.md`。
+**进度**：地图编辑器已完成，可编辑现有 11 张地图并导出 Tiled JSON + `maps.json`；对话编辑器已完成，可编辑 21 个对话节点图并写回 `dialogues.json`；精灵表编辑器已完成，可切分/打包图集、预览动画并写回 `game/assets/atlases`，游戏资源清单自动识别。它们已共享内容/资源目录并接入统一内容校验，形成地图/对话/图集/任务/数据表/成就内容闭环。详见 `docs/内容开发闭环.md`、`docs/数据表编辑器.md`、`docs/成就编辑器.md` 与 `docs/精灵表编辑器.md`。
 
 **验收**：策划可在不打开 IDE 的情况下完成一轮内容迭代。
 

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import type { AchievementDef, DialogueDef } from '@sylvie/types';
+
 import {
   createQuest,
   makeRequirement,
@@ -9,6 +11,7 @@ import {
   validateQuest,
   validateQuestMap,
 } from '../src/lib/quest-model';
+import { buildQuestFlowIndex } from '../src/lib/quest-model';
 import type { QuestReferences } from '../src/lib/quest-model';
 
 const references: QuestReferences = {
@@ -78,5 +81,45 @@ describe('任务编辑模型', () => {
       label: '',
     });
     expect(makeRequirement('none')).toBeUndefined();
+  });
+
+  it('汇总任务在对话与成就中的引用位置', () => {
+    const quests = { main: createQuest('main'), side: createQuest('side') };
+    const dialogues: Record<string, DialogueDef> = {
+      elder: {
+        id: 'elder',
+        entry: 'start',
+        nodes: {
+          start: {
+            text: 'hi',
+            effects: [{ type: 'startQuest', questId: 'main' }],
+            choices: [
+              {
+                label: 'ok',
+                effects: [{ type: 'completeQuest', questId: 'side' }],
+              },
+            ],
+          },
+          route: {
+            text: '',
+            condition: { questId: 'main', questStatus: 'active' },
+            next: 'start',
+          },
+        },
+      },
+    };
+    const achievements: AchievementDef[] = [
+      {
+        id: 'done',
+        title: '完成',
+        description: '',
+        condition: { type: 'all', conditions: [{ type: 'quest', questId: 'main', status: 'completed' }] },
+      },
+    ];
+    const flow = buildQuestFlowIndex(quests, dialogues, achievements);
+    expect(flow.main?.dialogues.map((link) => link.kind)).toEqual(['start', 'condition']);
+    expect(flow.main?.achievements).toEqual([{ id: 'done', title: '完成' }]);
+    expect(flow.side?.dialogues.map((link) => link.kind)).toEqual(['complete']);
+    expect(flow.side?.achievements).toEqual([]);
   });
 });

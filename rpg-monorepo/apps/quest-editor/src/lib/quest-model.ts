@@ -1,4 +1,9 @@
 import type {
+  AchievementCondition,
+  AchievementDef,
+  DialogueCondition,
+  DialogueDef,
+  GameEffect,
   QuestDef,
   QuestRequirement,
   QuestRewardDef,
@@ -8,7 +13,36 @@ import type {
 export interface QuestReferences {
   items: { id: string; name: string }[];
   enemies: { id: string; name: string }[];
+  flags?: string[];
 }
+
+export type QuestLinkKind = 'start' | 'advance' | 'complete' | 'condition';
+
+export interface QuestDialogueLink {
+  dialogueId: string;
+  nodeId: string;
+  kind: QuestLinkKind;
+  detail: string;
+}
+
+export interface QuestAchievementLink {
+  id: string;
+  title: string;
+}
+
+export interface QuestFlowLinks {
+  dialogues: QuestDialogueLink[];
+  achievements: QuestAchievementLink[];
+}
+
+export type QuestFlowIndex = Record<string, QuestFlowLinks>;
+
+const LINK_LABELS: Record<QuestLinkKind, string> = {
+  start: '开始任务',
+  advance: '推进阶段',
+  complete: '完成任务',
+  condition: '条件引用',
+};
 
 export const STAGE_REQUIREMENT_KINDS = [
   { value: 'none', label: '无' },
@@ -177,4 +211,126 @@ export function validateQuestMap(
     }
   }
   return issues;
+}
+
+function addDialogueCondition(
+  index: QuestFlowIndex,
+  dialogueId: string,
+  nodeId: string,
+  condition: DialogueCondition | undefined,
+  prefix: string,
+): void {
+  if (!condition?.questId) {
+    return;
+  }
+  const entry = index[condition.questId] ?? { dialogues: [], achievements: [] };
+  const status =
+    condition.questStatus === 'active'
+      ? '进行中'
+      : condition.questStatus === 'completed'
+        ? '已完成'
+        : condition.questStage !== undefined
+          ? `阶段 ${condition.questStage + 1}`
+          : '任意状态';
+  entry.dialogues.push({
+    dialogueId,
+    nodeId,
+    kind: 'condition',
+    detail: `${prefix}：${status}`,
+  });
+  index[condition.questId] = entry;
+}
+
+function addDialogueEffects(
+  index: QuestFlowIndex,
+  dialogueId: string,
+  nodeId: string,
+  effects: GameEffect[] | undefined,
+  prefix: string,
+): void {
+  for (const effect of effects ?? []) {
+    if (
+      effect.type !== 'startQuest' &&
+      effect.type !== 'advanceQuest' &&
+      effect.type !== 'completeQuest'
+    ) {
+      continue;
+    }
+    const kind: QuestLinkKind =
+      effect.type === 'startQuest'
+        ? 'start'
+        : effect.type === 'advanceQuest'
+          ? 'advance'
+          : 'complete';
+    const entry = index[effect.questId] ?? { dialogues: [], achievements: [] };
+    entry.dialogues.push({
+      dialogueId,
+      nodeId,
+      kind,
+      detail: `${prefix}：${LINK_LABELS[kind]}`,
+    });
+    index[effect.questId] = entry;
+  }
+}
+
+function addAchievementQuestConditions(
+  index: QuestFlowIndex,
+  achievement: AchievementDef,
+  condition: AchievementCondition | undefined,
+): void {
+  if (!condition) {
+    return;
+  }
+  if (condition.type === 'all' || condition.type === 'any') {
+    for (const child of condition.conditions) {
+      addAchievementQuestConditions(index, achievement, child);
+    }
+    return;
+  }
+  if (condition.type !== 'quest' || !condition.questId) {
+    return;
+  }
+  const entry = index[condition.questId] ?? { dialogues: [], achievements: [] };
+  if (!entry.achievements.some((item) => item.id === achievement.id)) {
+    entry.achievements.push({ id: achievement.id, title: achievement.title });
+  }
+  index[condition.questId] = entry;
+}
+
+/** 汇总任务在对话与成就中的引用位置，供编辑器流程面板与跳转使用 */
+export function buildQuestFlowIndex(
+  quests: Record<string, QuestDef>,
+  dialogues: Record<string, DialogueDef>,
+  achievements: AchievementDef[],
+): QuestFlowIndex {
+  const index: QuestFlowIndex = {};
+  for (const questId of Object.keys(quests)) {
+    index[questId] = { dialogues: [], achievements: [] };
+  }
+  for (const [dialogueId, dialogue] of Object.entries(dialogues)) {
+    for (const [nodeId, node] of Object.entries(dialogue.nodes)) {
+      addDialogueCondition(index, dialogueId, nodeId, node.condition, '节点条件');
+      addDialogueEffects(index, dialogueId, nodeId, node.effects, '节点效果');
+      (node.choices ?? []).forEach((choice, choiceIndex) => {
+        addDialogueCondition(
+          index,
+          dialogueId,
+          nodeId,
+          choice.condition,
+          `选项 ${choiceIndex + 1} 条件`,
+        );
+        addDialogueEffects(
+          index,
+          dialogueId,
+          nodeId,
+          choice.effects,
+          `选项 ${choiceIndex + 1} 效果`,
+        );
+      });
+    }
+  }
+  for (const achievement of achievements) {
+    addAchievementQuestConditions(index, achievement, achievement.condition);
+  }
+  return index;
 }

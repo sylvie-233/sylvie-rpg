@@ -201,10 +201,17 @@ export function NodeInspector({ editor }: { editor: DialogueEditorApi }) {
   const nodeId = editor.selectedNodeId;
   const node = editor.selectedNode;
   const [nodeIdDraft, setNodeIdDraft] = useState(nodeId ?? '');
+  const [tagsDraft, setTagsDraft] = useState('');
 
   useEffect(() => {
     setNodeIdDraft(nodeId ?? '');
   }, [nodeId]);
+
+  useEffect(() => {
+    setTagsDraft(
+      (node?.tags ?? []).map((tag) => `#${tag}`).join(' '),
+    );
+  }, [node?.tags, nodeId]);
 
   if (!node || !nodeId) {
     return (
@@ -221,6 +228,25 @@ export function NodeInspector({ editor }: { editor: DialogueEditorApi }) {
   const issues = editor.issuesByNode.get(nodeId) ?? [];
   const speaker = node.speaker ?? '';
   const portrait = node.portrait === null ? '' : node.portrait ?? '';
+
+  const commitTags = (raw: string): void => {
+    setTagsDraft(raw);
+    const tags = [
+      ...new Set(
+        raw
+          .split(/[\s,，]+/)
+          .map((tag) => tag.trim().replace(/^#+/, '').trim())
+          .filter((tag) => tag.length > 0),
+      ),
+    ];
+    editor.updateNode(nodeId, (draft) => {
+      if (tags.length > 0) {
+        draft.tags = tags;
+      } else {
+        delete draft.tags;
+      }
+    });
+  };
 
   const commitNodeId = (): void => {
     if (nodeIdDraft && nodeIdDraft !== nodeId) {
@@ -368,6 +394,34 @@ export function NodeInspector({ editor }: { editor: DialogueEditorApi }) {
             onChange={(event) =>
               editor.updateNode(nodeId, (draft) => {
                 draft.text = event.target.value;
+              })
+            }
+          />
+        </label>
+        <label className="field">
+          <span>节点标签</span>
+          <input
+            className="editor-input"
+            placeholder="#start #shop（空格或逗号分隔）"
+            value={tagsDraft}
+            onChange={(event) => commitTags(event.target.value)}
+          />
+        </label>
+        <label className="field">
+          <span>节点备注</span>
+          <textarea
+            className="editor-input textarea"
+            rows={2}
+            placeholder="仅编辑器可见，不参与运行时"
+            value={node.note ?? ''}
+            onChange={(event) =>
+              editor.updateNode(nodeId, (draft) => {
+                const value = event.target.value;
+                if (value.trim()) {
+                  draft.note = value;
+                } else {
+                  delete draft.note;
+                }
               })
             }
           />

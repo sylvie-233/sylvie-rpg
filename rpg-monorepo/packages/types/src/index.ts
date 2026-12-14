@@ -389,6 +389,10 @@ export interface DialogueNodeDef {
   next?: string;
   /** 条件不满足时的跳转目标（用于分支路由节点） */
   fallback?: string;
+  /** 编辑器标签（如 #start、#shop）；运行时忽略 */
+  tags?: string[];
+  /** 编辑器备注；运行时忽略 */
+  note?: string;
 }
 
 export interface DialogueDef {
@@ -688,6 +692,12 @@ export interface AchievementDef {
   title: string;
   description: string;
   hidden?: boolean;
+  /** 成就点数；缺省按 0 处理 */
+  points?: number;
+  /** 图标资源名；缺省使用通用成就图标 */
+  icon?: string;
+  /** 分组/平台/章节分类；缺省未分类 */
+  category?: string;
   condition: AchievementCondition;
 }
 
@@ -1058,6 +1068,9 @@ export interface AchievementView {
   unlocked: boolean;
   unlockedAt: number;
   met: boolean;
+  points?: number;
+  icon?: string;
+  category?: string;
 }
 
 export interface BestiaryView {

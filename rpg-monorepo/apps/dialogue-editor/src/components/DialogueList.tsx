@@ -2,10 +2,12 @@
 
 import { useMemo, useState } from 'react';
 
+import { searchDialogueNodes } from '@/lib/dialogue-model';
 import type { DialogueEditorApi } from '@/lib/use-dialogue-editor';
 
 export function DialogueList({ editor }: { editor: DialogueEditorApi }) {
   const [query, setQuery] = useState('');
+  const [nodeQuery, setNodeQuery] = useState('');
 
   const entries = useMemo(() => {
     const keyword = query.trim().toLowerCase();
@@ -22,6 +24,10 @@ export function DialogueList({ editor }: { editor: DialogueEditorApi }) {
       .sort(([left], [right]) => left.localeCompare(right));
   }, [editor.dialogues, query]);
 
+  const nodeMatches = useMemo(
+    () => searchDialogueNodes(editor.dialogues, nodeQuery),
+    [editor.dialogues, nodeQuery],
+  );
   const activeDialogue = editor.activeDialogue;
   const activeIssues = editor.issues.filter(
     (issue) => issue.dialogueId === editor.activeId,
@@ -88,6 +94,58 @@ export function DialogueList({ editor }: { editor: DialogueEditorApi }) {
           })}
           {entries.length === 0 ? <p className="panel-hint">没有匹配的对话。</p> : null}
         </div>
+      </section>
+
+      <section className="panel-section node-search-section">
+        <div className="section-heading">
+          <h2>节点搜索</h2>
+          <span className="muted">{nodeMatches.length}</span>
+        </div>
+        <input
+          className="editor-input search-input"
+          placeholder="搜索台词 / 选项 / 标签 / 备注…"
+          value={nodeQuery}
+          onChange={(event) => setNodeQuery(event.target.value)}
+        />
+        {nodeQuery.trim() ? (
+          nodeMatches.length === 0 ? (
+            <p className="panel-hint">没有匹配的节点。</p>
+          ) : (
+            <div className="node-match-list">
+              {nodeMatches.slice(0, 50).map((match, index) => (
+                <button
+                  key={`${match.dialogueId}-${match.nodeId}-${match.field}-${index}`}
+                  type="button"
+                  className="node-match-row"
+                  onClick={() => {
+                    editor.selectDialogue(match.dialogueId);
+                    editor.selectNode(match.nodeId);
+                  }}
+                >
+                  <span className="node-match-head">
+                    <strong>{match.nodeId}</strong>
+                    <small>{match.dialogueId}</small>
+                    <em>
+                      {match.field === 'text'
+                        ? '台词'
+                        : match.field === 'choice'
+                          ? '选项'
+                          : match.field === 'tag'
+                            ? '标签'
+                            : match.field === 'speaker'
+                              ? '说话人'
+                              : '备注'}
+                    </em>
+                  </span>
+                  <span className="node-match-snippet">{match.snippet}</span>
+                </button>
+              ))}
+              {nodeMatches.length > 50 ? (
+                <p className="panel-hint">仅显示前 50 条，共 {nodeMatches.length} 条。</p>
+              ) : null}
+            </div>
+          )
+        ) : null}
       </section>
 
       <section className="panel-section issues-section">

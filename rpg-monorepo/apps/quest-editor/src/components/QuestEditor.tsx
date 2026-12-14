@@ -14,14 +14,31 @@ import {
   STAGE_REQUIREMENT_KINDS,
   validateQuestMap,
 } from '@/lib/quest-model';
-import type { QuestReferences, StageRequirementKind } from '@/lib/quest-model';
-import { enemyHref, itemHref } from '@/lib/editor-links';
+import type {
+  QuestFlowIndex,
+  QuestReferences,
+  StageRequirementKind,
+} from '@/lib/quest-model';
+import {
+  achievementHref,
+  dialogueHref,
+  enemyHref,
+  itemHref,
+} from '@/lib/editor-links';
 
 interface QuestEditorProps {
   initialQuests: Record<string, QuestDef>;
   references: QuestReferences;
   initialSelected?: string;
+  flow: QuestFlowIndex;
 }
+
+const LINK_KIND_LABELS: Record<string, string> = {
+  start: '开始',
+  advance: '推进',
+  complete: '完成',
+  condition: '条件',
+};
 
 function stageRequirement(stage: QuestStageDef): QuestRequirement | undefined {
   return stage.requirement;
@@ -50,11 +67,14 @@ export function QuestEditor({
   initialQuests,
   references,
   initialSelected,
+  flow,
 }: QuestEditorProps) {
   const [quests, setQuests] = useState(initialQuests);
   const [selected, setSelected] = useState(
     initialSelected ?? Object.keys(initialQuests)[0] ?? '',
   );
+  const [search, setSearch] = useState('');
+  const [kindFilter, setKindFilter] = useState<'all' | 'main' | 'side'>('all');
   const [issues, setIssues] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
@@ -69,6 +89,24 @@ export function QuestEditor({
     [quests, references],
   );
   const dirty = useMemo(() => JSON.stringify(quests) !== savedJson, [quests, savedJson]);
+  const visibleQuests = useMemo(() => {
+    const keyword = search.trim().toLowerCase();
+    return Object.entries(quests)
+      .filter(([id, entry]) => {
+        if (kindFilter !== 'all' && entry.kind !== kindFilter) {
+          return false;
+        }
+        if (!keyword) {
+          return true;
+        }
+        return (
+          id.toLowerCase().includes(keyword) ||
+          entry.title.toLowerCase().includes(keyword) ||
+          entry.summary.toLowerCase().includes(keyword)
+        );
+      })
+      .sort(([, a], [, b]) => a.title.localeCompare(b.title, 'zh-CN'));
+  }, [kindFilter, quests, search]);
 
   const updateQuest = (patch: Partial<QuestDef>): void => {
     if (!quest) {
@@ -102,6 +140,28 @@ export function QuestEditor({
     setQuests((current) => ({ ...current, [id]: next }));
     setSelected(id);
     setIdDraft(id);
+  };
+
+  const duplicateQuest = (): void => {
+    if (!quest) {
+      return;
+    }
+    let id = `${selected}_copy`;
+    let suffix = 2;
+    while (quests[id]) {
+      id = `${selected}_copy_${suffix}`;
+      suffix += 1;
+    }
+    const copy: QuestDef = {
+      ...structuredClone(quest),
+      id,
+      title: `${quest.title}（副本）`,
+    };
+    setQuests((current) => ({ ...current, [id]: copy }));
+    setSelected(id);
+    setIdDraft(id);
+    setIssues([]);
+    setMessage('');
   };
 
   const deleteQuest = (): void => {
@@ -250,9 +310,33 @@ export function QuestEditor({
 
       <div className="editor-body">
         <aside className="editor-list">
-          {Object.entries(quests)
-            .sort(([, a], [, b]) => a.title.localeCompare(b.title, 'zh-CN'))
-            .map(([id, entry]) => (
+          <div className="editor-list-search">
+            <input
+              className="editor-input"
+              placeholder="搜索任务 ID / 标题 / 简介"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <div className="editor-filter-row">
+              {(
+                [
+                  ['all', '全部'],
+                  ['main', '主线'],
+                  ['side', '支线'],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`editor-filter-chip${kindFilter === value ? ' is-active' : ''}`}
+                  onClick={() => setKindFilter(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {visibleQuests.map(([id, entry]) => (
               <button
                 type="button"
                 key={id}
@@ -273,6 +357,9 @@ export function QuestEditor({
                 </span>
               </button>
             ))}
+          {visibleQuests.length === 0 ? (
+            <p className="editor-empty">没有匹配的任务。</p>
+          ) : null}
         </aside>
 
         <main className="editor-panel">
@@ -639,7 +726,114 @@ export function QuestEditor({
                 </div>
               </section>
 
+              <section className="editor-card quest-preview-card">
+                <div className="editor-card-head">
+                  <h2>游戏内预览</h2>
+                  <span className={`quest-kind-badge ${quest.kind}`}>
+                    {quest.kind === 'main' ? '主线' : '支线'}
+                  </span>
+                </div>
+                <div className="quest-preview">
+                  <strong>{quest.title || '未命名任务'}</strong>
+                  <p>{quest.summary || '暂无简介。'}</p>
+                  <ol className="quest-preview-stages">
+                    {quest.stages.map((stage, index) => (
+                      <li key={index}>
+                        <span>{stage.objective || '未填写目标'}</span>
+                        {stage.requirement ? (
+                          <small>
+                            {STAGE_REQUIREMENT_KINDS.find(
+                              (kind) => kind.value === stage.requirement?.type,
+                            )?.label ?? stage.requirement.type}
+                            {stage.requirement.label ? ` · ${stage.requirement.label}` : ''}
+                            {stage.requirement.type === 'item' ||
+                            stage.requirement.type === 'kill'
+                              ? ` × ${stage.requirement.count}`
+                              : ''}
+                          </small>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ol>
+                  <div className="quest-preview-rewards">
+                    <span>金币 {quest.rewards?.gold ?? 0}</span>
+                    <span>经验 {quest.rewards?.exp ?? 0}</span>
+                    {(quest.rewards?.items ?? []).map((item, index) => (
+                      <span key={`${item.itemId}-${index}`}>
+                        {references.items.find((entry) => entry.id === item.itemId)?.name ??
+                          item.itemId}{' '}
+                        × {item.count}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </section>
+
+              <section className="editor-card">
+                <div className="editor-card-head">
+                  <h2>引用与流程</h2>
+                  <span className="editor-muted">
+                    {flow[selected]?.dialogues.length ?? 0} 处对话 ·{' '}
+                    {flow[selected]?.achievements.length ?? 0} 个成就
+                  </span>
+                </div>
+                {flow[selected]?.dialogues.length ? (
+                  <div className="quest-flow-list">
+                    {flow[selected]!.dialogues.map((link, index) => (
+                      <div className="quest-flow-row" key={`${link.dialogueId}-${link.nodeId}-${index}`}>
+                        <span className={`quest-link-kind ${link.kind}`}>
+                          {LINK_KIND_LABELS[link.kind] ?? link.kind}
+                        </span>
+                        <span className="quest-flow-main">
+                          <strong>{link.dialogueId}</strong>
+                          <small>
+                            {link.nodeId} · {link.detail}
+                          </small>
+                        </span>
+                        <a
+                          className="editor-link"
+                          href={dialogueHref(link.dialogueId, link.nodeId)}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          在对话编辑器中打开 ↗
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="editor-muted">当前任务还没有被任何对话开始、推进或作为条件引用。</p>
+                )}
+                {flow[selected]?.achievements.length ? (
+                  <div className="quest-flow-achievements">
+                    <h3>关联成就</h3>
+                    <div className="quest-flow-list">
+                      {flow[selected]!.achievements.map((achievement) => (
+                        <div className="quest-flow-row" key={achievement.id}>
+                          <span className="quest-link-kind condition">成就</span>
+                          <span className="quest-flow-main">
+                            <strong>{achievement.title}</strong>
+                            <small>{achievement.id}</small>
+                          </span>
+                          <a
+                            className="editor-link"
+                            href={achievementHref(achievement.id)}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            在成就编辑器中打开 ↗
+                          </a>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </section>
+
               <div className="editor-footer">
+                <button type="button" className="editor-button" onClick={duplicateQuest}>
+                  复制任务
+                </button>
                 <button type="button" className="editor-button is-danger" onClick={deleteQuest}>
                   删除任务
                 </button>
@@ -656,6 +850,11 @@ export function QuestEditor({
           <option key={item.id} value={item.id}>
             {item.name}
           </option>
+        ))}
+      </datalist>
+      <datalist id="quest-flags">
+        {(references.flags ?? []).map((flag) => (
+          <option key={flag} value={flag} />
         ))}
       </datalist>
       <datalist id="quest-enemies">
