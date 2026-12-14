@@ -2280,7 +2280,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--15918-16341--0-34180"
+                          "$ref": "#/definitions/alias--16017-16440--0-34279"
                         }
                       }
                     },
@@ -2300,7 +2300,7 @@
                       "conditions": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/definitions/alias--15918-16341--0-34180"
+                          "$ref": "#/definitions/alias--16017-16440--0-34279"
                         }
                       }
                     },
@@ -3499,7 +3499,7 @@
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
     },
-    "alias--15918-16341--0-34180": {
+    "alias--16017-16440--0-34279": {
       "anyOf": [
         {
           "type": "object",
@@ -3597,7 +3597,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--15918-16341--0-34180"
+                "$ref": "#/definitions/alias--16017-16440--0-34279"
               }
             }
           },
@@ -3617,7 +3617,7 @@
             "conditions": {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/alias--15918-16341--0-34180"
+                "$ref": "#/definitions/alias--16017-16440--0-34279"
               }
             }
           },

@@ -72,6 +72,9 @@ importers:
       '@sylvie/rpg-combat':
         specifier: workspace:*
         version: link:../../packages/rpg-combat
+      '@sylvie/rpg-content-tools':
+        specifier: workspace:*
+        version: link:../../packages/rpg-content-tools
       '@sylvie/rpg-session':
         specifier: workspace:*
         version: link:../../packages/rpg-session
@@ -347,6 +350,9 @@ importers:
 
   apps/sprite-editor:
     dependencies:
+      '@sylvie/rpg-content-tools':
+        specifier: workspace:*
+        version: link:../../packages/rpg-content-tools
       fflate:
         specifier: ^0.8.2
         version: 0.8.4

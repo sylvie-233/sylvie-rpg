@@ -18,6 +18,10 @@
     "./png": {
       "types": "./src/png.ts",
       "import": "./src/png.ts"
+    },
+    "./editor-io": {
+      "types": "./src/editor-io.ts",
+      "import": "./src/editor-io.ts"
     }
   },
   "files": [

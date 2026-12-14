@@ -262,6 +262,8 @@ export function normalizeLoadedState(
     kills: state.kills && typeof state.kills === 'object' ? state.kills : {},
     quests: state.quests && typeof state.quests === 'object' ? state.quests : {},
     affinity,
+    custom:
+      state.custom && typeof state.custom === 'object' ? state.custom : {},
     achievements:
       state.achievements && typeof state.achievements === 'object' ? state.achievements : {},
     bestiary: state.bestiary && typeof state.bestiary === 'object' ? state.bestiary : {},

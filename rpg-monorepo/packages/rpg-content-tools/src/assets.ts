@@ -150,6 +150,11 @@ export function collectContentAssets(content: RpgContentPack): ContentAssetRef[]
   for (const [id, enemy] of Object.entries(content.enemies)) {
     add('enemy-sprite', enemy.sprite, `enemies.${id}.sprite`);
   }
+  for (const achievement of content.achievements) {
+    if (achievement.icon) {
+      add('icon', achievement.icon, `achievements.${achievement.id}.icon`);
+    }
+  }
   for (const [id, encounter] of Object.entries(content.encounters)) {
     add('background', encounter.background, `encounters.${id}.background`);
   }

@@ -621,6 +621,8 @@ export interface GameState {
   quests: Record<string, QuestProgress>;
   /** 角色羁绊值：characterId -> affinity */
   affinity?: Record<string, number>;
+  /** 自定义成就条件键：由游戏逻辑通过 RpgSession.setCustomKey 写入；旧存档缺省为空 */
+  custom?: Record<string, boolean>;
   achievements: Record<string, { unlockedAt: number }>;
   bestiary: Record<
     string,

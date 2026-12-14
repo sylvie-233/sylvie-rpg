@@ -16,6 +16,7 @@
   "dependencies": {
     "@sylvie/content-moonlit": "workspace:*",
     "@sylvie/rpg-combat": "workspace:*",
+    "@sylvie/rpg-content-tools": "workspace:*",
     "@sylvie/rpg-session": "workspace:*",
     "@sylvie/types": "workspace:*",
     "next": "^16.5.0",

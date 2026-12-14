@@ -477,3 +477,59 @@ describe('资源清单与占位图', () => {
     expect(background.readUInt32BE(20)).toBe(540);
   });
 });
+
+describe('遭遇胜利效果与成就资源校验', () => {
+  it('遭遇 victoryEffects 的无效引用会被校验出来', () => {
+    const content = makeContent();
+    content.encounters.boss = {
+      id: 'boss',
+      enemies: ['slime'],
+      background: 'cave',
+      victoryEffects: [
+        { type: 'completeQuest', questId: 'missing_quest' },
+        { type: 'giveItem', itemId: 'missing_item', count: 1 },
+      ],
+    };
+    const issues = validateContentPack(content);
+    expect(
+      issues.some(
+        (issue) =>
+          issue.severity === 'error' &&
+          issue.path === 'encounters.boss.victoryEffects[0]' &&
+          issue.message.includes('missing_quest'),
+      ),
+    ).toBe(true);
+    expect(
+      issues.some(
+        (issue) =>
+          issue.severity === 'error' &&
+          issue.path === 'encounters.boss.victoryEffects[1]' &&
+          issue.message.includes('missing_item'),
+      ),
+    ).toBe(true);
+  });
+
+  it('成就图标进入资源清单并参与资源校验', () => {
+    const content = makeContent();
+    content.achievements[0] = {
+      ...content.achievements[0]!,
+      icon: 'badge',
+    };
+    const collected = collectContentAssets(content);
+    expect(
+      collected.find((asset) => asset.kind === 'icon' && asset.name === 'badge')?.sources,
+    ).toEqual(['achievements.first.icon']);
+
+    const issues = validateContentPack(content, {
+      assets: { iconExists: () => false },
+    });
+    expect(
+      issues.some(
+        (issue) =>
+          issue.severity === 'warning' &&
+          issue.path === 'achievements[0].icon' &&
+          issue.message.includes('badge'),
+      ),
+    ).toBe(true);
+  });
+});

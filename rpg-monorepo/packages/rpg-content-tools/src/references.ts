@@ -22,6 +22,10 @@ export interface ContentReferenceIndex {
   maps: ReferenceOption[];
   dialogues: ReferenceOption[];
   skills: ReferenceOption[];
+  /** 内容包中的机关谜题 */
+  puzzles: ReferenceOption[];
+  /** 谜题 ID -> 开关 ID 列表 */
+  puzzleSwitches: Record<string, string[]>;
   portraits: string[];
   speakers: string[];
   /** 内容包中可推导出的旗帜名，供编辑器自动补全 */
@@ -84,6 +88,12 @@ function addAchievementFlags(flags: Set<string>, condition: AchievementCondition
 
 function collectFlags(content: RpgContentPack): string[] {
   const flags = new Set<string>();
+  for (const flag of Object.keys(content.initial?.flags ?? {})) {
+    flags.add(flag);
+  }
+  for (const questId of Object.keys(content.quests)) {
+    flags.add(`quest_completed:${questId}`);
+  }
   for (const quest of Object.values(content.quests)) {
     for (const stage of quest.stages) {
       if (stage.requirement?.type === 'flag') {
@@ -107,6 +117,26 @@ function collectFlags(content: RpgContentPack): string[] {
   for (const encounter of Object.values(content.encounters)) {
     if (encounter.victoryFlag) {
       flags.add(encounter.victoryFlag);
+    }
+    for (const effect of encounter.victoryEffects ?? []) {
+      if (effect.type === 'setFlag') {
+        flags.add(effect.flag);
+      }
+    }
+  }
+  for (const puzzle of Object.values(content.puzzles ?? {})) {
+    if (puzzle.solvedFlag) {
+      flags.add(puzzle.solvedFlag);
+    }
+  }
+  for (const companion of Object.values(content.companions ?? {})) {
+    if (companion.unlockFlag) {
+      flags.add(companion.unlockFlag);
+    }
+  }
+  for (const recipe of Object.values(content.recipes ?? {})) {
+    if (recipe.unlockFlag) {
+      flags.add(recipe.unlockFlag);
     }
   }
   return [...flags].sort();
@@ -134,6 +164,13 @@ export function buildContentReferences(
     content.dialogues,
   ) as unknown as Record<string, unknown>[];
   const skillValues = Object.values(content.skills) as unknown as Record<string, unknown>[];
+  const puzzleValues = Object.values(
+    content.puzzles ?? {},
+  ) as unknown as Record<string, unknown>[];
+  const puzzleSwitches: Record<string, string[]> = {};
+  for (const [puzzleId, puzzle] of Object.entries(content.puzzles ?? {})) {
+    puzzleSwitches[puzzleId] = puzzle.switches.map((entry) => entry.id);
+  }
   const portraits = new Set<string>();
   const speakers = new Set<string>();
   for (const character of characterValues) {
@@ -205,6 +242,12 @@ export function buildContentReferences(
       (skill) => String(skill.id),
       (skill) => String(skill.name ?? ''),
     ),
+    puzzles: options(
+      puzzleValues,
+      (puzzle) => String(puzzle.id),
+      (puzzle) => String(puzzle.name ?? ''),
+    ),
+    puzzleSwitches,
     portraits: [...portraits].sort(),
     speakers: [...speakers].sort(),
     flags: collectFlags(content),
@@ -226,6 +269,12 @@ export interface DialogueReferenceSets {
   enemies: string[];
   characters: string[];
   maps: string[];
+  /** 可选：提供时校验 puzzleSwitch 的谜题是否存在 */
+  puzzles?: string[];
+  /** 可选：提供时校验 puzzleSwitch 的开关是否存在 */
+  puzzleSwitches?: Record<string, string[]>;
+  /** 可选：地图 ID -> 出生点名称，提供时校验 warp.spawn */
+  mapSpawns?: Record<string, string[]>;
 }
 
 export function referenceSetsFromIndex(
@@ -239,15 +288,17 @@ export function referenceSetsFromIndex(
     enemies: index.enemies.map((entry) => entry.id),
     characters: index.characters.map((entry) => entry.id),
     maps: index.maps.map((entry) => entry.id),
+    puzzles: index.puzzles.map((entry) => entry.id),
+    puzzleSwitches: { ...index.puzzleSwitches },
   };
 }
 
-/** 校验对话中的物品/任务/商店/遭遇/地图/角色引用是否存在于内容包。 */
+/** 校验对话中的物品/任务/商店/遭遇/地图/角色/机关引用是否存在于内容包，并检查空必填值。 */
 export function validateDialogueReferences(
   dialogues: Record<string, DialogueDef>,
   sets: DialogueReferenceSets,
 ): DialogueReferenceIssue[] {
-  const known = {
+  const lookups = {
     items: new Set(sets.items),
     quests: new Set(sets.quests),
     shops: new Set(sets.shops),
@@ -255,38 +306,60 @@ export function validateDialogueReferences(
     enemies: new Set(sets.enemies),
     characters: new Set(sets.characters),
     maps: new Set(sets.maps),
+    puzzles: sets.puzzles ? new Set(sets.puzzles) : undefined,
   };
   const issues: DialogueReferenceIssue[] = [];
+  const pushError = (
+    dialogueId: string,
+    nodeId: string | undefined,
+    message: string,
+  ): void => {
+    issues.push({ severity: 'error', dialogueId, nodeId, message });
+  };
+  const isBlank = (value: unknown): boolean =>
+    typeof value === 'string' && value.trim() === '';
+
+  type ReferenceKind = keyof typeof lookups;
   const check = (
     dialogueId: string,
     nodeId: string | undefined,
-    kind: string,
+    kind: ReferenceKind,
     value: string | undefined,
+    options: { required?: boolean; requiredIfPresent?: boolean; label?: string } = {},
   ): void => {
-    if (!value) {
+    const label = options.label ?? kind;
+    if (value === undefined) {
+      if (options.required) {
+        pushError(dialogueId, nodeId, `${label}不能为空`);
+      }
       return;
     }
-    const lookup =
-      kind === 'items'
-        ? known.items
-        : kind === 'quests'
-          ? known.quests
-          : kind === 'shops'
-            ? known.shops
-            : kind === 'encounters'
-              ? known.encounters
-              : kind === 'enemies'
-                ? known.enemies
-                : kind === 'characters'
-                  ? known.characters
-                  : known.maps;
-    if (!lookup.has(value)) {
-      issues.push({
-        severity: 'error',
-        dialogueId,
-        nodeId,
-        message: `${kind} 引用了不存在的内容：${value}`,
-      });
+    if (isBlank(value)) {
+      if (options.required || options.requiredIfPresent) {
+        pushError(dialogueId, nodeId, `${label}不能为空`);
+      }
+      return;
+    }
+    const lookup = lookups[kind];
+    if (lookup && !lookup.has(value)) {
+      pushError(dialogueId, nodeId, `${kind} 引用了不存在的内容：${value}`);
+    }
+  };
+  const checkText = (
+    dialogueId: string,
+    nodeId: string | undefined,
+    label: string,
+    value: string | undefined,
+    required = false,
+  ): void => {
+    if (value === undefined) {
+      if (required) {
+        pushError(dialogueId, nodeId, `${label}不能为空`);
+      }
+      return;
+    }
+    if (isBlank(value)) {
+      pushError(dialogueId, nodeId, `${label}不能为空`);
     }
   };
 
@@ -297,25 +370,73 @@ export function validateDialogueReferences(
           switch (effect.type) {
             case 'giveItem':
             case 'takeItem':
-              check(dialogueId, nodeId, 'items', effect.itemId);
+              check(dialogueId, nodeId, 'items', effect.itemId, { required: true });
               break;
             case 'startQuest':
             case 'advanceQuest':
             case 'completeQuest':
-              check(dialogueId, nodeId, 'quests', effect.questId);
+              check(dialogueId, nodeId, 'quests', effect.questId, { required: true });
               break;
             case 'joinParty':
             case 'affinity':
-              check(dialogueId, nodeId, 'characters', effect.memberId);
+              check(dialogueId, nodeId, 'characters', effect.memberId, {
+                required: true,
+                label: '角色',
+              });
               break;
             case 'startBattle':
-              check(dialogueId, nodeId, 'encounters', effect.encounterId);
+              check(dialogueId, nodeId, 'encounters', effect.encounterId, {
+                required: true,
+              });
               break;
             case 'openShop':
-              check(dialogueId, nodeId, 'shops', effect.shopId);
+              check(dialogueId, nodeId, 'shops', effect.shopId, { required: true });
               break;
-            case 'warp':
-              check(dialogueId, nodeId, 'maps', effect.mapId);
+            case 'setFlag':
+              checkText(dialogueId, nodeId, '旗帜', effect.flag, true);
+              break;
+            case 'warp': {
+              check(dialogueId, nodeId, 'maps', effect.mapId, { required: true });
+              const spawns =
+                effect.mapId && sets.mapSpawns
+                  ? sets.mapSpawns[effect.mapId]
+                  : undefined;
+              if (isBlank(effect.spawn) || effect.spawn === undefined) {
+                pushError(dialogueId, nodeId, '出生点不能为空');
+              } else if (spawns && !spawns.includes(effect.spawn)) {
+                pushError(
+                  dialogueId,
+                  nodeId,
+                  `warp 引用了不存在的出生点：${effect.mapId}/${effect.spawn}`,
+                );
+              }
+              break;
+            }
+            case 'puzzleSwitch': {
+              check(dialogueId, nodeId, 'puzzles', effect.puzzleId, {
+                required: true,
+                label: '谜题',
+              });
+              checkText(dialogueId, nodeId, '开关', effect.switchId, true);
+              const knownSwitches =
+                effect.puzzleId && sets.puzzleSwitches
+                  ? sets.puzzleSwitches[effect.puzzleId]
+                  : undefined;
+              if (
+                knownSwitches &&
+                !isBlank(effect.switchId) &&
+                !knownSwitches.includes(effect.switchId)
+              ) {
+                pushError(
+                  dialogueId,
+                  nodeId,
+                  `puzzleSwitch 引用了不存在的开关：${effect.switchId}`,
+                );
+              }
+              break;
+            }
+            case 'notify':
+              checkText(dialogueId, nodeId, '提示文本', effect.text, true);
               break;
             default:
               break;
@@ -326,9 +447,24 @@ export function validateDialogueReferences(
         if (!condition) {
           return;
         }
-        check(dialogueId, nodeId, 'items', condition.itemId);
-        check(dialogueId, nodeId, 'quests', condition.questId);
-        check(dialogueId, nodeId, 'enemies', condition.killEnemyId);
+        checkText(dialogueId, nodeId, '旗帜', condition.flag);
+        checkText(dialogueId, nodeId, '排除旗帜', condition.notFlag);
+        check(dialogueId, nodeId, 'items', condition.itemId, {
+          requiredIfPresent: true,
+          label: '物品',
+        });
+        check(dialogueId, nodeId, 'quests', condition.questId, {
+          requiredIfPresent: true,
+          label: '任务',
+        });
+        check(dialogueId, nodeId, 'enemies', condition.killEnemyId, {
+          requiredIfPresent: true,
+          label: '敌人',
+        });
+        check(dialogueId, nodeId, 'characters', condition.affinityMemberId, {
+          requiredIfPresent: true,
+          label: '羁绊角色',
+        });
       };
       checkCondition(node.condition);
       checkEffects(node.effects);

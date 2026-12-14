@@ -11,6 +11,8 @@ RPG 内容创作辅助工具，不依赖具体游戏内容。
 - `defineQuest(script)` / `questStage`：任务 DSL，字符串阶段自动转换；
 - `schema/content-pack.schema.json`：由 TypeScript 类型生成的 JSON Schema；
 - `@sylvie/rpg-content-tools/schema`：AJV 形状校验 + 引用校验（支持任意 JSON 内容包）；
+- `@sylvie/rpg-content-tools/editor-io`（仅 Node 服务端）：内容文件版本指纹、乐观并发校验与临时文件 + rename 原子写入；
+- `validateAtlasDocument` / `readPngDimensions`：TexturePacker JSON Hash 图集、PNG 尺寸与动画参数校验，供精灵表编辑器与 `validate:content` 共用；
 - 可被 CLI、编辑器、测试与 CI 复用。
 
 ## 内容包校验

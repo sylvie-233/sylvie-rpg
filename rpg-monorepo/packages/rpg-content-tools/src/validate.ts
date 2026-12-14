@@ -670,6 +670,9 @@ export function validateContentPack(
         error('encounter.enemy', `encounters.${key}.enemies`, `敌人不存在：${enemyId}`);
       }
     }
+    for (const [index, effect] of (encounter.victoryEffects ?? []).entries()) {
+      checkEffect(effect, `encounters.${key}.victoryEffects[${index}]`);
+    }
     if (options.assets?.backgroundExists && !options.assets.backgroundExists(encounter.background)) {
       warn('asset.background', `encounters.${key}.background`, `缺少战斗背景：${encounter.background}`);
     }
@@ -901,6 +904,13 @@ export function validateContentPack(
 
   for (const [index, achievement] of content.achievements.entries()) {
     checkAchievementCondition(achievement.condition, `achievements[${index}].condition`);
+    if (
+      achievement.icon &&
+      options.assets?.iconExists &&
+      !options.assets.iconExists(achievement.icon)
+    ) {
+      warn('asset.icon', `achievements[${index}].icon`, `缺少成就图标：${achievement.icon}`);
+    }
   }
 
   return issues;

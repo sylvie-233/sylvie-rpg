@@ -4,9 +4,16 @@ import { fileURLToPath } from 'node:url';
 
 import {
   buildContentReferences,
+  isValidAtlasKey,
+  readPngDimensions,
+  validateAtlasDocument,
   validateContentPack,
 } from '@sylvie/rpg-content-tools';
-import type { ContentIssue, ContentValidationOptions } from '@sylvie/rpg-content-tools';
+import type {
+  AtlasDocument,
+  ContentIssue,
+  ContentValidationOptions,
+} from '@sylvie/rpg-content-tools';
 import { parseContentPack } from '@sylvie/rpg-content-tools/schema';
 import type { RpgContentPack } from '@sylvie/types';
 
@@ -222,6 +229,238 @@ function checkMapObjects(content: RpgContentPack): ContentIssue[] {
   return issues;
 }
 
+interface AtlasAssetInfo {
+  name: string;
+  doc: AtlasDocument | null;
+  frameNames: Set<string>;
+  runtimeAnimationKeys: Set<string>;
+}
+
+function baseNamesIn(dir: string, extension: string): Set<string> {
+  const result = new Set<string>();
+  if (!exists(dir)) {
+    return result;
+  }
+  for (const fileName of fs.readdirSync(dir)) {
+    if (fileName.endsWith(extension)) {
+      result.add(fileName.slice(0, -extension.length));
+    }
+  }
+  return result;
+}
+
+function checkAtlasAssets(): ContentIssue[] {
+  const issues: ContentIssue[] = [];
+  const atlasDir = path.join(gameAssets, 'atlases');
+  const add = (
+    severity: 'error' | 'warning',
+    code: string,
+    atlasName: string,
+    message: string,
+  ): void => {
+    issues.push({
+      severity,
+      code,
+      path: `assets.atlases.${atlasName || '(未命名)'}`,
+      message,
+    });
+  };
+  const jsonNames = baseNamesIn(atlasDir, '.json');
+  const pngNames = baseNamesIn(atlasDir, '.png');
+  const atlasNames = [...new Set([...jsonNames, ...pngNames])].sort();
+  const atlasInfos = new Map<string, AtlasAssetInfo>();
+
+  for (const name of atlasNames) {
+    const hasJson = jsonNames.has(name);
+    const hasPng = pngNames.has(name);
+    if (!isValidAtlasKey(name)) {
+      add(
+        'error',
+        'atlas.name',
+        name,
+        `图集文件名不合法：${name}（仅允许字母、数字、下划线和短横线）`,
+      );
+    }
+    if (!hasJson) {
+      add('error', 'atlas.pair', name, `图集缺少同名 JSON 文件：${name}.json`);
+    }
+    if (!hasPng) {
+      add('error', 'atlas.pair', name, `图集缺少同名 PNG 文件：${name}.png`);
+    }
+
+    let doc: AtlasDocument | null = null;
+    const frameNames = new Set<string>();
+    const runtimeAnimationKeys = new Set<string>();
+    if (hasJson) {
+      try {
+        const raw = JSON.parse(
+          fs.readFileSync(path.join(atlasDir, `${name}.json`), 'utf8'),
+        ) as unknown;
+        if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+          doc = raw as AtlasDocument;
+          for (const issue of validateAtlasDocument(doc)) {
+            add(
+              issue.severity,
+              issue.code ? `atlas.${issue.code}` : 'atlas.document',
+              name,
+              issue.message,
+            );
+          }
+          const frames = doc.frames && typeof doc.frames === 'object' ? doc.frames : {};
+          for (const frameName of Object.keys(frames)) {
+            frameNames.add(frameName);
+          }
+          const animations =
+            doc.animations && typeof doc.animations === 'object' ? doc.animations : {};
+          for (const animationName of Object.keys(animations)) {
+            const runtimeKey = `${name}-${animationName}`;
+            runtimeAnimationKeys.add(runtimeKey);
+            if (!isValidAtlasKey(runtimeKey)) {
+              add(
+                'error',
+                'atlas.animationKey',
+                name,
+                `动画运行时 key 不合法：${runtimeKey}`,
+              );
+            }
+          }
+          const metaImage =
+            doc.meta && typeof doc.meta.image === 'string' ? doc.meta.image.trim() : '';
+          if (metaImage && metaImage !== `${name}.png`) {
+            add(
+              'error',
+              'atlas.image',
+              name,
+              `meta.image 应为 ${name}.png，实际为 ${metaImage}`,
+            );
+          }
+        } else {
+          add('error', 'atlas.parse', name, '图集 JSON 顶层必须是对象');
+        }
+      } catch (error) {
+        add(
+          'error',
+          'atlas.parse',
+          name,
+          `图集 JSON 解析失败：${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+
+    if (hasPng) {
+      try {
+        const bytes = fs.readFileSync(path.join(atlasDir, `${name}.png`));
+        const dimensions = readPngDimensions(bytes);
+        if (!dimensions) {
+          add('error', 'atlas.png', name, 'PNG 签名或 IHDR 头无效');
+        } else if (
+          doc &&
+          doc.meta &&
+          doc.meta.size &&
+          (doc.meta.size.w !== dimensions.width ||
+            doc.meta.size.h !== dimensions.height)
+        ) {
+          add(
+            'error',
+            'atlas.size',
+            name,
+            `PNG 尺寸 ${dimensions.width}×${dimensions.height} 与 meta.size ${doc.meta.size.w}×${doc.meta.size.h} 不一致`,
+          );
+        }
+      } catch (error) {
+        add(
+          'error',
+          'atlas.png',
+          name,
+          `无法读取 PNG：${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+
+    atlasInfos.set(name, { name, doc, frameNames, runtimeAnimationKeys });
+  }
+
+  const mapsDir = path.join(gameAssets, 'maps');
+  const characterSprites = baseNamesIn(path.join(gameAssets, 'characters'), '.png');
+  const enemySprites = baseNamesIn(path.join(gameAssets, 'enemies'), '.png');
+  if (!exists(mapsDir)) {
+    return issues;
+  }
+  for (const fileName of fs.readdirSync(mapsDir)) {
+    if (!fileName.endsWith('.json')) {
+      continue;
+    }
+    const mapId = fileName.replace(/\.json$/i, '');
+    let map: { layers?: { type?: string; objects?: TiledObjectLike[] }[] };
+    try {
+      map = JSON.parse(
+        fs.readFileSync(path.join(mapsDir, fileName), 'utf8'),
+      ) as typeof map;
+    } catch {
+      // 地图 JSON 解析错误已由 checkMapObjects 报告
+      continue;
+    }
+    for (const layer of map.layers ?? []) {
+      if (layer.type !== 'objectgroup') {
+        continue;
+      }
+      for (const object of layer.objects ?? []) {
+        if (object.type !== 'npc') {
+          continue;
+        }
+        const objectName = object.name ?? '(未命名)';
+        const sprite = propertyValue(object, 'sprite') || 'villager';
+        const animation = propertyValue(object, 'animation');
+        const frame = propertyValue(object, 'frame');
+        const push = (
+          code: string,
+          message: string,
+          severity: 'error' | 'warning' = 'error',
+        ): void => {
+          issues.push({
+            severity,
+            code,
+            path: `maps.${mapId}.objects.${objectName}`,
+            message,
+          });
+        };
+        if (sprite.startsWith('enemy:')) {
+          const enemyName = sprite.slice('enemy:'.length);
+          if (!enemySprites.has(enemyName)) {
+            push('map.npc.sprite', `NPC 敌人贴图不存在：${sprite}`);
+          }
+          continue;
+        }
+        const atlas = atlasInfos.get(sprite);
+        if (atlas) {
+          if (frame && atlas.doc && !atlas.frameNames.has(frame)) {
+            push('map.npc.frame', `NPC 帧不存在于图集 ${sprite}：${frame}`);
+          }
+          if (
+            animation &&
+            atlas.doc &&
+            !atlas.runtimeAnimationKeys.has(animation)
+          ) {
+            push(
+              'map.npc.animation',
+              `NPC 动画 key 不存在于图集 ${sprite}：${animation}（应为 ${sprite}-<动画名>）`,
+            );
+          }
+          continue;
+        }
+        if (!characterSprites.has(sprite)) {
+          push(
+            'map.npc.sprite',
+            `NPC 贴图不存在：${sprite}（既不是角色/敌人 PNG，也不是图集）`,
+          );
+        }
+      }
+    }
+  }
+
+  return issues;
+}
+
 const fileIndex = process.argv.indexOf('--file');
 const jsonFile = fileIndex >= 0 ? process.argv[fileIndex + 1] : undefined;
 let content: RpgContentPack | null = null;
@@ -254,6 +493,7 @@ if (jsonFile) {
 if (content) {
   issues.push(...checkInitialSpawn(content));
   issues.push(...checkMapObjects(content));
+  issues.push(...checkAtlasAssets());
 }
 
 const errors = issues.filter((issue) => issue.severity === 'error');

@@ -176,6 +176,7 @@ export class RpgSession {
       kills: {},
       quests,
       affinity: {},
+      custom: {},
       puzzles: {},
       companions: {},
       achievements: {},
@@ -244,6 +245,8 @@ export class RpgSession {
   loadState(state: GameState): void {
     state.time = normalizeGameTime(state.time, this.timeConfig);
     state.reserve = Array.isArray(state.reserve) ? state.reserve : [];
+    state.custom =
+      state.custom && typeof state.custom === 'object' ? state.custom : {};
     state.weather = normalizeWeatherState(
       state.weather,
       this.content.rules.weather,
@@ -476,6 +479,15 @@ export class RpgSession {
     this.state.flags[flag.trim()] = value;
     this.state.updatedAt = this.now();
     this.notify(`旗帜 ${flag.trim()} = ${value ? 'true' : 'false'}。`, 'info');
+  }
+
+  /** 写入自定义成就条件键；供游戏逻辑扩展成就触发条件（旧存档缺省自动补全） */
+  setCustomKey(key: string, value = true): void {
+    if (!this.state || !key.trim()) {
+      return;
+    }
+    this.state.custom = { ...(this.state.custom ?? {}), [key.trim()]: value };
+    this.state.updatedAt = this.now();
   }
 
   debugHealParty(): void {
@@ -1593,6 +1605,7 @@ export class RpgSession {
       kills: this.state.kills,
       countItem: (itemId: string) => countItem(this.state!, itemId),
       quests: this.state.quests,
+      custom: this.state.custom ?? {},
     };
     const unlocked = unlockAchievements(
       this.content.achievements,

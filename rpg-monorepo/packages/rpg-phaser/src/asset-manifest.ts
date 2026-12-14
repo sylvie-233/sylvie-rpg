@@ -13,10 +13,18 @@ export interface AtlasAsset {
   data: string;
 }
 
+/** 图集内单个动画的可选播放参数；缺省按 frameRate 8、repeat -1、yoyo false。 */
+export interface AtlasAnimationSetting {
+  frameRate?: number;
+  repeat?: number;
+  yoyo?: boolean;
+}
+
 /** TexturePacker JSON Hash 的最小子集；额外字段由编辑器保留。 */
 export interface AtlasDefinition {
   frames?: Record<string, unknown>;
   animations?: Record<string, string[]>;
+  animationSettings?: Record<string, AtlasAnimationSetting>;
   meta?: {
     image?: string;
     size?: { w: number; h: number };
@@ -33,6 +41,8 @@ export interface AnimationAsset {
   frames?: string[];
   frameRate?: number;
   repeat?: number;
+  /** 是否往返播放（Phaser AnimationConfig.yoyo） */
+  yoyo?: boolean;
 }
 
 export interface AssetManifest {
@@ -67,6 +77,14 @@ export function loadAssetManifest(scene: Phaser.Scene, manifest: AssetManifest):
   }
 }
 
+function safeFrameRate(value: number | undefined): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 8;
+}
+
+function safeRepeat(value: number | undefined): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= -1 ? value : -1;
+}
+
 export function registerManifestAnimations(
   scene: Phaser.Scene,
   animations: AnimationAsset[] | undefined,
@@ -84,8 +102,9 @@ export function registerManifestAnimations(
     scene.anims.create({
       key: animation.key,
       frames,
-      frameRate: animation.frameRate ?? 8,
-      repeat: animation.repeat ?? -1,
+      frameRate: safeFrameRate(animation.frameRate),
+      repeat: safeRepeat(animation.repeat),
+      yoyo: animation.yoyo === true,
     });
   }
 }

@@ -144,7 +144,15 @@ const CONTENT: RpgContentPack = {
       id: 'first_talk',
       title: '初次交谈',
       description: '',
+      points: 15,
+      category: '剧情',
       condition: { type: 'flag', flag: 'met_npc' },
+    },
+    {
+      id: 'custom_ready',
+      title: '自定义条件',
+      description: '',
+      condition: { type: 'custom', key: 'special_ready' },
     },
   ],
   locales: [
@@ -248,6 +256,19 @@ describe('通用会话引擎（不依赖月影物语内容）', () => {
     expect(state.inventory.find((entry) => entry.itemId === 'herb')?.count).toBe(2);
     session.checkAchievements();
     expect(state.achievements.first_talk?.unlockedAt).toBe(1000);
+    const achievementView = session
+      .buildSnapshot(true, [], false)
+      .achievements.find((entry) => entry.id === 'first_talk');
+    expect(achievementView?.points).toBe(15);
+    expect(achievementView?.category).toBe('剧情');
+
+    session.setCustomKey('special_ready');
+    session.checkAchievements();
+    const customView = session
+      .buildSnapshot(true, [], false)
+      .achievements.find((entry) => entry.id === 'custom_ready');
+    expect(customView?.met).toBe(true);
+    expect(customView?.unlocked).toBe(true);
 
     session.startBattle('slime1', 3);
     expect(state.bestiary.slime?.seen).toBe(1);

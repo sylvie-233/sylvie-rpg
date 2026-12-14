@@ -111,12 +111,29 @@ const atlasAnimations: AnimationAsset[] = Object.entries(atlasDefinitionModules)
     if (!ATLAS_KEYS.has(key)) {
       return [];
     }
-    return Object.entries(definition.animations ?? {}).map(([name, frames]) => ({
-      key: `${key}-${name}`,
-      texture: key,
-      frames,
-      frameRate: 8,
-    }));
+    return Object.entries(definition.animations ?? {}).map(([name, frames]) => {
+      const setting = definition.animationSettings?.[name];
+      const frameRate =
+        typeof setting?.frameRate === 'number' &&
+        Number.isFinite(setting.frameRate) &&
+        setting.frameRate > 0
+          ? setting.frameRate
+          : 8;
+      const repeat =
+        typeof setting?.repeat === 'number' &&
+        Number.isInteger(setting.repeat) &&
+        setting.repeat >= -1
+          ? setting.repeat
+          : -1;
+      return {
+        key: `${key}-${name}`,
+        texture: key,
+        frames,
+        frameRate,
+        repeat,
+        ...(setting?.yoyo === true ? { yoyo: true } : {}),
+      };
+    });
   },
 );
 

@@ -185,6 +185,7 @@ function buildAchievementViews(
     kills: state.kills,
     countItem: (itemId: string) => countItem(state, itemId),
     quests: state.quests,
+    custom: state.custom ?? {},
   };
   return buildAchievementViewsFrom(content.achievements, state.achievements, context).map(
     (view) => ({
@@ -195,6 +196,9 @@ function buildAchievementViews(
       unlocked: view.unlocked,
       unlockedAt: view.unlockedAt,
       met: view.met,
+      ...(view.def.points !== undefined ? { points: view.def.points } : {}),
+      ...(view.def.icon ? { icon: view.def.icon } : {}),
+      ...(view.def.category ? { category: view.def.category } : {}),
     }),
   );
 }
