@@ -7,6 +7,12 @@ export function MapReferenceDatalists({
 }: {
   references: MapEditorReferences;
 }) {
+  const frames = [
+    ...new Set(
+      Object.values(references.atlasFrames ?? {}).flatMap((entries) => entries),
+    ),
+  ].sort((left, right) => left.localeCompare(right));
+
   return (
     <>
       <datalist id="map-ref-items">
@@ -19,6 +25,16 @@ export function MapReferenceDatalists({
       <datalist id="map-ref-sprites">
         {references.sprites.map((sprite) => (
           <option key={sprite} value={sprite} />
+        ))}
+      </datalist>
+      <datalist id="map-ref-animations">
+        {(references.animations ?? []).map((animation) => (
+          <option key={animation} value={animation} />
+        ))}
+      </datalist>
+      <datalist id="map-ref-frames">
+        {frames.map((frame) => (
+          <option key={frame} value={frame} />
         ))}
       </datalist>
       <datalist id="map-ref-flags">

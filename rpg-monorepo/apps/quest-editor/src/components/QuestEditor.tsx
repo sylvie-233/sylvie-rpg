@@ -4,43 +4,82 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { QuestDef, QuestRequirement, QuestStageDef } from '@sylvie/types';
 
+import { QuestFlowPanel } from '@/components/QuestFlowPanel';
+import { QuestSimulator } from '@/components/QuestSimulator';
+import { enemyHref, itemHref } from '@/lib/editor-links';
 import {
+  collectFlowReferenceIssues,
+  formatQuestReferenceImpact,
+  getQuestReferenceImpact,
+} from '@/lib/quest-flow';
+import type { QuestFlowDiagnostic, QuestFlowIndex } from '@/lib/quest-flow';
+import {
+  augmentQuestReferences,
   createQuest,
   createStage,
+  defaultRequirementLabel,
   duplicateStage,
   makeRequirement,
   moveStage,
   normalizeQuest,
-  reorderStage,
+  parseQuestImport,
+  requirementDisplayLabel,
   requirementKind,
+  reorderStage,
   STAGE_REQUIREMENT_KINDS,
-  validateQuestMap,
+  validateQuestMapIssues,
 } from '@/lib/quest-model';
-import type {
-  QuestFlowIndex,
-  QuestReferences,
-  StageRequirementKind,
-} from '@/lib/quest-model';
+import type { QuestIssue, QuestReferences, StageRequirementKind } from '@/lib/quest-model';
 import {
-  achievementHref,
-  dialogueHref,
-  enemyHref,
-  itemHref,
-} from '@/lib/editor-links';
+  createQuestHistory,
+  pushQuestHistory,
+  redoQuestHistory,
+  undoQuestHistory,
+} from '@/lib/quest-history';
+import type { QuestHistorySnapshot, QuestHistoryState } from '@/lib/quest-history';
+import {
+  applyQuestEvent,
+  createQuestSimState,
+} from '@/lib/quest-simulator';
+import type {
+  QuestSimEventResult,
+  QuestSimState,
+} from '@/lib/quest-simulator';
 
 interface QuestEditorProps {
   initialQuests: Record<string, QuestDef>;
+  initialVersion: string;
+  initialLoadIssues?: string[];
+  initialLoadWarnings?: string[];
   references: QuestReferences;
   initialSelected?: string;
   flow: QuestFlowIndex;
+  flowDiagnostics: QuestFlowDiagnostic[];
 }
 
-const LINK_KIND_LABELS: Record<string, string> = {
-  start: '开始',
-  advance: '推进',
-  complete: '完成',
-  condition: '条件',
-};
+interface SaveResponse {
+  ok?: boolean;
+  issues?: string[];
+  warnings?: string[];
+  version?: string;
+  quests?: Record<string, QuestDef>;
+  conflict?: boolean;
+  currentVersion?: string;
+}
+
+interface MutationOptions {
+  recordHistory?: boolean;
+  clearFeedback?: boolean;
+  syncIdDraft?: boolean;
+}
+
+function parseNumberInput(value: string, fallback: number): number {
+  if (value.trim() === '') {
+    return fallback;
+  }
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
 
 function stageRequirement(stage: QuestStageDef): QuestRequirement | undefined {
   return stage.requirement;
@@ -65,33 +104,112 @@ function requirementValue(
   return key === 'enemyId' ? requirement.enemyId : '';
 }
 
+function requirementPreviewText(
+  requirement: QuestRequirement | undefined,
+  references: QuestReferences,
+): string {
+  if (!requirement) {
+    return '';
+  }
+  const kindLabel =
+    STAGE_REQUIREMENT_KINDS.find((kind) => kind.value === requirement.type)?.label ??
+    requirement.type;
+  const display = requirementDisplayLabel(requirement, references);
+  const resolved =
+    requirement.type === 'item'
+      ? references.items.find((item) => item.id === requirement.itemId)?.name
+      : requirement.type === 'kill'
+        ? references.enemies.find((enemy) => enemy.id === requirement.enemyId)?.name
+        : undefined;
+  const resolvedText = resolved && resolved !== display ? `（${resolved}）` : '';
+  const countText =
+    requirement.type === 'item' || requirement.type === 'kill'
+      ? ` × ${requirement.count}`
+      : '';
+  return `${kindLabel} · ${display}${resolvedText}${countText}`;
+}
+
 export function QuestEditor({
   initialQuests,
+  initialVersion,
+  initialLoadIssues,
+  initialLoadWarnings,
   references,
   initialSelected,
   flow,
+  flowDiagnostics,
 }: QuestEditorProps) {
-  const [quests, setQuests] = useState(initialQuests);
-  const [selected, setSelected] = useState(
-    initialSelected ?? Object.keys(initialQuests)[0] ?? '',
-  );
+  const initialSelectedId = initialSelected ?? Object.keys(initialQuests)[0] ?? '';
+  const [quests, setQuests] = useState<Record<string, QuestDef>>(initialQuests);
+  const questsRef = useRef<Record<string, QuestDef>>(initialQuests);
+  const [selected, setSelected] = useState(initialSelectedId);
+  const selectedRef = useRef(initialSelectedId);
+  const [idDraft, setIdDraft] = useState(initialSelectedId);
   const [search, setSearch] = useState('');
   const [kindFilter, setKindFilter] = useState<'all' | 'main' | 'side'>('all');
-  const [issues, setIssues] = useState<string[]>([]);
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState('');
-  const [idDraft, setIdDraft] = useState(
-    initialSelected ?? Object.keys(initialQuests)[0] ?? '',
-  );
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(initialQuests));
+  const [baseVersion, setBaseVersion] = useState(initialVersion);
+  const baseVersionRef = useRef(initialVersion);
+  const [serverIssues, setServerIssues] = useState<string[]>(() => initialLoadIssues ?? []);
+  const [serverWarnings, setServerWarnings] = useState<string[]>(
+    () => initialLoadWarnings ?? [],
+  );
+  const [notice, setNotice] = useState('');
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const [conflictVersion, setConflictVersion] = useState<string | null>(null);
+  const [history, setHistory] = useState<QuestHistoryState>(() => createQuestHistory());
+  const [simState, setSimState] = useState<QuestSimState>(() => createQuestSimState());
+  const simStateRef = useRef<QuestSimState>(simState);
+  const [simLog, setSimLog] = useState<QuestSimEventResult[]>([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const quest = quests[selected];
-  const clientIssues = useMemo(
-    () => validateQuestMap(quests, references),
-    [quests, references],
+  const effectiveReferences = useMemo(
+    () => augmentQuestReferences(references, quests),
+    [references, quests],
   );
+  const validationIssues = useMemo(
+    () => validateQuestMapIssues(quests, effectiveReferences),
+    [quests, effectiveReferences],
+  );
+  const localFlowIssues = useMemo(
+    () => collectFlowReferenceIssues(quests, flow),
+    [quests, flow],
+  );
+  const displayIssues = useMemo(() => {
+    const merged = new Map<string, QuestIssue>();
+    const add = (issue: QuestIssue): void => {
+      const existing = merged.get(issue.message);
+      if (!existing || (existing.severity === 'warning' && issue.severity === 'error')) {
+        merged.set(issue.message, issue);
+      }
+    };
+    for (const issue of serverIssues) {
+      add({ severity: 'error', message: issue });
+    }
+    for (const warning of serverWarnings) {
+      add({ severity: 'warning', message: warning });
+    }
+    for (const issue of validationIssues) {
+      add(issue);
+    }
+    for (const issue of localFlowIssues) {
+      add({ severity: issue.severity, message: issue.message });
+    }
+    return [...merged.values()].sort((left, right) => {
+      if (left.severity === right.severity) {
+        return 0;
+      }
+      return left.severity === 'error' ? -1 : 1;
+    });
+  }, [localFlowIssues, serverIssues, serverWarnings, validationIssues]);
+  const errorCount = displayIssues.filter((issue) => issue.severity === 'error').length;
+  const warningCount = displayIssues.length - errorCount;
   const dirty = useMemo(() => JSON.stringify(quests) !== savedJson, [quests, savedJson]);
+  const canUndo = history.past.length > 0;
+  const canRedo = history.future.length > 0;
+
   const visibleQuests = useMemo(() => {
     const keyword = search.trim().toLowerCase();
     return Object.entries(quests)
@@ -111,65 +229,167 @@ export function QuestEditor({
       .sort(([, a], [, b]) => a.title.localeCompare(b.title, 'zh-CN'));
   }, [kindFilter, quests, search]);
 
-  const updateQuest = (patch: Partial<QuestDef>): void => {
-    if (!quest) {
+  const draftId = idDraft.trim();
+  const renameImpact = useMemo(() => {
+    if (!selected || !draftId || draftId === selected) {
+      return null;
+    }
+    return getQuestReferenceImpact(selected, flow);
+  }, [draftId, flow, selected]);
+  const selectedImpact = useMemo(
+    () => (selected ? getQuestReferenceImpact(selected, flow) : null),
+    [flow, selected],
+  );
+
+  const clearFeedback = useCallback((): void => {
+    setServerIssues([]);
+    setServerWarnings([]);
+    setNotice('');
+    setConflictVersion(null);
+  }, []);
+
+  const applyMutation = useCallback(
+    (
+      nextQuests: Record<string, QuestDef>,
+      nextSelected: string,
+      options: MutationOptions = {},
+    ): void => {
+      if (options.recordHistory ?? true) {
+        const snapshot: QuestHistorySnapshot = {
+          quests: questsRef.current,
+          selected: selectedRef.current,
+        };
+        setHistory((current) => pushQuestHistory(current, snapshot));
+      }
+      const previousSelected = selectedRef.current;
+      questsRef.current = nextQuests;
+      selectedRef.current = nextSelected;
+      setQuests(nextQuests);
+      setSelected(nextSelected);
+      if (options.syncIdDraft || nextSelected !== previousSelected) {
+        setIdDraft(nextSelected);
+      }
+      if (options.clearFeedback ?? true) {
+        clearFeedback();
+      }
+    },
+    [clearFeedback],
+  );
+
+  const restoreSnapshot = useCallback(
+    (snapshot: QuestHistorySnapshot): void => {
+      const nextQuests = snapshot.quests;
+      const nextSelected = nextQuests[snapshot.selected]
+        ? snapshot.selected
+        : (Object.keys(nextQuests)[0] ?? '');
+      questsRef.current = nextQuests;
+      selectedRef.current = nextSelected;
+      setQuests(nextQuests);
+      setSelected(nextSelected);
+      setIdDraft(nextSelected);
+      clearFeedback();
+    },
+    [clearFeedback],
+  );
+
+  const undo = useCallback((): void => {
+    const result = undoQuestHistory(history, {
+      quests: questsRef.current,
+      selected: selectedRef.current,
+    });
+    if (!result) {
       return;
     }
-    setQuests((current) => ({
-      ...current,
-      [selected]: { ...quest, ...patch },
-    }));
+    setHistory(result.history);
+    restoreSnapshot(result.snapshot);
+  }, [history, restoreSnapshot]);
+
+  const redo = useCallback((): void => {
+    const result = redoQuestHistory(history, {
+      quests: questsRef.current,
+      selected: selectedRef.current,
+    });
+    if (!result) {
+      return;
+    }
+    setHistory(result.history);
+    restoreSnapshot(result.snapshot);
+  }, [history, restoreSnapshot]);
+
+  const updateQuest = (patch: Partial<QuestDef>): void => {
+    const currentId = selectedRef.current;
+    const currentQuest = questsRef.current[currentId];
+    if (!currentQuest) {
+      return;
+    }
+    const next = {
+      ...questsRef.current,
+      [currentId]: { ...currentQuest, ...patch },
+    };
+    applyMutation(next, currentId);
   };
 
   const updateStage = (index: number, patch: Partial<QuestStageDef>): void => {
-    if (!quest) {
+    const currentId = selectedRef.current;
+    const currentQuest = questsRef.current[currentId];
+    if (!currentQuest) {
       return;
     }
-    updateQuest({
-      stages: quest.stages.map((stage, stageIndex) =>
-        stageIndex === index ? { ...stage, ...patch } : stage,
-      ),
-    });
+    const nextStages = currentQuest.stages.map((stage, stageIndex) =>
+      stageIndex === index ? { ...stage, ...patch } : stage,
+    );
+    const next = {
+      ...questsRef.current,
+      [currentId]: { ...currentQuest, stages: nextStages },
+    };
+    applyMutation(next, currentId);
+  };
+
+  const selectQuest = (id: string): void => {
+    selectedRef.current = id;
+    setSelected(id);
+    setIdDraft(id);
+    clearFeedback();
   };
 
   const addQuest = (): void => {
+    const current = questsRef.current;
     let id = 'new_quest';
     let suffix = 2;
-    while (quests[id]) {
+    while (current[id]) {
       id = `new_quest_${suffix}`;
       suffix += 1;
     }
-    const next = createQuest(id);
-    setQuests((current) => ({ ...current, [id]: next }));
-    setSelected(id);
-    setIdDraft(id);
+    const next = { ...current, [id]: createQuest(id) };
+    applyMutation(next, id, { syncIdDraft: true });
   };
 
   const duplicateQuest = (): void => {
-    if (!quest) {
+    const currentId = selectedRef.current;
+    const currentQuest = questsRef.current[currentId];
+    if (!currentQuest) {
       return;
     }
-    let id = `${selected}_copy`;
+    let id = `${currentId}_copy`;
     let suffix = 2;
-    while (quests[id]) {
-      id = `${selected}_copy_${suffix}`;
+    while (questsRef.current[id]) {
+      id = `${currentId}_copy_${suffix}`;
       suffix += 1;
     }
     const copy: QuestDef = {
-      ...structuredClone(quest),
+      ...structuredClone(currentQuest),
       id,
-      title: `${quest.title}（副本）`,
+      title: `${currentQuest.title}（副本）`,
     };
-    setQuests((current) => ({ ...current, [id]: copy }));
-    setSelected(id);
-    setIdDraft(id);
-    setIssues([]);
-    setMessage('');
+    applyMutation({ ...questsRef.current, [id]: copy }, id, { syncIdDraft: true });
   };
 
   const downloadJson = (): void => {
     const normalized = Object.fromEntries(
-      Object.entries(quests).map(([id, entry]) => [id, normalizeQuest(id, entry)]),
+      Object.entries(questsRef.current).map(([id, entry]) => [
+        id,
+        normalizeQuest(id, entry),
+      ]),
     );
     const blob = new Blob([`${JSON.stringify(normalized, null, 2)}\n`], {
       type: 'application/json',
@@ -180,95 +400,247 @@ export function QuestEditor({
     anchor.download = 'quests.json';
     anchor.click();
     URL.revokeObjectURL(url);
-    setMessage('已导出 quests.json');
+    setNotice('已导出 quests.json');
   };
 
   const importJson = async (file: File): Promise<void> => {
+    let raw: unknown;
     try {
-      const parsed = JSON.parse(await file.text()) as unknown;
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        throw new Error('任务 JSON 必须是以任务 ID 为键的对象');
-      }
-      if (dirty && !window.confirm('导入会替换当前所有任务，确定继续？')) {
-        return;
-      }
-      const next = parsed as Record<string, QuestDef>;
-      setQuests(next);
-      const first = Object.keys(next)[0] ?? '';
-      setSelected(first);
-      setIdDraft(first);
-      setIssues([]);
-      setMessage(`已导入 ${Object.keys(next).length} 个任务（尚未保存）`);
+      raw = JSON.parse(await file.text()) as unknown;
     } catch (error) {
-      setIssues([error instanceof Error ? error.message : '导入失败']);
+      setServerIssues([
+        `JSON 解析失败：${error instanceof Error ? error.message : '格式错误'}`,
+      ]);
+      setServerWarnings([]);
+      setNotice('');
+      setConflictVersion(null);
+      return;
     }
+    if (dirty && !window.confirm('导入会替换当前所有任务，确定继续？')) {
+      return;
+    }
+    const parsed = parseQuestImport(raw);
+    const ids = Object.keys(parsed.quests);
+    if (ids.length === 0) {
+      setServerIssues(
+        parsed.issues.length > 0 ? parsed.issues : ['导入失败：没有可导入的任务'],
+      );
+      setServerWarnings(parsed.warnings);
+      setNotice('');
+      setConflictVersion(null);
+      return;
+    }
+    applyMutation(parsed.quests, ids[0] ?? '', { syncIdDraft: true });
+    setServerIssues(parsed.issues);
+    setServerWarnings(parsed.warnings);
+    setNotice(`已导入 ${ids.length} 个任务（尚未保存）`);
   };
 
   const deleteQuest = (): void => {
-    if (!quest) {
+    const currentId = selectedRef.current;
+    const currentQuest = questsRef.current[currentId];
+    if (!currentQuest) {
       return;
     }
-    if (!window.confirm(`确定删除任务「${quest.title}」吗？`)) {
+    const impact = getQuestReferenceImpact(currentId, flow);
+    const summary = formatQuestReferenceImpact(impact, 5);
+    const questCount = Object.keys(questsRef.current).length;
+    const firstMessage =
+      impact.total > 0
+        ? `确定删除任务「${currentQuest.title || currentId}」吗？\n\n以下内容仍引用该任务（共 ${impact.total} 处）：\n${summary}\n\n删除后这些引用会变成悬空引用；保存会被服务端阻止，直到在对应编辑器中同步引用。`
+        : `确定删除任务「${currentQuest.title || currentId}」吗？${questCount === 1 ? '\n\n这是最后一个任务，删除后需新建任务才能保存。' : ''}`;
+    if (!window.confirm(firstMessage)) {
       return;
     }
-    const next = { ...quests };
-    delete next[selected];
+    if (impact.total > 0) {
+      const second = window.confirm(
+        `二次确认：任务「${currentId}」仍被 ${impact.total} 处内容引用，删除将使这些引用失效。\n\n${summary}\n\n仍要删除吗？`,
+      );
+      if (!second) {
+        return;
+      }
+    }
+    const next = { ...questsRef.current };
+    delete next[currentId];
     const nextId = Object.keys(next)[0] ?? '';
-    setQuests(next);
-    setSelected(nextId);
-    setIdDraft(nextId);
+    applyMutation(next, nextId, { syncIdDraft: true });
   };
 
   const renameQuest = (): void => {
-    if (!quest) {
+    const currentId = selectedRef.current;
+    const currentQuest = questsRef.current[currentId];
+    if (!currentQuest) {
       return;
     }
     const nextId = idDraft.trim();
-    if (!nextId || nextId === selected) {
+    if (!nextId || nextId === currentId) {
       return;
     }
-    if (quests[nextId]) {
-      setIssues([`任务 ID 已存在：${nextId}`]);
+    if (!/^[a-z0-9_-]+$/i.test(nextId)) {
+      setServerIssues(['任务 ID 只能包含字母、数字、下划线与短横线']);
+      setNotice('');
       return;
     }
-    setQuests((current) => {
-      const next: Record<string, QuestDef> = {};
-      for (const [id, entry] of Object.entries(current)) {
-        next[id === selected ? nextId : id] = id === selected ? { ...entry, id: nextId } : entry;
+    if (questsRef.current[nextId]) {
+      setServerIssues([`任务 ID 已存在：${nextId}`]);
+      setNotice('');
+      return;
+    }
+    const impact = getQuestReferenceImpact(currentId, flow);
+    if (impact.total > 0) {
+      const summary = formatQuestReferenceImpact(impact, 5);
+      const confirmed = window.confirm(
+        `任务 ID 将从「${currentId}」改为「${nextId}」。\n\n以下内容仍引用旧 ID（共 ${impact.total} 处）：\n${summary}\n\n这些引用不会自动更新；保存前需在对话/成就/遭遇/伙伴/初始配置中手动同步，否则保存会被阻止。确定继续改名吗？`,
+      );
+      if (!confirmed) {
+        return;
       }
-      return next;
-    });
-    setSelected(nextId);
-    setIssues([]);
+    }
+    const next: Record<string, QuestDef> = {};
+    for (const [id, entry] of Object.entries(questsRef.current)) {
+      if (id === currentId) {
+        next[nextId] = { ...entry, id: nextId };
+      } else {
+        next[id] = entry;
+      }
+    }
+    applyMutation(next, nextId, { syncIdDraft: true });
   };
 
   const save = useCallback(async (): Promise<void> => {
+    if (savingRef.current) {
+      return;
+    }
+    savingRef.current = true;
     setSaving(true);
-    setMessage('');
+    setNotice('');
+    setServerIssues([]);
+    setServerWarnings([]);
+    setConflictVersion(null);
+    const rawSnapshot = questsRef.current;
+    const rawSnapshotJson = JSON.stringify(rawSnapshot);
+    const versionAtStart = baseVersionRef.current;
     try {
-      const normalized = Object.fromEntries(
-        Object.entries(quests).map(([id, entry]) => [id, normalizeQuest(id, entry)]),
-      );
       const response = await fetch('/api/quests', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ quests: normalized }),
+        body: JSON.stringify({ quests: rawSnapshot, baseVersion: versionAtStart }),
       });
-      const result = (await response.json()) as { ok: boolean; issues?: string[] };
-      if (result.ok) {
-        setQuests(normalized);
-        setSavedJson(JSON.stringify(normalized));
-        setIssues([]);
-        setMessage('已保存到 quests.json');
+      let result: SaveResponse;
+      try {
+        result = (await response.json()) as SaveResponse;
+      } catch {
+        throw new Error(`服务器返回异常（HTTP ${response.status}）`);
+      }
+      if (response.status === 409 || result.conflict) {
+        setConflictVersion(result.currentVersion ?? null);
+        setServerIssues(
+          result.issues && result.issues.length > 0
+            ? result.issues
+            : ['内容文件已被其它编辑器或标签页修改，请刷新后重试'],
+        );
+        setServerWarnings(result.warnings ?? []);
+        setNotice('');
+        return;
+      }
+      if (!response.ok || !result.ok || typeof result.version !== 'string') {
+        setServerIssues(
+          result.issues && result.issues.length > 0
+            ? result.issues
+            : [`保存失败（HTTP ${response.status}）`],
+        );
+        setServerWarnings(result.warnings ?? []);
+        setNotice('');
+        return;
+      }
+      const normalizedQuests =
+        result.quests ??
+        Object.fromEntries(
+          Object.entries(rawSnapshot).map(([id, entry]) => [
+            id,
+            normalizeQuest(id, entry),
+          ]),
+        );
+      const savedVersion = result.version;
+      baseVersionRef.current = savedVersion;
+      setBaseVersion(savedVersion);
+      setSavedJson(JSON.stringify(normalizedQuests));
+      setServerIssues([]);
+      setServerWarnings(result.warnings ?? []);
+      setConflictVersion(null);
+      setHistory((current) => ({ ...current, future: [] }));
+      if (JSON.stringify(questsRef.current) === rawSnapshotJson) {
+        const normalizedJson = JSON.stringify(normalizedQuests);
+        if (normalizedJson !== rawSnapshotJson) {
+          const nextSelected = normalizedQuests[selectedRef.current]
+            ? selectedRef.current
+            : (Object.keys(normalizedQuests)[0] ?? '');
+          questsRef.current = normalizedQuests;
+          selectedRef.current = nextSelected;
+          setQuests(normalizedQuests);
+          setSelected(nextSelected);
+          setIdDraft(nextSelected);
+        }
+        setNotice('已保存到 quests.json');
       } else {
-        setIssues(result.issues ?? ['保存失败']);
+        setNotice('已保存当前快照；保存期间的后续编辑仍未保存');
       }
     } catch (error) {
-      setIssues([error instanceof Error ? error.message : '保存失败']);
+      setServerIssues([error instanceof Error ? error.message : '保存失败']);
+      setServerWarnings([]);
+      setNotice('');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
-  }, [quests]);
+  }, []);
+
+  const refreshPage = (): void => {
+    if (!dirty || window.confirm('有未保存更改，确定刷新页面吗？')) {
+      window.location.reload();
+    }
+  };
+
+  const dispatchSimEvent = useCallback(
+    (event: { type: string; questId?: string; source?: string }): void => {
+      const result = applyQuestEvent(
+        simStateRef.current,
+        questsRef.current,
+        event,
+        references,
+      );
+      simStateRef.current = result.state;
+      setSimState(result.state);
+      setSimLog((current) => [result, ...current].slice(0, 20));
+    },
+    [references],
+  );
+
+  const updateSimState = useCallback((next: QuestSimState): void => {
+    simStateRef.current = next;
+    setSimState(next);
+  }, []);
+
+  const resetSimulator = useCallback((): void => {
+    const next = createQuestSimState();
+    simStateRef.current = next;
+    setSimState(next);
+    setSimLog([]);
+  }, []);
+
+  const handleFlowTrigger = useCallback(
+    (
+      eventType: 'startQuest' | 'advanceQuest' | 'completeQuest',
+      source: string,
+    ): void => {
+      dispatchSimEvent({
+        type: eventType,
+        questId: selectedRef.current,
+        source,
+      });
+    },
+    [dispatchSimEvent],
+  );
 
   useEffect(() => {
     if (!dirty) {
@@ -284,24 +656,85 @@ export function QuestEditor({
 
   useEffect(() => {
     const handler = (event: KeyboardEvent): void => {
-      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') {
+      if (!(event.ctrlKey || event.metaKey)) {
         return;
       }
-      event.preventDefault();
-      if (!saving) {
-        void save();
+      const key = event.key.toLowerCase();
+      if (key === 's') {
+        event.preventDefault();
+        if (!savingRef.current) {
+          void save();
+        }
+        return;
+      }
+      const target = event.target;
+      const editing =
+        target instanceof HTMLElement &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (editing) {
+        return;
+      }
+      if (key === 'z' && event.shiftKey) {
+        event.preventDefault();
+        redo();
+      } else if (key === 'z') {
+        event.preventDefault();
+        undo();
+      } else if (key === 'y') {
+        event.preventDefault();
+        redo();
       }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [save, saving]);
+  }, [redo, save, undo]);
 
   const changeRequirement = (index: number, kind: StageRequirementKind): void => {
-    const stage = quest?.stages[index];
-    if (!stage) {
-      return;
-    }
     updateStage(index, { requirement: makeRequirement(kind) });
+  };
+
+  const updateFlagValue = (
+    index: number,
+    requirement: Extract<QuestRequirement, { type: 'flag' }>,
+    flag: string,
+  ): void => {
+    const previousAuto = requirement.flag;
+    const label =
+      !requirement.label.trim() || requirement.label === previousAuto
+        ? flag
+        : requirement.label;
+    updateStage(index, { requirement: { ...requirement, flag, label } });
+  };
+
+  const updateItemValue = (
+    index: number,
+    requirement: Extract<QuestRequirement, { type: 'item' }>,
+    itemId: string,
+  ): void => {
+    const previousAuto = defaultRequirementLabel(requirement, references);
+    const name = references.items.find((item) => item.id === itemId)?.name ?? '';
+    const label =
+      !requirement.label.trim() || requirement.label === previousAuto
+        ? name
+        : requirement.label;
+    updateStage(index, { requirement: { ...requirement, itemId, label } });
+  };
+
+  const updateEnemyValue = (
+    index: number,
+    requirement: Extract<QuestRequirement, { type: 'kill' }>,
+    enemyId: string,
+  ): void => {
+    const previousAuto = defaultRequirementLabel(requirement, references);
+    const name = references.enemies.find((enemy) => enemy.id === enemyId)?.name ?? '';
+    const label =
+      !requirement.label.trim() || requirement.label === previousAuto
+        ? name
+        : requirement.label;
+    updateStage(index, { requirement: { ...requirement, enemyId, label } });
   };
 
   return (
@@ -311,21 +744,32 @@ export function QuestEditor({
           <p className="editor-kicker">QUEST EDITOR</p>
           <h1>任务编辑器</h1>
           <p className="editor-muted">
-            直接读写 quests.json · 阶段 / 目标 / 奖励 · 引用可跳转数据表 · Ctrl+S 保存
+            直接读写 quests.json · 阶段 / 目标 / 奖励 · 引用可跳转数据表 · Ctrl+S 保存 · 版本{' '}
+            {baseVersion.slice(0, 8)}
           </p>
         </div>
         <div className="editor-actions">
           {dirty ? <span className="editor-dirty">未保存更改</span> : null}
-          {message ? <span className="editor-saved">{message}</span> : null}
+          {notice ? <span className="editor-saved">{notice}</span> : null}
           <button
             type="button"
             className="editor-button"
-            onClick={() => {
-              if (!dirty || window.confirm('有未保存更改，确定刷新页面吗？')) {
-                window.location.reload();
-              }
-            }}
+            disabled={!canUndo}
+            title="撤销（Ctrl+Z；输入框内保留原生撤销）"
+            onClick={undo}
           >
+            撤销
+          </button>
+          <button
+            type="button"
+            className="editor-button"
+            disabled={!canRedo}
+            title="重做（Ctrl+Shift+Z / Ctrl+Y）"
+            onClick={redo}
+          >
+            重做
+          </button>
+          <button type="button" className="editor-button" onClick={refreshPage}>
             刷新
           </button>
           <button type="button" className="editor-button" onClick={downloadJson}>
@@ -349,18 +793,44 @@ export function QuestEditor({
           <button type="button" className="editor-button" onClick={addQuest}>
             新建任务
           </button>
-          <button type="button" className="editor-button is-primary" disabled={saving} onClick={save}>
+          <button
+            type="button"
+            className="editor-button is-primary"
+            disabled={saving}
+            onClick={() => void save()}
+          >
             {saving ? '保存中…' : '保存'}
           </button>
         </div>
       </header>
 
-      {issues.length > 0 || clientIssues.length > 0 ? (
+      {conflictVersion ? (
+        <div className="editor-conflict">
+          <div>
+            <strong>保存冲突</strong>
+            <p>
+              quests.json 已被其它编辑器或标签页修改（磁盘版本{' '}
+              {conflictVersion.slice(0, 8)}）。请刷新页面读取最新内容后重新编辑，避免覆盖他人修改。
+            </p>
+          </div>
+          <button type="button" className="editor-button is-primary" onClick={refreshPage}>
+            刷新页面
+          </button>
+        </div>
+      ) : null}
+
+      {displayIssues.length > 0 ? (
         <div className="editor-issues">
-          <strong>需要处理</strong>
+          <strong>
+            需要处理（{errorCount} 个错误
+            {warningCount > 0 ? ` · ${warningCount} 个警告` : ''}）
+          </strong>
           <ul>
-            {(issues.length > 0 ? issues : clientIssues).map((issue) => (
-              <li key={issue}>{issue}</li>
+            {displayIssues.map((issue) => (
+              <li key={`${issue.severity}-${issue.message}`} className={`is-${issue.severity}`}>
+                <span>{issue.severity === 'error' ? '错误' : '警告'}</span>
+                {issue.message}
+              </li>
             ))}
           </ul>
         </div>
@@ -395,26 +865,23 @@ export function QuestEditor({
             </div>
           </div>
           {visibleQuests.map(([id, entry]) => (
-              <button
-                type="button"
-                key={id}
-                className={`editor-list-item ${id === selected ? 'is-active' : ''}`}
-                onClick={() => {
-                  setSelected(id);
-                  setIdDraft(id);
-                  setIssues([]);
-                  setMessage('');
-                }}
-              >
-                <span className={`editor-kind ${entry.kind}`}>
-                  {entry.kind === 'main' ? '主线' : '支线'}
-                </span>
-                <span>
-                  <strong>{entry.title || id}</strong>
-                  <small>{id} · {entry.stages.length} 阶段</small>
-                </span>
-              </button>
-            ))}
+            <button
+              type="button"
+              key={id}
+              className={`editor-list-item ${id === selected ? 'is-active' : ''}`}
+              onClick={() => selectQuest(id)}
+            >
+              <span className={`editor-kind ${entry.kind}`}>
+                {entry.kind === 'main' ? '主线' : '支线'}
+              </span>
+              <span>
+                <strong>{entry.title || id}</strong>
+                <small>
+                  {id} · {entry.stages.length} 阶段
+                </small>
+              </span>
+            </button>
+          ))}
           {visibleQuests.length === 0 ? (
             <p className="editor-empty">没有匹配的任务。</p>
           ) : null}
@@ -452,6 +919,20 @@ export function QuestEditor({
                     </select>
                   </label>
                 </div>
+                {renameImpact ? (
+                  <div
+                    className={`rename-impact${renameImpact.total > 0 ? ' has-refs' : ''}`}
+                  >
+                    <strong>
+                      {renameImpact.total > 0
+                        ? `改名影响：旧 ID「${selected}」仍被 ${renameImpact.total} 处内容引用`
+                        : `改名影响：旧 ID「${selected}」未被其它内容引用`}
+                    </strong>
+                    {renameImpact.total > 0 ? (
+                      <pre>{formatQuestReferenceImpact(renameImpact, 8)}</pre>
+                    ) : null}
+                  </div>
+                ) : null}
                 <label>
                   标题
                   <input
@@ -530,7 +1011,9 @@ export function QuestEditor({
                               type="button"
                               className="editor-icon-button"
                               disabled={index === 0}
-                              onClick={() => updateQuest({ stages: moveStage(quest.stages, index, -1) })}
+                              onClick={() =>
+                                updateQuest({ stages: moveStage(quest.stages, index, -1) })
+                              }
                             >
                               ↑
                             </button>
@@ -538,7 +1021,9 @@ export function QuestEditor({
                               type="button"
                               className="editor-icon-button"
                               disabled={index === quest.stages.length - 1}
-                              onClick={() => updateQuest({ stages: moveStage(quest.stages, index, 1) })}
+                              onClick={() =>
+                                updateQuest({ stages: moveStage(quest.stages, index, 1) })
+                              }
                             >
                               ↓
                             </button>
@@ -548,7 +1033,9 @@ export function QuestEditor({
                               disabled={quest.stages.length <= 1}
                               onClick={() =>
                                 updateQuest({
-                                  stages: quest.stages.filter((_, stageIndex) => stageIndex !== index),
+                                  stages: quest.stages.filter(
+                                    (_, stageIndex) => stageIndex !== index,
+                                  ),
                                 })
                               }
                             >
@@ -561,7 +1048,9 @@ export function QuestEditor({
                           <input
                             className="editor-input"
                             value={stage.objective}
-                            onChange={(event) => updateStage(index, { objective: event.target.value })}
+                            onChange={(event) =>
+                              updateStage(index, { objective: event.target.value })
+                            }
                           />
                         </label>
                         <div className="editor-row">
@@ -571,7 +1060,10 @@ export function QuestEditor({
                               className="editor-input"
                               value={kind}
                               onChange={(event) =>
-                                changeRequirement(index, event.target.value as StageRequirementKind)
+                                changeRequirement(
+                                  index,
+                                  event.target.value as StageRequirementKind,
+                                )
                               }
                             >
                               {STAGE_REQUIREMENT_KINDS.map((entry) => (
@@ -585,6 +1077,12 @@ export function QuestEditor({
                             条件说明
                             <input
                               className="editor-input"
+                              list="requirement-labels"
+                              placeholder={
+                                requirement
+                                  ? defaultRequirementLabel(requirement, references)
+                                  : ''
+                              }
                               value={requirementValue(requirement, 'label')}
                               onChange={(event) =>
                                 updateStage(index, {
@@ -602,11 +1100,10 @@ export function QuestEditor({
                             旗帜
                             <input
                               className="editor-input"
+                              list="quest-flags"
                               value={requirement.flag}
                               onChange={(event) =>
-                                updateStage(index, {
-                                  requirement: { ...requirement, flag: event.target.value },
-                                })
+                                updateFlagValue(index, requirement, event.target.value)
                               }
                             />
                           </label>
@@ -620,9 +1117,7 @@ export function QuestEditor({
                                 list="quest-items"
                                 value={requirement.itemId}
                                 onChange={(event) =>
-                                  updateStage(index, {
-                                    requirement: { ...requirement, itemId: event.target.value },
-                                  })
+                                  updateItemValue(index, requirement, event.target.value)
                                 }
                               />
                               {requirement.itemId ? (
@@ -642,12 +1137,13 @@ export function QuestEditor({
                                 className="editor-input"
                                 type="number"
                                 min={1}
+                                step={1}
                                 value={requirement.count}
                                 onChange={(event) =>
                                   updateStage(index, {
                                     requirement: {
                                       ...requirement,
-                                      count: Number(event.target.value) || 1,
+                                      count: parseNumberInput(event.target.value, 1),
                                     },
                                   })
                                 }
@@ -664,9 +1160,7 @@ export function QuestEditor({
                                 list="quest-enemies"
                                 value={requirement.enemyId}
                                 onChange={(event) =>
-                                  updateStage(index, {
-                                    requirement: { ...requirement, enemyId: event.target.value },
-                                  })
+                                  updateEnemyValue(index, requirement, event.target.value)
                                 }
                               />
                               {requirement.enemyId ? (
@@ -686,12 +1180,13 @@ export function QuestEditor({
                                 className="editor-input"
                                 type="number"
                                 min={1}
+                                step={1}
                                 value={requirement.count}
                                 onChange={(event) =>
                                   updateStage(index, {
                                     requirement: {
                                       ...requirement,
-                                      count: Number(event.target.value) || 1,
+                                      count: parseNumberInput(event.target.value, 1),
                                     },
                                   })
                                 }
@@ -714,10 +1209,14 @@ export function QuestEditor({
                       className="editor-input"
                       type="number"
                       min={0}
+                      step={1}
                       value={quest.rewards?.gold ?? 0}
                       onChange={(event) =>
                         updateQuest({
-                          rewards: { ...quest.rewards, gold: Number(event.target.value) || 0 },
+                          rewards: {
+                            ...quest.rewards,
+                            gold: parseNumberInput(event.target.value, 0),
+                          },
                         })
                       }
                     />
@@ -728,10 +1227,14 @@ export function QuestEditor({
                       className="editor-input"
                       type="number"
                       min={0}
+                      step={1}
                       value={quest.rewards?.exp ?? 0}
                       onChange={(event) =>
                         updateQuest({
-                          rewards: { ...quest.rewards, exp: Number(event.target.value) || 0 },
+                          rewards: {
+                            ...quest.rewards,
+                            exp: parseNumberInput(event.target.value, 0),
+                          },
                         })
                       }
                     />
@@ -750,7 +1253,9 @@ export function QuestEditor({
                             rewards: {
                               ...quest.rewards,
                               items: (quest.rewards?.items ?? []).map((entry, itemIndex) =>
-                                itemIndex === index ? { ...entry, itemId: event.target.value } : entry,
+                                itemIndex === index
+                                  ? { ...entry, itemId: event.target.value }
+                                  : entry,
                               ),
                             },
                           })
@@ -760,6 +1265,7 @@ export function QuestEditor({
                         className="editor-input is-number"
                         type="number"
                         min={1}
+                        step={1}
                         value={item.count}
                         onChange={(event) =>
                           updateQuest({
@@ -767,7 +1273,10 @@ export function QuestEditor({
                               ...quest.rewards,
                               items: (quest.rewards?.items ?? []).map((entry, itemIndex) =>
                                 itemIndex === index
-                                  ? { ...entry, count: Number(event.target.value) || 1 }
+                                  ? {
+                                      ...entry,
+                                      count: parseNumberInput(event.target.value, 1),
+                                    }
                                   : entry,
                               ),
                             },
@@ -834,16 +1343,7 @@ export function QuestEditor({
                       <li key={index}>
                         <span>{stage.objective || '未填写目标'}</span>
                         {stage.requirement ? (
-                          <small>
-                            {STAGE_REQUIREMENT_KINDS.find(
-                              (kind) => kind.value === stage.requirement?.type,
-                            )?.label ?? stage.requirement.type}
-                            {stage.requirement.label ? ` · ${stage.requirement.label}` : ''}
-                            {stage.requirement.type === 'item' ||
-                            stage.requirement.type === 'kill'
-                              ? ` × ${stage.requirement.count}`
-                              : ''}
-                          </small>
+                          <small>{requirementPreviewText(stage.requirement, references)}</small>
                         ) : null}
                       </li>
                     ))}
@@ -853,7 +1353,7 @@ export function QuestEditor({
                     <span>经验 {quest.rewards?.exp ?? 0}</span>
                     {(quest.rewards?.items ?? []).map((item, index) => (
                       <span key={`${item.itemId}-${index}`}>
-                        {references.items.find((entry) => entry.id === item.itemId)?.name ??
+                        {references.items.find((entry) => entry.id === item.itemId)?.name ||
                           item.itemId}{' '}
                         × {item.count}
                       </span>
@@ -862,72 +1362,45 @@ export function QuestEditor({
                 </div>
               </section>
 
-              <section className="editor-card">
-                <div className="editor-card-head">
-                  <h2>引用与流程</h2>
-                  <span className="editor-muted">
-                    {flow[selected]?.dialogues.length ?? 0} 处对话 ·{' '}
-                    {flow[selected]?.achievements.length ?? 0} 个成就
-                  </span>
-                </div>
-                {flow[selected]?.dialogues.length ? (
-                  <div className="quest-flow-list">
-                    {flow[selected]!.dialogues.map((link, index) => (
-                      <div className="quest-flow-row" key={`${link.dialogueId}-${link.nodeId}-${index}`}>
-                        <span className={`quest-link-kind ${link.kind}`}>
-                          {LINK_KIND_LABELS[link.kind] ?? link.kind}
-                        </span>
-                        <span className="quest-flow-main">
-                          <strong>{link.dialogueId}</strong>
-                          <small>
-                            {link.nodeId} · {link.detail}
-                          </small>
-                        </span>
-                        <a
-                          className="editor-link"
-                          href={dialogueHref(link.dialogueId, link.nodeId)}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          在对话编辑器中打开 ↗
-                        </a>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="editor-muted">当前任务还没有被任何对话开始、推进或作为条件引用。</p>
-                )}
-                {flow[selected]?.achievements.length ? (
-                  <div className="quest-flow-achievements">
-                    <h3>关联成就</h3>
-                    <div className="quest-flow-list">
-                      {flow[selected]!.achievements.map((achievement) => (
-                        <div className="quest-flow-row" key={achievement.id}>
-                          <span className="quest-link-kind condition">成就</span>
-                          <span className="quest-flow-main">
-                            <strong>{achievement.title}</strong>
-                            <small>{achievement.id}</small>
-                          </span>
-                          <a
-                            className="editor-link"
-                            href={achievementHref(achievement.id)}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            在成就编辑器中打开 ↗
-                          </a>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-              </section>
+              <QuestSimulator
+                key={selected}
+                quest={quest}
+                state={simState}
+                log={simLog}
+                references={effectiveReferences}
+                links={flow[selected]}
+                onStateChange={updateSimState}
+                onDispatch={dispatchSimEvent}
+                onReset={resetSimulator}
+              />
+
+              <QuestFlowPanel
+                quest={quest}
+                links={flow[selected]}
+                flowDiagnostics={flowDiagnostics}
+                localFlowIssues={localFlowIssues}
+                onSimulateTrigger={handleFlowTrigger}
+              />
 
               <div className="editor-footer">
+                {selectedImpact && selectedImpact.total > 0 ? (
+                  <span className="editor-warning-text">
+                    删除影响：仍被 {selectedImpact.total} 处内容引用，删除前需二次确认
+                  </span>
+                ) : null}
                 <button type="button" className="editor-button" onClick={duplicateQuest}>
                   复制任务
                 </button>
-                <button type="button" className="editor-button is-danger" onClick={deleteQuest}>
+                <button
+                  type="button"
+                  className="editor-button is-danger"
+                  title={
+                    selectedImpact && selectedImpact.total > 0
+                      ? '删除前会列出并二次确认引用位置'
+                      : undefined
+                  }
+                  onClick={deleteQuest}
+                >
                   删除任务
                 </button>
               </div>
@@ -946,7 +1419,7 @@ export function QuestEditor({
         ))}
       </datalist>
       <datalist id="quest-flags">
-        {(references.flags ?? []).map((flag) => (
+        {(effectiveReferences.flags ?? []).map((flag) => (
           <option key={flag} value={flag} />
         ))}
       </datalist>
@@ -954,6 +1427,18 @@ export function QuestEditor({
         {references.enemies.map((enemy) => (
           <option key={enemy.id} value={enemy.id}>
             {enemy.name}
+          </option>
+        ))}
+      </datalist>
+      <datalist id="requirement-labels">
+        {references.items.map((item) => (
+          <option key={`item-${item.id}`} value={item.name}>
+            {item.id}
+          </option>
+        ))}
+        {references.enemies.map((enemy) => (
+          <option key={`enemy-${enemy.id}`} value={enemy.name}>
+            {enemy.id}
           </option>
         ))}
       </datalist>

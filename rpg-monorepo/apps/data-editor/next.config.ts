@@ -5,6 +5,7 @@ const config: NextConfig = {
   devIndicators: false,
   transpilePackages: [
     '@sylvie/content-moonlit',
+    '@sylvie/rpg-content-tools',
     '@sylvie/rpg-session',
     '@sylvie/rpg-combat',
     '@sylvie/rpg-random',

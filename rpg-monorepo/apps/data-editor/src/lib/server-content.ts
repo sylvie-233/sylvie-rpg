@@ -3,13 +3,29 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
-import type { EnemyDef, ItemDef, SkillDef } from '@sylvie/types';
+import {
+  VersionConflictError,
+  getFileVersion,
+  readVersionedJson,
+  writeJsonAtomic,
+} from '@sylvie/rpg-content-tools/editor-io';
+import type {
+  AchievementDef,
+  DialogueDef,
+  EnemyDef,
+  ItemDef,
+  MapMeta,
+  QuestDef,
+  RpgContentPack,
+  SkillDef,
+} from '@sylvie/types';
 
-import { normalizeEntries, validateTables } from './table-model';
+import { normalizeEntries, TABLE_KINDS, validateTables } from './table-model';
 import type {
   DataReferences,
   DataResources,
   DataTables,
+  ReferenceOption,
   TableEntry,
   TableKind,
 } from './table-model';
@@ -34,42 +50,132 @@ function findRepoRoot(): string {
 const REPO_ROOT = findRepoRoot();
 const DATA_DIR = path.join(REPO_ROOT, 'contents/moonlit/content/src/data');
 
-function readPngNames(dir: string): string[] {
-  if (!existsSync(dir)) {
-    return [];
-  }
-  return readdirSync(dir)
-    .filter((file) => file.toLowerCase().endsWith('.png'))
-    .map((file) => file.replace(/\.png$/i, ''))
-    .sort();
-}
-
-export const DATA_RESOURCES: DataResources = {
-  icons: readPngNames(path.join(REPO_ROOT, 'contents/moonlit/ui/assets/icons')),
-  enemySprites: readPngNames(path.join(REPO_ROOT, 'contents/moonlit/game/assets/enemies')),
-};
-
 export const TABLE_PATHS: Record<TableKind, string> = {
   items: path.join(DATA_DIR, 'items.json'),
   skills: path.join(DATA_DIR, 'skills.json'),
   enemies: path.join(DATA_DIR, 'enemies.json'),
 };
 
-export const DATA_REFERENCES: DataReferences = {
-  items: Object.values(MOONLIT_CONTENT.items).map((item) => ({ id: item.id, name: item.name })),
-  skills: Object.values(MOONLIT_CONTENT.skills).map((skill) => ({
-    id: skill.id,
-    name: skill.name,
-  })),
-  enemies: Object.values(MOONLIT_CONTENT.enemies).map((enemy) => ({
-    id: enemy.id,
-    name: enemy.name,
-  })),
-  statuses: Object.values(MOONLIT_CONTENT.statusEffects ?? {}).map((status) => ({
-    id: status.id,
-    name: status.name,
-  })),
+const EXTRA_TABLE_PATHS = {
+  dialogues: path.join(DATA_DIR, 'dialogues.json'),
+  quests: path.join(DATA_DIR, 'quests.json'),
+  achievements: path.join(DATA_DIR, 'achievements.json'),
+  maps: path.join(DATA_DIR, 'maps.json'),
 };
+
+export type TableVersions = Record<TableKind, string>;
+
+export function combineTableVersions(versions: TableVersions): string {
+  return TABLE_KINDS.map((kind) => versions[kind]).join(':');
+}
+
+function isNotFound(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === 'ENOENT'
+  );
+}
+
+async function readPngNames(dir: string): Promise<string[]> {
+  try {
+    const files = await fs.readdir(dir);
+    return files
+      .filter((file) => file.toLowerCase().endsWith('.png'))
+      .map((file) => file.replace(/\.png$/i, ''))
+      .sort();
+  } catch (error) {
+    if (isNotFound(error)) {
+      return [];
+    }
+    throw error;
+  }
+}
+
+async function loadDataResources(): Promise<DataResources> {
+  const [icons, enemySprites] = await Promise.all([
+    readPngNames(path.join(REPO_ROOT, 'contents/moonlit/ui/assets/icons')),
+    readPngNames(path.join(REPO_ROOT, 'contents/moonlit/game/assets/enemies')),
+  ]);
+  return { icons, enemySprites };
+}
+
+function referenceOptions<T extends { id: string; name: string }>(
+  record: Record<string, T>,
+): ReferenceOption[] {
+  return Object.entries(record).map(([key, entry]) => ({
+    id: entry.id || key,
+    name: entry.name || key,
+  }));
+}
+
+export function buildDataReferences(tables: DataTables): DataReferences {
+  return {
+    items: referenceOptions(tables.items),
+    skills: referenceOptions(tables.skills),
+    enemies: referenceOptions(tables.enemies),
+    statuses: Object.values(MOONLIT_CONTENT.statusEffects ?? {}).map((status) => ({
+      id: status.id,
+      name: status.name,
+    })),
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+async function readJsonOrNull(file: string): Promise<unknown> {
+  try {
+    return JSON.parse(await fs.readFile(file, 'utf8')) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 从磁盘读取当前三张表，并合并其它 JSON 表（对话/任务/成就/地图）为内容包快照。
+ * 非 JSON 表继续来自 MOONLIT_CONTENT。
+ */
+export async function loadFreshContent(tables?: DataTables): Promise<RpgContentPack> {
+  const currentTables = tables ?? (await loadTables());
+  const [dialoguesRaw, questsRaw, achievementsRaw, mapsRaw] = await Promise.all([
+    readJsonOrNull(EXTRA_TABLE_PATHS.dialogues),
+    readJsonOrNull(EXTRA_TABLE_PATHS.quests),
+    readJsonOrNull(EXTRA_TABLE_PATHS.achievements),
+    readJsonOrNull(EXTRA_TABLE_PATHS.maps),
+  ]);
+  const dialogues = isRecord(dialoguesRaw)
+    ? (dialoguesRaw as Record<string, DialogueDef>)
+    : MOONLIT_CONTENT.dialogues;
+  const quests = isRecord(questsRaw)
+    ? (questsRaw as Record<string, QuestDef>)
+    : MOONLIT_CONTENT.quests;
+  const achievements = Array.isArray(achievementsRaw)
+    ? (achievementsRaw as AchievementDef[])
+    : MOONLIT_CONTENT.achievements;
+  let maps = MOONLIT_CONTENT.maps;
+  if (Array.isArray(mapsRaw)) {
+    const parsedMaps = mapsRaw.filter(
+      (entry): entry is MapMeta =>
+        isRecord(entry) && typeof entry.id === 'string' && typeof entry.name === 'string',
+    );
+    if (parsedMaps.length > 0) {
+      maps = Object.fromEntries(parsedMaps.map((map) => [map.id, map]));
+    }
+  }
+  return {
+    ...MOONLIT_CONTENT,
+    items: currentTables.items,
+    skills: currentTables.skills,
+    enemies: currentTables.enemies,
+    dialogues,
+    quests,
+    achievements,
+    maps,
+  };
+}
 
 interface TiledObjectLike {
   name?: string;
@@ -77,7 +183,7 @@ interface TiledObjectLike {
   properties?: { name?: string; value?: unknown }[];
 }
 
-function readMapChests(): MapChestUsage[] {
+function readMapChests(maps: Record<string, MapMeta> = MOONLIT_CONTENT.maps): MapChestUsage[] {
   const mapsDir = path.join(REPO_ROOT, 'contents/moonlit/game/assets/maps');
   if (!existsSync(mapsDir)) {
     return [];
@@ -104,7 +210,7 @@ function readMapChests(): MapChestUsage[] {
           if (typeof itemId === 'string' && itemId) {
             usages.push({
               mapId,
-              mapName: MOONLIT_CONTENT.maps[mapId]?.name ?? mapId,
+              mapName: maps[mapId]?.name ?? mapId,
               objectName: object.name ?? '(未命名宝箱)',
               itemId,
             });
@@ -118,31 +224,75 @@ function readMapChests(): MapChestUsage[] {
   return usages;
 }
 
-export const DATA_USAGE_INDEX: DataUsageIndex = buildDataUsageIndex(
-  MOONLIT_CONTENT,
-  readMapChests(),
-);
-
-async function readJson(file: string): Promise<unknown> {
-  return JSON.parse(await fs.readFile(file, 'utf8')) as unknown;
+async function readTableSnapshot(): Promise<{ tables: DataTables; versions: TableVersions }> {
+  const results = await Promise.all(
+    TABLE_KINDS.map(async (kind) => {
+      const { data, version } = await readVersionedJson<unknown>(TABLE_PATHS[kind]);
+      return { kind, data, version };
+    }),
+  );
+  const tables = { items: {}, skills: {}, enemies: {} } as DataTables;
+  const versions = { items: '', skills: '', enemies: '' } as TableVersions;
+  for (const result of results) {
+    versions[result.kind] = result.version;
+    if (result.kind === 'items') {
+      tables.items = result.data as Record<string, ItemDef>;
+    } else if (result.kind === 'skills') {
+      tables.skills = result.data as Record<string, SkillDef>;
+    } else {
+      tables.enemies = result.data as Record<string, EnemyDef>;
+    }
+  }
+  return { tables, versions };
 }
 
 export async function loadTables(): Promise<DataTables> {
-  const [items, skills, enemies] = await Promise.all([
-    readJson(TABLE_PATHS.items),
-    readJson(TABLE_PATHS.skills),
-    readJson(TABLE_PATHS.enemies),
-  ]);
+  return (await readTableSnapshot()).tables;
+}
+
+export async function loadTableVersions(): Promise<TableVersions> {
+  const entries = await Promise.all(
+    TABLE_KINDS.map(async (kind) => [kind, await getFileVersion(TABLE_PATHS[kind])] as const),
+  );
+  return Object.fromEntries(entries) as TableVersions;
+}
+
+export async function loadDataReferences(tables?: DataTables): Promise<DataReferences> {
+  return buildDataReferences(tables ?? (await loadTables()));
+}
+
+export { loadDataResources };
+
+export async function loadDataUsageIndex(tables?: DataTables): Promise<DataUsageIndex> {
+  const content = await loadFreshContent(tables);
+  return buildDataUsageIndex(content, readMapChests(content.maps));
+}
+
+export interface EditorContext {
+  tables: DataTables;
+  versions: TableVersions;
+  version: string;
+  references: DataReferences;
+  resources: DataResources;
+  usageIndex: DataUsageIndex;
+}
+
+/** 按请求从磁盘重建编辑器上下文，避免模块级常量在启动后冻结 */
+export async function loadEditorContext(): Promise<EditorContext> {
+  const [snapshot, resources] = await Promise.all([readTableSnapshot(), loadDataResources()]);
+  const references = buildDataReferences(snapshot.tables);
+  const usageIndex = await loadDataUsageIndex(snapshot.tables);
   return {
-    items: items as Record<string, ItemDef>,
-    skills: skills as Record<string, SkillDef>,
-    enemies: enemies as Record<string, EnemyDef>,
+    tables: snapshot.tables,
+    versions: snapshot.versions,
+    version: combineTableVersions(snapshot.versions),
+    references,
+    resources,
+    usageIndex,
   };
 }
 
-export function normalizeTables(
-  tables: DataTables,
-): DataTables {
+export function normalizeTables(tables: DataTables): DataTables {
   return {
     items: normalizeEntries('items', tables.items as Record<string, TableEntry>) as Record<
       string,
@@ -159,20 +309,57 @@ export function normalizeTables(
   };
 }
 
+export interface SaveTablesOptions {
+  /** 客户端加载/上次保存时的版本指纹；提供时执行乐观并发校验 */
+  baseVersion?: string;
+}
+
+export type SaveTablesResult =
+  | { ok: true; version: string; versions: TableVersions }
+  | { ok: false; conflict: true; currentVersion: string; issues: string[] }
+  | { ok: false; issues: string[] };
+
 export async function saveTables(
   input: DataTables,
-): Promise<{ ok: true } | { ok: false; issues: string[] }> {
-  const tables = normalizeTables(input);
-  const issues = validateTables(tables, DATA_REFERENCES, DATA_RESOURCES);
+  options: SaveTablesOptions = {},
+): Promise<SaveTablesResult> {
+  const normalized = normalizeTables(input);
+  const snapshot = await readTableSnapshot();
+  const currentVersion = combineTableVersions(snapshot.versions);
+  if (options.baseVersion !== undefined && options.baseVersion !== currentVersion) {
+    return {
+      ok: false,
+      conflict: true,
+      currentVersion,
+      issues: ['内容文件已被其它编辑器或标签页修改，请刷新后重试'],
+    };
+  }
+  const resources = await loadDataResources();
+  const references = buildDataReferences(normalized);
+  const issues = validateTables(normalized, references, resources);
   if (issues.length > 0) {
     return { ok: false, issues };
   }
-  for (const kind of Object.keys(TABLE_PATHS) as TableKind[]) {
-    await fs.writeFile(
-      TABLE_PATHS[kind],
-      JSON.stringify(tables[kind], null, 2) + '\n',
-      'utf8',
-    );
+  const nextVersions: Partial<TableVersions> = {};
+  try {
+    for (const kind of TABLE_KINDS) {
+      const result = await writeJsonAtomic(TABLE_PATHS[kind], normalized[kind], {
+        expectedVersion: snapshot.versions[kind],
+      });
+      nextVersions[kind] = result.version;
+    }
+  } catch (error) {
+    if (error instanceof VersionConflictError) {
+      const latestVersions = await loadTableVersions();
+      return {
+        ok: false,
+        conflict: true,
+        currentVersion: combineTableVersions(latestVersions),
+        issues: [error.message],
+      };
+    }
+    throw error;
   }
-  return { ok: true };
+  const versions = nextVersions as TableVersions;
+  return { ok: true, version: combineTableVersions(versions), versions };
 }

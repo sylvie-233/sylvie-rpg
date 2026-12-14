@@ -15,6 +15,10 @@ export interface DialogueReferences {
   shops: string[];
   maps: string[];
   members: string[];
+  /** 机关谜题 ID（由 puzzleSwitch 效果收集） */
+  puzzles: string[];
+  /** `puzzleId:switchId` 形式的机关开关引用 */
+  puzzleSwitches: string[];
   speakers: string[];
   portraits: string[];
 }
@@ -59,12 +63,51 @@ export interface NodePosition {
   y: number;
 }
 
+export interface PreviewQuestDef {
+  /** 任务标题（仅预览日志使用） */
+  title?: string;
+  /** 任务阶段总数，完成时 stage = stageCount */
+  stageCount: number;
+  rewards?: {
+    gold?: number;
+    items?: { itemId: string; count: number }[];
+  };
+}
+
+export interface PreviewPuzzleDef {
+  id: string;
+  name?: string;
+  switches: { id: string; label?: string }[];
+  solvedFlag: string;
+  solvedText?: string;
+  rewards?: {
+    gold?: number;
+    items?: { itemId: string; count: number }[];
+  };
+}
+
+export interface PreviewDefinitions {
+  quests?: Record<string, PreviewQuestDef>;
+  puzzles?: Record<string, PreviewPuzzleDef>;
+}
+
+export interface PreviewPuzzleState {
+  switches: Record<string, boolean>;
+  solved: boolean;
+}
+
 export interface PreviewResources {
   flags: Record<string, boolean>;
   items: Record<string, number>;
   quests: Record<string, { status: 'active' | 'completed'; stage: number }>;
   kills: Record<string, number>;
   gold: number;
+  affinity: Record<string, number>;
+  puzzles: Record<string, PreviewPuzzleState>;
+  /** 静态任务定义（阶段数/奖励），用于对齐运行时推进与结算 */
+  questDefs: Record<string, PreviewQuestDef>;
+  /** 静态机关定义（开关/完成旗帜/奖励） */
+  puzzleDefs: Record<string, PreviewPuzzleDef>;
 }
 
 export interface PreviewResult {
@@ -74,8 +117,10 @@ export interface PreviewResult {
   ended: boolean;
   stopped?: string;
   logs: string[];
-  /** 本次预览已访问过的节点（去重，按首次访问顺序） */
+  /** 本次预览已访问过的节点（去重，按首次访问顺序，包含空文本路由节点） */
   visited: string[];
+  /** 本次预览的起始节点 */
+  startedFrom: string;
 }
 
 export interface DialogueNodeMatch {
@@ -238,19 +283,41 @@ export function duplicateNode(
   }
   const newId = nextNodeId(next, `${nodeId}_copy`);
   next.nodes[newId] = structuredClone(source);
-  const position = next.layout?.[nodeId] ?? { x: 120, y: 120 };
+  const resolved = resolveLayout(next);
+  const sourcePosition = resolved[nodeId] ?? { x: 120, y: 120 };
+  const desired = { x: sourcePosition.x + 60, y: sourcePosition.y + 80 };
+  const occupied = Object.entries(resolved).filter(([id]) => id !== nodeId);
+  const position = { ...desired };
+  for (let attempt = 0; attempt < 24; attempt += 1) {
+    const collides = occupied.some(
+      ([, pos]) =>
+        Math.abs(pos.x - position.x) < 320 && Math.abs(pos.y - position.y) < 200,
+    );
+    if (!collides) {
+      break;
+    }
+    position.y += 220;
+    if (attempt % 5 === 4) {
+      position.x += 380;
+      position.y = desired.y;
+    }
+  }
   next.layout = {
     ...(next.layout ?? {}),
-    [newId]: { x: position.x + 60, y: position.y + 80 },
+    [newId]: position,
   };
   return { dialogue: next, newId };
 }
 
 export function outgoingPorts(node: DialogueNodeDef): OutgoingPort[] {
   const ports: OutgoingPort[] = [];
-  if (!node.choices || node.choices.length === 0) {
-    ports.push({ handle: 'next', label: '继续', kind: 'next' });
-  }
+  const hasChoices = Boolean(node.choices && node.choices.length > 0);
+  // next 始终作为线性继续或“全部选项不可用”时的兜底端口保留
+  ports.push({
+    handle: 'next',
+    label: hasChoices ? '无选项时继续' : '继续',
+    kind: 'next',
+  });
   if (node.condition) {
     ports.push({ handle: 'fallback', label: '否则', kind: 'fallback' });
   }
@@ -268,17 +335,16 @@ export function outgoingPorts(node: DialogueNodeDef): OutgoingPort[] {
 export function buildDialogueEdges(dialogue: DialogueDef): DialogueEdge[] {
   const edges: DialogueEdge[] = [];
   for (const [nodeId, node] of Object.entries(dialogue.nodes)) {
-    if (!node.choices || node.choices.length === 0) {
-      if (node.next && dialogue.nodes[node.next]) {
-        edges.push({
-          id: `${nodeId}:next:${node.next}`,
-          source: nodeId,
-          target: node.next,
-          sourceHandle: 'next',
-          label: '继续',
-          kind: 'next',
-        });
-      }
+    const hasChoices = Boolean(node.choices && node.choices.length > 0);
+    if (node.next && dialogue.nodes[node.next]) {
+      edges.push({
+        id: `${nodeId}:next:${node.next}`,
+        source: nodeId,
+        target: node.next,
+        sourceHandle: 'next',
+        label: hasChoices ? '无可用选项时' : '继续',
+        kind: 'next',
+      });
     }
     if (node.condition && node.fallback && dialogue.nodes[node.fallback]) {
       edges.push({
@@ -409,6 +475,26 @@ export function resolveLayout(dialogue: DialogueDef): Record<string, NodePositio
   };
 }
 
+function toFiniteNumber(value: unknown): number | undefined {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : undefined;
+  }
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+  return undefined;
+}
+
+function normalizeInteger(value: unknown, min: number): number | undefined {
+  const parsed = toFiniteNumber(value);
+  if (parsed === undefined) {
+    return undefined;
+  }
+  const rounded = Math.trunc(parsed);
+  return rounded >= min ? rounded : undefined;
+}
+
 function normalizeCondition(value: unknown): DialogueCondition | undefined {
   if (!isRecord(value)) {
     return undefined;
@@ -423,14 +509,16 @@ function normalizeCondition(value: unknown): DialogueCondition | undefined {
   if (typeof value.itemId === 'string' && value.itemId.trim()) {
     condition.itemId = value.itemId;
   }
-  if (Number.isFinite(Number(value.minItem))) {
-    condition.minItem = Number(value.minItem);
+  const minItem = normalizeInteger(value.minItem, 1);
+  if (minItem !== undefined) {
+    condition.minItem = minItem;
   }
   if (typeof value.questId === 'string' && value.questId.trim()) {
     condition.questId = value.questId;
   }
-  if (Number.isFinite(Number(value.questStage))) {
-    condition.questStage = Number(value.questStage);
+  const questStage = normalizeInteger(value.questStage, 0);
+  if (questStage !== undefined) {
+    condition.questStage = questStage;
   }
   if (value.questStatus === 'active' || value.questStatus === 'completed') {
     condition.questStatus = value.questStatus;
@@ -438,11 +526,20 @@ function normalizeCondition(value: unknown): DialogueCondition | undefined {
   if (typeof value.killEnemyId === 'string' && value.killEnemyId.trim()) {
     condition.killEnemyId = value.killEnemyId;
   }
-  if (Number.isFinite(Number(value.minKills))) {
-    condition.minKills = Number(value.minKills);
+  const minKills = normalizeInteger(value.minKills, 1);
+  if (minKills !== undefined) {
+    condition.minKills = minKills;
   }
-  if (Number.isFinite(Number(value.minGold))) {
-    condition.minGold = Number(value.minGold);
+  const minGold = normalizeInteger(value.minGold, 0);
+  if (minGold !== undefined) {
+    condition.minGold = minGold;
+  }
+  if (typeof value.affinityMemberId === 'string' && value.affinityMemberId.trim()) {
+    condition.affinityMemberId = value.affinityMemberId;
+  }
+  const minAffinity = normalizeInteger(value.minAffinity, 0);
+  if (minAffinity !== undefined) {
+    condition.minAffinity = minAffinity;
   }
   return Object.keys(condition).length > 0 ? condition : undefined;
 }
@@ -480,6 +577,18 @@ function normalizeChoices(value: unknown): DialogueChoiceDef[] | undefined {
     return normalized;
   });
   return choices.length > 0 ? choices : undefined;
+}
+
+/** 解析标签输入文本：空格/逗号分隔，去掉前导 #、去重并过滤空标签。 */
+export function parseTags(raw: string): string[] {
+  return [
+    ...new Set(
+      raw
+        .split(/[\s,，]+/)
+        .map((tag) => tag.trim().replace(/^#+/, '').trim())
+        .filter((tag) => tag.length > 0),
+    ),
+  ];
 }
 
 function normalizeTags(value: unknown): string[] | undefined {
@@ -616,7 +725,7 @@ export function validateDialogues(
           severity: 'warning',
           dialogueId,
           nodeId,
-          message: '存在选项时 next 不会生效',
+          message: '存在选项时，next 作为全部选项不可用时的兜底跳转',
         });
       }
       if (node.condition && !node.fallback && !node.next) {
@@ -627,6 +736,35 @@ export function validateDialogues(
           message: '条件不满足时没有 fallback 或 next',
         });
       }
+      const checkConditionNumbers = (
+        condition: DialogueCondition | undefined,
+        label: string,
+      ): void => {
+        if (!condition) {
+          return;
+        }
+        const fields: [string, number | undefined, number][] = [
+          ['minItem', condition.minItem, 1],
+          ['minKills', condition.minKills, 1],
+          ['minAffinity', condition.minAffinity, 0],
+          ['minGold', condition.minGold, 0],
+          ['questStage', condition.questStage, 0],
+        ];
+        for (const [field, value, min] of fields) {
+          if (
+            value !== undefined &&
+            (typeof value !== 'number' || !Number.isInteger(value) || value < min)
+          ) {
+            issues.push({
+              severity: 'error',
+              dialogueId,
+              nodeId,
+              message: `${label}的 ${field} 必须为大于等于 ${min} 的整数`,
+            });
+          }
+        }
+      };
+      checkConditionNumbers(node.condition, '条件');
       const seenTags = new Set<string>();
       for (const rawTag of node.tags ?? []) {
         const tag = rawTag.trim();
@@ -679,6 +817,7 @@ export function validateDialogues(
           });
         }
         checkTarget(choice.next, `选项 ${index + 1} `);
+        checkConditionNumbers(choice.condition, `选项 ${index + 1} `);
       });
     }
   }
@@ -697,6 +836,8 @@ export function collectReferences(
   const shops = new Set<string>();
   const maps = new Set<string>(extraMaps);
   const members = new Set<string>();
+  const puzzles = new Set<string>();
+  const puzzleSwitches = new Set<string>();
   const speakers = new Set<string>();
   const portraits = new Set<string>();
 
@@ -709,6 +850,7 @@ export function collectReferences(
     if (condition.itemId) items.add(condition.itemId);
     if (condition.questId) quests.add(condition.questId);
     if (condition.killEnemyId) kills.add(condition.killEnemyId);
+    if (condition.affinityMemberId) members.add(condition.affinityMemberId);
   };
   const addEffects = (effects: GameEffect[] | undefined): void => {
     for (const effect of effects ?? []) {
@@ -718,6 +860,7 @@ export function collectReferences(
           items.add(effect.itemId);
           break;
         case 'joinParty':
+        case 'affinity':
           members.add(effect.memberId);
           break;
         case 'startQuest':
@@ -736,6 +879,10 @@ export function collectReferences(
           break;
         case 'warp':
           maps.add(effect.mapId);
+          break;
+        case 'puzzleSwitch':
+          puzzles.add(effect.puzzleId);
+          puzzleSwitches.add(`${effect.puzzleId}:${effect.switchId}`);
           break;
         default:
           break;
@@ -767,6 +914,8 @@ export function collectReferences(
     shops: [...shops].sort(),
     maps: [...maps].sort(),
     members: [...members].sort(),
+    puzzles: [...puzzles].sort(),
+    puzzleSwitches: [...puzzleSwitches].sort(),
     speakers: [...speakers].sort(),
     portraits: [...portraits].sort(),
   };
@@ -784,12 +933,14 @@ export function mergeReferences(
     shops: new Set<string>(),
     maps: new Set<string>(),
     members: new Set<string>(),
+    puzzles: new Set<string>(),
+    puzzleSwitches: new Set<string>(),
     speakers: new Set<string>(),
     portraits: new Set<string>(),
   };
   for (const source of sources) {
     for (const key of Object.keys(result) as (keyof DialogueReferences)[]) {
-      for (const value of source[key]) {
+      for (const value of source[key] ?? []) {
         result[key].add(value);
       }
     }
@@ -803,13 +954,103 @@ export function mergeReferences(
     shops: [...result.shops].sort(),
     maps: [...result.maps].sort(),
     members: [...result.members].sort(),
+    puzzles: [...result.puzzles].sort(),
+    puzzleSwitches: [...result.puzzleSwitches].sort(),
     speakers: [...result.speakers].sort(),
     portraits: [...result.portraits].sort(),
   };
 }
 
-export function createPreviewResources(): PreviewResources {
-  return { flags: {}, items: {}, quests: {}, kills: {}, gold: 0 };
+export function createPreviewResources(
+  definitions: PreviewDefinitions = {},
+): PreviewResources {
+  return {
+    flags: {},
+    items: {},
+    quests: {},
+    kills: {},
+    gold: 0,
+    affinity: {},
+    puzzles: {},
+    questDefs: structuredClone(definitions.quests ?? {}),
+    puzzleDefs: structuredClone(definitions.puzzles ?? {}),
+  };
+}
+
+function ensurePreviewResources(resources: PreviewResources): PreviewResources {
+  return {
+    flags: { ...resources.flags },
+    items: { ...resources.items },
+    quests: { ...resources.quests },
+    kills: { ...resources.kills },
+    gold: Number.isFinite(resources.gold) ? resources.gold : 0,
+    affinity: { ...(resources.affinity ?? {}) },
+    puzzles: structuredClone(resources.puzzles ?? {}),
+    questDefs: structuredClone(resources.questDefs ?? {}),
+    puzzleDefs: structuredClone(resources.puzzleDefs ?? {}),
+  };
+}
+
+function normalizedMin(
+  value: number | undefined,
+  fallback: number,
+  min: number,
+): number {
+  if (value === undefined || !Number.isFinite(value)) {
+    return fallback;
+  }
+  const integer = Math.trunc(value);
+  return integer >= min ? integer : fallback;
+}
+
+function clampAffinityValue(value: number): number {
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.max(0, Math.min(999, Math.round(value)));
+}
+
+function applyRewardGrant(
+  state: PreviewResources,
+  rewards: { gold?: number; items?: { itemId: string; count: number }[] } | undefined,
+  label: string,
+  logs: string[],
+): void {
+  if (!rewards) {
+    return;
+  }
+  if (rewards.gold !== undefined && Number.isFinite(rewards.gold) && rewards.gold > 0) {
+    const amount = Math.trunc(rewards.gold);
+    if (amount > 0) {
+      state.gold += amount;
+      logs.push(`${label}：金币 +${amount}`);
+    }
+  }
+  for (const item of rewards.items ?? []) {
+    if (!item.itemId || !Number.isFinite(item.count) || item.count <= 0) {
+      continue;
+    }
+    const count = Math.trunc(item.count);
+    state.items[item.itemId] = (state.items[item.itemId] ?? 0) + count;
+    logs.push(`${label}：获得 ${item.itemId} ×${count}`);
+  }
+}
+
+function settleQuestRewards(
+  state: PreviewResources,
+  questId: string,
+  def: PreviewQuestDef | undefined,
+  logs: string[],
+): void {
+  const flag = `quest_completed:${questId}`;
+  // 与运行时 rewardQuest 一致：同一任务只结算一次
+  if (state.flags[flag]) {
+    return;
+  }
+  state.flags[flag] = true;
+  const title = def?.title ?? questId;
+  logs.push(`完成任务「${title}」，写入旗帜 ${flag}`);
+  applyRewardGrant(state, def?.rewards, '任务奖励', logs);
 }
 
 export function checkCondition(
@@ -823,7 +1064,8 @@ export function checkCondition(
     return false;
   }
   if (condition.itemId) {
-    if ((state.items[condition.itemId] ?? 0) < (condition.minItem ?? 1)) {
+    const required = normalizedMin(condition.minItem, 1, 1);
+    if ((state.items[condition.itemId] ?? 0) < required) {
       return false;
     }
   }
@@ -835,18 +1077,33 @@ export function checkCondition(
     if (condition.questStatus && quest.status !== condition.questStatus) {
       return false;
     }
-    if (condition.questStage !== undefined && quest.stage < condition.questStage) {
+    if (
+      condition.questStage !== undefined &&
+      Number.isFinite(condition.questStage) &&
+      Math.trunc(condition.questStage) >= 0 &&
+      quest.stage !== Math.trunc(condition.questStage)
+    ) {
       return false;
     }
   }
   if (condition.killEnemyId) {
     const kills = state.kills[condition.killEnemyId] ?? 0;
-    if (kills < (condition.minKills ?? 1)) {
+    if (kills < normalizedMin(condition.minKills, 1, 1)) {
       return false;
     }
   }
-  if (condition.minGold !== undefined && state.gold < condition.minGold) {
+  if (
+    condition.minGold !== undefined &&
+    Number.isFinite(condition.minGold) &&
+    state.gold < Math.max(0, Math.trunc(condition.minGold))
+  ) {
     return false;
+  }
+  if (condition.affinityMemberId) {
+    const value = state.affinity?.[condition.affinityMemberId] ?? 0;
+    if (value < normalizedMin(condition.minAffinity, 1, 0)) {
+      return false;
+    }
   }
   return true;
 }
@@ -855,63 +1112,127 @@ export function applyPreviewEffects(
   effects: GameEffect[] | undefined,
   resources: PreviewResources,
 ): { state: PreviewResources; logs: string[]; stopped?: string } {
-  const state = structuredClone(resources);
+  const state = ensurePreviewResources(resources);
   const logs: string[] = [];
   let stopped: string | undefined;
   for (const effect of effects ?? []) {
     switch (effect.type) {
       case 'giveItem':
-        state.items[effect.itemId] =
-          (state.items[effect.itemId] ?? 0) + effect.count;
-        logs.push(`获得 ${effect.itemId} ×${effect.count}`);
+        if (Number.isFinite(effect.count) && effect.count > 0) {
+          state.items[effect.itemId] =
+            (state.items[effect.itemId] ?? 0) + effect.count;
+          logs.push(`获得 ${effect.itemId} ×${effect.count}`);
+        } else {
+          logs.push(`无效的物品数量：${String(effect.count)}，已跳过`);
+        }
         break;
-      case 'takeItem':
-        state.items[effect.itemId] = Math.max(
-          0,
-          (state.items[effect.itemId] ?? 0) - effect.count,
-        );
-        logs.push(`失去 ${effect.itemId} ×${effect.count}`);
+      case 'takeItem': {
+        const count = effect.count;
+        if (!Number.isFinite(count) || count < 0) {
+          logs.push(`无效的物品数量：${String(count)}，已跳过`);
+          break;
+        }
+        const current = state.items[effect.itemId] ?? 0;
+        if (current < count) {
+          logs.push(
+            `物品 ${effect.itemId} 不足（需要 ×${count}，当前 ×${current}），已跳过`,
+          );
+          break;
+        }
+        state.items[effect.itemId] = current - count;
+        logs.push(`失去 ${effect.itemId} ×${count}`);
         break;
+      }
       case 'giveGold':
-        state.gold += effect.amount;
-        logs.push(`金币 +${effect.amount}`);
+        if (Number.isFinite(effect.amount)) {
+          state.gold += effect.amount;
+          logs.push(`金币 ${effect.amount >= 0 ? '+' : ''}${effect.amount}`);
+        } else {
+          logs.push('无效的金币数量，已跳过');
+        }
         break;
-      case 'takeGold':
-        state.gold = Math.max(0, state.gold - effect.amount);
-        logs.push(`金币 -${effect.amount}`);
+      case 'takeGold': {
+        const amount = effect.amount;
+        if (!Number.isFinite(amount) || amount < 0) {
+          logs.push(`无效的金币数量：${String(amount)}，已跳过`);
+          break;
+        }
+        if (state.gold < amount) {
+          logs.push(`金币不足（需要 ${amount}，当前 ${state.gold}），已跳过`);
+          break;
+        }
+        state.gold -= amount;
+        logs.push(`金币 -${amount}`);
         break;
+      }
       case 'healParty':
         logs.push('队伍完全恢复');
         break;
       case 'joinParty':
         logs.push(`${effect.memberId} 加入队伍`);
         break;
-      case 'startQuest':
-        state.quests[effect.questId] = {
-          status: 'active',
-          stage: state.quests[effect.questId]?.stage ?? 0,
-        };
-        logs.push(`开始任务 ${effect.questId}`);
-        break;
-      case 'advanceQuest': {
-        const quest = state.quests[effect.questId] ?? {
-          status: 'active' as const,
-          stage: 0,
-        };
-        state.quests[effect.questId] = {
-          status: 'active',
-          stage: quest.stage + 1,
-        };
-        logs.push(`推进任务 ${effect.questId}`);
+      case 'startQuest': {
+        const def = state.questDefs[effect.questId];
+        const label = def?.title ? `「${def.title}」` : ` ${effect.questId}`;
+        if (state.quests[effect.questId]) {
+          logs.push(`任务${label}已在进行中，已跳过`);
+          break;
+        }
+        state.quests[effect.questId] = { status: 'active', stage: 0 };
+        logs.push(`开始任务${label}`);
         break;
       }
-      case 'completeQuest':
-        state.quests[effect.questId] = {
-          status: 'completed',
-          stage: state.quests[effect.questId]?.stage ?? 0,
-        };
-        logs.push(`完成任务 ${effect.questId}`);
+      case 'advanceQuest': {
+        const def = state.questDefs[effect.questId];
+        const progress = state.quests[effect.questId];
+        const label = def?.title ? `「${def.title}」` : ` ${effect.questId}`;
+        if (!progress || progress.status !== 'active') {
+          logs.push(`任务${label}未在进行中，无法推进`);
+          break;
+        }
+        const nextStage = progress.stage + 1;
+        if (def && nextStage >= def.stageCount) {
+          state.quests[effect.questId] = {
+            status: 'completed',
+            stage: def.stageCount,
+          };
+          logs.push(
+            `任务${label}推进到完成（阶段 ${def.stageCount}/${def.stageCount}）`,
+          );
+          settleQuestRewards(state, effect.questId, def, logs);
+        } else {
+          state.quests[effect.questId] = {
+            status: 'active',
+            stage: nextStage,
+          };
+          logs.push(
+            `推进任务${label}到阶段 ${nextStage}${
+              def ? `/${def.stageCount}` : ''
+            }`,
+          );
+        }
         break;
+      }
+      case 'completeQuest': {
+        const def = state.questDefs[effect.questId];
+        const progress = state.quests[effect.questId];
+        const label = def?.title ? `「${def.title}」` : ` ${effect.questId}`;
+        if (!progress) {
+          logs.push(`任务${label}尚未开始，无法完成`);
+          break;
+        }
+        if (progress.status === 'completed') {
+          logs.push(`任务${label}已经完成，已跳过`);
+          break;
+        }
+        const stage = def ? def.stageCount : progress.stage;
+        state.quests[effect.questId] = { status: 'completed', stage };
+        logs.push(
+          `完成任务${label}（阶段 ${stage}${def ? `/${def.stageCount}` : ''}）`,
+        );
+        settleQuestRewards(state, effect.questId, def, logs);
+        break;
+      }
       case 'setFlag':
         state.flags[effect.flag] = effect.value ?? true;
         logs.push(`旗帜 ${effect.flag} = ${String(effect.value ?? true)}`);
@@ -924,10 +1245,20 @@ export function applyPreviewEffects(
         stopped = `打开商店：${effect.shopId}`;
         logs.push(stopped);
         break;
-      case 'rest':
-        state.gold = Math.max(0, state.gold - effect.cost);
-        logs.push(`休息，消耗 ${effect.cost} 金币`);
+      case 'rest': {
+        const cost = effect.cost;
+        if (!Number.isFinite(cost) || cost < 0) {
+          logs.push(`无效的休息费用：${String(cost)}，已跳过`);
+          break;
+        }
+        if (state.gold < cost) {
+          logs.push(`金币不足，无法休息（需要 ${cost}，当前 ${state.gold}），已跳过`);
+          break;
+        }
+        state.gold -= cost;
+        logs.push(`休息，消耗 ${cost} 金币，队伍完全恢复`);
         break;
+      }
       case 'warp':
         stopped = `传送到 ${effect.mapId} / ${effect.spawn}`;
         logs.push(stopped);
@@ -936,6 +1267,65 @@ export function applyPreviewEffects(
         stopped = '进入结局';
         logs.push(stopped);
         break;
+      case 'affinity': {
+        const before = clampAffinityValue(state.affinity[effect.memberId] ?? 0);
+        const amount = Number.isFinite(effect.amount) ? Math.round(effect.amount) : 0;
+        const after = clampAffinityValue(before + amount);
+        state.affinity[effect.memberId] = after;
+        logs.push(
+          `与 ${effect.memberId} 的羁绊 ${amount >= 0 ? '+' : ''}${amount}（当前 ${after}）`,
+        );
+        break;
+      }
+      case 'puzzleSwitch': {
+        const def = state.puzzleDefs[effect.puzzleId];
+        if (!def) {
+          logs.push(`未知机关：${effect.puzzleId}，已跳过`);
+          break;
+        }
+        const puzzleName = def.name ?? def.id;
+        const switchDef = def.switches.find((entry) => entry.id === effect.switchId);
+        if (!switchDef) {
+          logs.push(`机关「${puzzleName}」不存在开关：${effect.switchId}，已跳过`);
+          break;
+        }
+        const current = state.puzzles[def.id] ?? {
+          switches: Object.fromEntries(
+            def.switches.map((entry) => [entry.id, false]),
+          ),
+          solved: false,
+        };
+        const switchLabel = switchDef.label ?? switchDef.id;
+        if (current.solved) {
+          logs.push(
+            `机关「${puzzleName}」已完成，${switchLabel}保持${
+              current.switches[effect.switchId] ? '亮起' : '熄灭'
+            }`,
+          );
+          break;
+        }
+        const switches = {
+          ...current.switches,
+          [effect.switchId]: !current.switches[effect.switchId],
+        };
+        const solved = def.switches.every((entry) => Boolean(switches[entry.id]));
+        state.puzzles[def.id] = { switches, solved };
+        if (solved) {
+          state.flags[def.solvedFlag] = true;
+          logs.push(`机关「${puzzleName}」解开，旗帜 ${def.solvedFlag} = true`);
+          if (def.solvedText) {
+            logs.push(`提示：${def.solvedText}`);
+          }
+          applyRewardGrant(state, def.rewards, '机关奖励', logs);
+        } else {
+          logs.push(
+            `机关「${puzzleName}」${switchLabel}${
+              switches[effect.switchId] ? '亮起' : '熄灭'
+            }`,
+          );
+        }
+        break;
+      }
       case 'notify':
         logs.push(`提示：${effect.text}`);
         break;
@@ -949,52 +1339,112 @@ export function applyPreviewEffects(
   return { state, logs, stopped };
 }
 
-function resolvePreviewNode(
+interface ResolveOutcome {
+  state: PreviewResources;
+  nodeId: string | null;
+  node: DialogueNodeDef | null;
+  logs: string[];
+  stopped?: string;
+  visited: string[];
+  ended: boolean;
+}
+
+function markVisited(visited: string[], nodeId: string): void {
+  if (!visited.includes(nodeId)) {
+    visited.push(nodeId);
+  }
+}
+
+function resolvePreviewFrom(
   dialogue: DialogueDef,
   startId: string | undefined,
   resources: PreviewResources,
-): { nodeId: string | null; node: DialogueNodeDef | null } {
+  initialVisited: string[] = [],
+): ResolveOutcome {
+  let state = resources;
+  const logs: string[] = [];
+  const visited = [...initialVisited];
   let currentId = startId;
   let guard = 0;
   while (currentId && guard < 128) {
     guard += 1;
     const node = dialogue.nodes[currentId];
     if (!node) {
-      return { nodeId: null, node: null };
+      break;
     }
-    if (node.condition && !checkCondition(node.condition, resources)) {
+    markVisited(visited, currentId);
+    if (node.condition && !checkCondition(node.condition, state)) {
       currentId = node.fallback ?? node.next;
       continue;
     }
     if (node.text.trim() === '') {
+      // 空文本节点作为纯效果/路由节点：跳过前执行效果，遇到中断效果则停止
+      const applied = applyPreviewEffects(node.effects, state);
+      state = applied.state;
+      logs.push(...applied.logs);
+      if (applied.stopped) {
+        return {
+          state,
+          nodeId: null,
+          node: null,
+          logs,
+          stopped: applied.stopped,
+          visited,
+          ended: true,
+        };
+      }
       currentId = node.next;
       continue;
     }
-    return { nodeId: currentId, node };
+    return {
+      state,
+      nodeId: currentId,
+      node,
+      logs,
+      visited,
+      ended: false,
+    };
   }
-  return { nodeId: null, node: null };
-}
-
-function nextVisited(visited: string[], nodeId: string | null): string[] {
-  if (!nodeId || visited.includes(nodeId)) {
-    return visited;
-  }
-  return [...visited, nodeId];
+  return {
+    state,
+    nodeId: null,
+    node: null,
+    logs,
+    visited,
+    ended: true,
+  };
 }
 
 export function startPreview(
   dialogue: DialogueDef,
   resources: PreviewResources,
+  startNodeId?: string,
 ): PreviewResult {
-  const resolved = resolvePreviewNode(dialogue, dialogue.entry, resources);
+  const startedFrom = startNodeId ?? dialogue.entry;
+  const outcome = resolvePreviewFrom(
+    dialogue,
+    startedFrom,
+    ensurePreviewResources(resources),
+  );
   return {
-    state: resources,
-    nodeId: resolved.nodeId,
-    node: resolved.node,
-    ended: resolved.nodeId === null,
-    logs: [],
-    visited: nextVisited([], resolved.nodeId),
+    state: outcome.state,
+    nodeId: outcome.nodeId,
+    node: outcome.node,
+    ended: outcome.ended,
+    stopped: outcome.stopped,
+    logs: outcome.logs,
+    visited: outcome.visited,
+    startedFrom,
   };
+}
+
+/** 从指定节点开始预览（保留当前模拟状态）。 */
+export function startPreviewFrom(
+  dialogue: DialogueDef,
+  resources: PreviewResources,
+  startNodeId: string,
+): PreviewResult {
+  return startPreview(dialogue, resources, startNodeId);
 }
 
 export function visibleChoices(
@@ -1017,7 +1467,7 @@ export function advancePreview(
     return result;
   }
   const applied = applyPreviewEffects(result.node.effects, result.state);
-  const logs = [...applied.logs];
+  const logs = [...result.logs, ...applied.logs];
   if (applied.stopped) {
     return {
       state: applied.state,
@@ -1027,16 +1477,24 @@ export function advancePreview(
       stopped: applied.stopped,
       logs,
       visited: result.visited,
+      startedFrom: result.startedFrom,
     };
   }
-  const resolved = resolvePreviewNode(dialogue, result.node.next, applied.state);
+  const resolved = resolvePreviewFrom(
+    dialogue,
+    result.node.next,
+    applied.state,
+    result.visited,
+  );
   return {
-    state: applied.state,
+    state: resolved.state,
     nodeId: resolved.nodeId,
     node: resolved.node,
-    ended: resolved.nodeId === null,
-    logs,
-    visited: nextVisited(result.visited, resolved.nodeId),
+    ended: resolved.ended,
+    stopped: resolved.stopped,
+    logs: [...logs, ...resolved.logs],
+    visited: resolved.visited,
+    startedFrom: result.startedFrom,
   };
 }
 
@@ -1054,6 +1512,7 @@ export function choosePreview(
     return result;
   }
   const nodeEffects = applyPreviewEffects(result.node.effects, result.state);
+  const baseLogs = [...result.logs, ...nodeEffects.logs];
   if (nodeEffects.stopped) {
     return {
       state: nodeEffects.state,
@@ -1061,12 +1520,13 @@ export function choosePreview(
       node: null,
       ended: true,
       stopped: nodeEffects.stopped,
-      logs: nodeEffects.logs,
+      logs: baseLogs,
       visited: result.visited,
+      startedFrom: result.startedFrom,
     };
   }
   const choiceEffects = applyPreviewEffects(choice.effects, nodeEffects.state);
-  const logs = [...nodeEffects.logs, ...choiceEffects.logs];
+  const logs = [...baseLogs, ...choiceEffects.logs];
   if (choiceEffects.stopped) {
     return {
       state: choiceEffects.state,
@@ -1076,16 +1536,24 @@ export function choosePreview(
       stopped: choiceEffects.stopped,
       logs,
       visited: result.visited,
+      startedFrom: result.startedFrom,
     };
   }
-  const resolved = resolvePreviewNode(dialogue, choice.next, choiceEffects.state);
+  const resolved = resolvePreviewFrom(
+    dialogue,
+    choice.next,
+    choiceEffects.state,
+    result.visited,
+  );
   return {
-    state: choiceEffects.state,
+    state: resolved.state,
     nodeId: resolved.nodeId,
     node: resolved.node,
-    ended: resolved.nodeId === null,
-    logs,
-    visited: nextVisited(result.visited, resolved.nodeId),
+    ended: resolved.ended,
+    stopped: resolved.stopped,
+    logs: [...logs, ...resolved.logs],
+    visited: resolved.visited,
+    startedFrom: result.startedFrom,
   };
 }
 
@@ -1108,6 +1576,11 @@ export function conditionSummary(condition: DialogueCondition): string {
   }
   if (condition.minGold !== undefined) {
     parts.push(`金币 ≥ ${condition.minGold}`);
+  }
+  if (condition.affinityMemberId) {
+    parts.push(
+      `羁绊 ${condition.affinityMemberId} ≥ ${condition.minAffinity ?? 1}`,
+    );
   }
   return parts.join(' 且 ') || '空条件';
 }
@@ -1146,6 +1619,10 @@ export function effectSummary(effect: GameEffect): string {
       return '结局';
     case 'notify':
       return `提示：${effect.text}`;
+    case 'affinity':
+      return `羁绊 ${effect.memberId} ${effect.amount >= 0 ? '+' : ''}${effect.amount}`;
+    case 'puzzleSwitch':
+      return `机关 ${effect.puzzleId}/${effect.switchId}`;
     default:
       return '未知效果';
   }
@@ -1230,7 +1707,7 @@ export function dialogueStats(dialogue: DialogueDef): DialogueStats {
         (sum, choice) => sum + choice.label.replace(/\s+/g, '').length,
         0,
       );
-    } else if (!node.next) {
+    } else if (!node.next && !node.fallback) {
       endings += 1;
     }
   }

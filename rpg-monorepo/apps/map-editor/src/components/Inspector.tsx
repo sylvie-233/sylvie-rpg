@@ -9,6 +9,7 @@ import {
   getObjectBoolean,
   getObjectNumber,
   getObjectString,
+  objectLayer,
   objectTypeDef,
   tileSize,
 } from '@/lib/map-utils';
@@ -125,6 +126,40 @@ function ObjectField({
     );
   }
 
+  if (field.key === 'animation') {
+    return (
+      <label className="field">
+        <span>{field.label}</span>
+        <input
+          className={commonClass}
+          list="map-ref-animations"
+          placeholder={field.placeholder}
+          value={getObjectString(object, field.key, '')}
+          onChange={(event) =>
+            editor.setObjectField(object.id, field.key, event.target.value)
+          }
+        />
+      </label>
+    );
+  }
+
+  if (field.key === 'frame') {
+    return (
+      <label className="field">
+        <span>{field.label}</span>
+        <input
+          className={commonClass}
+          list="map-ref-frames"
+          placeholder={field.placeholder}
+          value={getObjectString(object, field.key, '')}
+          onChange={(event) =>
+            editor.setObjectField(object.id, field.key, event.target.value)
+          }
+        />
+      </label>
+    );
+  }
+
   if (field.key === 'hideFlag' || field.key === 'requiresFlag') {
     return (
       <label className="field">
@@ -210,6 +245,7 @@ function ObjectField({
     );
   }
   if (field.kind === 'number') {
+    const fallback = field.defaultValue ?? field.min ?? 0;
     return (
       <label className="field">
         <span>{field.label}</span>
@@ -219,10 +255,10 @@ function ObjectField({
           min={field.min}
           max={field.max}
           step={field.step ?? 1}
-          value={getObjectNumber(object, field.key, field.min ?? 0)}
+          value={getObjectNumber(object, field.key, fallback)}
           onChange={(event) => {
             const parsed = Number(event.target.value);
-            const value = Number.isFinite(parsed) ? parsed : (field.min ?? 0);
+            const value = Number.isFinite(parsed) ? parsed : fallback;
             editor.setObjectField(
               object.id,
               field.key,
@@ -234,16 +270,22 @@ function ObjectField({
     );
   }
   if (field.kind === 'select' && field.options) {
+    const rawValue = getObjectString(object, field.key, '');
+    const currentValue = rawValue || field.options[0]?.value || '';
+    const known = field.options.some((option) => option.value === currentValue);
     return (
       <label className="field">
         <span>{field.label}</span>
         <select
           className={commonClass}
-          value={getObjectString(object, field.key, field.options[0]?.value ?? '')}
+          value={currentValue}
           onChange={(event) =>
             editor.setObjectField(object.id, field.key, event.target.value)
           }
         >
+          {!known && currentValue ? (
+            <option value={currentValue}>{currentValue}（未识别）</option>
+          ) : null}
           {field.options.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
@@ -296,6 +338,7 @@ export function Inspector({ editor }: InspectorProps) {
 
   const object = editor.selectedObject;
   const objectDef = object ? objectTypeDef(object.type) : null;
+  const objectLocked = Boolean(objectLayer(editor.map)?.locked);
   const mapMeta = editor.mapMeta;
   const size = tileSize(editor.map);
   const objectIssues = object
@@ -316,100 +359,114 @@ export function Inspector({ editor }: InspectorProps) {
               {objectDef.label}
             </span>
           </div>
-          <label className="field">
-            <span>对象名 / ID</span>
-            <input
-              className="editor-input"
-              type="text"
-              value={object.name}
-              onChange={(event) => editor.setObjectName(object.id, event.target.value)}
-            />
-          </label>
-          <p className="panel-hint warning">
-            对象名就是游戏内 ID，修改后需同步传送、对话或旗帜引用。
-          </p>
-          <div className="object-meta">
-            <span>ID {object.id}</span>
-            <span>
-              格子 {Math.floor(object.x / size)}, {Math.floor(object.y / size)}
-            </span>
-            {object.point ? <span>点对象</span> : null}
-          </div>
-          {objectIssues.length > 0 ? (
-            <div className="map-object-issues">
-              {objectIssues.map((issue, index) => (
-                <div key={index} className={`map-object-issue ${issue.severity}`}>
-                  {issue.message}
+          {objectLocked ? (
+            <p className="panel-hint warning">
+              对象图层已锁定，取消图层面板中的锁定后才能修改对象。
+            </p>
+          ) : null}
+          <fieldset className="object-fieldset" disabled={objectLocked}>
+            <label className="field">
+              <span>对象名 / ID</span>
+              <input
+                className="editor-input"
+                type="text"
+                value={object.name}
+                onChange={(event) => editor.setObjectName(object.id, event.target.value)}
+              />
+            </label>
+            <p className="panel-hint warning">
+              对象名就是游戏内 ID，修改后需同步传送、对话或旗帜引用。
+            </p>
+            <div className="object-meta">
+              <span>ID {object.id}</span>
+              <span>
+                格子 {Math.floor(object.x / size)}, {Math.floor(object.y / size)}
+              </span>
+              {object.point ? <span>点对象</span> : null}
+            </div>
+            {objectIssues.length > 0 ? (
+              <div className="map-object-issues">
+                {objectIssues.map((issue, index) => (
+                  <div key={index} className={`map-object-issue ${issue.severity}`}>
+                    {issue.message}
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {objectDef.fields.length === 0 ? (
+              <p className="panel-hint">该类型没有额外属性。</p>
+            ) : (
+              <div className="field-list">
+                {objectDef.fields.map((field) => (
+                  <ObjectField
+                    key={field.key}
+                    editor={editor}
+                    object={object}
+                    field={field}
+                  />
+                ))}
+              </div>
+            )}
+            {object.type === 'transition' ? (
+              <>
+                <div className="field-row">
+                  <label className="field">
+                    <span>宽（格）</span>
+                    <input
+                      className="editor-input"
+                      type="number"
+                      min={1}
+                      value={editor.transitionSize(object).width}
+                      onChange={(event) =>
+                        editor.setObjectSize(
+                          object.id,
+                          Number(event.target.value) || 1,
+                          editor.transitionSize(object).height,
+                        )
+                      }
+                    />
+                  </label>
+                  <label className="field">
+                    <span>高（格）</span>
+                    <input
+                      className="editor-input"
+                      type="number"
+                      min={1}
+                      value={editor.transitionSize(object).height}
+                      onChange={(event) =>
+                        editor.setObjectSize(
+                          object.id,
+                          editor.transitionSize(object).width,
+                          Number(event.target.value) || 1,
+                        )
+                      }
+                    />
+                  </label>
                 </div>
-              ))}
+                {object.point ? (
+                  <p className="panel-hint">
+                    历史点传送按所在格 1×1 触发；修改宽高会转换为对齐当前格的矩形区域。
+                  </p>
+                ) : null}
+              </>
+            ) : null}
+            <div className="field-row object-actions">
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => editor.duplicateSelectedObject()}
+              >
+                复制对象（Ctrl+D）
+              </button>
+              <button
+                type="button"
+                className="danger-button"
+                onClick={() => editor.deleteSelectedObject()}
+              >
+                删除对象
+              </button>
             </div>
-          ) : null}
-          {objectDef.fields.length === 0 ? (
-            <p className="panel-hint">该类型没有额外属性。</p>
-          ) : (
-            <div className="field-list">
-              {objectDef.fields.map((field) => (
-                <ObjectField
-                  key={field.key}
-                  editor={editor}
-                  object={object}
-                  field={field}
-                />
-              ))}
-            </div>
-          )}
-          {object.type === 'transition' ? (
-            <div className="field-row">
-              <label className="field">
-                <span>宽（格）</span>
-                <input
-                  className="editor-input"
-                  type="number"
-                  min={1}
-                  value={editor.transitionSize(object).width}
-                  onChange={(event) =>
-                    editor.setObjectSize(
-                      object.id,
-                      Number(event.target.value) || 1,
-                      editor.transitionSize(object).height,
-                    )
-                  }
-                />
-              </label>
-              <label className="field">
-                <span>高（格）</span>
-                <input
-                  className="editor-input"
-                  type="number"
-                  min={1}
-                  value={editor.transitionSize(object).height}
-                  onChange={(event) =>
-                    editor.setObjectSize(
-                      object.id,
-                      editor.transitionSize(object).width,
-                      Number(event.target.value) || 1,
-                    )
-                  }
-                />
-              </label>
-            </div>
-          ) : null}
-          <div className="field-row object-actions">
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={() => editor.duplicateSelectedObject()}
-            >
-              复制对象（Ctrl+D）
-            </button>
-            <button
-              type="button"
-              className="danger-button"
-              onClick={() => editor.deleteSelectedObject()}
-            >
-              删除对象
-            </button>
-          </div>
+          </fieldset>
         </div>
       ) : (
         <div className="empty-inspector">

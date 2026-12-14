@@ -283,7 +283,7 @@ export function EffectsEditor({ effects, references, onChange }: EffectsEditorPr
                 {textField(
                   '谜题',
                   effect.puzzleId,
-                  undefined,
+                  'ref-puzzles',
                   (value) => update(index, { puzzleId: value }),
                   'puzzleId',
                 )}
@@ -331,7 +331,8 @@ export function EffectsEditor({ effects, references, onChange }: EffectsEditorPr
       </select>
       <div className="reference-hint">
         物品 {references.items.length} · 任务 {references.quests.length} · 商店{' '}
-        {references.shops.length}
+        {references.shops.length} · 角色 {references.members.length} · 谜题{' '}
+        {references.puzzles.length}
       </div>
     </div>
   );

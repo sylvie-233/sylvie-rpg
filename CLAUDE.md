@@ -12,12 +12,12 @@
   - `README.md`、`CLAUDE.md`。
 - `rpg-monorepo/`（pnpm workspace + Turborepo）：
   - `apps/desktop`：Electron Forge 8 + Vite 8 + React 19 桌面端；
-  - `apps/map-editor`：Next.js 16 Web 端地图编辑器（Tiled 风格，直接读写内容包地图与元数据，引用内容包对话/物品/地图/遭遇；编辑器类应用统一使用 Next.js，不打包 Electron）；
-  - `apps/dialogue-editor`：Next.js 16 + React Flow Web 端对话编辑器（Yarn Spinner 风格节点图、条件/效果、内容包引用校验、模拟预览，读写 `dialogues.json`）；
-  - `apps/sprite-editor`：Next.js 16 Web 端精灵表编辑器（网格/连通区域切分、多帧打包、统一帧画布/trim 对齐、TexturePacker JSON Hash、动画预览，直接写入 `game/assets/atlases`）；
-  - `apps/quest-editor`：Next.js 16 Web 端任务编辑器（阶段、条件、奖励、深链与数据表跳转，直接读写 `quests.json`）；
-  - `apps/data-editor`：Next.js 16 Web 端数据表编辑器（物品 / 技能 / 敌人属性与效果、引用位置分析、跨编辑器深链、CSV 导入导出、自动战斗预览，直接读写 `items.json` / `skills.json` / `enemies.json`）；
-  - `apps/achievement-editor`：Next.js 16 Web 端图鉴/成就编辑器（AND/OR 条件树、引用校验、图鉴预览与数据表/任务跳转，直接读写 `achievements.json`）；
+  - `apps/map-editor`：Next.js 16 Web 端地图编辑器（Tiled 风格，图块矩形选区/剪贴板、运行时贴图/图集/动画/帧引用校验、对象属性与锁定保护、乐观并发原子保存；直接读写内容包地图与元数据）；
+  - `apps/dialogue-editor`：Next.js 16 + React Flow Web 端对话编辑器（Yarn Spinner 风格节点图、与运行时对齐的条件/效果预览、羁绊与机关模拟、可保存预览情景与任意节点起步、版本化保存，读写 `dialogues.json`）；
+  - `apps/sprite-editor`：Next.js 16 Web 端精灵表编辑器（网格/连通区域切分、多帧打包、统一帧画布/trim 对齐、动画成员/FPS/循环/往返编辑、`animationSettings` 运行时元数据、已有图集资产库与覆盖保护、切分送入制作器、TexturePacker JSON Hash，写入 `game/assets/atlases`）；
+  - `apps/quest-editor`：Next.js 16 Web 端任务编辑器（阶段、条件、奖励、完整流程触发图谱与诊断、任务试玩沙盒、撤销重做、乐观并发保存，读写 `quests.json`）；
+  - `apps/data-editor`：Next.js 16 Web 端数据表编辑器（物品 / 技能 / 敌人属性与效果、批量数值编辑、CSV 差异预览与合并/替换、请求级引用与使用索引、自动战斗预览与最终队伍状态，读写 `items.json` / `skills.json` / `enemies.json`）；
+  - `apps/achievement-editor`：Next.js 16 Web 端图鉴/成就编辑器（AND/OR 条件树、与运行时同语义的条件试算模拟器、撤销重做、JSON 导入导出、图鉴与敌人胜利旗帜成就关联、请求级引用刷新、乐观并发保存，读写 `achievements.json`）；
   - `packages/types`：共享类型、UI 快照、`GameController` 契约；
   - `packages/rpg-random`：**可复用**随机模块（确定性 RNG、权重选择）；
   - `packages/rpg-save`：**可复用**存档模块（槽位、校验和、摘要、缩略图）；
@@ -40,7 +40,7 @@
   - `packages/rpg-phaser`：**兼容聚合包**（资源清单、场景路由，转发 world/battle/fx）；
   - `packages/rpg-react`：**可复用** React UI 基础包（资源注入、UI 原语、主题、`useGameController`）；
   - `packages/rpg-react-dialogue` / `rpg-react-battle` / `rpg-react-save` / `rpg-react-settings` / `rpg-react-hud`：按功能拆分的 React 组件包（对话/战斗/存档/设置/HUD）；
-  - `packages/rpg-content-tools`：**内容工具**（引用/数值/资源校验、线性对话 DSL）；
+  - `packages/rpg-content-tools`：**内容工具**（引用/数值/资源校验、共享图集校验 `atlas`、线性对话 DSL；`@sylvie/rpg-content-tools/editor-io` 提供仅 Node 的版本指纹、乐观并发与原子写入）；
   - `packages/tsconfig` / `packages/eslint-config`：共享配置；
   - `contents/`：**游戏自定义层**，与可复用的 `packages/` 分离；每个游戏一个子目录：
     - `contents/moonlit/content`：**本作内容包**（角色/技能/物品/敌人/遭遇/任务/对话/商店/地图/成就/初始状态/规则/结局）；
@@ -123,10 +123,13 @@ python scripts/generate-icons.py
 
 ### 内容创作工具（`packages/rpg-content-tools/src/`）
 
-- `validateContentPack(content, options)`：引用完整性、数值范围、可选资源文件检查；
+- `validateContentPack(content, options)`：引用完整性、数值范围、可选资源文件检查（含遭遇 `victoryEffects` 与成就图标/资源清单）；
+- `atlas`：`validateAtlasDocument` / `readPngDimensions` / 名称清洗 / 动画参数归一化，供精灵表编辑器、API 与 `validate:content` 共用；
+- `@sylvie/rpg-content-tools/editor-io`（仅 Node）：内容版本 SHA-256 指纹、乐观并发冲突检测、临时文件 + rename 原子写入；
 - `schema/content-pack.schema.json` + `parseContentPack`：TypeScript 类型生成 JSON Schema，AJV 运行时校验；
 - `defineDialogue(script)`：线性对话 DSL，自动生成节点与 next 链；
 - 对话条件支持旗帜/物品/任务/击杀/金币/羁绊值；
+- `buildContentReferences` / `validateDialogueReferences`：编辑器共享引用索引与跨引用校验（含羁绊、机关开关、传送出生点、空必填项）；
 - `defineQuest(script)` / `questStage`：任务 DSL；
 - `templates/content-pack` + `pnpm new:content`：新内容包脚手架；
 - 详细工作流见 `docs/内容创作指南.md`。
@@ -236,19 +239,19 @@ python scripts/generate-icons.py
 
 **设计分辨率**：960×540（16:9），TILE_SIZE = 32。小地图（室内）在场景中居中并固定相机；大地图相机跟随玩家。
 
-**资源清单**：`contents/moonlit/game/src/assets.ts` 使用 Vite glob 自动扫描 characters/enemies/battle/backgrounds/maps/atlases，新增素材无需手改 import；地图 Tiled JSON 由 `WorldScene.preload` 按当前地图加载；战斗背景/敌人/战斗立绘由 `BattleScene.preload` 按战斗视图加载；`assets/atlases/<name>.png` + `<name>.json` 会注册为 Phaser atlas，JSON 的 `animations` 展开为 `<atlasKey>-<animationName>` 帧名动画。
+**资源清单**：`contents/moonlit/game/src/assets.ts` 使用 Vite glob 自动扫描 characters/enemies/battle/backgrounds/maps/atlases，新增素材无需手改 import；地图 Tiled JSON 由 `WorldScene.preload` 按当前地图加载；战斗背景/敌人/战斗立绘由 `BattleScene.preload` 按战斗视图加载；`assets/atlases/<name>.png` + `<name>.json` 会注册为 Phaser atlas，JSON 的 `animations` 展开为 `<atlasKey>-<animationName>` 帧名动画，顶层 `animationSettings` 为每个动画提供可选 `frameRate`/`repeat`/`yoyo`（缺省 8 / -1 / false），`pnpm validate:content` 校验图集成对、PNG 尺寸、帧/动画引用与地图 NPC 的贴图/动画/帧。
 
 **音频资源**：`contents/moonlit/game/assets/audio/{bgm,sfx}` 由 `game/src/audio-assets.ts` 的 Vite glob 注册；`AUDIO_ASSETS` 配置文件 URL 与相对增益，`MAP_BGM` 按地图选择 BGM，`createGameAudio()` 交给 `RpgBridge`。新增/替换音频文件无需改代码，保持同名即可。
 
 **地图 DSL**：`templates/map/` 提供示例；本作地图 DSL 源文件放在 `contents/moonlit/content/layouts/`（如 `star_sanctum.map.json`）；`scripts/generate-map.py` 支持 JSON 布局、ASCII 图例、对象列表与元数据合并。
 
-**地图编辑器**：`apps/map-editor` 读取 `contents/moonlit/game/assets/maps` 与 `contents/moonlit/content/src/data/maps.json`，通过 Next.js Route Handler 保存 Tiled JSON 与地图元数据；图块调色板/名称/阻挡来自 `tilesets/main.json`；对象引用校验在 `validateMapContent`，NPC 对话、宝箱物品、传送目标/出生点、旗帜、遭遇来自 `buildContentReferences`；使用说明见 `docs/地图编辑器.md`。
+**地图编辑器**：`apps/map-editor` 读取 `contents/moonlit/game/assets/maps` 与 `contents/moonlit/content/src/data/maps.json`，通过 Next.js Route Handler 保存 Tiled JSON 与地图元数据；支持 1–3 格笔刷、矩形选区（`M`）与剪贴板粘贴/盖章、对象复制、图层锁定/可见性保护；服务端扫描真实角色/敌人 PNG 与图集 JSON 构建贴图/动画/帧引用，按运行时语义校验 `enemy:<texture>` 与图集动画 key，NPC 检查器支持 `frame`/`displayWidth`/`originX`/`offsetX`/`depth`；地图与 `maps.json` 使用 `editor-io` 原子写与乐观并发版本；使用说明见 `docs/地图编辑器.md`。
 
-**对话编辑器**：`apps/dialogue-editor` 以 React Flow 编辑 `contents/moonlit/content/src/data/dialogues.json`；`dialogues.ts` 只负责导入 JSON；节点坐标写在 `DialogueDef.layout`，运行时忽略；内容包引用校验、自动布局、模拟预览在 `src/lib/dialogue-model.ts` / `@sylvie/rpg-content-tools`，使用说明见 `docs/对话编辑器.md`。
+**对话编辑器**：`apps/dialogue-editor` 以 React Flow 编辑 `contents/moonlit/content/src/data/dialogues.json`；支持羁绊条件往返、空文本节点效果、选项 `next` 兜底、任务阶段严格匹配、任务奖励/完成旗帜、`takeItem`/`takeGold`/`rest` 拒绝语义、羁绊/机关模拟与校验；支持命名预览情景（localStorage + JSON 导入导出）和从选中节点开始预览；使用 `editor-io` 原子写 + `baseVersion` 409 冲突保护，使用说明见 `docs/对话编辑器.md`。
 
-**精灵表编辑器**：`apps/sprite-editor` 的 `src/lib/sprite-model.ts` 提供网格切分、alpha 连通区域自动查找、固定列数打包、动画分组与 TexturePacker JSON Hash 生成；支持手动改名、按前缀/起始号顺序编号、上下重排、勾选部分帧导出；导出与保存使用不含选择框的干净画布，制作器按选中帧重新打包；默认把不同尺寸帧归一化到统一 `sourceSize`，并写入 `trimmed`/`spriteSourceSize`，避免 Phaser 默认居中导致动画抖动；默认左上角对齐与 Aseprite 序列帧预览一致，预览带棋盘格与整数缩放；`src/app/api/atlas/route.ts` 将 PNG + JSON 写入 `contents/moonlit/game/assets/atlases`；`@sylvie/rpg-phaser` 的 `AssetManifest.atlases` 与 `AnimationAsset.frames` 负责运行时加载，世界场景用 `GridWorldConfig.playerIdleFrames` 指定 atlas 字符串帧名，使用说明见 `docs/精灵表编辑器.md`。
+**精灵表编辑器**：`apps/sprite-editor` 的 `src/lib/sprite-model.ts` 提供网格切分、alpha 连通区域自动查找、固定列数打包、动画分组与 TexturePacker JSON Hash 生成；支持选区帧重排/编号、统一 `sourceSize` trim、动画成员/FPS/repeat/yoyo 编辑并写入顶层 `animationSettings`；`GET/POST /api/atlas` 提供已有图集资产库、打开重打包、引用扫描、覆盖确认与原子保存；切分可“送入制作器”；共享 `validateAtlasDocument` / `readPngDimensions` 同时用于编辑器、API 与 `validate:content`；`@sylvie/rpg-phaser` 的 `AssetManifest.atlases` / `AnimationAsset`（含 `frameRate`/`repeat`/`yoyo`）与 `contents/moonlit/game/src/assets.ts` 负责运行时加载；世界场景用 `GridWorldConfig.playerIdleFrames` 指定 atlas 字符串帧名，使用说明见 `docs/精灵表编辑器.md`。
 
-**编辑器闭环**：地图与对话编辑器共享 `@sylvie/rpg-content-tools` 的 `buildContentReferences`，地图 NPC ↔ 对话可双向跳转（查询参数 `?dialogue=` / `?map=&object=`）；结果/条件中的物品/敌人/任务与宝箱物品可深链到数据表/任务编辑器；精灵表编辑器写回 `game/assets/atlases` 后由资源清单自动加载；`pnpm validate:content` 同时校验内容包、地图对象与资源；详见 `docs/内容开发闭环.md`。
+**编辑器闭环**：六个编辑器共享 `@sylvie/rpg-content-tools` 的引用/校验/图集/写入底座，地图 NPC ↔ 对话可双向跳转（`?dialogue=` / `?map=&object=`），物品/敌人/任务/成就可深链到对应编辑器；地图、对话、任务、数据表、成就保存均接入版本冲突保护；数据表与成就编辑器按请求从磁盘刷新 JSON 引用与资源；`pnpm validate:content` 同时校验内容包、地图对象、图集 PNG/JSON/尺寸/动画与地图 NPC 引用；详见 `docs/内容开发闭环.md`。
 
 **编辑器部署**：`scripts/docker-compose.yml` 用同一个镜像运行 `sylvie-map-editor`（5175）、`sylvie-dialogue-editor`（5176）、`sylvie-sprite-editor`（5177）、`sylvie-quest-editor`（5178）、`sylvie-data-editor`（5179）与 `sylvie-achievement-editor`（5180），将 `rpg-monorepo/contents` 挂载到 `/app/contents` 以便写回内容；根目录 `manage.ps1` 提供 up/down/build/logs/status/validate/backup/dev 等操作（`-Target sprite` / `-Target quest` / `-Target data` / `-Target achievement` 可单独操作对应编辑器）。Dockerfile 在 `rpg-monorepo/docker/editors.Dockerfile`，说明见 `scripts/README.md`。
 
@@ -301,17 +304,18 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-input`：10 项绑定/手柄/焦点导航测试；
 - `@sylvie/rpg-audio`：9 项混音/SFX/BGM/文件缓存/预加载/后端回退测试；
 - `@sylvie/rpg-i18n`：7 项回退/插值/复数/格式化/语言注册表/字体/深度翻译测试；
-- `@sylvie/rpg-content-tools`：15 项校验/Schema/DSL/内容引用/资源清单/PNG 占位图/套装/伙伴校验测试；
-- `@sylvie/rpg-session`：12 项 vitest（通用会话、时间推进、天气推进、队伍互换、装备隔离与后备换装、天赋点与升级、状态机流转、旧档补全与净化、语言切换快照翻译，不依赖本作内容）；
+- `@sylvie/rpg-content-tools`：34 项校验/Schema/DSL/内容引用/资源清单/PNG 占位图/图集共享校验/编辑文件原子写入与版本冲突测试；
+- `@sylvie/rpg-session`：12 项 vitest（通用会话、时间推进、天气推进、队伍互换、装备隔离与后备换装、天赋点与升级、状态机流转、旧档补全与净化、语言切换快照翻译、成就元数据透传与自定义键，不依赖本作内容）；
 - `@sylvie/game`：8 项 vitest（桥接存档/继续、战斗指令、商店、音频设置、无障碍设置、按键绑定、无 localStorage 存档失败、调试动作）；
-- `@sylvie/map-editor`：11 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象、尺寸调整、序列化、对象引用校验、方形笔刷、对象复制、图层重排）；
-- `@sylvie/dialogue-editor`：12 项 vitest（节点改名/删除、端口连线、校验、自动布局、规范化、条件预览、标签备注、节点搜索、对话统计、预览路径覆盖）；
-- `@sylvie/sprite-editor`：7 项 vitest（网格切分、连通区域自动查找、打包与 JSON、唯一帧名/动画分组、统一帧画布 trim、重排与动画序列、图集校验）；
-- `@sylvie/quest-editor`：7 项 vitest（新建/规范化/引用校验/阶段移动与复制重排/条件类型/引用流程汇总）；
-- `@sylvie/data-editor`：17 项 vitest（默认值、规范化、引用校验、资源校验、CSV 往返、自动战斗、确定性种子、未保存数值覆盖）；
+- `@sylvie/map-editor`：27 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象/锁定、尺寸调整、序列化、方形笔刷、对象复制、图层重排、矩形选区/剪贴板/快速补格、资源/图集引用与保存安全）；
+- `@sylvie/dialogue-editor`：29 项 vitest（节点改名/删除、端口连线、校验、自动布局、规范化、标签备注、节点搜索、统计、预览路径覆盖、羁绊/机关/任务语义、空文本效果与选项兜底、预览情景、任意节点起步）；
+- `@sylvie/sprite-editor`：16 项 vitest（网格切分、连通区域自动查找、打包与 JSON、唯一帧名/动画顺序、统一帧画布 trim、部分导出与动画设置、图集共享校验、图集引用扫描）；
+- `@sylvie/quest-editor`：39 项 vitest（新建/容错规范化/引用校验/阶段操作/条件类型、流程索引与诊断、任务沙盒状态机/HUD/奖励、撤销重做历史、服务端版本与校验）；
+- `@sylvie/data-editor`：64 项 vitest（默认值、规范化、引用/资源/阶段/解毒同步校验、CSV 往返/差异/合并、批量数值编辑、自动战斗结束状态、确定性种子、请求级上下文与服务端版本）；
 - `@sylvie/rpg-phaser-battle`：2 项对象池测试；
-- `@sylvie/achievement-editor`：9 项 vitest（默认值、规范化、嵌套条件校验、深度限制、摘要、敌人引用索引、点数/图标/分类、图标校验与拖拽重排）；
-- `apps/desktop/scripts/e2e-smoke.mjs`：真实打包产物的 Electron Playwright E2E（标题 → 新游戏 → 存档 → 回标题 → 读档 → 切换地图 → 对话 → 商店 → 战斗（按需纹理）→ 结局），使用临时 userData；
+- `@sylvie/achievement-editor`：29 项 vitest（默认值、规范化、嵌套条件/可选语义/形状容错校验、摘要、敌人旗帜引用索引、列表筛选重排、条件模拟器、服务端动态读取与版本）；
+- 全仓当前共 **452 项** vitest 测试；
+- `apps/desktop/scripts/e2e-smoke.mjs`：真实打包产物的 Electron Playwright E2E（标题 → 新游戏 → 中英切换 → 存档 → 回标题 → 读档 → 切换地图 → 隐藏圣所 → 对话 → 商店 → 战斗（按需纹理）→ 结局），使用临时 userData；
 - 打包后的 Electron 已通过 Playwright `_electron` 验证窗口、资源与 IPC 存档文件。
 
 ## 代码约定
@@ -329,15 +333,15 @@ python scripts/generate-icons.py
 
 - 音频已接入 7 个 BGM 与 20 个 SFX 文件，按地图/模式切换并循环；未覆盖的事件仍回退程序化合成，暂无语音文件；
 - 键盘按键重映射已接入设置与 Phaser 热更新；手柄方向键/A/B/Start 已接入 UI 焦点导航；设置支持界面文字缩放、减少动效、高对比度与简体中文/English 切换；内容词条以中文原文为 key，缺失回退中文；无官方云后端；
-- 成就/图鉴已接入菜单与存档；内容包与通用会话已拆分；
-- 地图编辑器支持单 tileset、未压缩图块层与第一个对象层、1–3 格笔刷与对象复制；不支持无限地图、自动图块与多对象层编辑；
-- 对话编辑器使用结构化条件（AND）与自由节点画布，支持节点标签/备注、跨对话节点搜索与统计；暂不支持 Yarn 任意表达式、节点分组与本地化表；
-- 精灵表编辑器支持单图集与固定网格打包、动画组预览与拖拽排序；暂不支持九宫格、手动 Trim 边界、紧密装箱、旋转或多图集；
+- 成就/图鉴已接入菜单与存档；成就元数据（点数/分类/图标）已透传 UI 快照；`custom` 条件键可通过 `RpgSession.setCustomKey` 由游戏逻辑写入并随存档补全；内容包与通用会话已拆分；
+- 地图编辑器支持单 tileset、未压缩图块层与第一个对象层、1–3 格笔刷、对象复制、矩形选区/剪贴板粘贴盖章；服务端按真实资源校验 NPC 贴图/图集动画/帧，保存前拒绝 error 级内容问题并带版本冲突保护；不支持无限地图、自动图块与多对象层编辑；
+- 对话编辑器使用结构化条件（AND）与自由节点画布，支持节点标签/备注、跨对话节点搜索/统计、预览情景与任意节点起步；暂不支持 Yarn 任意表达式、OR 条件组、节点分组与本地化表；
+- 精灵表编辑器支持单图集、固定网格打包、动画成员/FPS/循环/往返与 `animationSettings` 运行时元数据、已有图集资产库/覆盖确认/切分送制作器；暂不支持九宫格、手动 Trim 边界、紧密装箱、旋转或多图集；
 - 世界时间/昼夜/天气已接入移动、旅店休息、存档、HUD、遇敌倍率、元素/命中战斗修正、NPC 日程与 GPU Shader 天气层；昼夜环境光已接入，动态逐光源与环境音钩子待接入；
 - 队伍编组已接入出战/后备、队长、前/后排站位与菜单；后排降低物理输出与承受，敌方单体攻击优先前排；当前剧情有 4 名角色，星光试炼后星见者加入；出战位 3 人，后备 UI 开始实际使用；
 - 状态效果已支持通用定义、DoT/HoT、属性倍率、行动/技能封锁、战斗 UI、场景时间结算与 HUD 图标；状态动画待扩展；
 - 设置支持故事/标准/困难难度，敌人属性与奖励倍率叠加二周目缩放；合成工房与装备强化已接入配方、材料/金币、产物、配方解锁与菜单；装备套装按件数累计属性并显示在状态页；伙伴提供全队属性光环、好感喂食、主动技能与可选自动参战；暂无随机品质与独立召唤技能；
-- 编辑器之间的新增/改名引用需要刷新页面同步；物品/技能/敌人/任务/成就已迁移到 JSON，商店/遭遇/角色/配方仍由 TypeScript 数据表维护；任务编辑器提供对话/成就引用流程与预览，数据表支持撤销重做，成就支持点数/分类/图标；
+- 编辑器之间的新增/改名引用多数需要刷新页面同步（数据表/成就按请求重读 JSON 引用，部分静态 TS 内容仍需重载进程）；物品/技能/敌人/任务/成就已迁移到 JSON，商店/遭遇/角色/配方仍由 TypeScript 数据表维护；地图/对话/任务/数据表/成就均接入 `editor-io` 原子写与乐观并发；任务/成就提供模拟器，数据表提供批量数值编辑与 CSV 差异合并；成就支持点数/分类/图标；
 - 两章完整通关约 30–60 分钟，后续可扩展地图、随机品质装备、更多状态等。
 
 ## 重要文档

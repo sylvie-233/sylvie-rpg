@@ -24,27 +24,38 @@ const KIND_LABELS: Record<ConditionKind, string> = {
   affinity: '羁绊值',
 };
 
+function clampInteger(value: number | undefined, min: number, fallback: number): number {
+  if (value === undefined || !Number.isFinite(value)) {
+    return fallback;
+  }
+  return Math.max(min, Math.trunc(value));
+}
+
 function clean(condition: DialogueCondition): DialogueCondition | undefined {
   const result: DialogueCondition = {};
   if (condition.flag !== undefined) result.flag = condition.flag;
   if (condition.notFlag !== undefined) result.notFlag = condition.notFlag;
   if (condition.itemId !== undefined) {
     result.itemId = condition.itemId;
-    result.minItem = condition.minItem ?? 1;
+    result.minItem = clampInteger(condition.minItem, 1, 1);
   }
   if (condition.questId !== undefined) {
     result.questId = condition.questId;
     if (condition.questStatus !== undefined) result.questStatus = condition.questStatus;
-    if (condition.questStage !== undefined) result.questStage = condition.questStage;
+    if (condition.questStage !== undefined) {
+      result.questStage = clampInteger(condition.questStage, 0, 0);
+    }
   }
   if (condition.killEnemyId !== undefined) {
     result.killEnemyId = condition.killEnemyId;
-    result.minKills = condition.minKills ?? 1;
+    result.minKills = clampInteger(condition.minKills, 1, 1);
   }
-  if (condition.minGold !== undefined) result.minGold = condition.minGold;
+  if (condition.minGold !== undefined) {
+    result.minGold = clampInteger(condition.minGold, 0, 0);
+  }
   if (condition.affinityMemberId !== undefined) {
     result.affinityMemberId = condition.affinityMemberId;
-    result.minAffinity = condition.minAffinity ?? 1;
+    result.minAffinity = clampInteger(condition.minAffinity, 0, 1);
   }
   return Object.keys(result).length > 0 ? result : undefined;
 }
@@ -144,7 +155,11 @@ export function ConditionEditor({
             type="number"
             min={1}
             value={condition.minItem ?? 1}
-            onChange={(event) => update({ minItem: Number(event.target.value) || 1 })}
+            onChange={(event) =>
+              update({
+                minItem: clampInteger(Number(event.target.value), 1, 1),
+              })
+            }
           />
           <button
             type="button"
@@ -195,7 +210,10 @@ export function ConditionEditor({
             value={condition.questStage ?? ''}
             onChange={(event) =>
               update({
-                questStage: event.target.value === '' ? undefined : Number(event.target.value),
+                questStage:
+                  event.target.value === ''
+                    ? undefined
+                    : clampInteger(Number(event.target.value), 0, 0),
               })
             }
           />
@@ -229,7 +247,11 @@ export function ConditionEditor({
             type="number"
             min={1}
             value={condition.minKills ?? 1}
-            onChange={(event) => update({ minKills: Number(event.target.value) || 1 })}
+            onChange={(event) =>
+              update({
+                minKills: clampInteger(Number(event.target.value), 1, 1),
+              })
+            }
           />
           <button
             type="button"
@@ -256,7 +278,11 @@ export function ConditionEditor({
             type="number"
             min={0}
             value={condition.minAffinity ?? 1}
-            onChange={(event) => update({ minAffinity: Number(event.target.value) || 0 })}
+            onChange={(event) =>
+              update({
+                minAffinity: clampInteger(Number(event.target.value), 0, 1),
+              })
+            }
           />
           <button
             type="button"
@@ -276,7 +302,11 @@ export function ConditionEditor({
             type="number"
             min={0}
             value={condition.minGold}
-            onChange={(event) => update({ minGold: Number(event.target.value) || 0 })}
+            onChange={(event) =>
+              update({
+                minGold: clampInteger(Number(event.target.value), 0, 0),
+              })
+            }
           />
           <button
             type="button"
@@ -307,7 +337,7 @@ export function ConditionEditor({
       </select>
       <div className="reference-hint">
         旗帜 {references.flags.length} · 物品 {references.items.length} · 任务{' '}
-        {references.quests.length}
+        {references.quests.length} · 角色 {references.members.length}
       </div>
     </div>
   );

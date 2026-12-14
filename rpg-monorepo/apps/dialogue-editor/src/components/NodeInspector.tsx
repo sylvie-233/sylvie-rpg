@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { DialogueNodeDef } from '@sylvie/types';
 
-import { conditionSummary } from '@/lib/dialogue-model';
+import { conditionSummary, parseTags } from '@/lib/dialogue-model';
 import type { DialogueEditorApi } from '@/lib/use-dialogue-editor';
 
 import { ConditionEditor } from './ConditionEditor';
@@ -74,29 +74,15 @@ function NodeBranchEditor({
         <h3>分支</h3>
         <span className="muted">{hasChoices ? '选项模式' : '线性模式'}</span>
       </div>
+      <label className="field">
+        <span>{hasChoices ? '全部选项不可用时（兜底）' : '下一节点'}</span>
+        <TargetSelect value={node.next} nodeIds={nodeIds} onChange={setNext} />
+      </label>
       {hasChoices ? (
-        <p className="panel-hint warning">
-          存在选项时，节点的 next 不会生效。
-          {node.next ? (
-            <button
-              type="button"
-              className="mini-button"
-              onClick={() =>
-                editor.updateNode(nodeId, (draft) => {
-                  delete draft.next;
-                })
-              }
-            >
-              清除 next
-            </button>
-          ) : null}
+        <p className="panel-hint">
+          有可见选项时优先展示选项；当所有选项条件都不满足或没有可见选项时，沿此 next 继续（未设置则结束对话）。
         </p>
-      ) : (
-        <label className="field">
-          <span>下一节点</span>
-          <TargetSelect value={node.next} nodeIds={nodeIds} onChange={setNext} />
-        </label>
-      )}
+      ) : null}
       {node.condition ? (
         <label className="field">
           <span>条件不满足时</span>
@@ -160,9 +146,14 @@ function NodeBranchEditor({
                   className="editor-input"
                   value={choice.label}
                   onChange={(event) =>
-                    editor.updateChoice(nodeId, index, {
-                      label: event.target.value,
-                    })
+                    editor.updateChoice(
+                      nodeId,
+                      index,
+                      { label: event.target.value },
+                      {
+                        historyKey: `choice-label:${editor.activeId}:${nodeId}:${index}`,
+                      },
+                    )
                   }
                 />
               </label>
@@ -200,18 +191,30 @@ function NodeBranchEditor({
 export function NodeInspector({ editor }: { editor: DialogueEditorApi }) {
   const nodeId = editor.selectedNodeId;
   const node = editor.selectedNode;
+  const nodeTags = node?.tags;
   const [nodeIdDraft, setNodeIdDraft] = useState(nodeId ?? '');
   const [tagsDraft, setTagsDraft] = useState('');
+  const tagsFocusedRef = useRef(false);
+  const lastNodeIdRef = useRef<string | null>(nodeId);
 
   useEffect(() => {
     setNodeIdDraft(nodeId ?? '');
   }, [nodeId]);
 
   useEffect(() => {
-    setTagsDraft(
-      (node?.tags ?? []).map((tag) => `#${tag}`).join(' '),
-    );
-  }, [node?.tags, nodeId]);
+    const formatTags = (): string =>
+      (nodeTags ?? []).map((tag) => `#${tag}`).join(' ');
+    if (lastNodeIdRef.current !== nodeId) {
+      lastNodeIdRef.current = nodeId;
+      tagsFocusedRef.current = false;
+      setTagsDraft(formatTags());
+      return;
+    }
+    // 输入过程中保留草稿；仅在未聚焦（如撤销/外部更新）时同步节点标签
+    if (!tagsFocusedRef.current) {
+      setTagsDraft(formatTags());
+    }
+  }, [nodeId, nodeTags]);
 
   if (!node || !nodeId) {
     return (
@@ -230,22 +233,26 @@ export function NodeInspector({ editor }: { editor: DialogueEditorApi }) {
   const portrait = node.portrait === null ? '' : node.portrait ?? '';
 
   const commitTags = (raw: string): void => {
-    setTagsDraft(raw);
-    const tags = [
-      ...new Set(
-        raw
-          .split(/[\s,，]+/)
-          .map((tag) => tag.trim().replace(/^#+/, '').trim())
-          .filter((tag) => tag.length > 0),
-      ),
-    ];
-    editor.updateNode(nodeId, (draft) => {
-      if (tags.length > 0) {
-        draft.tags = tags;
-      } else {
-        delete draft.tags;
-      }
-    });
+    const tags = parseTags(raw);
+    setTagsDraft(tags.map((tag) => `#${tag}`).join(' '));
+    editor.updateNode(
+      nodeId,
+      (draft) => {
+        const current = draft.tags ?? [];
+        const unchanged =
+          current.length === tags.length &&
+          current.every((tag, index) => tag === tags[index]);
+        if (unchanged) {
+          return false;
+        }
+        if (tags.length > 0) {
+          draft.tags = tags;
+        } else {
+          delete draft.tags;
+        }
+      },
+      { historyKey: `tags:${editor.activeId}:${nodeId}` },
+    );
   };
 
   const commitNodeId = (): void => {
@@ -315,7 +322,7 @@ export function NodeInspector({ editor }: { editor: DialogueEditorApi }) {
               onChange={(event) => setNodeIdDraft(event.target.value)}
               onBlur={commitNodeId}
               onKeyDown={(event) => {
-                if (event.key === 'Enter') {
+                if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) {
                   commitNodeId();
                 }
               }}
@@ -335,9 +342,13 @@ export function NodeInspector({ editor }: { editor: DialogueEditorApi }) {
             placeholder={`继承：${editor.activeDialogue?.speaker || '旁白'}`}
             value={speaker}
             onChange={(event) =>
-              editor.updateNode(nodeId, (draft) => {
-                draft.speaker = event.target.value || undefined;
-              })
+              editor.updateNode(
+                nodeId,
+                (draft) => {
+                  draft.speaker = event.target.value || undefined;
+                },
+                { historyKey: `speaker:${editor.activeId}:${nodeId}` },
+              )
             }
           />
         </label>
@@ -354,9 +365,13 @@ export function NodeInspector({ editor }: { editor: DialogueEditorApi }) {
               }
               value={portrait}
               onChange={(event) =>
-                editor.updateNode(nodeId, (draft) => {
-                  draft.portrait = event.target.value || undefined;
-                })
+                editor.updateNode(
+                  nodeId,
+                  (draft) => {
+                    draft.portrait = event.target.value || undefined;
+                  },
+                  { historyKey: `portrait:${editor.activeId}:${nodeId}` },
+                )
               }
             />
             <button
@@ -392,9 +407,13 @@ export function NodeInspector({ editor }: { editor: DialogueEditorApi }) {
             rows={6}
             value={node.text}
             onChange={(event) =>
-              editor.updateNode(nodeId, (draft) => {
-                draft.text = event.target.value;
-              })
+              editor.updateNode(
+                nodeId,
+                (draft) => {
+                  draft.text = event.target.value;
+                },
+                { historyKey: `text:${editor.activeId}:${nodeId}` },
+              )
             }
           />
         </label>
@@ -404,7 +423,20 @@ export function NodeInspector({ editor }: { editor: DialogueEditorApi }) {
             className="editor-input"
             placeholder="#start #shop（空格或逗号分隔）"
             value={tagsDraft}
-            onChange={(event) => commitTags(event.target.value)}
+            onFocus={() => {
+              tagsFocusedRef.current = true;
+            }}
+            onBlur={(event) => {
+              tagsFocusedRef.current = false;
+              commitTags(event.target.value);
+            }}
+            onChange={(event) => setTagsDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) {
+                event.preventDefault();
+                commitTags(event.currentTarget.value);
+              }
+            }}
           />
         </label>
         <label className="field">
@@ -415,14 +447,18 @@ export function NodeInspector({ editor }: { editor: DialogueEditorApi }) {
             placeholder="仅编辑器可见，不参与运行时"
             value={node.note ?? ''}
             onChange={(event) =>
-              editor.updateNode(nodeId, (draft) => {
-                const value = event.target.value;
-                if (value.trim()) {
-                  draft.note = value;
-                } else {
-                  delete draft.note;
-                }
-              })
+              editor.updateNode(
+                nodeId,
+                (draft) => {
+                  const value = event.target.value;
+                  if (value.trim()) {
+                    draft.note = value;
+                  } else {
+                    delete draft.note;
+                  }
+                },
+                { historyKey: `note:${editor.activeId}:${nodeId}` },
+              )
             }
           />
         </label>

@@ -12,6 +12,8 @@ import type {
   MapEditorReferences,
   MapValidationIssue,
   TiledTileset,
+  TileClipboard,
+  TileRect,
   TilesetMeta,
   ToolDef,
 } from './types';
@@ -27,9 +29,73 @@ export const TOOL_DEFS: ToolDef[] = [
   { id: 'fill', label: '填充', shortcut: 'G', hint: '洪水填充相同图块区域' },
   { id: 'picker', label: '吸取', shortcut: 'I', hint: '从地图拾取图块' },
   { id: 'collision', label: '碰撞', shortcut: 'C', hint: '直接涂抹碰撞层' },
+  {
+    id: 'tile-select',
+    label: '选区',
+    shortcut: 'M',
+    hint: '拖动选择当前图块层区域，可复制/剪切/粘贴',
+  },
   { id: 'select', label: '选择', shortcut: 'V', hint: '选择并拖动对象' },
   { id: 'object', label: '对象', shortcut: 'O', hint: '点击放置所选对象' },
 ];
+
+const NPC_SCHEDULE_PHASES = ['dawn', 'day', 'dusk', 'night'] as const;
+type NpcSchedulePhase = (typeof NPC_SCHEDULE_PHASES)[number];
+const NPC_PHASE_LABELS: Record<NpcSchedulePhase, string> = {
+  dawn: '黎明',
+  day: '白天',
+  dusk: '黄昏',
+  night: '夜晚',
+};
+
+function scheduleOptionLabel(phases: NpcSchedulePhase[]): string {
+  return phases.map((phase) => NPC_PHASE_LABELS[phase]).join('+');
+}
+
+function npcScheduleOptions(): { value: string; label: string }[] {
+  const combos: NpcSchedulePhase[][] = [
+    ['day'],
+    ['night'],
+    ['dawn'],
+    ['dusk'],
+    ['dawn', 'day'],
+    ['day', 'dusk'],
+    ['dawn', 'day', 'dusk'],
+    ['dawn', 'night'],
+    ['dusk', 'night'],
+    ['day', 'night'],
+    ['dawn', 'dusk'],
+    ['dawn', 'day', 'night'],
+    ['dawn', 'dusk', 'night'],
+    ['day', 'dusk', 'night'],
+    ['dawn', 'day', 'dusk', 'night'],
+  ];
+  return [
+    { value: 'always', label: '始终出现' },
+    ...combos.map((phases) => ({
+      value: phases.join(','),
+      label: `${scheduleOptionLabel(phases)}（${phases.join(',')}）`,
+    })),
+  ];
+}
+
+/**
+ * 与 rpg-world 的 parseNpcSchedule 保持一致的可接受值判定：
+ * 空值 / always / day / night / dawn / dusk 以及逗号分隔的 dawn|day|dusk|night 组合。
+ */
+export function isValidNpcSchedule(value: string): boolean {
+  const normalized = value.trim().toLowerCase();
+  if (!normalized || normalized === 'always') {
+    return true;
+  }
+  const parts = normalized.split(',').map((part) => part.trim());
+  if (parts.some((part) => !part)) {
+    return false;
+  }
+  return parts.every((part) =>
+    (NPC_SCHEDULE_PHASES as readonly string[]).includes(part),
+  );
+}
 
 const NPC_FIELDS: ObjectFieldDef[] = [
   { key: 'name', label: '显示名', kind: 'text', placeholder: '村民' },
@@ -38,7 +104,7 @@ const NPC_FIELDS: ObjectFieldDef[] = [
     key: 'sprite',
     label: '贴图',
     kind: 'text',
-    placeholder: 'villager / enemy:slime',
+    placeholder: 'villager / enemy:slime / star-seer-atlas',
   },
   { key: 'solid', label: '阻挡玩家', kind: 'bool' },
   { key: 'hideFlag', label: '隐藏旗帜', kind: 'text', placeholder: '可选' },
@@ -46,18 +112,58 @@ const NPC_FIELDS: ObjectFieldDef[] = [
     key: 'schedule',
     label: '出现时段',
     kind: 'select',
-    options: [
-      { value: 'always', label: '始终出现' },
-      { value: 'day', label: '白天出现' },
-      { value: 'night', label: '夜间出现' },
-      { value: 'dawn,night', label: '黎明与夜晚' },
-    ],
+    options: npcScheduleOptions(),
   },
-  { key: 'animation', label: '动画 key', kind: 'text', placeholder: 'future-visitor-idle' },
-  { key: 'displayHeight', label: '显示高度 px', kind: 'number', min: 0, max: 4096, step: 1 },
+  {
+    key: 'animation',
+    label: '动画 key',
+    kind: 'text',
+    placeholder: 'future-visitor-idle',
+  },
+  {
+    key: 'frame',
+    label: '图集帧',
+    kind: 'text',
+    placeholder: 'star-seer_000 / frame_0',
+  },
+  {
+    key: 'displayWidth',
+    label: '显示宽度 px',
+    kind: 'number',
+    min: 0,
+    max: 4096,
+    step: 1,
+  },
+  {
+    key: 'displayHeight',
+    label: '显示高度 px',
+    kind: 'number',
+    min: 0,
+    max: 4096,
+    step: 1,
+  },
   { key: 'scale', label: '缩放（优先）', kind: 'number', min: 0, max: 10, step: 0.01 },
-  { key: 'originY', label: '原点 Y', kind: 'number', min: 0, max: 1, step: 0.1 },
+  {
+    key: 'originX',
+    label: '原点 X',
+    kind: 'number',
+    min: 0,
+    max: 1,
+    step: 0.1,
+    defaultValue: 0.5,
+  },
+  {
+    key: 'originY',
+    label: '原点 Y',
+    kind: 'number',
+    min: 0,
+    max: 1,
+    step: 0.1,
+    defaultValue: 0.5,
+  },
+  { key: 'offsetX', label: 'X 偏移 px', kind: 'number', min: -512, max: 512, step: 1 },
   { key: 'offsetY', label: 'Y 偏移 px', kind: 'number', min: -512, max: 512, step: 1 },
+  { key: 'depth', label: '深度（depth）', kind: 'number', min: -10000, max: 10000, step: 1 },
 ];
 
 const TRANSITION_FIELDS: ObjectFieldDef[] = [
@@ -232,10 +338,10 @@ function findSolidGid(map: TiledMap, tx: number, ty: number, tileWidth: number):
   return 0;
 }
 
-/** 依据普通图层的阻挡图块重建单格碰撞。 */
+/** 依据普通图层的阻挡图块重建单格碰撞；碰撞层锁定时不改写。 */
 export function syncCollisionAt(map: TiledMap, tx: number, ty: number): void {
   const collision = findTileLayer(map, 'collision');
-  if (!collision) {
+  if (!collision || collision.locked) {
     return;
   }
   if (tx < 0 || ty < 0 || tx >= map.width || ty >= map.height) {
@@ -416,19 +522,268 @@ export function paintRect(
   return changed;
 }
 
-export function pickGidAt(map: TiledMap, tx: number, ty: number): number {
+export interface PickedTile {
+  gid: number;
+  layerName: string;
+}
+
+/**
+ * 从可见的普通图块层（不含碰撞层）吸取图块。
+ * 返回命中的图层名，便于从碰撞层吸取后切回可绘制图层。
+ */
+export function pickTileAt(map: TiledMap, tx: number, ty: number): PickedTile | null {
   if (tx < 0 || ty < 0 || tx >= map.width || ty >= map.height) {
-    return 0;
+    return null;
   }
   const index = ty * map.width + tx;
   const layers = [...tileLayers(map)].reverse();
   for (const layer of layers) {
+    if (layer.name === 'collision' || layer.visible === false) {
+      continue;
+    }
     const gid = layer.data[index] ?? 0;
     if (gid > 0) {
-      return gid;
+      return { gid, layerName: layer.name };
     }
   }
-  return 0;
+  return null;
+}
+
+export function pickGidAt(map: TiledMap, tx: number, ty: number): number {
+  return pickTileAt(map, tx, ty)?.gid ?? 0;
+}
+
+/** 规范化拖拽得到的矩形选区，并裁剪到地图边界；完全在图外时返回 null。 */
+export function normalizeTileSelection(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  mapWidth: number,
+  mapHeight: number,
+): TileRect | null {
+  if (mapWidth <= 0 || mapHeight <= 0) {
+    return null;
+  }
+  const minX = Math.min(x1, x2);
+  const maxX = Math.max(x1, x2);
+  const minY = Math.min(y1, y2);
+  const maxY = Math.max(y1, y2);
+  if (maxX < 0 || maxY < 0 || minX >= mapWidth || minY >= mapHeight) {
+    return null;
+  }
+  const left = clamp(Math.floor(minX), 0, mapWidth - 1);
+  const right = clamp(Math.floor(maxX), 0, mapWidth - 1);
+  const top = clamp(Math.floor(minY), 0, mapHeight - 1);
+  const bottom = clamp(Math.floor(maxY), 0, mapHeight - 1);
+  return {
+    x: left,
+    y: top,
+    width: right - left + 1,
+    height: bottom - top + 1,
+  };
+}
+
+/** 把矩形选区裁剪到地图边界内，坐标与尺寸保持整数格。 */
+export function clipTileRect(
+  rect: TileRect,
+  mapWidth: number,
+  mapHeight: number,
+): TileRect | null {
+  if (
+    !rect ||
+    !Number.isFinite(rect.x) ||
+    !Number.isFinite(rect.y) ||
+    !Number.isFinite(rect.width) ||
+    !Number.isFinite(rect.height) ||
+    mapWidth <= 0 ||
+    mapHeight <= 0
+  ) {
+    return null;
+  }
+  const x = Math.floor(rect.x);
+  const y = Math.floor(rect.y);
+  const width = Math.floor(rect.width);
+  const height = Math.floor(rect.height);
+  if (width <= 0 || height <= 0) {
+    return null;
+  }
+  const left = Math.max(0, x);
+  const top = Math.max(0, y);
+  const right = Math.min(mapWidth, x + width);
+  const bottom = Math.min(mapHeight, y + height);
+  if (right <= left || bottom <= top) {
+    return null;
+  }
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+/** 复制当前图块层选区（保留 0 空图块），超出地图的部分会被裁掉。 */
+export function copyTileRegion(
+  map: TiledMap,
+  layerName: string,
+  rect: TileRect,
+): TileClipboard | null {
+  const layer = findTileLayer(map, layerName);
+  if (!layer) {
+    return null;
+  }
+  const clipped = clipTileRect(rect, map.width, map.height);
+  if (!clipped) {
+    return null;
+  }
+  const data = new Array<number>(clipped.width * clipped.height);
+  for (let y = 0; y < clipped.height; y += 1) {
+    for (let x = 0; x < clipped.width; x += 1) {
+      const sourceIndex = (clipped.y + y) * map.width + (clipped.x + x);
+      data[y * clipped.width + x] = layer.data[sourceIndex] ?? 0;
+    }
+  }
+  return {
+    width: clipped.width,
+    height: clipped.height,
+    data,
+    sourceLayer: layerName,
+  };
+}
+
+/** 清空当前图块层选区；普通图层会同步碰撞（碰撞层锁定时不改写）。 */
+export function clearTileRegion(
+  map: TiledMap,
+  layerName: string,
+  rect: TileRect,
+): boolean {
+  const layer = findTileLayer(map, layerName);
+  if (!layer || layer.locked) {
+    return false;
+  }
+  const clipped = clipTileRect(rect, map.width, map.height);
+  if (!clipped) {
+    return false;
+  }
+  let changed = false;
+  for (let y = clipped.y; y < clipped.y + clipped.height; y += 1) {
+    for (let x = clipped.x; x < clipped.x + clipped.width; x += 1) {
+      const index = y * map.width + x;
+      if ((layer.data[index] ?? 0) === 0) {
+        continue;
+      }
+      layer.data[index] = 0;
+      changed = true;
+      if (layerName !== 'collision') {
+        syncCollisionAt(map, x, y);
+      }
+    }
+  }
+  return changed;
+}
+
+export interface TileCutResult {
+  clipboard: TileClipboard;
+  changed: boolean;
+}
+
+/** 剪切当前图块层选区：返回剪贴板并清空源区域；锁定图层不可剪切。 */
+export function cutTileRegion(
+  map: TiledMap,
+  layerName: string,
+  rect: TileRect,
+): TileCutResult | null {
+  const layer = findTileLayer(map, layerName);
+  if (!layer || layer.locked) {
+    return null;
+  }
+  const clipboard = copyTileRegion(map, layerName, rect);
+  if (!clipboard) {
+    return null;
+  }
+  const changed = clearTileRegion(map, layerName, rect);
+  return { clipboard, changed };
+}
+
+/** 将剪贴板内容按左上角目标格盖章到当前图块层，超出地图部分裁剪。 */
+export function pasteTileClipboard(
+  map: TiledMap,
+  layerName: string,
+  clipboard: TileClipboard,
+  targetX: number,
+  targetY: number,
+): boolean {
+  const layer = findTileLayer(map, layerName);
+  if (!layer || layer.locked) {
+    return false;
+  }
+  if (
+    clipboard.width <= 0 ||
+    clipboard.height <= 0 ||
+    clipboard.data.length < clipboard.width * clipboard.height
+  ) {
+    return false;
+  }
+  let changed = false;
+  for (let cy = 0; cy < clipboard.height; cy += 1) {
+    for (let cx = 0; cx < clipboard.width; cx += 1) {
+      const tx = Math.floor(targetX) + cx;
+      const ty = Math.floor(targetY) + cy;
+      if (tx < 0 || ty < 0 || tx >= map.width || ty >= map.height) {
+        continue;
+      }
+      const gid = clipboard.data[cy * clipboard.width + cx] ?? 0;
+      const index = ty * map.width + tx;
+      if ((layer.data[index] ?? 0) === gid) {
+        continue;
+      }
+      layer.data[index] = gid;
+      changed = true;
+      if (layerName !== 'collision') {
+        syncCollisionAt(map, tx, ty);
+      }
+    }
+  }
+  return changed;
+}
+
+/** 统计剪贴板中的非空图块数量，供界面摘要使用。 */
+export function clipboardTileCount(clipboard: TileClipboard | null): number {
+  if (!clipboard) {
+    return 0;
+  }
+  return clipboard.data.reduce((count, gid) => count + (gid > 0 ? 1 : 0), 0);
+}
+
+/** 返回两点连线经过的所有图块格（含两端），避免快速拖动漏格。 */
+export function cellsBetween(
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+): { x: number; y: number }[] {
+  const cells: { x: number; y: number }[] = [];
+  let x = Math.floor(x0);
+  let y = Math.floor(y0);
+  const endX = Math.floor(x1);
+  const endY = Math.floor(y1);
+  const dx = Math.abs(endX - x);
+  const dy = Math.abs(endY - y);
+  const stepX = x < endX ? 1 : -1;
+  const stepY = y < endY ? 1 : -1;
+  let error = dx - dy;
+  while (true) {
+    cells.push({ x, y });
+    if (x === endX && y === endY) {
+      break;
+    }
+    const doubled = error * 2;
+    if (doubled > -dy) {
+      error -= dy;
+      x += stepX;
+    }
+    if (doubled < dx) {
+      error += dx;
+      y += stepY;
+    }
+  }
+  return cells;
 }
 
 export function getPropertyValue(
@@ -531,7 +886,7 @@ export function hitTestObject(
   zoom: number,
 ): TiledObject | null {
   const layer = objectLayer(map);
-  if (!layer) {
+  if (!layer || layer.visible === false) {
     return null;
   }
   const pointRadius = 10 / zoom;
@@ -662,6 +1017,93 @@ export function transitionTiles(object: TiledObject, size: number): {
   return {
     width: Math.max(1, Math.round((object.width || size) / size)),
     height: Math.max(1, Math.round((object.height || size) / size)),
+  };
+}
+
+/**
+ * 设置传送区域尺寸；历史点传送（point + 0 宽高）在修改尺寸时转换为
+ * 对齐当前格左上角的矩形区域，使画布绘制、命中测试与运行时一致。
+ */
+export function applyTransitionSize(
+  object: TiledObject,
+  widthTiles: number,
+  heightTiles: number,
+  size: number,
+): boolean {
+  const width = Math.max(1, Math.round(widthTiles)) * size;
+  const height = Math.max(1, Math.round(heightTiles)) * size;
+  if (object.point) {
+    const tileX = Math.floor(object.x / size);
+    const tileY = Math.floor(object.y / size);
+    const x = tileX * size;
+    const y = tileY * size;
+    delete object.point;
+    object.x = x;
+    object.y = y;
+    object.width = width;
+    object.height = height;
+    return true;
+  }
+  if (object.width === width && object.height === height) {
+    return false;
+  }
+  object.width = width;
+  object.height = height;
+  return true;
+}
+
+export interface SpritePreviewBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * 估算 NPC 在画布上的显示范围（与 world-sprite / world-adapter 的定位规则一致），
+ * 用于按 displayWidth/displayHeight/scale/origin/offset 绘制预览框。
+ */
+export function npcPreviewBounds(
+  object: TiledObject,
+  tileSizeValue: number,
+): SpritePreviewBounds | null {
+  if (object.type !== 'npc') {
+    return null;
+  }
+  const sprite = getObjectString(object, 'sprite', 'villager');
+  let width = tileSizeValue;
+  let height = tileSizeValue;
+  if (sprite.startsWith('enemy:')) {
+    // createGameEntitySprite 对 enemy:<texture> 固定 52×52
+    width = 52;
+    height = 52;
+  } else {
+    const scale = getObjectNumber(object, 'scale', 0);
+    const displayWidth = getObjectNumber(object, 'displayWidth', 0);
+    const displayHeight = getObjectNumber(object, 'displayHeight', 0);
+    if (scale > 0) {
+      width = tileSizeValue * scale;
+      height = tileSizeValue * scale;
+    } else if (displayWidth > 0 && displayHeight > 0) {
+      width = displayWidth;
+      height = displayHeight;
+    } else if (displayHeight > 0) {
+      width = Math.max(tileSizeValue * 0.5, displayHeight);
+      height = displayHeight;
+    } else if (displayWidth > 0) {
+      width = displayWidth;
+      height = tileSizeValue;
+    }
+  }
+  const originX = getObjectNumber(object, 'originX', 0.5);
+  const originY = getObjectNumber(object, 'originY', 0.5);
+  const offsetX = getObjectNumber(object, 'offsetX', 0);
+  const offsetY = getObjectNumber(object, 'offsetY', 0);
+  return {
+    x: object.x + offsetX - width * originX,
+    y: object.y + offsetY - height * originY,
+    width,
+    height,
   };
 }
 
@@ -868,7 +1310,10 @@ export interface CreateMapOptions {
 export function createMap(options: CreateMapOptions): TiledMap {
   const { width, height, baseTileIndex, meta } = options;
   const tileset = defaultTileset(meta);
-  const baseGid = tileset.firstgid + Math.max(0, baseTileIndex);
+  const safeTileIndex = Math.max(0, baseTileIndex);
+  const baseGid = tileset.firstgid + safeTileIndex;
+  const baseTileSolid = (tileset.tiles ?? []).some((tile) => tile.id === safeTileIndex);
+  const collisionGid = baseTileSolid ? baseGid : 0;
   const ground: TiledTileLayer = {
     id: 1,
     name: 'ground',
@@ -915,7 +1360,7 @@ export function createMap(options: CreateMapOptions): TiledMap {
         type: 'tilelayer',
         width,
         height,
-        data: new Array<number>(width * height).fill(0),
+        data: new Array<number>(width * height).fill(collisionGid),
         visible: false,
         opacity: 1,
         x: 0,
@@ -976,6 +1421,123 @@ export function layerLocked(map: TiledMap, name: string): boolean {
   return Boolean(layer?.locked);
 }
 
+function uniqueSorted(values: string[]): string[] {
+  return [...new Set(values.map((value) => value.trim()).filter(Boolean))].sort((left, right) =>
+    left.localeCompare(right),
+  );
+}
+
+export interface RuntimeAtlasInput {
+  key: string;
+  frames: string[];
+  animations: string[];
+}
+
+export interface RuntimeSpriteCatalogInput {
+  /** 扫描 characters/*.png 得到的纹理名 */
+  characterTextures: string[];
+  /** 扫描 enemies/*.png 得到的纹理名 */
+  enemyTextures: string[];
+  /** 同时存在 png 与 json 的 atlas 定义 */
+  atlases: RuntimeAtlasInput[];
+  /** 内容包角色定义（取其 sprite 字段） */
+  characterDefs?: { sprite?: string }[];
+  /** 内容包敌人定义（取其 sprite 字段，而非 enemy id） */
+  enemyDefs?: { sprite?: string }[];
+}
+
+export interface RuntimeSpriteCatalog {
+  characterTextures: string[];
+  enemyTextures: string[];
+  atlasKeys: string[];
+  atlasFrames: Record<string, string[]>;
+  animations: string[];
+  spriteTextures: string[];
+  sprites: string[];
+}
+
+const WALK_DIRECTIONS = ['down', 'right', 'up', 'left'] as const;
+
+/**
+ * 汇总运行时真实可用的 NPC 贴图/动画/图集帧资源。
+ * 不读取现有地图里的 NPC sprite，避免把内容错误自证为合法。
+ */
+export function buildSpriteCatalog(
+  input: RuntimeSpriteCatalogInput,
+): RuntimeSpriteCatalog {
+  const characterTextures = uniqueSorted([
+    ...input.characterTextures,
+    ...(input.characterDefs ?? [])
+      .map((def) => def.sprite ?? '')
+      .filter(Boolean),
+  ]);
+  const enemyTextures = uniqueSorted([
+    ...input.enemyTextures,
+    ...(input.enemyDefs ?? [])
+      .map((def) => def.sprite ?? '')
+      .filter(Boolean),
+  ]);
+  const sortedAtlases = [...input.atlases].sort((left, right) =>
+    left.key.localeCompare(right.key),
+  );
+  const atlasKeys = uniqueSorted(sortedAtlases.map((atlas) => atlas.key));
+  const atlasFrames: Record<string, string[]> = {};
+  for (const atlas of sortedAtlases) {
+    atlasFrames[atlas.key] = uniqueSorted(atlas.frames);
+  }
+  const animations = uniqueSorted([
+    ...characterTextures.flatMap((texture) =>
+      WALK_DIRECTIONS.map((direction) => `${texture}-walk-${direction}`),
+    ),
+    ...sortedAtlases.flatMap((atlas) =>
+      atlas.animations
+        .map((animation) => animation.trim())
+        .filter(Boolean)
+        .map((animation) => `${atlas.key}-${animation}`),
+    ),
+  ]);
+  const spriteTextures = uniqueSorted([
+    ...characterTextures,
+    ...enemyTextures,
+    ...atlasKeys,
+  ]);
+  const sprites = uniqueSorted([
+    ...spriteTextures,
+    ...enemyTextures.map((texture) => `enemy:${texture}`),
+    ...atlasKeys.map((key) => `enemy:${key}`),
+  ]);
+  return {
+    characterTextures,
+    enemyTextures,
+    atlasKeys,
+    atlasFrames,
+    animations,
+    spriteTextures,
+    sprites,
+  };
+}
+
+/** 组合地图文件与 maps.json 的版本指纹，作为保存请求的 baseVersion。 */
+export function combineVersions(mapVersion: string, metaVersion: string): string {
+  return `${mapVersion}:${metaVersion}`;
+}
+
+/** 解析 baseVersion；格式非法时返回 null。 */
+export function splitVersions(
+  token: string,
+): { mapVersion: string; metaVersion: string } | null {
+  const separator = token.indexOf(':');
+  if (separator <= 0 || separator === token.length - 1) {
+    return null;
+  }
+  const mapVersion = token.slice(0, separator);
+  const metaVersion = token.slice(separator + 1);
+  if (!mapVersion || !metaVersion || metaVersion.includes(':')) {
+    return null;
+  }
+  return { mapVersion, metaVersion };
+}
+
 /** 校验地图对象对对话、物品、地图、出生点、旗帜与贴图的引用。 */
 export function validateMapContent(
   map: TiledMap,
@@ -1009,6 +1571,19 @@ export function validateMapContent(
   const itemIds = new Set(references.items.map((entry) => entry.id));
   const flags = new Set(references.flags);
   const sprites = new Set(references.sprites);
+  const spriteTextures = references.spriteTextures
+    ? new Set(references.spriteTextures)
+    : null;
+  const enemyTextures = references.enemyTextures
+    ? new Set(references.enemyTextures)
+    : null;
+  const atlasKeys = references.atlasKeys ? new Set(references.atlasKeys) : null;
+  const animations = references.animations
+    ? new Set(references.animations)
+    : null;
+  const atlasFrames = references.atlasFrames ?? null;
+  const hasCatalog =
+    spriteTextures !== null || enemyTextures !== null || atlasKeys !== null;
   const maps = new Map(references.maps.map((entry) => [entry.id, entry]));
   const names = new Map<string, number>();
 
@@ -1043,20 +1618,63 @@ export function validateMapContent(
       if (hideFlag && !flags.has(hideFlag)) {
         add('warning', `hideFlag 未在内容包中出现：${hideFlag}`);
       }
-      const sprite = getObjectString(object, 'sprite', 'villager');
-      if (sprite && !sprites.has(sprite)) {
-        add('warning', `NPC 贴图未在角色/敌人素材中登记：${sprite}`);
+      const spriteRaw = getObjectString(object, 'sprite', '');
+      const hasSpriteProperty = Boolean(
+        object.properties?.some((entry) => entry.name === 'sprite'),
+      );
+      const sprite = hasSpriteProperty ? spriteRaw : 'villager';
+      if (hasSpriteProperty && !spriteRaw.trim()) {
+        add('warning', 'NPC 贴图 sprite 为空');
+      } else if (sprite) {
+        if (sprite.startsWith('enemy:')) {
+          const texture = sprite.slice('enemy:'.length);
+          if (!texture) {
+            add('warning', 'NPC 敌人贴图缺少纹理名：enemy:');
+          } else if (hasCatalog) {
+            const validEnemyTexture =
+              (enemyTextures?.has(texture) ?? false) ||
+              (atlasKeys?.has(texture) ?? false);
+            if (!validEnemyTexture) {
+              add('warning', `NPC 敌人贴图纹理不存在：${texture}`);
+            }
+          } else if (!sprites.has(sprite)) {
+            add('warning', `NPC 贴图未在角色/敌人素材中登记：${sprite}`);
+          }
+        } else if (hasCatalog) {
+          const validTexture = spriteTextures
+            ? spriteTextures.has(sprite)
+            : sprites.has(sprite);
+          if (!validTexture) {
+            add('warning', `NPC 贴图资源不存在：${sprite}`);
+          }
+        } else if (!sprites.has(sprite)) {
+          add('warning', `NPC 贴图未在角色/敌人素材中登记：${sprite}`);
+        }
+      }
+      const animation = getObjectString(object, 'animation');
+      if (animation && animations && !animations.has(animation)) {
+        add('warning', `NPC 动画不存在：${animation}`);
+      }
+      const frame = getObjectString(object, 'frame').trim();
+      if (frame && atlasFrames) {
+        const texture = sprite.startsWith('enemy:')
+          ? sprite.slice('enemy:'.length)
+          : sprite;
+        const isAtlas =
+          (atlasKeys?.has(texture) ?? false) ||
+          Object.prototype.hasOwnProperty.call(atlasFrames, texture);
+        if (isAtlas) {
+          const frames = atlasFrames[texture] ?? [];
+          if (!frames.includes(frame)) {
+            add('warning', `NPC 图集帧不存在：${frame}（贴图 ${texture}）`);
+          }
+        } else {
+          add('warning', `NPC frame 仅适用于图集贴图：${sprite || '(空)'}`);
+        }
       }
       const schedule = getObjectString(object, 'schedule');
-      if (schedule) {
-        const valid = schedule
-          .split(',')
-          .every((part) =>
-            ['always', 'day', 'night', 'dawn', 'dusk'].includes(part.trim().toLowerCase()),
-          );
-        if (!valid) {
-          add('warning', `NPC 日程无法识别：${schedule}`);
-        }
+      if (schedule && !isValidNpcSchedule(schedule)) {
+        add('warning', `NPC 日程无法识别：${schedule}`);
       }
     } else if (object.type === 'chest') {
       const itemId = getObjectString(object, 'itemId');

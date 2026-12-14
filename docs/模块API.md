@@ -56,7 +56,7 @@ UI / 场景适配（contents/<game>/ui、contents/<game>/game）
 
 ### 内容包
 
-`RpgSession` 只接受 `RpgContentPack`：
+`RpgSession` 只接受 `RpgContentPack`；成就 `custom` 条件键可通过 `session.setCustomKey(key, value)` 写入并随存档/快照生效：
 
 ```ts
 const session = new RpgSession(content);
@@ -102,13 +102,13 @@ React 只依赖 `GameController` 与 `UiState`。新增交互时扩展 `@sylvie/
 
 | 包 / 应用 | 用途 |
 | --- | --- |
-| `@sylvie/rpg-content-tools` | 引用/数值/资源校验、JSON Schema、对话/任务 DSL、资源清单与占位图 |
-| `apps/map-editor` | 地图与对象编辑 |
-| `apps/dialogue-editor` | 对话节点图 |
-| `apps/sprite-editor` | 精灵表切分 / 打包 |
-| `apps/quest-editor` | 任务 JSON |
-| `apps/data-editor` | 物品 / 技能 / 敌人 JSON、CSV、战斗预览 |
-| `apps/achievement-editor` | 成就条件树与图鉴预览 |
+| `@sylvie/rpg-content-tools` | 引用/数值/资源校验、JSON Schema、对话/任务 DSL、资源清单与占位图、图集共享校验、`editor-io` 原子写与版本并发 |
+| `apps/map-editor` | 地图与对象编辑、矩形选区/剪贴板、资源/图集引用校验、版本化保存 |
+| `apps/dialogue-editor` | 对话节点图、运行时对齐预览、羁绊/机关模拟、命名情景、版本化保存 |
+| `apps/sprite-editor` | 精灵表切分 / 打包、动画元数据、已有图集资产库、覆盖保护 |
+| `apps/quest-editor` | 任务 JSON、流程图谱、试玩沙盒、撤销重做、版本化保存 |
+| `apps/data-editor` | 物品 / 技能 / 敌人 JSON、CSV 差异合并、批量数值、战斗预览 |
+| `apps/achievement-editor` | 成就条件树、条件试算模拟器、图鉴预览、版本化保存 |
 
 ## 新项目接入
 

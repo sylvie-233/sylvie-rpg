@@ -37,11 +37,21 @@ import type {
   DialogueReferences,
   DialogueUsage,
   NodePosition,
+  PreviewDefinitions,
   PreviewResources,
   PreviewResult,
 } from './dialogue-model';
+import { previewResourcesFromScenario } from './preview-scenario';
+import type { PreviewScenario } from './preview-scenario';
 
 const HISTORY_LIMIT = 100;
+const HISTORY_COALESCE_MS = 1500;
+
+export interface NodeMutationOptions {
+  /** 合并连续输入的历史记录（同一 key 在短时间内的多次修改只入栈一次） */
+  historyKey?: string;
+  skipHistory?: boolean;
+}
 
 interface Snapshot {
   dialogues: Record<string, DialogueDef>;
@@ -93,16 +103,28 @@ export interface DialogueEditorApi {
   message: string;
   selectDialogue: (id: string) => void;
   selectNode: (id: string | null) => void;
-  updateDialogue: (patch: Partial<Pick<DialogueDef, 'speaker' | 'portrait' | 'entry'>>) => void;
+  updateDialogue: (
+    patch: Partial<Pick<DialogueDef, 'speaker' | 'portrait' | 'entry'>>,
+    options?: NodeMutationOptions,
+  ) => void;
   renameDialogue: (id: string) => void;
   setEntry: (nodeId: string) => void;
-  updateNode: (nodeId: string, mutator: (node: DialogueNodeDef) => boolean | void) => void;
+  updateNode: (
+    nodeId: string,
+    mutator: (node: DialogueNodeDef) => boolean | void,
+    options?: NodeMutationOptions,
+  ) => boolean;
   renameNode: (nodeId: string, newId: string) => void;
   duplicateNode: (nodeId: string) => void;
   removeNode: (nodeId: string) => void;
   addNode: (position?: NodePosition) => void;
   addChoice: (nodeId: string) => void;
-  updateChoice: (nodeId: string, index: number, patch: Partial<DialogueChoiceDef>) => void;
+  updateChoice: (
+    nodeId: string,
+    index: number,
+    patch: Partial<DialogueChoiceDef>,
+    options?: NodeMutationOptions,
+  ) => void;
   removeChoice: (nodeId: string, index: number) => void;
   moveChoice: (nodeId: string, index: number, direction: -1 | 1) => void;
   setNodeCondition: (nodeId: string, condition: DialogueCondition | undefined) => void;
@@ -124,11 +146,14 @@ export interface DialogueEditorApi {
   redo: () => void;
   markSaved: (dialogues: Record<string, DialogueDef>) => void;
   importDialogues: (raw: unknown) => void;
-  startPreview: () => void;
+  startPreview: (startNodeId?: string | null) => void;
   stopPreview: () => void;
   advancePreview: () => void;
   choosePreview: (index: number) => void;
   updatePreviewResources: (updater: (previous: PreviewResources) => PreviewResources) => void;
+  applyPreviewScenario: (scenario: PreviewScenario) => void;
+  /** 每次编辑递增的修订号，用于保存期间判断是否出现了新编辑 */
+  getRevision: () => number;
   notify: (text: string) => void;
 }
 
@@ -137,6 +162,7 @@ export function useDialogueEditor(
   initialReferences: DialogueReferences,
   contentSets: DialogueReferenceSets,
   initialUsages: Record<string, DialogueUsage[]>,
+  previewDefinitions: PreviewDefinitions = {},
 ): DialogueEditorApi {
   const [initial] = useState(() =>
     buildInitial(initialDialogues, initialReferences, contentSets, initialUsages),
@@ -159,8 +185,8 @@ export function useDialogueEditor(
   const [redoStack, setRedoStack] = useState<Snapshot[]>([]);
   const [dirty, setDirty] = useState(false);
   const [message, setMessage] = useState('');
-  const [previewResources, setPreviewResourcesState] = useState<PreviewResources>(
-    createPreviewResources,
+  const [previewResources, setPreviewResourcesState] = useState<PreviewResources>(() =>
+    createPreviewResources(previewDefinitions),
   );
   const [preview, setPreview] = useState<PreviewResult | null>(null);
   const [previewActive, setPreviewActive] = useState(false);
@@ -171,6 +197,33 @@ export function useDialogueEditor(
   const graphPositionsRef = useRef(graphPositions);
   const messageTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const previewActiveRef = useRef(previewActive);
+  const previewStartRef = useRef<string | null>(null);
+  const revisionRef = useRef(0);
+  const lastHistoryKeyRef = useRef<string | null>(null);
+  const lastHistoryTimeRef = useRef(0);
+
+  const bumpRevision = useCallback(() => {
+    revisionRef.current += 1;
+  }, []);
+
+  const getRevision = useCallback(() => revisionRef.current, []);
+
+  const applyGraphPositions = useCallback(
+    (positions: Record<string, NodePosition>) => {
+      graphPositionsRef.current = positions;
+      setGraphPositionsState(positions);
+    },
+    [],
+  );
+
+  const updateGraphPositions = useCallback(
+    (updater: (previous: Record<string, NodePosition>) => Record<string, NodePosition>) => {
+      const next = updater(graphPositionsRef.current);
+      graphPositionsRef.current = next;
+      setGraphPositionsState(next);
+    },
+    [],
+  );
 
   const syncRefs = useCallback(
     (
@@ -206,9 +259,23 @@ export function useDialogueEditor(
     previewActiveRef.current = previewActive;
   }, [previewActive]);
 
-  const pushHistory = useCallback(() => {
+  const pushHistory = useCallback((coalesceKey?: string) => {
+    const now = Date.now();
+    if (
+      coalesceKey &&
+      lastHistoryKeyRef.current === coalesceKey &&
+      now - lastHistoryTimeRef.current <= HISTORY_COALESCE_MS
+    ) {
+      // 连续输入合并为一步历史，避免长文本挤爆 100 步撤销栈
+      lastHistoryTimeRef.current = now;
+      setRedoStack([]);
+      return;
+    }
+    lastHistoryKeyRef.current = coalesceKey ?? null;
+    lastHistoryTimeRef.current = now;
     const snapshot: Snapshot = {
-      dialogues: cloneDialogues(dialoguesRef.current),
+      // 所有修改路径都会先克隆对话再写回，旧对象可安全共享引用
+      dialogues: dialoguesRef.current,
       activeId: activeIdRef.current,
       selectedNodeId: selectedNodeIdRef.current,
     };
@@ -228,31 +295,43 @@ export function useDialogueEditor(
       nextActiveId: string,
       nextSelected: string | null,
       recordHistory: boolean,
+      historyKey?: string,
     ) => {
       if (recordHistory) {
-        pushHistory();
+        pushHistory(historyKey);
       }
       syncRefs(nextDialogues, nextActiveId, nextSelected);
       setDialoguesState(nextDialogues);
       setActiveIdState(nextActiveId);
       setSelectedNodeIdState(nextSelected);
       setDirty(true);
+      bumpRevision();
       if (previewActiveRef.current) {
         stopPreviewInternal();
       }
     },
-    [pushHistory, stopPreviewInternal, syncRefs],
+    [bumpRevision, pushHistory, stopPreviewInternal, syncRefs],
   );
 
   const mutateActive = useCallback(
-    (mutator: (dialogue: DialogueDef) => boolean, recordHistory = true): boolean => {
+    (
+      mutator: (dialogue: DialogueDef) => boolean,
+      recordHistory = true,
+      historyKey?: string,
+    ): boolean => {
       const currentId = activeIdRef.current;
-      const next = cloneDialogues(dialoguesRef.current);
-      const dialogue = next[currentId];
-      if (!dialogue || !mutator(dialogue)) {
+      const current = dialoguesRef.current[currentId];
+      if (!current) {
         return false;
       }
-      adopt(next, currentId, selectedNodeIdRef.current, recordHistory);
+      // 仅克隆当前对话，其余对话保持不可变引用，减少逐字输入时的开销
+      const next = { ...dialoguesRef.current };
+      const dialogue = structuredClone(current);
+      next[currentId] = dialogue;
+      if (!mutator(dialogue)) {
+        return false;
+      }
+      adopt(next, currentId, selectedNodeIdRef.current, recordHistory, historyKey);
       return true;
     },
     [adopt],
@@ -268,34 +347,44 @@ export function useDialogueEditor(
       syncRefs(dialoguesRef.current, id, selected);
       setActiveIdState(id);
       setSelectedNodeIdState(selected);
-      setGraphPositionsState(resolveLayout(dialogue));
+      applyGraphPositions(resolveLayout(dialogue));
+      previewStartRef.current = null;
+      lastHistoryKeyRef.current = null;
       stopPreviewInternal();
     },
-    [stopPreviewInternal, syncRefs],
+    [applyGraphPositions, stopPreviewInternal, syncRefs],
   );
 
   const selectNode = useCallback(
     (id: string | null) => {
       selectedNodeIdRef.current = id;
       setSelectedNodeIdState(id);
+      lastHistoryKeyRef.current = null;
     },
     [],
   );
 
   const updateDialogue = useCallback(
-    (patch: Partial<Pick<DialogueDef, 'speaker' | 'portrait' | 'entry'>>) => {
-      mutateActive((dialogue) => {
-        if ('speaker' in patch) {
-          dialogue.speaker = patch.speaker;
-        }
-        if ('portrait' in patch) {
-          dialogue.portrait = patch.portrait;
-        }
-        if ('entry' in patch && patch.entry !== undefined) {
-          dialogue.entry = patch.entry;
-        }
-        return true;
-      });
+    (
+      patch: Partial<Pick<DialogueDef, 'speaker' | 'portrait' | 'entry'>>,
+      options?: NodeMutationOptions,
+    ) => {
+      mutateActive(
+        (dialogue) => {
+          if ('speaker' in patch) {
+            dialogue.speaker = patch.speaker;
+          }
+          if ('portrait' in patch) {
+            dialogue.portrait = patch.portrait;
+          }
+          if ('entry' in patch && patch.entry !== undefined) {
+            dialogue.entry = patch.entry;
+          }
+          return true;
+        },
+        !options?.skipHistory,
+        options?.historyKey,
+      );
     },
     [mutateActive],
   );
@@ -315,14 +404,15 @@ export function useDialogueEditor(
         notify(`对话 ID「${newId}」已存在`);
         return;
       }
-      const next = cloneDialogues(dialoguesRef.current);
+      const next = { ...dialoguesRef.current };
       const dialogue = next[currentId];
       if (!dialogue) {
         return;
       }
+      const renamed = structuredClone(dialogue);
+      renamed.id = newId;
       delete next[currentId];
-      dialogue.id = newId;
-      next[newId] = dialogue;
+      next[newId] = renamed;
       adopt(next, newId, selectedNodeIdRef.current, true);
       const usageCount = initial.usages[currentId]?.length ?? 0;
       notify(
@@ -349,15 +439,23 @@ export function useDialogueEditor(
   );
 
   const updateNode = useCallback(
-    (nodeId: string, mutator: (node: DialogueNodeDef) => boolean | void) => {
-      mutateActive((dialogue) => {
-        const node = dialogue.nodes[nodeId];
-        if (!node) {
-          return false;
-        }
-        const result = mutator(node);
-        return result !== false;
-      });
+    (
+      nodeId: string,
+      mutator: (node: DialogueNodeDef) => boolean | void,
+      options?: NodeMutationOptions,
+    ): boolean => {
+      return mutateActive(
+        (dialogue) => {
+          const node = dialogue.nodes[nodeId];
+          if (!node) {
+            return false;
+          }
+          const result = mutator(node);
+          return result !== false;
+        },
+        !options?.skipHistory,
+        options?.historyKey,
+      );
     },
     [mutateActive],
   );
@@ -376,19 +474,22 @@ export function useDialogueEditor(
       if (result.nodeId === nodeId) {
         return;
       }
-      const next = cloneDialogues(dialoguesRef.current);
-      next[activeIdRef.current] = result.dialogue;
+      const next = { ...dialoguesRef.current, [activeIdRef.current]: result.dialogue };
       adopt(next, activeIdRef.current, result.nodeId, true);
-      setGraphPositionsState((previous) => {
+      updateGraphPositions((previous) => {
         const positions = { ...previous };
-        if (positions[nodeId]) {
-          positions[result.nodeId] = positions[nodeId];
-          delete positions[nodeId];
+        const previousPosition =
+          positions[nodeId] ??
+          resolveLayout(dialogue)[nodeId] ??
+          result.dialogue.layout?.[result.nodeId];
+        if (previousPosition) {
+          positions[result.nodeId] = previousPosition;
         }
+        delete positions[nodeId];
         return positions;
       });
     },
-    [adopt, notify],
+    [adopt, notify, updateGraphPositions],
   );
 
   const duplicateNode = useCallback(
@@ -401,18 +502,18 @@ export function useDialogueEditor(
       if (result.newId === nodeId) {
         return;
       }
-      const next = cloneDialogues(dialoguesRef.current);
-      next[activeIdRef.current] = result.dialogue;
+      const next = { ...dialoguesRef.current, [activeIdRef.current]: result.dialogue };
       adopt(next, activeIdRef.current, result.newId, true);
-      setGraphPositionsState((previous) => ({
+      updateGraphPositions((previous) => ({
         ...previous,
         [result.newId]:
           result.dialogue.layout?.[result.newId] ??
+          resolveLayout(result.dialogue)[result.newId] ??
           previous[nodeId] ?? { x: 120, y: 120 },
       }));
       notify(`已复制节点 ${result.newId}`);
     },
-    [adopt, notify],
+    [adopt, notify, updateGraphPositions],
   );
 
   const removeNode = useCallback(
@@ -421,21 +522,23 @@ export function useDialogueEditor(
       if (!dialogue?.nodes[nodeId]) {
         return;
       }
-      const next = cloneDialogues(dialoguesRef.current);
-      next[activeIdRef.current] = deleteNodeFromDialogue(dialogue, nodeId);
+      const next = {
+        ...dialoguesRef.current,
+        [activeIdRef.current]: deleteNodeFromDialogue(dialogue, nodeId),
+      };
       const selected =
         selectedNodeIdRef.current === nodeId
           ? next[activeIdRef.current]?.entry ?? null
           : selectedNodeIdRef.current;
       adopt(next, activeIdRef.current, selected, true);
-      setGraphPositionsState((previous) => {
+      updateGraphPositions((previous) => {
         const positions = { ...previous };
         delete positions[nodeId];
         return positions;
       });
       notify('节点已删除，所有指向它的连线已清除');
     },
-    [adopt, notify],
+    [adopt, notify, updateGraphPositions],
   );
 
   const addNode = useCallback(
@@ -473,11 +576,9 @@ export function useDialogueEditor(
         }
       }
       let newNodeId = '';
-      const next = cloneDialogues(dialoguesRef.current);
-      const dialogue = next[activeIdRef.current];
-      if (!dialogue) {
-        return;
-      }
+      const next = { ...dialoguesRef.current };
+      const dialogue = structuredClone(current);
+      next[activeIdRef.current] = dialogue;
       newNodeId = nextNodeId(dialogue, 'node');
       dialogue.nodes[newNodeId] = { text: '新对话' };
       dialogue.layout = {
@@ -491,13 +592,13 @@ export function useDialogueEditor(
         }
       }
       adopt(next, activeIdRef.current, newNodeId, true);
-      setGraphPositionsState((previous) => ({
+      updateGraphPositions((previous) => ({
         ...previous,
         [newNodeId]: basePosition,
       }));
       notify(`已添加节点 ${newNodeId}`);
     },
-    [adopt, notify],
+    [adopt, notify, updateGraphPositions],
   );
 
   const addChoice = useCallback(
@@ -513,14 +614,23 @@ export function useDialogueEditor(
   );
 
   const updateChoice = useCallback(
-    (nodeId: string, index: number, patch: Partial<DialogueChoiceDef>) => {
-      updateNode(nodeId, (node) => {
-        const choice = node.choices?.[index];
-        if (!choice) {
-          return false;
-        }
-        Object.assign(choice, patch);
-      });
+    (
+      nodeId: string,
+      index: number,
+      patch: Partial<DialogueChoiceDef>,
+      options?: NodeMutationOptions,
+    ) => {
+      updateNode(
+        nodeId,
+        (node) => {
+          const choice = node.choices?.[index];
+          if (!choice) {
+            return false;
+          }
+          Object.assign(choice, patch);
+        },
+        options,
+      );
     },
     [updateNode],
   );
@@ -601,13 +711,12 @@ export function useDialogueEditor(
 
   const addDialogue = useCallback(() => {
     const id = nextDialogueId(dialoguesRef.current);
-    const next = cloneDialogues(dialoguesRef.current);
     const dialogue = createEmptyDialogue(id);
-    next[id] = dialogue;
+    const next = { ...dialoguesRef.current, [id]: dialogue };
     adopt(next, id, dialogue.entry, true);
-    setGraphPositionsState(resolveLayout(dialogue));
+    applyGraphPositions(resolveLayout(dialogue));
     notify(`已创建对话 ${id}`);
-  }, [adopt, notify]);
+  }, [adopt, applyGraphPositions, notify]);
 
   const duplicateDialogue = useCallback(() => {
     const current = dialoguesRef.current[activeIdRef.current];
@@ -615,14 +724,13 @@ export function useDialogueEditor(
       return;
     }
     const id = nextDialogueId(dialoguesRef.current, `${activeIdRef.current}_copy`);
-    const next = cloneDialogues(dialoguesRef.current);
     const copy = structuredClone(current);
     copy.id = id;
-    next[id] = copy;
+    const next = { ...dialoguesRef.current, [id]: copy };
     adopt(next, id, copy.entry, true);
-    setGraphPositionsState(resolveLayout(copy));
+    applyGraphPositions(resolveLayout(copy));
     notify(`已复制为 ${id}`);
-  }, [adopt, notify]);
+  }, [adopt, applyGraphPositions, notify]);
 
   const removeDialogue = useCallback(() => {
     const ids = Object.keys(dialoguesRef.current);
@@ -631,35 +739,37 @@ export function useDialogueEditor(
       return;
     }
     const currentId = activeIdRef.current;
-    const next = cloneDialogues(dialoguesRef.current);
+    const next = { ...dialoguesRef.current };
     delete next[currentId];
     const nextId = Object.keys(next).sort()[0] ?? '';
     const dialogue = nextId ? next[nextId] : null;
     adopt(next, nextId, dialogue?.entry ?? null, true);
-    setGraphPositionsState(dialogue ? resolveLayout(dialogue) : {});
+    applyGraphPositions(dialogue ? resolveLayout(dialogue) : {});
     notify(`已删除对话 ${currentId}`);
-  }, [adopt, notify]);
+  }, [adopt, applyGraphPositions, notify]);
 
-  const setGraphPositions = useCallback((positions: Record<string, NodePosition>) => {
-    graphPositionsRef.current = positions;
-    setGraphPositionsState(positions);
-  }, []);
+  const setGraphPositions = useCallback(
+    (positions: Record<string, NodePosition>) => {
+      applyGraphPositions(positions);
+      bumpRevision();
+    },
+    [applyGraphPositions, bumpRevision],
+  );
 
   const commitGraphPositions = useCallback(() => {
     const current = dialoguesRef.current[activeIdRef.current];
     if (!current) {
       return;
     }
-    const next = cloneDialogues(dialoguesRef.current);
-    const dialogue = next[activeIdRef.current];
-    if (!dialogue) {
-      return;
-    }
+    const dialogue = structuredClone(current);
     dialogue.layout = { ...graphPositionsRef.current };
+    const next = { ...dialoguesRef.current, [activeIdRef.current]: dialogue };
     syncRefs(next, activeIdRef.current, selectedNodeIdRef.current);
     setDialoguesState(next);
     setDirty(true);
-  }, [syncRefs]);
+    lastHistoryKeyRef.current = null;
+    bumpRevision();
+  }, [bumpRevision, syncRefs]);
 
   const beginNodeDrag = useCallback(() => {
     pushHistory();
@@ -671,16 +781,14 @@ export function useDialogueEditor(
       return {};
     }
     const positions = autoLayout(current);
-    setGraphPositions(positions);
-    const next = cloneDialogues(dialoguesRef.current);
-    const dialogue = next[activeIdRef.current];
-    if (dialogue) {
-      dialogue.layout = positions;
-      adopt(next, activeIdRef.current, selectedNodeIdRef.current, true);
-    }
+    const dialogue = structuredClone(current);
+    dialogue.layout = positions;
+    const next = { ...dialoguesRef.current, [activeIdRef.current]: dialogue };
+    adopt(next, activeIdRef.current, selectedNodeIdRef.current, true);
+    applyGraphPositions(positions);
     notify('已重新自动排列节点');
     return positions;
-  }, [adopt, notify, setGraphPositions]);
+  }, [adopt, applyGraphPositions, notify]);
 
   const undo = useCallback(() => {
     const snapshot = undoStack[undoStack.length - 1];
@@ -688,7 +796,7 @@ export function useDialogueEditor(
       return;
     }
     const current: Snapshot = {
-      dialogues: cloneDialogues(dialoguesRef.current),
+      dialogues: dialoguesRef.current,
       activeId: activeIdRef.current,
       selectedNodeId: selectedNodeIdRef.current,
     };
@@ -699,11 +807,21 @@ export function useDialogueEditor(
     setActiveIdState(snapshot.activeId);
     setSelectedNodeIdState(snapshot.selectedNodeId);
     const dialogue = snapshot.dialogues[snapshot.activeId];
-    setGraphPositionsState(dialogue ? resolveLayout(dialogue) : {});
+    applyGraphPositions(dialogue ? resolveLayout(dialogue) : {});
     setDirty(true);
+    lastHistoryKeyRef.current = null;
+    bumpRevision();
     stopPreviewInternal();
     notify('已撤销');
-  }, [notify, redoStack, stopPreviewInternal, syncRefs, undoStack]);
+  }, [
+    applyGraphPositions,
+    bumpRevision,
+    notify,
+    redoStack,
+    stopPreviewInternal,
+    syncRefs,
+    undoStack,
+  ]);
 
   const redo = useCallback(() => {
     const snapshot = redoStack[redoStack.length - 1];
@@ -711,7 +829,7 @@ export function useDialogueEditor(
       return;
     }
     const current: Snapshot = {
-      dialogues: cloneDialogues(dialoguesRef.current),
+      dialogues: dialoguesRef.current,
       activeId: activeIdRef.current,
       selectedNodeId: selectedNodeIdRef.current,
     };
@@ -722,11 +840,21 @@ export function useDialogueEditor(
     setActiveIdState(snapshot.activeId);
     setSelectedNodeIdState(snapshot.selectedNodeId);
     const dialogue = snapshot.dialogues[snapshot.activeId];
-    setGraphPositionsState(dialogue ? resolveLayout(dialogue) : {});
+    applyGraphPositions(dialogue ? resolveLayout(dialogue) : {});
     setDirty(true);
+    lastHistoryKeyRef.current = null;
+    bumpRevision();
     stopPreviewInternal();
     notify('已重做');
-  }, [notify, redoStack, stopPreviewInternal, syncRefs, undoStack]);
+  }, [
+    applyGraphPositions,
+    bumpRevision,
+    notify,
+    redoStack,
+    stopPreviewInternal,
+    syncRefs,
+    undoStack,
+  ]);
 
   const markSaved = useCallback(
     (saved: Record<string, DialogueDef>) => {
@@ -741,11 +869,13 @@ export function useDialogueEditor(
       setActiveIdState(active);
       setSelectedNodeIdState(selected);
       const dialogue = saved[active];
-      setGraphPositionsState(dialogue ? resolveLayout(dialogue) : {});
+      applyGraphPositions(dialogue ? resolveLayout(dialogue) : {});
       setDirty(false);
+      lastHistoryKeyRef.current = null;
+      bumpRevision();
       notify('对话已保存');
     },
-    [notify, syncRefs],
+    [applyGraphPositions, bumpRevision, notify, syncRefs],
   );
 
   const importDialogues = useCallback(
@@ -763,15 +893,25 @@ export function useDialogueEditor(
         setDialoguesState(imported);
         setActiveIdState(first);
         setSelectedNodeIdState(dialogue?.entry ?? null);
-        setGraphPositionsState(dialogue ? resolveLayout(dialogue) : {});
+        applyGraphPositions(dialogue ? resolveLayout(dialogue) : {});
         setDirty(true);
+        lastHistoryKeyRef.current = null;
+        previewStartRef.current = null;
+        bumpRevision();
         stopPreviewInternal();
         notify(`已导入 ${ids.length} 个对话`);
       } catch (error) {
         notify(error instanceof Error ? error.message : '导入失败');
       }
     },
-    [notify, pushHistory, stopPreviewInternal, syncRefs],
+    [
+      applyGraphPositions,
+      bumpRevision,
+      notify,
+      pushHistory,
+      stopPreviewInternal,
+      syncRefs,
+    ],
   );
 
   const activeDialogue = dialogues[activeId] ?? null;
@@ -836,15 +976,25 @@ export function useDialogueEditor(
     return result;
   }, [activeId, dialogues, graphPositions]);
 
-  const startPreviewAction = useCallback(() => {
-    const dialogue = dialoguesRef.current[activeIdRef.current];
-    if (!dialogue) {
-      return;
-    }
-    setPreviewActive(true);
-    previewActiveRef.current = true;
-    setPreview(startPreview(dialogue, previewResources));
-  }, [previewResources]);
+  const startPreviewAction = useCallback(
+    (startNodeId?: string | null) => {
+      const dialogue = dialoguesRef.current[activeIdRef.current];
+      if (!dialogue) {
+        return;
+      }
+      const requested = startNodeId ? startNodeId : null;
+      if (requested && !dialogue.nodes[requested]) {
+        notify(`起始节点不存在：${requested}`);
+        return;
+      }
+      const start = requested ?? dialogue.entry;
+      previewStartRef.current = start;
+      setPreviewActive(true);
+      previewActiveRef.current = true;
+      setPreview(startPreview(dialogue, previewResources, start));
+    },
+    [notify, previewResources],
+  );
 
   const stopPreview = useCallback(() => {
     stopPreviewInternal();
@@ -875,7 +1025,8 @@ export function useDialogueEditor(
         if (previewActiveRef.current) {
           const dialogue = dialoguesRef.current[activeIdRef.current];
           if (dialogue) {
-            setPreview(startPreview(dialogue, next));
+            const start = previewStartRef.current ?? dialogue.entry;
+            setPreview(startPreview(dialogue, next, start));
           }
         }
         return next;
@@ -883,6 +1034,20 @@ export function useDialogueEditor(
     },
     [],
   );
+
+  const applyPreviewScenario = useCallback((scenario: PreviewScenario) => {
+    setPreviewResourcesState((previous) => {
+      const next = previewResourcesFromScenario(scenario, previous);
+      if (previewActiveRef.current) {
+        const dialogue = dialoguesRef.current[activeIdRef.current];
+        if (dialogue) {
+          const start = previewStartRef.current ?? dialogue.entry;
+          setPreview(startPreview(dialogue, next, start));
+        }
+      }
+      return next;
+    });
+  }, []);
 
   const previewChoices = preview?.node
     ? visibleChoices(preview.node, preview.state)
@@ -945,6 +1110,8 @@ export function useDialogueEditor(
     advancePreview: advancePreviewAction,
     choosePreview: choosePreviewAction,
     updatePreviewResources,
+    applyPreviewScenario,
+    getRevision,
     notify,
   };
 }

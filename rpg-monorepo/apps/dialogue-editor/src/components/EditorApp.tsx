@@ -6,7 +6,11 @@ import type { DragEvent } from 'react';
 import type { DialogueReferenceSets } from '@sylvie/rpg-content-tools';
 import type { DialogueDef } from '@sylvie/types';
 
-import type { DialogueReferences, DialogueUsage } from '@/lib/dialogue-model';
+import type {
+  DialogueReferences,
+  DialogueUsage,
+  PreviewDefinitions,
+} from '@/lib/dialogue-model';
 import { useDialogueEditor } from '@/lib/use-dialogue-editor';
 
 import { DialogueGraph } from './DialogueGraph';
@@ -19,15 +23,20 @@ import { Toolbar } from './Toolbar';
 
 interface EditorAppProps {
   initialDialogues: Record<string, DialogueDef>;
+  initialVersion: string;
   initialReferences: DialogueReferences;
   contentSets: DialogueReferenceSets;
+  previewDefinitions: PreviewDefinitions;
   usages: Record<string, DialogueUsage[]>;
 }
 
 interface SaveResponse {
   ok: boolean;
   dialogues?: Record<string, DialogueDef>;
+  version?: string;
   error?: string;
+  conflict?: boolean;
+  currentVersion?: string;
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -44,8 +53,10 @@ function isEditableTarget(target: EventTarget | null): boolean {
 
 export function EditorApp({
   initialDialogues,
+  initialVersion,
   initialReferences,
   contentSets,
+  previewDefinitions,
   usages,
 }: EditorAppProps) {
   const editor = useDialogueEditor(
@@ -53,11 +64,17 @@ export function EditorApp({
     initialReferences,
     contentSets,
     usages,
+    previewDefinitions,
   );
   const [saving, setSaving] = useState(false);
+  const [version, setVersion] = useState(initialVersion);
   const [rightTab, setRightTab] = useState<InspectorTab>('node');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const queryHandled = useRef(false);
+  const versionRef = useRef(initialVersion);
+  const editorRef = useRef(editor);
+  editorRef.current = editor;
+  const savingRef = useRef(false);
 
   // 支持从地图编辑器跳转：?dialogue=elder&node=first_1
   useEffect(() => {
@@ -82,26 +99,60 @@ export function EditorApp({
   }, [editor]);
 
   const save = useCallback(async (): Promise<boolean> => {
+    if (savingRef.current) {
+      return false;
+    }
+    const current = editorRef.current;
+    const snapshot = current.dialoguesForSave;
+    const saveRevision = current.getRevision();
+    const baseVersion = versionRef.current;
+    savingRef.current = true;
     setSaving(true);
     try {
       const response = await fetch('/api/dialogues', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dialogues: editor.dialoguesForSave }),
+        body: JSON.stringify({ dialogues: snapshot, baseVersion }),
       });
-      const data = (await response.json()) as SaveResponse;
-      if (!response.ok || !data.ok || !data.dialogues) {
+      let data: SaveResponse;
+      try {
+        data = (await response.json()) as SaveResponse;
+      } catch {
+        data = { ok: false, error: `保存失败（HTTP ${response.status}）` };
+      }
+      if (response.status === 409 || data.conflict) {
+        const message = data.error || '对话文件已被其它编辑器或标签页修改。';
+        if (
+          window.confirm(
+            `${message}\n\n是否重新加载最新内容？未保存的修改将丢失。`,
+          )
+        ) {
+          window.location.reload();
+        } else {
+          editorRef.current.notify('保存冲突：请刷新页面后再保存');
+        }
+        return false;
+      }
+      if (!response.ok || !data.ok || !data.dialogues || !data.version) {
         throw new Error(data.error || `保存失败（HTTP ${response.status}）`);
       }
-      editor.markSaved(data.dialogues);
+      versionRef.current = data.version;
+      setVersion(data.version);
+      const latest = editorRef.current;
+      if (latest.getRevision() === saveRevision) {
+        latest.markSaved(data.dialogues);
+      } else {
+        latest.notify('已保存，但保存期间有新编辑，当前修改已保留');
+      }
       return true;
     } catch (error) {
-      editor.notify(error instanceof Error ? error.message : '保存失败');
+      editorRef.current.notify(error instanceof Error ? error.message : '保存失败');
       return false;
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
-  }, [editor]);
+  }, []);
 
   const importFile = useCallback(
     async (file: File): Promise<void> => {
@@ -157,54 +208,59 @@ export function EditorApp({
 
   useEffect(() => {
     const handler = (event: KeyboardEvent): void => {
-      if (isEditableTarget(event.target)) {
-        return;
-      }
       const modifier = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
+      // 保存与预览快捷键在输入框聚焦时也必须生效
       if (modifier && key === 's') {
         event.preventDefault();
         void save();
         return;
       }
+      if (modifier && event.key === 'Enter') {
+        event.preventDefault();
+        setRightTab('preview');
+        editorRef.current.startPreview();
+        return;
+      }
+      if (isEditableTarget(event.target)) {
+        return;
+      }
+      const current = editorRef.current;
       if (modifier && key === 'z') {
         event.preventDefault();
         if (event.shiftKey) {
-          editor.redo();
+          current.redo();
         } else {
-          editor.undo();
+          current.undo();
         }
         return;
       }
       if (modifier && key === 'y') {
         event.preventDefault();
-        editor.redo();
-        return;
-      }
-      if (modifier && event.key === 'Enter') {
-        event.preventDefault();
-        setRightTab('preview');
-        editor.startPreview();
+        current.redo();
         return;
       }
       if (modifier) {
         return;
       }
-      if ((key === 'delete' || key === 'backspace') && editor.selectedNodeId) {
-        const nodeId = editor.selectedNodeId;
+      if (
+        (key === 'delete' || key === 'backspace') &&
+        current.selectedNodeId
+      ) {
+        const nodeId = current.selectedNodeId;
         event.preventDefault();
         if (window.confirm(`确定删除节点「${nodeId}」？`)) {
-          editor.removeNode(nodeId);
+          current.removeNode(nodeId);
         }
         return;
       }
       if (key === 'escape') {
-        editor.selectNode(null);
+        current.selectNode(null);
       }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [editor, save]);
+  }, [save]);
 
   const onDrop = (event: DragEvent<HTMLDivElement>): void => {
     event.preventDefault();
@@ -235,7 +291,7 @@ export function EditorApp({
         </div>
         <InspectorPanel editor={editor} tab={rightTab} onTab={setRightTab} />
       </main>
-      <StatusBar editor={editor} />
+      <StatusBar editor={editor} version={version} />
       <ReferenceDatalists references={editor.references} />
       <input
         ref={fileInputRef}

@@ -5,9 +5,15 @@ import type { DragEvent } from 'react';
 
 import type { MapMeta } from '@sylvie/types';
 
-import { objectLayer, serializeMap } from '@/lib/map-utils';
+import {
+  combineVersions,
+  objectLayer,
+  serializeMap,
+  splitVersions,
+} from '@/lib/map-utils';
 import type {
   EditorTool,
+  EditorVersions,
   MapEditorReferences,
   MapFile,
   TiledMap,
@@ -30,6 +36,7 @@ interface EditorAppProps {
   initialMetaList: MapMeta[];
   tilesetMeta: TilesetMeta;
   initialReferences: MapEditorReferences;
+  initialVersions: EditorVersions;
   tilesetImageUrl: string;
 }
 
@@ -38,7 +45,12 @@ interface SaveResponse {
   fileName?: string;
   map?: TiledMap;
   meta?: MapMeta;
+  version?: string;
+  mapVersion?: string;
+  metaVersion?: string;
   error?: string;
+  code?: string;
+  issues?: unknown[];
 }
 
 const TOOL_KEYS: Record<string, EditorTool> = {
@@ -48,6 +60,7 @@ const TOOL_KEYS: Record<string, EditorTool> = {
   g: 'fill',
   i: 'picker',
   c: 'collision',
+  m: 'tile-select',
   v: 'select',
   o: 'object',
 };
@@ -75,6 +88,7 @@ export function EditorApp({
   initialMetaList,
   tilesetMeta,
   initialReferences,
+  initialVersions,
   tilesetImageUrl,
 }: EditorAppProps) {
   const editor = useEditor(
@@ -83,11 +97,37 @@ export function EditorApp({
     tilesetMeta,
     initialReferences,
   );
+  const [, setVersions] = useState<EditorVersions>(initialVersions);
+  const versionsRef = useRef<EditorVersions>(initialVersions);
   const [saving, setSaving] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
   const [saveAsOpen, setSaveAsOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const queryHandled = useRef(false);
+
+  const rememberSavedVersion = useCallback(
+    (savedFileName: string, mapVersion: string, metaVersion: string) => {
+      setVersions((previous) => {
+        const next: EditorVersions = {
+          metaVersion,
+          mapFiles: {
+            ...previous.mapFiles,
+            [savedFileName]: mapVersion,
+          },
+        };
+        versionsRef.current = next;
+        return next;
+      });
+    },
+    [],
+  );
+
+  const confirmDiscard = useCallback((): boolean => {
+    if (!editor.dirty) {
+      return true;
+    }
+    return window.confirm('当前地图有未保存的修改，确定放弃这些修改吗？');
+  }, [editor.dirty]);
 
   // 支持从对话编辑器跳转：?map=village&object=npc_guard
   useEffect(() => {
@@ -107,6 +147,9 @@ export function EditorApp({
       editor.notify(`未找到地图：${mapId}`);
       return;
     }
+    if (!confirmDiscard()) {
+      return;
+    }
     const object = objectName
       ? objectLayer(file.map)?.objects.find((entry) => entry.name === objectName)
       : null;
@@ -114,7 +157,7 @@ export function EditorApp({
     if (object) {
       editor.selectObject(object.id);
     }
-  }, [editor]);
+  }, [confirmDiscard, editor]);
 
   const saveToRepo = useCallback(
     async (targetFileName: string): Promise<boolean> => {
@@ -127,6 +170,12 @@ export function EditorApp({
           width: editor.map.width,
           height: editor.map.height,
         };
+        const baseMapVersion =
+          versionsRef.current.mapFiles[targetFileName] ?? 'missing';
+        const baseVersion = combineVersions(
+          baseMapVersion,
+          versionsRef.current.metaVersion,
+        );
         const response = await fetch('/api/maps', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -134,9 +183,22 @@ export function EditorApp({
             fileName: targetFileName,
             map: editor.map,
             meta,
+            baseVersion,
           }),
         });
         const data = (await response.json()) as SaveResponse;
+        if (response.status === 409 || data.code === 'VERSION_CONFLICT') {
+          const message =
+            data.error || '内容文件已被其它编辑器或标签页修改，请刷新后重试';
+          editor.notify(message);
+          if (
+            typeof window !== 'undefined' &&
+            window.confirm(`${message}\n\n是否刷新页面以加载最新内容？`)
+          ) {
+            window.location.reload();
+          }
+          return false;
+        }
         if (
           !response.ok ||
           !data.ok ||
@@ -145,6 +207,14 @@ export function EditorApp({
           !data.meta
         ) {
           throw new Error(data.error || `保存失败（HTTP ${response.status}）`);
+        }
+        if (data.mapVersion && data.metaVersion) {
+          rememberSavedVersion(data.fileName, data.mapVersion, data.metaVersion);
+        } else if (data.version) {
+          const parsed = splitVersions(data.version);
+          if (parsed) {
+            rememberSavedVersion(data.fileName, parsed.mapVersion, parsed.metaVersion);
+          }
         }
         editor.markSaved(data.fileName, data.map, data.meta);
         return true;
@@ -155,11 +225,14 @@ export function EditorApp({
         setSaving(false);
       }
     },
-    [editor],
+    [editor, rememberSavedVersion],
   );
 
   const importFile = useCallback(
     async (file: File): Promise<void> => {
+      if (!confirmDiscard()) {
+        return;
+      }
       try {
         const text = await file.text();
         editor.importMap(text, sanitizeFileName(file.name));
@@ -167,8 +240,26 @@ export function EditorApp({
         editor.notify(error instanceof Error ? error.message : '读取文件失败');
       }
     },
-    [editor],
+    [confirmDiscard, editor],
   );
+
+  const openFile = useCallback(
+    (file: MapFile): boolean => {
+      if (!confirmDiscard()) {
+        return false;
+      }
+      editor.loadFile(file);
+      return true;
+    },
+    [confirmDiscard, editor],
+  );
+
+  const requestNew = useCallback(() => {
+    if (!confirmDiscard()) {
+      return;
+    }
+    setNewOpen(true);
+  }, [confirmDiscard]);
 
   useEffect(() => {
     document.title = `${editor.dirty ? '● ' : ''}${editor.fileName} · 月影地图编辑器`;
@@ -190,11 +281,21 @@ export function EditorApp({
 
   useEffect(() => {
     const handler = (event: KeyboardEvent): void => {
+      const modifier = event.ctrlKey || event.metaKey;
+      const key = event.key.toLowerCase();
+      // 工具内保存：即使焦点在输入框中也拦截并保存
+      if (modifier && key === 's') {
+        event.preventDefault();
+        if (event.shiftKey) {
+          setSaveAsOpen(true);
+        } else {
+          void saveToRepo(editor.fileName);
+        }
+        return;
+      }
       if (isEditableTarget(event.target)) {
         return;
       }
-      const modifier = event.ctrlKey || event.metaKey;
-      const key = event.key.toLowerCase();
       if (modifier && key === 'z') {
         event.preventDefault();
         if (event.shiftKey) {
@@ -209,15 +310,6 @@ export function EditorApp({
         editor.redo();
         return;
       }
-      if (modifier && key === 's') {
-        event.preventDefault();
-        if (event.shiftKey) {
-          setSaveAsOpen(true);
-        } else {
-          void saveToRepo(editor.fileName);
-        }
-        return;
-      }
       if (modifier && key === 'o') {
         event.preventDefault();
         fileInputRef.current?.click();
@@ -225,13 +317,31 @@ export function EditorApp({
       }
       if (modifier && key === 'n') {
         event.preventDefault();
-        setNewOpen(true);
+        requestNew();
         return;
       }
       if (modifier && key === 'd') {
         if (editor.selectedObjectId !== null) {
           event.preventDefault();
           editor.duplicateSelectedObject();
+        }
+        return;
+      }
+      if (modifier && key === 'c') {
+        if (editor.copySelection()) {
+          event.preventDefault();
+        }
+        return;
+      }
+      if (modifier && key === 'x') {
+        if (editor.cutSelection()) {
+          event.preventDefault();
+        }
+        return;
+      }
+      if (modifier && key === 'v') {
+        if (editor.enterPasteMode()) {
+          event.preventDefault();
         }
         return;
       }
@@ -245,13 +355,31 @@ export function EditorApp({
         return;
       }
       if (key === 'delete' || key === 'backspace') {
+        if (editor.tool === 'tile-select' && editor.tileSelection) {
+          event.preventDefault();
+          editor.clearSelectedTiles();
+          return;
+        }
         if (editor.selectedObjectId !== null) {
           event.preventDefault();
           editor.deleteSelectedObject();
+          return;
+        }
+        if (editor.tileSelection) {
+          event.preventDefault();
+          editor.clearSelectedTiles();
         }
         return;
       }
       if (key === 'escape') {
+        if (editor.pasteMode) {
+          editor.exitPasteMode();
+          return;
+        }
+        if (editor.tileSelection) {
+          editor.clearTileSelection();
+          return;
+        }
         editor.selectObject(null);
       }
     };
@@ -259,7 +387,7 @@ export function EditorApp({
     return () => {
       window.removeEventListener('keydown', handler);
     };
-  }, [editor, saveToRepo]);
+  }, [editor, requestNew, saveToRepo]);
 
   const download = (): void => {
     const blob = new Blob([serializeMap(editor.map)], {
@@ -293,7 +421,8 @@ export function EditorApp({
       <Toolbar
         editor={editor}
         saving={saving}
-        onNew={() => setNewOpen(true)}
+        onNew={requestNew}
+        onOpenFile={openFile}
         onImport={() => fileInputRef.current?.click()}
         onSave={() => void saveToRepo(editor.fileName)}
         onSaveAs={() => setSaveAsOpen(true)}

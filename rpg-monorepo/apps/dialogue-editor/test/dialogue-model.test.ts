@@ -88,7 +88,7 @@ describe('对话模型', () => {
   it('构建端口、连线并识别不可达节点', () => {
     const dialogue = fixture().intro;
     const ports = outgoingPorts(dialogue.nodes.open!);
-    expect(ports.map((port) => port.handle)).toEqual(['choice-0', 'choice-1']);
+    expect(ports.map((port) => port.handle)).toEqual(['next', 'choice-0', 'choice-1']);
 
     const edges = buildDialogueEdges(dialogue);
     expect(edges.some((edge) => edge.source === 'start' && edge.target === 'gate')).toBe(true);
@@ -122,7 +122,7 @@ describe('对话模型', () => {
     const issues = validateDialogues({ intro: dialogue });
     expect(issues.some((issue) => issue.message.includes('入口节点不存在'))).toBe(true);
     expect(issues.some((issue) => issue.message.includes('不存在的节点「nowhere」'))).toBe(true);
-    expect(issues.some((issue) => issue.message.includes('next 不会生效'))).toBe(true);
+    expect(issues.some((issue) => issue.message.includes('兜底'))).toBe(true);
     expect(issues.some((issue) => issue.message.includes('文本为空'))).toBe(true);
   });
 
@@ -159,7 +159,7 @@ describe('对话模型', () => {
     // start → gate 条件不满足，解析后直接落到 fallback 的 closed
     const closed = advancePreview(dialogue, start);
     expect(closed.nodeId).toBe('closed');
-    expect(closed.visited).toEqual(['start', 'closed']);
+    expect(closed.visited).toEqual(['start', 'gate', 'closed']);
 
     // 满足 gate 条件时解析到 open，再选择选项进入 end
     const openedResources = createPreviewResources();
@@ -167,10 +167,10 @@ describe('对话模型', () => {
     const openedStart = startPreview(dialogue, openedResources);
     const open = advancePreview(dialogue, openedStart);
     expect(open.nodeId).toBe('open');
-    expect(open.visited).toEqual(['start', 'open']);
+    expect(open.visited).toEqual(['start', 'gate', 'open']);
     const end = choosePreview(dialogue, open, 0);
     expect(end.nodeId).toBe('end');
-    expect(end.visited).toEqual(['start', 'open', 'end']);
+    expect(end.visited).toEqual(['start', 'gate', 'open', 'end']);
   });
 
   it('预览按条件路由、应用效果并处理选项', () => {

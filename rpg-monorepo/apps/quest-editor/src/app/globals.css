@@ -69,8 +69,87 @@ textarea {
 
 .editor-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
+}
+
+.editor-conflict {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border: 1px solid rgba(230, 180, 80, 0.55);
+  border-radius: 6px;
+  background: rgba(230, 180, 80, 0.1);
+}
+
+.editor-conflict strong {
+  color: var(--gold-bright);
+}
+
+.editor-conflict p {
+  margin: 4px 0 0;
+  color: #e6d6b0;
+  font-size: 0.86em;
+}
+
+.editor-issues li {
+  margin: 2px 0;
+}
+
+.editor-issues li > span {
+  display: inline-block;
+  min-width: 34px;
+  margin-right: 6px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 0.86em;
+  text-align: center;
+}
+
+.editor-issues li.is-error > span {
+  background: rgba(214, 106, 106, 0.25);
+  color: #f0b4b4;
+}
+
+.editor-issues li.is-warning > span {
+  background: rgba(230, 180, 80, 0.2);
+  color: #f0d99a;
+}
+
+.editor-issues li.is-warning {
+  color: #d6c8a4;
+}
+
+.rename-impact {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgba(126, 231, 135, 0.28);
+  border-radius: 6px;
+  background: rgba(126, 231, 135, 0.06);
+  font-size: 0.78em;
+}
+
+.rename-impact.has-refs {
+  border-color: rgba(230, 180, 80, 0.45);
+  background: rgba(230, 180, 80, 0.08);
+}
+
+.rename-impact strong {
+  color: var(--gold-bright);
+}
+
+.rename-impact pre {
+  margin: 6px 0 0;
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 1em;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .editor-saved {
@@ -331,8 +410,16 @@ textarea {
 
 .editor-footer {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 10px;
   padding-bottom: 24px;
+}
+
+.editor-warning-text {
+  margin-right: auto;
+  color: #e2c47e;
+  font-size: 0.78em;
 }
 
 .editor-empty {
@@ -525,10 +612,502 @@ textarea {
   margin-top: 12px;
 }
 
-.quest-flow-achievements h3 {
+.quest-flow-achievements h3,
+.quest-flow-group h3 {
   margin: 0 0 6px;
   font-size: 14px;
   color: #cbd5e1;
+}
+
+.quest-flow-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.quest-flow-warnings {
+  margin: 8px 0 12px;
+  padding: 8px 10px;
+  border: 1px solid rgba(230, 180, 80, 0.35);
+  border-radius: 6px;
+  background: rgba(230, 180, 80, 0.07);
+  font-size: 0.8em;
+}
+
+.quest-flow-warnings strong {
+  color: var(--gold-bright);
+}
+
+.quest-flow-warnings ul,
+.quest-flow-diagnostics-all ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.quest-flow-warnings li > span,
+.quest-flow-diagnostics-all li > span {
+  display: inline-block;
+  min-width: 34px;
+  margin-right: 6px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 0.9em;
+  text-align: center;
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+}
+
+.quest-flow-warnings li.is-error > span,
+.quest-flow-diagnostics-all li.is-error > span {
+  background: rgba(214, 106, 106, 0.25);
+  color: #f0b4b4;
+}
+
+.quest-flow-warnings li.is-warning > span,
+.quest-flow-diagnostics-all li.is-warning > span {
+  background: rgba(230, 180, 80, 0.2);
+  color: #f0d99a;
+}
+
+.quest-flow-warnings li.is-info > span,
+.quest-flow-diagnostics-all li.is-info > span {
+  background: rgba(121, 192, 255, 0.18);
+  color: #9ecbff;
+}
+
+.quest-flow-diagnostics-all {
+  margin-top: 12px;
+  font-size: 0.8em;
+  color: #cbd5e1;
+}
+
+.quest-flow-diagnostics-all summary {
+  cursor: pointer;
+  color: var(--gold-bright);
+}
+
+.quest-flow-trigger {
+  padding: 4px 8px;
+  font-size: 0.72em;
+}
+
+.quest-link-kind.unlock {
+  background: rgba(154, 123, 209, 0.2);
+  color: #c9b4f2;
+}
+
+.quest-link-kind.initial,
+.quest-link-kind.main {
+  background: rgba(230, 180, 80, 0.16);
+  color: #f5e6a8;
+}
+
+.quest-simulator-card {
+  background: linear-gradient(180deg, rgba(20, 30, 50, 0.95), rgba(13, 18, 34, 0.95));
+}
+
+.quest-sim-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quest-sim-status {
+  padding: 2px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  border-radius: 999px;
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.quest-sim-status.is-active {
+  border-color: rgba(121, 192, 255, 0.6);
+  color: #9ecbff;
+}
+
+.quest-sim-status.is-completed {
+  border-color: rgba(126, 231, 135, 0.6);
+  color: #7ee787;
+}
+
+.quest-sim-warnings {
+  margin: 6px 0 12px;
+  padding: 8px 10px;
+  border: 1px solid rgba(230, 180, 80, 0.35);
+  border-radius: 6px;
+  background: rgba(230, 180, 80, 0.08);
+  color: #e6d6b0;
+  font-size: 0.82em;
+}
+
+.quest-sim-warnings ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.quest-sim-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+
+.quest-sim-panel {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.35);
+}
+
+.quest-sim-panel h3 {
+  margin: 0 0 8px;
+  color: var(--gold-bright);
+  font-size: 0.92em;
+}
+
+.quest-sim-current {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.quest-sim-current small {
+  color: #94a3b8;
+  font-size: 0.76em;
+}
+
+.quest-sim-requirement {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgba(121, 192, 255, 0.25);
+  border-radius: 6px;
+  background: rgba(121, 192, 255, 0.06);
+}
+
+.quest-sim-requirement-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.quest-sim-requirement small {
+  color: #94a3b8;
+  font-size: 0.72em;
+}
+
+.quest-sim-met {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+  font-size: 0.72em;
+}
+
+.quest-sim-met.is-met {
+  background: rgba(126, 231, 135, 0.18);
+  color: #7ee787;
+}
+
+.quest-sim-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2);
+}
+
+.quest-sim-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #79c0ff, #7ee787);
+}
+
+.quest-sim-stages {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.quest-sim-stages li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.3);
+  font-size: 0.8em;
+}
+
+.quest-sim-stages li.is-current {
+  border-color: rgba(121, 192, 255, 0.55);
+  background: rgba(121, 192, 255, 0.08);
+}
+
+.quest-sim-stages li.is-completed {
+  border-color: rgba(126, 231, 135, 0.4);
+}
+
+.quest-sim-stage-index {
+  flex: 0 0 auto;
+  color: var(--gold);
+}
+
+.quest-sim-stage-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.quest-sim-stage-main small {
+  color: #94a3b8;
+  font-size: 0.9em;
+}
+
+.quest-sim-stage-tags {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.quest-sim-stage-tags em {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(121, 192, 255, 0.18);
+  color: #9ecbff;
+  font-style: normal;
+  font-size: 0.85em;
+}
+
+.quest-sim-rewards,
+.quest-sim-log {
+  margin-top: 10px;
+}
+
+.quest-sim-rewards > strong,
+.quest-sim-log > strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #cbd5e1;
+  font-size: 0.82em;
+}
+
+.quest-sim-rewards > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quest-sim-rewards > div span {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(121, 192, 255, 0.12);
+  color: #9ecbff;
+  font-size: 12px;
+}
+
+.quest-sim-log ul {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.76em;
+}
+
+.quest-sim-log li > span {
+  display: inline-block;
+  min-width: 52px;
+  margin-right: 6px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+  text-align: center;
+}
+
+.quest-sim-log li.is-completed > span {
+  background: rgba(126, 231, 135, 0.2);
+  color: #7ee787;
+}
+
+.quest-sim-log li.is-advanced > span,
+.quest-sim-log li.is-started > span {
+  background: rgba(121, 192, 255, 0.2);
+  color: #9ecbff;
+}
+
+.quest-sim-log li.is-ignored > span {
+  background: rgba(230, 180, 80, 0.2);
+  color: #f0d99a;
+}
+
+.quest-sim-log li.is-invalid > span {
+  background: rgba(214, 106, 106, 0.25);
+  color: #f0b4b4;
+}
+
+.quest-sim-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quest-sim-quick .editor-button {
+  padding: 5px 9px;
+  font-size: 0.76em;
+}
+
+.quest-sim-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.quest-sim-manual,
+.quest-sim-flow-trigger {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.quest-sim-manual .editor-muted,
+.quest-sim-flow-trigger .editor-muted {
+  font-size: 0.76em;
+}
+
+.quest-sim-flow-trigger .editor-inline {
+  align-items: stretch;
+}
+
+.quest-sim-flow-trigger select {
+  flex: 1;
+  min-width: 0;
+}
+
+.quest-sim-mock {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.quest-sim-mock-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 0.82em;
+  color: #cbd5e1;
+}
+
+.quest-sim-mock-head small {
+  color: #94a3b8;
+  font-size: 0.86em;
+}
+
+.quest-sim-flag-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 4px 8px;
+  max-height: 140px;
+  margin-top: 6px;
+  padding: 6px 8px;
+  overflow: auto;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.35);
+}
+
+.editor-card .quest-sim-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  margin-top: 0;
+  color: var(--text);
+  font-size: 0.74em;
+  cursor: pointer;
+}
+
+.quest-sim-check input {
+  accent-color: #e5c06a;
+}
+
+.quest-sim-check span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quest-sim-add-row {
+  margin-top: 6px;
+  align-items: stretch;
+}
+
+.quest-sim-add-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.quest-sim-add-row .editor-button {
+  padding: 6px 10px;
+  font-size: 0.78em;
+  white-space: nowrap;
+}
+
+.quest-sim-count-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.editor-card .quest-sim-count-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 0;
+  padding: 5px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.3);
+  color: var(--text);
+  font-size: 0.76em;
+}
+
+.quest-sim-count-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quest-sim-count-row .editor-input.is-number {
+  flex: 0 0 68px;
+  width: 68px;
+  padding: 4px 6px;
+}
+
+@media (max-width: 1100px) {
+  .quest-sim-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .editor-stage-handle {

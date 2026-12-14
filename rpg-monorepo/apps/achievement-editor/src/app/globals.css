@@ -589,3 +589,272 @@ textarea.editor-input {
 .editor-list-item[draggable='true'] {
   cursor: grab;
 }
+
+.condition-row .narrow-status {
+  flex: 0 0 110px;
+}
+
+.editor-file {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.editor-file input {
+  display: none;
+}
+
+.bestiary-head-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.bestiary-head-links .editor-link {
+  align-self: center;
+}
+
+.bestiary-achievements {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bestiary-achievement-link {
+  padding: 2px 8px;
+  border: 1px solid rgba(229, 192, 106, 0.45);
+  border-radius: 999px;
+  background: rgba(229, 192, 106, 0.08);
+  color: var(--gold-bright);
+  font-size: 0.95em;
+  cursor: pointer;
+}
+
+.bestiary-achievement-link:hover {
+  border-color: var(--gold);
+  background: rgba(229, 192, 106, 0.16);
+}
+
+.simulator-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.simulator-status {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.76em;
+}
+
+.simulator-status.is-met {
+  border-color: rgba(127, 201, 139, 0.55);
+  background: rgba(127, 201, 139, 0.1);
+  color: #a8d8b0;
+}
+
+.simulator-status.is-unmet {
+  border-color: rgba(214, 106, 106, 0.55);
+  background: rgba(214, 106, 106, 0.1);
+  color: #e9a0a0;
+}
+
+.simulator-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.simulator-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.simulator-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.simulator-group > strong {
+  color: var(--gold);
+  font-size: 0.8em;
+  font-weight: 500;
+}
+
+.simulator-check-list,
+.simulator-number-list,
+.simulator-quest-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.simulator-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text);
+  font-size: 0.8em;
+  cursor: pointer;
+}
+
+.simulator-check input {
+  accent-color: var(--gold);
+}
+
+.simulator-check small {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.simulator-number-row,
+.simulator-quest-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--text);
+  font-size: 0.78em;
+}
+
+.simulator-number-row > span,
+.simulator-quest-row > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.simulator-number-row small,
+.simulator-quest-row small {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.simulator-number-input {
+  width: 88px;
+  flex: 0 0 88px;
+}
+
+.simulator-quest-row select {
+  width: 110px;
+  flex: 0 0 110px;
+}
+
+.simulator-results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.simulator-results-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.78em;
+}
+
+.simulator-results-head strong {
+  color: var(--gold);
+  font-weight: 500;
+}
+
+.simulator-leaves {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.simulator-leaf {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-left: 2px solid rgba(255, 255, 255, 0.16);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.simulator-leaf.is-met {
+  border-left-color: var(--green);
+}
+
+.simulator-leaf.is-unmet {
+  border-left-color: var(--danger);
+}
+
+.simulator-leaf-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.8em;
+}
+
+.simulator-badge {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+
+.simulator-leaf.is-met .simulator-badge {
+  border-color: rgba(127, 201, 139, 0.55);
+  color: #a8d8b0;
+}
+
+.simulator-leaf.is-unmet .simulator-badge {
+  border-color: rgba(214, 106, 106, 0.55);
+  color: #e9a0a0;
+}
+
+.simulator-leaf-path {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.simulator-leaf-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  color: var(--muted);
+  font-size: 0.74em;
+}
+
+.simulator-gap {
+  color: var(--gold-bright);
+}
+
+@media (max-width: 720px) {
+  .simulator-inputs {
+    grid-template-columns: 1fr;
+  }
+
+  .simulator-number-row,
+  .simulator-quest-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .simulator-number-input,
+  .simulator-quest-row select {
+    width: 100%;
+    flex: 1 1 auto;
+  }
+}

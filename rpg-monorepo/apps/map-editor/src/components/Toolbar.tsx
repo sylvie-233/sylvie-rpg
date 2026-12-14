@@ -1,5 +1,6 @@
 'use client';
 
+import type { MapFile } from '@/lib/types';
 import type { EditorApi } from '@/lib/use-editor';
 
 const DIALOGUE_EDITOR_URL =
@@ -11,6 +12,7 @@ interface ToolbarProps {
   editor: EditorApi;
   saving: boolean;
   onNew: () => void;
+  onOpenFile: (file: MapFile) => boolean;
   onImport: () => void;
   onSave: () => void;
   onSaveAs: () => void;
@@ -21,6 +23,7 @@ export function Toolbar({
   editor,
   saving,
   onNew,
+  onOpenFile,
   onImport,
   onSave,
   onSaveAs,
@@ -66,8 +69,8 @@ export function Toolbar({
               const file = editor.maps.find(
                 (entry) => entry.fileName === event.target.value,
               );
-              if (file) {
-                editor.loadFile(file);
+              if (file && !onOpenFile(file)) {
+                event.target.value = currentMapExists ? editor.fileName : '';
               }
             }}
           >

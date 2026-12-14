@@ -8,6 +8,7 @@ import type {
   EnemyDef,
   EnemyPhaseDef,
   ItemDef,
+  ItemKind,
   SkillDef,
   Stats,
   StatKey,
@@ -15,14 +16,28 @@ import type {
 } from '@sylvie/types';
 
 import {
+  applyBatchEdit,
+  BATCH_FIELDS,
+} from '@/lib/batch-edit';
+import type { BatchEditConfig, BatchOperation } from '@/lib/batch-edit';
+import {
+  applyCsvImport as applyCsvImportEntries,
+  diffCsvImport,
+} from '@/lib/csv-diff';
+import type { CsvDiff, CsvImportMode } from '@/lib/csv-diff';
+import {
   createEntry,
   FIELDS,
   fieldValue,
   fromCsv,
   ITEM_KIND_LABELS,
+  nextPhaseId,
   normalizeEntries,
+  setItemCuredStatus,
+  setItemKind,
   SKILL_KIND_LABELS,
   SKILL_TARGET_LABELS,
+  sortPhasesByHpBelowDesc,
   STAT_KEYS,
   STAT_LABELS,
   TABLE_FILES,
@@ -33,6 +48,8 @@ import {
   withFieldValue,
 } from '@/lib/table-model';
 import { BattlePreviewPanel } from '@/components/BattlePreviewPanel';
+import { BatchEditPanel } from '@/components/BatchEditPanel';
+import { CsvImportPreview } from '@/components/CsvImportPreview';
 import { usageHref } from '@/lib/editor-links';
 import type {
   DataReferences,
@@ -46,6 +63,7 @@ import type { DataUsageIndex } from '@/lib/usage-index';
 
 interface DataEditorProps {
   initialTables: DataTables;
+  initialVersion: string;
   initialKind: TableKind;
   initialSelected: string;
   references: DataReferences;
@@ -54,6 +72,22 @@ interface DataEditorProps {
 }
 
 type MutableTables = Record<TableKind, Record<string, TableEntry>>;
+
+interface PendingCsvImport {
+  kind: TableKind;
+  fileName: string;
+  incoming: Record<string, TableEntry>;
+  diff: CsvDiff;
+  mode: CsvImportMode;
+}
+
+interface SaveResponse {
+  ok: boolean;
+  version?: string;
+  issues?: string[];
+  conflict?: boolean;
+  currentVersion?: string;
+}
 
 function emptyStats(): Stats {
   return { maxHp: 0, maxMp: 0, attack: 0, defense: 0, magic: 0, spirit: 0, speed: 0, luck: 0 };
@@ -102,17 +136,25 @@ function EnemyPhasesEditor({
   skills: { id: string; name: string }[];
   onChange: (phases: EnemyPhaseDef[] | undefined) => void;
 }) {
-  const emit = (next: EnemyPhaseDef[]): void => {
-    onChange(next.length > 0 ? next : undefined);
+  const emit = (next: EnemyPhaseDef[], sort = true): void => {
+    const ordered = sort ? sortPhasesByHpBelowDesc(next) : next;
+    onChange(ordered.length > 0 ? ordered : undefined);
   };
-  const updatePhase = (index: number, patch: Partial<EnemyPhaseDef>): void => {
-    emit(phases.map((phase, current) => (current === index ? { ...phase, ...patch } : phase)));
+  const updatePhase = (
+    index: number,
+    patch: Partial<EnemyPhaseDef>,
+    sort = true,
+  ): void => {
+    emit(
+      phases.map((phase, current) => (current === index ? { ...phase, ...patch } : phase)),
+      sort,
+    );
   };
   const addPhase = (): void => {
     emit([
       ...phases,
       {
-        id: `phase_${phases.length + 1}`,
+        id: nextPhaseId(phases),
         name: '新阶段',
         hpBelow: 0.5,
         actions: [],
@@ -197,10 +239,25 @@ function EnemyPhasesEditor({
                 step={0.05}
                 value={phase.hpBelow === undefined ? '' : String(phase.hpBelow)}
                 onChange={(event) =>
-                  updatePhase(index, {
-                    hpBelow: numberOrUndefined(event.target.value),
-                  })
+                  updatePhase(
+                    index,
+                    {
+                      hpBelow: numberOrUndefined(event.target.value),
+                    },
+                    false,
+                  )
                 }
+                onBlur={(event) => {
+                  const nextPhases = phases.map((phase, current) =>
+                    current === index
+                      ? { ...phase, hpBelow: numberOrUndefined(event.target.value) }
+                      : phase,
+                  );
+                  const ordered = sortPhasesByHpBelowDesc(nextPhases);
+                  if (ordered.some((phase, current) => phase !== nextPhases[current])) {
+                    emit(ordered, false);
+                  }
+                }}
               />
             </label>
             <label>
@@ -313,6 +370,9 @@ function EnemyPhasesEditor({
       <button type="button" className="editor-button" onClick={addPhase}>
         添加阶段
       </button>
+      <p className="editor-hint">
+        阶段按 HP 阈值从高到低排列；运行时会取最后一个满足条件的阶段（更低阈值覆盖更高阈值）。
+      </p>
       {phases.length === 0 ? (
         <p className="editor-hint">没有战术阶段；敌人始终使用基础行动表。</p>
       ) : null}
@@ -342,6 +402,7 @@ function numberOrUndefined(raw: string): number | undefined {
 
 export function DataEditor({
   initialTables,
+  initialVersion,
   initialKind,
   initialSelected,
   references,
@@ -351,6 +412,7 @@ export function DataEditor({
   const [tables, setTables] = useState<MutableTables>(
     () => initialTables as unknown as MutableTables,
   );
+  const [version, setVersion] = useState(initialVersion);
   const [kind, setKind] = useState<TableKind>(initialKind);
   const [view, setView] = useState<'table' | 'battle'>('table');
   const [selected, setSelected] = useState<string>(
@@ -363,6 +425,14 @@ export function DataEditor({
   const [issues, setIssues] = useState<string[]>([]);
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
+  const [checkedIds, setCheckedIds] = useState<string[]>([]);
+  const [batchField, setBatchField] = useState(
+    () => BATCH_FIELDS[initialKind][0]?.key ?? '',
+  );
+  const [batchOperation, setBatchOperation] = useState<BatchOperation>('add');
+  const [batchValue, setBatchValue] = useState('0');
+  const [batchRound, setBatchRound] = useState(false);
+  const [pendingCsv, setPendingCsv] = useState<PendingCsvImport | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const initialJson = useMemo(() => JSON.stringify(initialTables), [initialTables]);
   const [savedJson, setSavedJson] = useState(initialJson);
@@ -375,9 +445,21 @@ export function DataEditor({
   const entry = entries[selected];
   const usages = usageIndex[kind][selected] ?? [];
   const fields = FIELDS[kind];
+  const effectiveReferences = useMemo<DataReferences>(() => {
+    const toOptions = (record: Record<string, TableEntry>) =>
+      Object.entries(record)
+        .map(([id, item]) => ({ id: id.trim(), name: item?.name ?? id }))
+        .filter((option) => option.id.length > 0);
+    return {
+      items: toOptions(tables.items),
+      skills: toOptions(tables.skills),
+      enemies: toOptions(tables.enemies),
+      statuses: references.statuses,
+    };
+  }, [references.statuses, tables]);
   const clientIssues = useMemo(
-    () => validateTables(tables as unknown as DataTables, references, resources),
-    [tables, references, resources],
+    () => validateTables(tables as unknown as DataTables, effectiveReferences, resources),
+    [tables, effectiveReferences, resources],
   );
   const visibleEntries = useMemo(() => {
     const keyword = search.trim().toLowerCase();
@@ -394,6 +476,11 @@ export function DataEditor({
       );
     });
   }, [entries, search]);
+  const checkedEntries = useMemo(
+    () => checkedIds.filter((id) => Boolean(entries[id])),
+    [checkedIds, entries],
+  );
+  const checkedSet = useMemo(() => new Set(checkedEntries), [checkedEntries]);
   const dirty = useMemo(() => JSON.stringify(tables) !== savedJson, [tables, savedJson]);
   const shownIssues = issues.length > 0 ? issues : clientIssues;
 
@@ -408,6 +495,8 @@ export function DataEditor({
       setUndoStack((stack) => [...stack.slice(-49), current]);
       setRedoStack([]);
       setTables(next);
+      // 新编辑后清除上一次保存 / 导入失败留下的旧错误
+      setIssues([]);
     },
     [],
   );
@@ -439,6 +528,12 @@ export function DataEditor({
     setIdDraft(first);
     setIssues([]);
     setNotice('');
+    setCheckedIds([]);
+    setPendingCsv(null);
+    setBatchField(BATCH_FIELDS[next][0]?.key ?? '');
+    setBatchOperation('add');
+    setBatchValue('0');
+    setBatchRound(false);
   };
 
   const addEntry = (): void => {
@@ -473,7 +568,10 @@ export function DataEditor({
     }
     const usageHint =
       usages.length > 0
-        ? `\n该${TABLE_LABELS[kind]}仍被 ${usages.length} 处内容引用，删除后这些引用会失效。`
+        ? `\n该${TABLE_LABELS[kind]}仍被 ${usages.length} 处内容引用，删除后这些引用会失效。${usages
+            .slice(0, 3)
+            .map((usage) => `\n· ${usage.label}`)
+            .join('')}${usages.length > 3 ? '\n· …' : ''}`
         : '';
     if (!window.confirm(`确定删除${TABLE_LABELS[kind]}「${entry.name}」吗？${usageHint}`)) {
       return;
@@ -482,6 +580,7 @@ export function DataEditor({
     delete next[selected];
     const nextId = Object.keys(next)[0] ?? '';
     replaceKindEntries(next);
+    setCheckedIds((current) => current.filter((id) => id !== selected));
     setSelected(nextId);
     setIdDraft(nextId);
     setIssues([]);
@@ -505,6 +604,9 @@ export function DataEditor({
         id === selected ? ({ ...candidate, id: nextId } as TableEntry) : candidate;
     }
     replaceKindEntries(next);
+    setCheckedIds((current) =>
+      current.map((id) => (id === selected ? nextId : id)),
+    );
     setSelected(nextId);
     setIdDraft(nextId);
     setIssues([]);
@@ -516,6 +618,14 @@ export function DataEditor({
       return;
     }
     if (field.key === 'id') {
+      return;
+    }
+    if (field.key === 'kind' && kind === 'items' && typeof raw === 'string') {
+      replaceEntry(setItemKind(entry as ItemDef, raw as ItemKind));
+      return;
+    }
+    if (field.key === 'curePoison' && kind === 'items' && typeof raw === 'boolean') {
+      replaceEntry(setItemCuredStatus(entry as ItemDef, 'poison', raw));
       return;
     }
     if (typeof raw === 'boolean') {
@@ -582,14 +692,7 @@ export function DataEditor({
     if (!entry) {
       return;
     }
-    const item = entry as ItemDef;
-    const current = item.curesStatuses ?? [];
-    const next = checked
-      ? [...new Set([...current, statusId])]
-      : current.filter((id) => id !== statusId);
-    replaceEntry(
-      withFieldValue(entry, 'curesStatuses', next.length > 0 ? next : undefined),
-    );
+    replaceEntry(setItemCuredStatus(entry as ItemDef, statusId, checked));
   };
 
   const inflicts = (entry as SkillDef | undefined)?.inflicts ?? [];
@@ -610,7 +713,7 @@ export function DataEditor({
     if (!entry) {
       return;
     }
-    const statusId = references.statuses[0]?.id ?? '';
+    const statusId = effectiveReferences.statuses[0]?.id ?? '';
     replaceEntry(
       withFieldValue(entry, 'inflicts', [
         ...inflicts,
@@ -648,7 +751,7 @@ export function DataEditor({
     if (!entry) {
       return;
     }
-    const skillId = references.skills[0]?.id ?? '';
+    const skillId = effectiveReferences.skills[0]?.id ?? '';
     replaceEntry(withFieldValue(entry, 'actions', [...actions, { skillId, weight: 1 }]));
   };
 
@@ -678,7 +781,7 @@ export function DataEditor({
     if (!entry) {
       return;
     }
-    const itemId = references.items[0]?.id ?? '';
+    const itemId = effectiveReferences.items[0]?.id ?? '';
     replaceEntry(withFieldValue(entry, 'drops', [...drops, { itemId, chance: 0.5 }]));
   };
 
@@ -691,29 +794,134 @@ export function DataEditor({
     );
   };
 
+  const toggleChecked = (id: string): void => {
+    setCheckedIds((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+    );
+  };
+
+  const selectVisible = (): void => {
+    setCheckedIds((current) => [
+      ...new Set([...current, ...visibleEntries.map(([id]) => id)]),
+    ]);
+  };
+
+  const applyBatch = (config: BatchEditConfig): void => {
+    const currentEntries = tablesRef.current[kind];
+    const result = applyBatchEdit(kind, currentEntries, checkedEntries, config);
+    if (!result.changed) {
+      setNotice('批量调整没有产生变化');
+      return;
+    }
+    commitTables((current) => ({ ...current, [kind]: result.entries }));
+    setNotice(`已批量调整 ${result.preview.changes.length} 条${TABLE_LABELS[kind]}`);
+  };
+
+  const prepareCsvImport = async (file: File): Promise<void> => {
+    try {
+      setIssues([]);
+      const text = await file.text();
+      const result = fromCsv(kind, text);
+      const current = tablesRef.current[kind];
+      const diff = diffCsvImport(kind, current, result.entries, result.issues);
+      setPendingCsv({
+        kind,
+        fileName: file.name,
+        incoming: result.entries,
+        diff,
+        mode: 'merge',
+      });
+      setNotice('');
+    } catch (error) {
+      setIssues([error instanceof Error ? error.message : '读取 CSV 失败']);
+    }
+  };
+
+  const confirmCsvImport = (): void => {
+    const pending = pendingCsv;
+    if (!pending || pending.kind !== kind) {
+      setPendingCsv(null);
+      return;
+    }
+    const currentEntries = tablesRef.current[pending.kind];
+    const applied = applyCsvImportEntries(
+      pending.kind,
+      currentEntries,
+      pending.incoming,
+      pending.mode,
+      pending.diff.issues,
+    );
+    commitTables((current) => ({ ...current, [pending.kind]: applied.entries }));
+    setIssues(applied.diff.issues);
+    setCheckedIds([]);
+    setPendingCsv(null);
+    const first = Object.keys(applied.entries)[0] ?? '';
+    setSelected(first);
+    setIdDraft(first);
+    const message =
+      pending.mode === 'replace'
+        ? `已整表替换 ${Object.keys(applied.entries).length} 条${TABLE_LABELS[pending.kind]}`
+        : `已合并导入：新增 ${applied.diff.added.length} / 更新 ${applied.diff.updated.length}`;
+    setNotice(`${message}（尚未保存）`);
+  };
+
   const save = useCallback(async (): Promise<void> => {
+    if (saving) {
+      return;
+    }
     setSaving(true);
     setNotice('');
+    const currentAtStart = tablesRef.current;
+    const rawSnapshot: Record<TableKind, string> = {
+      items: JSON.stringify(currentAtStart.items),
+      skills: JSON.stringify(currentAtStart.skills),
+      enemies: JSON.stringify(currentAtStart.enemies),
+    };
+    const normalized = {
+      items: normalizeEntries('items', currentAtStart.items),
+      skills: normalizeEntries('skills', currentAtStart.skills),
+      enemies: normalizeEntries('enemies', currentAtStart.enemies),
+    };
+    const normalizedSnapshot = JSON.stringify(normalized);
     try {
-      const normalized = {
-        items: normalizeEntries('items', tables.items),
-        skills: normalizeEntries('skills', tables.skills),
-        enemies: normalizeEntries('enemies', tables.enemies),
-      };
       const response = await fetch('/api/data', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tables: normalized }),
+        body: JSON.stringify({ tables: normalized, baseVersion: version }),
       });
-      const result = (await response.json()) as { ok: boolean; issues?: string[] };
-      if (result.ok) {
+      const result = (await response.json()) as SaveResponse;
+      if (response.ok && result.ok) {
+        const latest = tablesRef.current;
+        let editedDuringSave = false;
+        const merged: MutableTables = { ...latest };
+        for (const tableKind of TABLE_KINDS) {
+          if (JSON.stringify(latest[tableKind]) === rawSnapshot[tableKind]) {
+            merged[tableKind] = normalized[tableKind];
+          } else {
+            editedDuringSave = true;
+          }
+        }
+        tablesRef.current = merged;
+        setTables(merged);
+        setSavedJson(normalizedSnapshot);
+        if (editedDuringSave) {
+          // 保留保存期间的新编辑与撤销历史，仅更新磁盘基线
+          setNotice('已保存；保存期间的新编辑尚未保存');
+        } else {
+          setUndoStack([]);
+          setRedoStack([]);
+          setNotice('已保存 items.json / skills.json / enemies.json');
+        }
         setIssues([]);
-        tablesRef.current = normalized as unknown as MutableTables;
-        setTables(normalized as unknown as MutableTables);
-        setUndoStack([]);
-        setRedoStack([]);
-        setSavedJson(JSON.stringify(normalized));
-        setNotice('已保存 items.json / skills.json / enemies.json');
+        if (result.version) {
+          setVersion(result.version);
+        }
+      } else if (response.status === 409 || result.conflict) {
+        setIssues([
+          `内容文件已被其它编辑器或标签页修改，请刷新后重试${
+            result.currentVersion ? `（当前磁盘版本 ${result.currentVersion.slice(0, 12)}…）` : ''
+          }`,
+        ]);
       } else {
         setIssues(result.issues ?? ['保存失败']);
       }
@@ -722,7 +930,7 @@ export function DataEditor({
     } finally {
       setSaving(false);
     }
-  }, [tables]);
+  }, [saving, version]);
 
   useEffect(() => {
     if (!dirty) {
@@ -818,32 +1026,6 @@ export function DataEditor({
     URL.revokeObjectURL(url);
   };
 
-  const importCsv = async (file: File): Promise<void> => {
-    try {
-      const text = await file.text();
-      const result = fromCsv(kind, text);
-      if (Object.keys(result.entries).length === 0) {
-        setIssues([...result.issues, 'CSV 中没有可导入的记录']);
-        return;
-      }
-      if (
-        !window.confirm(
-          `将用 CSV 中的 ${Object.keys(result.entries).length} 条记录替换当前「${TABLE_LABELS[kind]}」表，是否继续？`,
-        )
-      ) {
-        return;
-      }
-      replaceKindEntries(result.entries);
-      const first = Object.keys(result.entries)[0] ?? '';
-      setSelected(first);
-      setIdDraft(first);
-      setIssues(result.issues);
-      setNotice(`已导入 ${Object.keys(result.entries).length} 条记录（尚未保存）`);
-    } catch (error) {
-      setIssues([error instanceof Error ? error.message : '读取 CSV 失败']);
-    }
-  };
-
   const renderField = (field: FieldDef) => {
     if (!entry || field.key === 'id') {
       return null;
@@ -852,7 +1034,11 @@ export function DataEditor({
 
     if (field.type === 'boolean') {
       const defaultChecked = field.key === 'sellable' || field.key === 'stackable';
-      const checked = value === undefined ? defaultChecked : value === true;
+      let checked = value === undefined ? defaultChecked : value === true;
+      if (field.key === 'curePoison' && kind === 'items') {
+        const item = entry as ItemDef;
+        checked = (item.curesStatuses ?? []).includes('poison') || value === true;
+      }
       return (
         <label className="editor-check" key={field.key}>
           <input
@@ -931,7 +1117,7 @@ export function DataEditor({
           <p className="editor-kicker">DATA TABLE EDITOR</p>
           <h1>数据表编辑器</h1>
           <p className="editor-muted">
-            直接读写 items.json / skills.json / enemies.json · CSV · 引用分析 · 战斗预览 · Ctrl+Z/Ctrl+Y 撤销重做 · Ctrl+S 保存
+            直接读写 items.json / skills.json / enemies.json · 批量数值编辑 · CSV 差异合并 · 引用分析 · 战斗预览 · Ctrl+Z/Ctrl+Y 撤销重做 · Ctrl+S 保存
           </p>
         </div>
         <div className="editor-actions">
@@ -984,7 +1170,7 @@ export function DataEditor({
                     const file = event.target.files?.[0];
                     event.target.value = '';
                     if (file) {
-                      void importCsv(file);
+                      void prepareCsvImport(file);
                     }
                   }}
                 />
@@ -1022,6 +1208,7 @@ export function DataEditor({
             setSearch('');
             setIssues([]);
             setNotice('');
+            setPendingCsv(null);
           }}
         >
           战斗预览
@@ -1042,6 +1229,21 @@ export function DataEditor({
 
       {notice && !dirty ? <div className="editor-notice">{notice}</div> : null}
 
+      {pendingCsv ? (
+        <CsvImportPreview
+          kind={pendingCsv.kind}
+          fileName={pendingCsv.fileName}
+          diff={pendingCsv.diff}
+          mode={pendingCsv.mode}
+          incomingCount={Object.keys(pendingCsv.incoming).length}
+          onModeChange={(mode: CsvImportMode) =>
+            setPendingCsv((current) => (current ? { ...current, mode } : current))
+          }
+          onApply={confirmCsvImport}
+          onCancel={() => setPendingCsv(null)}
+        />
+      ) : null}
+
       {view === 'battle' ? (
         <BattlePreviewPanel tables={tables} />
       ) : (
@@ -1054,20 +1256,50 @@ export function DataEditor({
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
+            <div className="editor-list-tools">
+              <span>已选 {checkedEntries.length}</span>
+              <button
+                type="button"
+                className="editor-mini-button"
+                disabled={visibleEntries.length === 0}
+                onClick={selectVisible}
+              >
+                勾选筛选
+              </button>
+              <button
+                type="button"
+                className="editor-mini-button"
+                disabled={checkedEntries.length === 0}
+                onClick={() => setCheckedIds([])}
+              >
+                清空
+              </button>
+            </div>
           </div>
           {visibleEntries.map(([id, candidate]) => (
-            <button
+            <div
               key={id}
-              type="button"
               className={`editor-list-item${id === selected ? ' is-active' : ''}`}
-              onClick={() => selectEntry(id)}
             >
-              <span className="editor-kind">{entryKindLabel(kind, candidate)}</span>
-              <span>
-                <strong>{candidate.name || '未命名'}</strong>
-                <small>{id}</small>
-              </span>
-            </button>
+              <input
+                type="checkbox"
+                className="editor-list-check"
+                checked={checkedSet.has(id)}
+                aria-label={`选择 ${id}`}
+                onChange={() => toggleChecked(id)}
+              />
+              <button
+                type="button"
+                className="editor-list-main"
+                onClick={() => selectEntry(id)}
+              >
+                <span className="editor-kind">{entryKindLabel(kind, candidate)}</span>
+                <span>
+                  <strong>{candidate.name || '未命名'}</strong>
+                  <small>{id}</small>
+                </span>
+              </button>
+            </div>
           ))}
           {visibleEntries.length === 0 ? (
             <p className="editor-empty">没有匹配的{TABLE_LABELS[kind]}</p>
@@ -1075,6 +1307,23 @@ export function DataEditor({
         </aside>
 
         <section className="editor-panel">
+          {checkedEntries.length > 0 ? (
+            <BatchEditPanel
+              kind={kind}
+              entries={entries}
+              checkedIds={checkedEntries}
+              fieldKey={batchField}
+              operation={batchOperation}
+              valueInput={batchValue}
+              round={batchRound}
+              onFieldChange={setBatchField}
+              onOperationChange={setBatchOperation}
+              onValueChange={setBatchValue}
+              onRoundChange={setBatchRound}
+              onClearSelection={() => setCheckedIds([])}
+              onApply={applyBatch}
+            />
+          ) : null}
           {!entry ? (
             <div className="editor-empty">选择或新建一条{TABLE_LABELS[kind]}数据</div>
           ) : (
@@ -1188,9 +1437,11 @@ export function DataEditor({
                   <h2>解除状态</h2>
                   <p className="editor-hint">勾选后，使用该物品会移除对应状态。</p>
                   <div className="editor-status-grid">
-                    {references.statuses.map((status) => {
+                    {effectiveReferences.statuses.map((status) => {
                       const item = entry as ItemDef;
-                      const checked = (item.curesStatuses ?? []).includes(status.id);
+                      const checked =
+                        (item.curesStatuses ?? []).includes(status.id) ||
+                        (status.id === 'poison' && item.curePoison === true);
                       return (
                         <label className="editor-check" key={status.id}>
                           <input
@@ -1205,7 +1456,7 @@ export function DataEditor({
                         </label>
                       );
                     })}
-                    {references.statuses.length === 0 ? (
+                    {effectiveReferences.statuses.length === 0 ? (
                       <p className="editor-hint">内容包中没有状态定义。</p>
                     ) : null}
                   </div>
@@ -1232,7 +1483,7 @@ export function DataEditor({
                               updateInflict(index, { statusId: event.target.value })
                             }
                           >
-                            {references.statuses.map((status) => (
+                            {effectiveReferences.statuses.map((status) => (
                               <option key={status.id} value={status.id}>
                                 {status.name}（{status.id}）
                               </option>
@@ -1307,7 +1558,7 @@ export function DataEditor({
                                 updateAction(index, { skillId: event.target.value })
                               }
                             >
-                              {references.skills.map((skill) => (
+                              {effectiveReferences.skills.map((skill) => (
                                 <option key={skill.id} value={skill.id}>
                                   {skill.name}（{skill.id}）
                                 </option>
@@ -1350,7 +1601,7 @@ export function DataEditor({
                     </div>
                     <EnemyPhasesEditor
                       phases={(entry as EnemyDef).phases ?? []}
-                      skills={references.skills}
+                      skills={effectiveReferences.skills}
                       onChange={(phases) =>
                         replaceEntry(withFieldValue(entry, 'phases', phases))
                       }
@@ -1376,7 +1627,7 @@ export function DataEditor({
                                 updateDrop(index, { itemId: event.target.value })
                               }
                             >
-                              {references.items.map((item) => (
+                              {effectiveReferences.items.map((item) => (
                                 <option key={item.id} value={item.id}>
                                   {item.name}（{item.id}）
                                 </option>

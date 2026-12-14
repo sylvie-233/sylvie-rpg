@@ -85,7 +85,7 @@ export function DialogueSettings({ editor }: { editor: DialogueEditorApi }) {
               onChange={(event) => setIdDraft(event.target.value)}
               onBlur={commitId}
               onKeyDown={(event) => {
-                if (event.key === 'Enter') {
+                if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) {
                   commitId();
                 }
               }}
@@ -104,7 +104,12 @@ export function DialogueSettings({ editor }: { editor: DialogueEditorApi }) {
             className="editor-input"
             list="ref-speakers"
             value={dialogue.speaker ?? ''}
-            onChange={(event) => editor.updateDialogue({ speaker: event.target.value })}
+            onChange={(event) =>
+              editor.updateDialogue(
+                { speaker: event.target.value },
+                { historyKey: `dialogue-speaker:${editor.activeId}` },
+              )
+            }
           />
         </label>
         <label className="field">
@@ -114,7 +119,10 @@ export function DialogueSettings({ editor }: { editor: DialogueEditorApi }) {
             list="ref-portraits"
             value={dialogue.portrait ?? ''}
             onChange={(event) =>
-              editor.updateDialogue({ portrait: event.target.value || null })
+              editor.updateDialogue(
+                { portrait: event.target.value || null },
+                { historyKey: `dialogue-portrait:${editor.activeId}` },
+              )
             }
           />
         </label>

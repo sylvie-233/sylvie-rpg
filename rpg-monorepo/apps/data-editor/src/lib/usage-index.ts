@@ -19,6 +19,8 @@ export interface DataUsage {
   targetId?: string;
   /** 地图编辑器需要的额外参数 */
   mapId?: string;
+  /** 对话编辑器需要的节点参数 */
+  nodeId?: string;
 }
 
 export type DataUsageIndex = Record<TableKind, Record<string, DataUsage[]>>;
@@ -67,22 +69,55 @@ function visitDialogueCondition(
   index: DataUsageIndex,
   condition: DialogueCondition | undefined,
   dialogueId: string,
+  nodeId: string,
 ): void {
-  if (condition?.itemId) {
+  if (!condition) {
+    return;
+  }
+  if (condition.itemId) {
     push(index, 'items', condition.itemId, {
-      label: `对话「${dialogueId}」条件`,
+      label: `对话「${dialogueId}」节点「${nodeId}」条件`,
       editor: 'dialogue',
       targetId: dialogueId,
+      nodeId,
+    });
+  }
+  if (condition.killEnemyId) {
+    push(index, 'enemies', condition.killEnemyId, {
+      label: `对话「${dialogueId}」节点「${nodeId}」击杀条件`,
+      editor: 'dialogue',
+      targetId: dialogueId,
+      nodeId,
     });
   }
 }
 
-function visitEffect(index: DataUsageIndex, effect: GameEffect, dialogueId: string): void {
+function visitDialogueEffect(
+  index: DataUsageIndex,
+  effect: GameEffect,
+  dialogueId: string,
+  nodeId: string,
+): void {
   if (effect.type === 'giveItem' || effect.type === 'takeItem') {
     push(index, 'items', effect.itemId, {
-      label: `对话「${dialogueId}」${effect.type === 'giveItem' ? '给予物品' : '收取物品'}`,
+      label: `对话「${dialogueId}」节点「${nodeId}」${
+        effect.type === 'giveItem' ? '给予物品' : '收取物品'
+      }`,
       editor: 'dialogue',
       targetId: dialogueId,
+      nodeId,
+    });
+  }
+}
+
+function visitVictoryEffect(
+  index: DataUsageIndex,
+  effect: GameEffect,
+  encounterId: string,
+): void {
+  if (effect.type === 'giveItem' || effect.type === 'takeItem') {
+    push(index, 'items', effect.itemId, {
+      label: `遭遇「${encounterId}」胜利${effect.type === 'giveItem' ? '奖励' : '扣除'}`,
     });
   }
 }
@@ -120,6 +155,40 @@ export function buildDataUsageIndex(
   for (const shop of Object.values(content.shops)) {
     for (const entry of shop.items ?? []) {
       push(index, 'items', entry.itemId, { label: `商店「${shop.name}」货单` });
+    }
+    for (const itemId of shop.itemIds ?? []) {
+      push(index, 'items', itemId, { label: `商店「${shop.name}」货单` });
+    }
+    if (shop.currencyItemId) {
+      push(index, 'items', shop.currencyItemId, {
+        label: `商店「${shop.name}」特殊货币`,
+      });
+    }
+  }
+
+  for (const companion of Object.values(content.companions ?? {})) {
+    if (companion.unlockItemId) {
+      push(index, 'items', companion.unlockItemId, {
+        label: `伙伴「${companion.name}」解锁条件`,
+      });
+    }
+    if (companion.favoriteItemId) {
+      push(index, 'items', companion.favoriteItemId, {
+        label: `伙伴「${companion.name}」偏好物品`,
+      });
+    }
+    for (const skillId of companion.battle?.skills ?? []) {
+      push(index, 'skills', skillId, {
+        label: `伙伴「${companion.name}」参战技能`,
+      });
+    }
+  }
+
+  for (const itemSet of Object.values(content.itemSets ?? {})) {
+    for (const itemId of itemSet.members ?? []) {
+      push(index, 'items', itemId, {
+        label: `套装「${itemSet.name}」成员`,
+      });
     }
   }
 
@@ -210,15 +279,15 @@ export function buildDataUsageIndex(
   }
 
   for (const [dialogueId, dialogue] of Object.entries(content.dialogues)) {
-    for (const node of Object.values(dialogue.nodes)) {
-      visitDialogueCondition(index, node.condition, dialogueId);
+    for (const [nodeId, node] of Object.entries(dialogue.nodes)) {
+      visitDialogueCondition(index, node.condition, dialogueId, nodeId);
       for (const effect of node.effects ?? []) {
-        visitEffect(index, effect, dialogueId);
+        visitDialogueEffect(index, effect, dialogueId, nodeId);
       }
       for (const choice of node.choices ?? []) {
-        visitDialogueCondition(index, choice.condition, dialogueId);
+        visitDialogueCondition(index, choice.condition, dialogueId, nodeId);
         for (const effect of choice.effects ?? []) {
-          visitEffect(index, effect, dialogueId);
+          visitDialogueEffect(index, effect, dialogueId, nodeId);
         }
       }
     }
@@ -239,6 +308,9 @@ export function buildDataUsageIndex(
       push(index, 'enemies', enemyId, {
         label: `遭遇「${encounter.id}」`,
       });
+    }
+    for (const effect of encounter.victoryEffects ?? []) {
+      visitVictoryEffect(index, effect, encounter.id);
     }
   }
 

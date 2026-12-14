@@ -1,4 +1,14 @@
-import type { EnemyDef, ItemDef, SkillDef, StatKey, Stats } from '@sylvie/types';
+import type {
+  EnemyActionDef,
+  EnemyDef,
+  EnemyPhaseDef,
+  ItemDef,
+  ItemKind,
+  SkillDef,
+  StatKey,
+  Stats,
+  StatusApplicationDef,
+} from '@sylvie/types';
 
 export type TableKind = 'items' | 'skills' | 'enemies';
 
@@ -139,7 +149,7 @@ export const ITEM_FIELDS: readonly FieldDef[] = [
   { key: 'usableInField', label: '场景可用', type: 'boolean' },
   { key: 'healHp', label: '回复 HP', type: 'number', min: 0, step: 1 },
   { key: 'healMp', label: '回复 MP', type: 'number', min: 0, step: 1 },
-  { key: 'curePoison', label: '解除中毒', type: 'boolean', hint: '兼容字段，等价于解除 poison' },
+  { key: 'curePoison', label: '解除中毒', type: 'boolean', hint: '兼容字段，与解除状态 poison 同步' },
   { key: 'reviveRatio', label: '复活比例', type: 'number', min: 0, max: 1, step: 0.1 },
   { key: 'damage', label: '道具伤害', type: 'number', min: 0, step: 1 },
   { key: 'damageElement', label: '伤害属性', type: 'select', options: ELEMENT_OPTIONS, optional: true },
@@ -153,6 +163,7 @@ export const SKILL_FIELDS: readonly FieldDef[] = [
   { key: 'target', label: '目标', type: 'select', options: SKILL_TARGET_OPTIONS },
   { key: 'element', label: '属性', type: 'select', options: ELEMENT_OPTIONS },
   { key: 'mpCost', label: 'MP 消耗', type: 'number', min: 0, step: 1 },
+  { key: 'cooldown', label: '冷却回合', type: 'number', min: 0, step: 1, hint: '非负整数，缺省 0' },
   { key: 'power', label: '倍率', type: 'number', min: 0, step: 0.05 },
   { key: 'accuracy', label: '命中率', type: 'number', min: 0, max: 1, step: 0.05 },
   { key: 'critBonus', label: '暴击加成', type: 'number', min: 0, max: 1, step: 0.05 },
@@ -184,7 +195,7 @@ export const FIELDS: Record<TableKind, readonly FieldDef[]> = {
 export const LIST_FIELDS: Record<TableKind, readonly string[]> = {
   items: ['stats', 'curesStatuses'],
   skills: ['inflicts'],
-  enemies: ['stats', 'actions', 'drops'],
+  enemies: ['stats', 'actions', 'drops', 'phases'],
 };
 
 export function isTableKind(value: string): value is TableKind {
@@ -197,15 +208,16 @@ function emptyStats(): Stats {
 
 export function createEntry(kind: TableKind, id: string): TableEntry {
   if (kind === 'items') {
+    const itemKind: ItemKind = 'consumable';
     return {
       id,
       name: '新物品',
       description: '',
-      kind: 'consumable',
+      kind: itemKind,
       icon: id,
       price: 0,
-      usableInBattle: true,
-      usableInField: true,
+      // 只有消耗品默认标记为可在战斗/场景使用，装备类保持缺省
+      ...(itemKind === 'consumable' ? { usableInBattle: true, usableInField: true } : {}),
     } satisfies ItemDef;
   }
   if (kind === 'skills') {
@@ -214,6 +226,7 @@ export function createEntry(kind: TableKind, id: string): TableEntry {
       name: '新技能',
       description: '',
       mpCost: 0,
+      cooldown: 0,
       target: 'enemy',
       kind: 'physical',
       element: 'physical',
@@ -247,6 +260,235 @@ export function withFieldValue(entry: TableEntry, key: string, value: unknown): 
   return { ...asRecord(entry), [key]: value } as unknown as TableEntry;
 }
 
+function normalizeStatusIds(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return [
+    ...new Set(
+      value
+        .filter((entry): entry is string => typeof entry === 'string')
+        .map((entry) => entry.trim())
+        .filter(Boolean),
+    ),
+  ];
+}
+
+/**
+ * 同步解毒兼容字段与解除状态列表：
+ * - `curesStatuses` 含 `poison` 时 `curePoison` 必须为 true；
+ * - 仅旧字段 `curePoison=true` 时补全 `poison` 到列表；
+ * - 列表不含 `poison` 时移除 `curePoison`。
+ */
+export function syncItemCureStatuses(item: ItemDef): ItemDef {
+  const next: ItemDef = { ...item };
+  const statuses = normalizeStatusIds(next.curesStatuses);
+  if (next.curePoison === true && !statuses.includes('poison')) {
+    statuses.push('poison');
+  }
+  if (statuses.includes('poison')) {
+    next.curePoison = true;
+  } else {
+    delete next.curePoison;
+  }
+  if (statuses.length > 0) {
+    next.curesStatuses = statuses;
+  } else {
+    delete next.curesStatuses;
+  }
+  return next;
+}
+
+/** 在界面上勾选/取消单个解除状态，并同步解毒兼容字段 */
+export function setItemCuredStatus(
+  item: ItemDef,
+  statusId: string,
+  checked: boolean,
+): ItemDef {
+  const normalizedId = statusId.trim();
+  if (!normalizedId) {
+    return item;
+  }
+  const statuses = normalizeStatusIds(item.curesStatuses);
+  if (item.curePoison === true && !statuses.includes('poison')) {
+    statuses.push('poison');
+  }
+  const nextStatuses = checked
+    ? [...new Set([...statuses, normalizedId])]
+    : statuses.filter((id) => id !== normalizedId);
+  const next: ItemDef = { ...item, curesStatuses: nextStatuses };
+  if (nextStatuses.includes('poison')) {
+    next.curePoison = true;
+  } else {
+    delete next.curePoison;
+  }
+  if (nextStatuses.length === 0) {
+    delete next.curesStatuses;
+  }
+  return next;
+}
+
+/** 修改物品类型；离开消耗品时清理战斗/场景可用标志 */
+export function setItemKind(item: ItemDef, kind: ItemKind): ItemDef {
+  const next: ItemDef = { ...item, kind };
+  if (kind !== 'consumable') {
+    delete next.usableInBattle;
+    delete next.usableInField;
+  }
+  return next;
+}
+
+function sanitizeOptionalNumbers(record: Record<string, unknown>, keys: readonly string[]): void {
+  for (const key of keys) {
+    if (!(key in record)) {
+      continue;
+    }
+    const value = record[key];
+    if (value === undefined) {
+      delete record[key];
+      continue;
+    }
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      delete record[key];
+    }
+  }
+}
+
+function sanitizeItemStats(record: Record<string, unknown>): void {
+  if (!('stats' in record)) {
+    return;
+  }
+  const rawStats = record.stats;
+  if (!rawStats || typeof rawStats !== 'object' || Array.isArray(rawStats)) {
+    delete record.stats;
+    return;
+  }
+  const stats = rawStats as Record<string, unknown>;
+  for (const [statKey, value] of Object.entries(stats)) {
+    if (
+      !(STAT_KEYS as readonly string[]).includes(statKey) ||
+      typeof value !== 'number' ||
+      !Number.isFinite(value)
+    ) {
+      delete stats[statKey];
+    }
+  }
+  if (Object.keys(stats).length === 0) {
+    delete record.stats;
+  }
+}
+
+function normalizeActionList(rawActions: unknown, filterEmpty: boolean): EnemyActionDef[] {
+  if (!Array.isArray(rawActions)) {
+    return [];
+  }
+  const actions: EnemyActionDef[] = [];
+  for (const rawAction of rawActions) {
+    if (!rawAction || typeof rawAction !== 'object') {
+      continue;
+    }
+    const action = rawAction as Record<string, unknown>;
+    const skillId = typeof action.skillId === 'string' ? action.skillId.trim() : '';
+    if (filterEmpty && !skillId) {
+      continue;
+    }
+    const weight =
+      typeof action.weight === 'number' && Number.isFinite(action.weight)
+        ? Math.max(0, action.weight)
+        : 0;
+    actions.push({ skillId, weight });
+  }
+  return actions;
+}
+
+function normalizeDropList(rawDrops: unknown): EnemyDef['drops'] {
+  if (!Array.isArray(rawDrops)) {
+    return [];
+  }
+  const drops: NonNullable<EnemyDef['drops']> = [];
+  for (const rawDrop of rawDrops) {
+    if (!rawDrop || typeof rawDrop !== 'object') {
+      continue;
+    }
+    const drop = rawDrop as Record<string, unknown>;
+    const itemId = typeof drop.itemId === 'string' ? drop.itemId.trim() : '';
+    if (!itemId) {
+      continue;
+    }
+    const chance =
+      typeof drop.chance === 'number' && Number.isFinite(drop.chance)
+        ? clamp01(drop.chance)
+        : 0;
+    drops.push({ itemId, chance });
+  }
+  return drops;
+}
+
+function normalizeEnemyPhase(rawPhase: unknown): EnemyPhaseDef | null {
+  if (!rawPhase || typeof rawPhase !== 'object') {
+    return null;
+  }
+  const source = rawPhase as Record<string, unknown>;
+  const phase: EnemyPhaseDef = {
+    id: typeof source.id === 'string' ? source.id.trim() : '',
+  };
+  if (typeof source.name === 'string') {
+    phase.name = source.name.trim();
+  }
+  if (source.hpBelow !== undefined) {
+    if (typeof source.hpBelow === 'number' && Number.isFinite(source.hpBelow)) {
+      phase.hpBelow = clamp01(source.hpBelow);
+    }
+  }
+  if (typeof source.message === 'string') {
+    phase.message = source.message.trim();
+  }
+  if (Array.isArray(source.actions)) {
+    phase.actions = normalizeActionList(source.actions, true);
+  }
+  if (typeof source.weakness === 'string') {
+    phase.weakness = source.weakness as EnemyPhaseDef['weakness'];
+  }
+  if (typeof source.resist === 'string') {
+    phase.resist = source.resist as EnemyPhaseDef['resist'];
+  }
+  return phase;
+}
+
+function phaseSortValue(phase: EnemyPhaseDef): number {
+  if (phase.hpBelow === undefined) {
+    return Number.POSITIVE_INFINITY;
+  }
+  return Number.isFinite(phase.hpBelow) ? phase.hpBelow : Number.NEGATIVE_INFINITY;
+}
+
+/**
+ * 按 `hpBelow` 从高到低排列战术阶段（未设置阈值的阶段视为任意 HP，排在最前）。
+ * 运行时取最后一个满足条件的阶段，因此低阈值阶段应排在后面以覆盖高阈值阶段。
+ */
+export function sortPhasesByHpBelowDesc(phases: EnemyPhaseDef[]): EnemyPhaseDef[] {
+  return [...phases].sort((first, second) => {
+    const firstValue = phaseSortValue(first);
+    const secondValue = phaseSortValue(second);
+    if (firstValue === secondValue) {
+      return 0;
+    }
+    return secondValue - firstValue;
+  });
+}
+
+/** 为敌人战术阶段生成不与现有阶段冲突的 ID */
+export function nextPhaseId(phases: EnemyPhaseDef[]): string {
+  const used = new Set(phases.map((phase) => phase.id.trim()));
+  let index = phases.length + 1;
+  let candidate = `phase_${index}`;
+  while (used.has(candidate)) {
+    index += 1;
+    candidate = `phase_${index}`;
+  }
+  return candidate;
+}
+
 export function normalizeEntries(
   kind: TableKind,
   entries: Record<string, TableEntry>,
@@ -273,10 +515,12 @@ export function normalizeEntry(kind: TableKind, id: string, raw: TableEntry): Ta
     if (!item.kind) {
       item.kind = 'consumable';
     }
-    if (item.curesStatuses) {
-      item.curesStatuses = [...new Set(item.curesStatuses.map((entry) => entry.trim()).filter(Boolean))];
-    }
-    return item;
+    let normalized = setItemKind(item, item.kind);
+    normalized = syncItemCureStatuses(normalized);
+    const normalizedRecord = asRecord(normalized);
+    sanitizeOptionalNumbers(normalizedRecord, ['healHp', 'healMp', 'damage', 'reviveRatio']);
+    sanitizeItemStats(normalizedRecord);
+    return normalizedRecord as unknown as ItemDef;
   }
   if (kind === 'skills') {
     const skill = { ...source, id: id.trim() } as unknown as SkillDef;
@@ -285,16 +529,50 @@ export function normalizeEntry(kind: TableKind, id: string, raw: TableEntry): Ta
     skill.icon = (skill.icon ?? '').trim();
     skill.mpCost = Number.isFinite(skill.mpCost) ? Math.max(0, Math.round(skill.mpCost)) : 0;
     skill.power = Number.isFinite(skill.power) ? Math.max(0, skill.power) : 0;
-    if (skill.inflicts) {
-      skill.inflicts = skill.inflicts
-        .map((entry) => ({
-          ...entry,
-          statusId: entry.statusId?.trim() ?? '',
-          chance: entry.chance === undefined ? undefined : clamp01(entry.chance),
-          duration:
-            entry.duration === undefined ? undefined : Math.max(1, Math.round(entry.duration)),
-        }))
-        .filter((entry) => entry.statusId.length > 0);
+    const skillRecord = asRecord(skill);
+    if ('cooldown' in skillRecord) {
+      const cooldown = skillRecord.cooldown;
+      if (typeof cooldown === 'number' && Number.isFinite(cooldown)) {
+        skillRecord.cooldown = Math.max(0, Math.round(cooldown));
+      } else {
+        delete skillRecord.cooldown;
+      }
+    }
+    sanitizeOptionalNumbers(skillRecord, ['accuracy', 'critBonus', 'poisonChance']);
+    if (skill.inflicts !== undefined) {
+      if (!Array.isArray(skill.inflicts)) {
+        delete skillRecord.inflicts;
+      } else {
+        const inflicts: StatusApplicationDef[] = [];
+        for (const rawInflict of skill.inflicts) {
+          if (!rawInflict || typeof rawInflict !== 'object') {
+            continue;
+          }
+          const inflict = rawInflict as unknown as Record<string, unknown>;
+          const statusId = typeof inflict.statusId === 'string' ? inflict.statusId.trim() : '';
+          if (!statusId) {
+            continue;
+          }
+          const chance =
+            typeof inflict.chance === 'number' && Number.isFinite(inflict.chance)
+              ? clamp01(inflict.chance)
+              : undefined;
+          const duration =
+            typeof inflict.duration === 'number' && Number.isFinite(inflict.duration)
+              ? Math.max(1, Math.round(inflict.duration))
+              : undefined;
+          inflicts.push({
+            statusId,
+            ...(chance !== undefined ? { chance } : {}),
+            ...(duration !== undefined ? { duration } : {}),
+          });
+        }
+        if (inflicts.length > 0) {
+          skill.inflicts = inflicts;
+        } else {
+          delete skillRecord.inflicts;
+        }
+      }
     }
     return skill;
   }
@@ -302,7 +580,9 @@ export function normalizeEntry(kind: TableKind, id: string, raw: TableEntry): Ta
   enemy.name = (enemy.name ?? '').trim();
   enemy.description = (enemy.description ?? '').trim();
   enemy.sprite = (enemy.sprite ?? '').trim();
-  const rawStats = (source.stats ?? {}) as Partial<Stats>;
+  const rawStats = (typeof source.stats === 'object' && source.stats !== null
+    ? source.stats
+    : {}) as Partial<Stats>;
   enemy.stats = {
     ...emptyStats(),
     ...Object.fromEntries(
@@ -314,18 +594,23 @@ export function normalizeEntry(kind: TableKind, id: string, raw: TableEntry): Ta
   } as Stats;
   enemy.exp = Number.isFinite(enemy.exp) ? Math.max(0, Math.round(enemy.exp)) : 0;
   enemy.gold = Number.isFinite(enemy.gold) ? Math.max(0, Math.round(enemy.gold)) : 0;
-  enemy.actions = (enemy.actions ?? [])
-    .map((action) => ({
-      skillId: action.skillId?.trim() ?? '',
-      weight: Number.isFinite(action.weight) ? Math.max(0, action.weight) : 0,
-    }))
-    .filter((action) => action.skillId.length > 0);
-  enemy.drops = (enemy.drops ?? [])
-    .map((drop) => ({
-      itemId: drop.itemId?.trim() ?? '',
-      chance: Number.isFinite(drop.chance) ? clamp01(drop.chance) : 0,
-    }))
-    .filter((drop) => drop.itemId.length > 0);
+  enemy.actions = normalizeActionList(enemy.actions, true);
+  enemy.drops = normalizeDropList(enemy.drops);
+  const enemyRecord = asRecord(enemy);
+  if (enemy.phases !== undefined) {
+    if (!Array.isArray(enemy.phases)) {
+      delete enemyRecord.phases;
+    } else {
+      const phases = enemy.phases
+        .map(normalizeEnemyPhase)
+        .filter((phase): phase is EnemyPhaseDef => phase !== null);
+      if (phases.length > 0) {
+        enemy.phases = sortPhasesByHpBelowDesc(phases);
+      } else {
+        delete enemyRecord.phases;
+      }
+    }
+  }
   return enemy;
 }
 
@@ -337,16 +622,61 @@ function referenceIds(options: ReferenceOption[]): Set<string> {
   return new Set(options.map((option) => option.id));
 }
 
+function addTableReferenceIds(
+  options: ReferenceOption[],
+  entries: Record<string, TableEntry> | undefined,
+): ReferenceOption[] {
+  if (!entries) {
+    return options;
+  }
+  const byId = new Map(options.map((option) => [option.id, option]));
+  for (const [id, entry] of Object.entries(entries)) {
+    const key = id.trim();
+    if (!key || byId.has(key)) {
+      continue;
+    }
+    byId.set(key, { id: key, name: entry?.name?.trim() || key });
+  }
+  return [...byId.values()];
+}
+
+/** 将当前表（含未保存的新条目）并入引用选项，用于校验新物品/新技能引用 */
+export function mergeReferencesWithTables(
+  references: DataReferences,
+  tables?: Partial<DataTables>,
+): DataReferences {
+  if (!tables) {
+    return references;
+  }
+  return {
+    items: addTableReferenceIds(
+      references.items,
+      tables.items as Record<string, TableEntry> | undefined,
+    ),
+    skills: addTableReferenceIds(
+      references.skills,
+      tables.skills as Record<string, TableEntry> | undefined,
+    ),
+    enemies: addTableReferenceIds(
+      references.enemies,
+      tables.enemies as Record<string, TableEntry> | undefined,
+    ),
+    statuses: references.statuses,
+  };
+}
+
 export function validateEntries(
   kind: TableKind,
   entries: Record<string, TableEntry>,
   references: DataReferences,
   resources?: DataResources,
+  tables?: Partial<DataTables>,
 ): string[] {
   const issues: string[] = [];
-  const itemIds = referenceIds(references.items);
-  const skillIds = referenceIds(references.skills);
-  const statusIds = referenceIds(references.statuses);
+  const effectiveReferences = mergeReferencesWithTables(references, tables);
+  const itemIds = referenceIds(effectiveReferences.items);
+  const skillIds = referenceIds(effectiveReferences.skills);
+  const statusIds = referenceIds(effectiveReferences.statuses);
   const icons = resources ? new Set(resources.icons) : null;
   const sprites = resources ? new Set(resources.enemySprites) : null;
 
@@ -376,13 +706,36 @@ export function validateEntries(
       if (!Number.isFinite(item.price) || item.price < 0) {
         issues.push(`${label} 的价格必须为非负数`);
       }
-      for (const statusId of item.curesStatuses ?? []) {
-        if (!statusIds.has(statusId)) {
-          issues.push(`${label} 解除了不存在的状态：${statusId}`);
+      for (const [fieldKey, fieldLabel] of [
+        ['healHp', '回复 HP'],
+        ['healMp', '回复 MP'],
+        ['damage', '道具伤害'],
+      ] as const) {
+        const value = item[fieldKey];
+        if (value !== undefined && (!Number.isFinite(value) || value < 0)) {
+          issues.push(`${label} 的${fieldLabel}必须为非负数`);
         }
       }
-      if (item.reviveRatio !== undefined && (item.reviveRatio < 0 || item.reviveRatio > 1)) {
+      if (
+        item.reviveRatio !== undefined &&
+        (!Number.isFinite(item.reviveRatio) || item.reviveRatio < 0 || item.reviveRatio > 1)
+      ) {
         issues.push(`${label} 的复活比例必须在 0–1 之间`);
+      }
+      if (
+        item.damageElement !== undefined &&
+        !(ELEMENTS as readonly string[]).includes(item.damageElement)
+      ) {
+        issues.push(`${label} 的伤害属性无效：${item.damageElement}`);
+      }
+      if (item.curesStatuses !== undefined && !Array.isArray(item.curesStatuses)) {
+        issues.push(`${label} 的解除状态必须是数组`);
+      } else {
+        for (const statusId of item.curesStatuses ?? []) {
+          if (!statusIds.has(statusId)) {
+            issues.push(`${label} 解除了不存在的状态：${statusId}`);
+          }
+        }
       }
       for (const [statKey, value] of Object.entries(item.stats ?? {})) {
         if (value !== undefined && (!Number.isFinite(value) || value < 0)) {
@@ -410,12 +763,20 @@ export function validateEntries(
       if (!Number.isFinite(skill.mpCost) || skill.mpCost < 0) {
         issues.push(`${label} 的 MP 消耗必须为非负数`);
       }
+      if (
+        skill.cooldown !== undefined &&
+        (!Number.isFinite(skill.cooldown) ||
+          !Number.isInteger(skill.cooldown) ||
+          skill.cooldown < 0)
+      ) {
+        issues.push(`${label} 的冷却回合必须为非负整数`);
+      }
       if (!Number.isFinite(skill.power) || skill.power < 0) {
         issues.push(`${label} 的倍率必须为非负数`);
       }
       for (const rateKey of ['accuracy', 'critBonus', 'poisonChance'] as const) {
         const rate = skill[rateKey];
-        if (rate !== undefined && (rate < 0 || rate > 1)) {
+        if (rate !== undefined && (!Number.isFinite(rate) || rate < 0 || rate > 1)) {
           issues.push(`${label} 的 ${rateKey} 必须在 0–1 之间`);
         }
       }
@@ -423,8 +784,19 @@ export function validateEntries(
         if (!statusIds.has(inflict.statusId)) {
           issues.push(`${label} 附加了不存在的状态：${inflict.statusId}`);
         }
-        if (inflict.chance !== undefined && (inflict.chance < 0 || inflict.chance > 1)) {
+        if (
+          inflict.chance !== undefined &&
+          (!Number.isFinite(inflict.chance) || inflict.chance < 0 || inflict.chance > 1)
+        ) {
           issues.push(`${label} 的状态概率必须在 0–1 之间`);
+        }
+        if (
+          inflict.duration !== undefined &&
+          (!Number.isFinite(inflict.duration) ||
+            !Number.isInteger(inflict.duration) ||
+            inflict.duration < 1)
+        ) {
+          issues.push(`${label} 的状态持续回合必须为正整数`);
         }
       }
     }
@@ -473,22 +845,97 @@ export function validateEntries(
           issues.push(`${label} 的掉落概率必须在 0–1 之间`);
         }
       }
+      if (enemy.phases !== undefined && !Array.isArray(enemy.phases)) {
+        issues.push(`${label} 的战术阶段必须是数组`);
+      }
+      const phaseIds = new Set<string>();
+      (Array.isArray(enemy.phases) ? enemy.phases : []).forEach((rawPhase, phaseIndex) => {
+        const phaseLabel = `${label} 的第 ${phaseIndex + 1} 个阶段`;
+        if (!rawPhase || typeof rawPhase !== 'object') {
+          issues.push(`${phaseLabel} 配置无效`);
+          return;
+        }
+        const phaseId = typeof rawPhase.id === 'string' ? rawPhase.id.trim() : '';
+        if (!phaseId) {
+          issues.push(`${phaseLabel} 缺少阶段 ID`);
+        } else if (phaseIds.has(phaseId)) {
+          issues.push(`${label} 的阶段 ID 重复：${phaseId}`);
+        } else {
+          phaseIds.add(phaseId);
+        }
+        const display = phaseId ? `${label} 的阶段「${phaseId}」` : phaseLabel;
+        if (
+          rawPhase.hpBelow !== undefined &&
+          (!Number.isFinite(rawPhase.hpBelow) || rawPhase.hpBelow < 0 || rawPhase.hpBelow > 1)
+        ) {
+          issues.push(`${display} HP 阈值必须在 0–1 之间`);
+        }
+        for (const elementKey of ['weakness', 'resist'] as const) {
+          const element = rawPhase[elementKey];
+          if (element !== undefined && !(ELEMENTS as readonly string[]).includes(element)) {
+            issues.push(`${display} 的 ${elementKey} 属性无效：${element}`);
+          }
+        }
+        if (rawPhase.actions !== undefined && !Array.isArray(rawPhase.actions)) {
+          issues.push(`${display} 的技能列表必须是数组`);
+        }
+        for (const action of Array.isArray(rawPhase.actions) ? rawPhase.actions : []) {
+          if (!skillIds.has(action.skillId)) {
+            issues.push(`${display} 引用了不存在的技能：${action.skillId}`);
+          }
+          if (!Number.isFinite(action.weight) || action.weight <= 0) {
+            issues.push(`${display} 的技能权重必须大于 0`);
+          }
+        }
+      });
     }
   }
   return issues;
+}
+
+function referenceOptionsFromEntries(
+  entries: Record<string, TableEntry> | undefined,
+): ReferenceOption[] | undefined {
+  if (!entries) {
+    return undefined;
+  }
+  const options: ReferenceOption[] = [];
+  for (const [id, entry] of Object.entries(entries)) {
+    const key = id.trim();
+    if (!key) {
+      continue;
+    }
+    options.push({ id: key, name: entry?.name?.trim() || key });
+  }
+  return options;
 }
 
 export function validateTables(
   tables: DataTables,
   references: DataReferences,
   resources?: DataResources,
+  currentTables?: Partial<DataTables>,
 ): string[] {
+  const scopedTables = currentTables ?? tables;
+  const scopedReferences: DataReferences = {
+    items:
+      referenceOptionsFromEntries(scopedTables.items as Record<string, TableEntry> | undefined) ??
+      references.items,
+    skills:
+      referenceOptionsFromEntries(scopedTables.skills as Record<string, TableEntry> | undefined) ??
+      references.skills,
+    enemies:
+      referenceOptionsFromEntries(scopedTables.enemies as Record<string, TableEntry> | undefined) ??
+      references.enemies,
+    statuses: references.statuses,
+  };
   return TABLE_KINDS.flatMap((kind) =>
     validateEntries(
       kind,
       tables[kind] as unknown as Record<string, TableEntry>,
-      references,
+      scopedReferences,
       resources,
+      scopedTables,
     ),
   );
 }
@@ -589,35 +1036,25 @@ export function parseCsv(text: string): string[][] {
     row.push(cell.replace(/\r$/, ''));
     rows.push(row);
   }
-  return rows.filter((line) => line.some((value) => value.trim().length > 0));
+  return rows;
 }
 
-function coerceScalar(field: FieldDef, raw: string): unknown {
-  const value = raw.trim();
-  if (value === '') {
-    return undefined;
+function parseBooleanCell(value: string): boolean | undefined {
+  const normalized = value.trim().toLowerCase();
+  if (normalized === 'true' || normalized === '1' || normalized === '是' || normalized === 'yes') {
+    return true;
   }
-  if (field.type === 'number') {
-    const number = Number(value);
-    return Number.isFinite(number) ? number : undefined;
+  if (normalized === 'false' || normalized === '0' || normalized === '否' || normalized === 'no') {
+    return false;
   }
-  if (field.type === 'boolean') {
-    return value === 'true' || value === '1' || value === '是';
-  }
-  return value;
+  return undefined;
 }
 
-function parseJsonCell(raw: string): unknown {
-  const value = raw.trim();
-  if (!value) {
-    return undefined;
-  }
-  try {
-    return JSON.parse(value) as unknown;
-  } catch {
-    return undefined;
-  }
-}
+const REQUIRED_CSV_FIELDS: Record<TableKind, readonly string[]> = {
+  items: ['name', 'kind', 'icon'],
+  skills: ['name', 'kind', 'target', 'element', 'icon'],
+  enemies: ['name', 'sprite', 'element'],
+};
 
 export function fromCsv(
   kind: TableKind,
@@ -628,59 +1065,111 @@ export function fromCsv(
   if (rows.length === 0) {
     return { entries: {}, issues: ['CSV 为空'] };
   }
-  const header = rows[0] ?? [];
+  let headerIndex = -1;
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index] ?? [];
+    if (row.every((value) => value.trim() === '')) {
+      issues.push(`第 ${index + 1} 行为空行，已跳过`);
+      continue;
+    }
+    headerIndex = index;
+    break;
+  }
+  if (headerIndex < 0) {
+    return { entries: {}, issues: ['CSV 为空'] };
+  }
+  const header = (rows[headerIndex] ?? []).map((column) => column.trim());
   const idIndex = header.indexOf('id');
   if (idIndex < 0) {
-    return { entries: {}, issues: ['CSV 缺少 id 列'] };
+    return { entries: {}, issues: [...issues, 'CSV 缺少 id 列'] };
   }
   const entries: Record<string, TableEntry> = {};
 
-  rows.slice(1).forEach((row, rowIndex) => {
+  for (let rowIndex = headerIndex + 1; rowIndex < rows.length; rowIndex += 1) {
+    const row = rows[rowIndex] ?? [];
+    const lineNumber = rowIndex + 1;
+    if (row.every((value) => value.trim() === '')) {
+      issues.push(`第 ${lineNumber} 行为空行，已跳过`);
+      continue;
+    }
     const id = (row[idIndex] ?? '').trim();
     if (!id) {
-      issues.push(`第 ${rowIndex + 2} 行缺少 id，已跳过`);
-      return;
+      issues.push(`第 ${lineNumber} 行缺少 id，已跳过`);
+      continue;
     }
     if (entries[id]) {
-      issues.push(`第 ${rowIndex + 2} 行 id 重复：${id}，已跳过`);
-      return;
+      issues.push(`第 ${lineNumber} 行 id 重复：${id}，已跳过`);
+      continue;
     }
-    let entry = createEntry(kind, id);
+    // 从空对象按 CSV 显式单元格构造，避免默认值覆盖空名、空图标或缺省语义
+    let entry = { id } as unknown as TableEntry;
+    let stats: Partial<Stats> | undefined;
+
     header.forEach((column, columnIndex) => {
+      if (column === '' || column === 'id') {
+        return;
+      }
       const raw = row[columnIndex] ?? '';
+      const value = raw.trim();
       const field = FIELDS[kind].find((candidate) => candidate.key === column);
       if (field) {
-        if (column === 'id') {
+        if (value === '') {
           return;
         }
-        const coerced = coerceScalar(field, raw);
-        if (coerced !== undefined) {
-          entry = withFieldValue(entry, column, coerced);
+        if (field.type === 'boolean') {
+          const parsed = parseBooleanCell(value);
+          if (parsed === undefined) {
+            issues.push(`第 ${lineNumber} 行的 ${column} 布尔值无法解析：${value}，已忽略`);
+            return;
+          }
+          entry = withFieldValue(entry, column, parsed);
+          return;
         }
+        if (field.type === 'number') {
+          const number = Number(value);
+          if (!Number.isFinite(number)) {
+            issues.push(`第 ${lineNumber} 行的 ${column} 不是合法数字：${value}，已忽略`);
+            return;
+          }
+          entry = withFieldValue(entry, column, number);
+          return;
+        }
+        entry = withFieldValue(entry, column, value);
         return;
       }
       if (column.startsWith('stats.')) {
         const statKey = column.slice('stats.'.length) as StatKey;
-        if (!STAT_KEYS.includes(statKey)) {
+        if (!STAT_KEYS.includes(statKey) || value === '') {
           return;
         }
-        const number = Number(raw.trim());
-        if (raw.trim() !== '' && Number.isFinite(number)) {
-          const record = asRecord(entry);
-          const stats = { ...((record.stats ?? {}) as Partial<Stats>), [statKey]: number };
-          entry = withFieldValue(entry, 'stats', stats);
+        const number = Number(value);
+        if (!Number.isFinite(number)) {
+          issues.push(`第 ${lineNumber} 行的 ${column} 不是合法数字：${value}，已忽略`);
+          return;
         }
+        stats = { ...(stats ?? {}), [statKey]: number };
         return;
       }
       if (column === 'curesStatuses') {
-        const parsed = parseJsonCell(raw);
-        if (Array.isArray(parsed)) {
-          entry = withFieldValue(entry, column, parsed.map(String));
-        } else if (raw.trim()) {
+        if (value === '') {
+          return;
+        }
+        if (value.startsWith('[') || value.startsWith('{')) {
+          try {
+            const parsed: unknown = JSON.parse(value);
+            if (Array.isArray(parsed)) {
+              entry = withFieldValue(entry, column, parsed.map(String));
+            } else {
+              issues.push(`第 ${lineNumber} 行的 curesStatuses 必须是字符串数组，已忽略`);
+            }
+          } catch {
+            issues.push(`第 ${lineNumber} 行的 curesStatuses 不是合法 JSON，已忽略`);
+          }
+        } else {
           entry = withFieldValue(
             entry,
             column,
-            raw
+            value
               .split(/[，,]/)
               .map((part) => part.trim())
               .filter(Boolean),
@@ -694,16 +1183,34 @@ export function fromCsv(
         column === 'drops' ||
         column === 'phases'
       ) {
-        const parsed = parseJsonCell(raw);
-        if (Array.isArray(parsed)) {
-          entry = withFieldValue(entry, column, parsed);
-        } else if (raw.trim()) {
-          issues.push(`第 ${rowIndex + 2} 行的 ${column} 不是合法 JSON，已忽略`);
+        if (value === '') {
+          return;
+        }
+        try {
+          const parsed: unknown = JSON.parse(value);
+          if (Array.isArray(parsed)) {
+            entry = withFieldValue(entry, column, parsed);
+          } else {
+            issues.push(`第 ${lineNumber} 行的 ${column} 必须是 JSON 数组，已忽略`);
+          }
+        } catch {
+          issues.push(`第 ${lineNumber} 行的 ${column} 不是合法 JSON，已忽略`);
         }
       }
     });
+
+    if (stats && Object.keys(stats).length > 0) {
+      entry = withFieldValue(entry, 'stats', stats);
+    }
+    const record = asRecord(entry);
+    for (const fieldKey of REQUIRED_CSV_FIELDS[kind]) {
+      const value = record[fieldKey];
+      if (value === undefined || (typeof value === 'string' && value.trim() === '')) {
+        issues.push(`第 ${lineNumber} 行缺少必需字段：${fieldKey}`);
+      }
+    }
     entries[id] = normalizeEntry(kind, id, entry);
-  });
+  }
 
   return { entries, issues };
 }

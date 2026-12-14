@@ -2,10 +2,71 @@
 
 import { useMemo, useState } from 'react';
 
-import { OBJECT_TYPES, TOOL_DEFS } from '@/lib/map-utils';
+import { clipboardTileCount, OBJECT_TYPES, TOOL_DEFS } from '@/lib/map-utils';
 import type { EditorApi } from '@/lib/use-editor';
 
 type TileFilter = 'all' | 'solid' | 'walkable';
+
+function ClipboardThumbnail({
+  editor,
+  tilesetImageUrl,
+  rows,
+}: {
+  editor: EditorApi;
+  tilesetImageUrl: string;
+  rows: number;
+}) {
+  const clipboard = editor.clipboard;
+  if (!clipboard) {
+    return null;
+  }
+  const meta = editor.tilesetMeta;
+  const firstgid = editor.map.tilesets[0]?.firstgid ?? 1;
+  const previewWidth = Math.min(clipboard.width, 8);
+  const previewHeight = Math.min(clipboard.height, 8);
+  const cells: { gid: number; key: string }[] = [];
+  for (let y = 0; y < previewHeight; y += 1) {
+    for (let x = 0; x < previewWidth; x += 1) {
+      cells.push({
+        gid: clipboard.data[y * clipboard.width + x] ?? 0,
+        key: `${x}-${y}`,
+      });
+    }
+  }
+  return (
+    <div
+      className="clipboard-thumb"
+      style={{
+        gridTemplateColumns: `repeat(${previewWidth}, 10px)`,
+        gridTemplateRows: `repeat(${previewHeight}, 10px)`,
+      }}
+      title={`剪贴板 ${clipboard.width} × ${clipboard.height}`}
+    >
+      {cells.map(({ gid, key }) => {
+        if (gid <= 0) {
+          return <span key={key} className="clipboard-thumb-empty" />;
+        }
+        const tileIndex = Math.max(0, gid - firstgid);
+        const column = tileIndex % meta.columns;
+        const row = Math.floor(tileIndex / meta.columns);
+        const positionX =
+          meta.columns > 1 ? (column / (meta.columns - 1)) * 100 : 0;
+        const positionY = rows > 1 ? (row / (rows - 1)) * 100 : 0;
+        return (
+          <span
+            key={key}
+            className="clipboard-thumb-tile"
+            style={{
+              backgroundImage: `url("${tilesetImageUrl}")`,
+              backgroundSize: `${meta.columns * 100}% ${rows * 100}%`,
+              backgroundPosition: `${positionX}% ${positionY}%`,
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+}
 
 interface TilePaletteProps {
   editor: EditorApi;
@@ -149,6 +210,79 @@ export function TilePalette({ editor, tilesetImageUrl }: TilePaletteProps) {
             <span className="muted">未选择图块</span>
           )}
         </div>
+        {editor.tileSelection || editor.clipboard || editor.pasteMode ? (
+          <div className="clipboard-panel">
+            <div className="section-heading small">
+              <h3>选区与剪贴板</h3>
+              {editor.pasteMode ? <span className="badge ok">粘贴模式</span> : null}
+            </div>
+            {editor.tileSelection ? (
+              <div className="clipboard-summary">
+                <span>
+                  选区 {editor.tileSelection.width} × {editor.tileSelection.height}
+                </span>
+                <div className="clipboard-actions">
+                  <button
+                    type="button"
+                    className="mini-button"
+                    onClick={() => editor.copySelection()}
+                  >
+                    复制
+                  </button>
+                  <button
+                    type="button"
+                    className="mini-button"
+                    onClick={() => editor.cutSelection()}
+                  >
+                    剪切
+                  </button>
+                  <button
+                    type="button"
+                    className="mini-button"
+                    onClick={() => editor.clearSelectedTiles()}
+                  >
+                    清除
+                  </button>
+                </div>
+              </div>
+            ) : null}
+            {editor.clipboard ? (
+              <div className="clipboard-summary">
+                <div className="clipboard-meta">
+                  <ClipboardThumbnail
+                    editor={editor}
+                    tilesetImageUrl={tilesetImageUrl}
+                    rows={rows}
+                  />
+                  <span>
+                    剪贴板 {editor.clipboard.width} × {editor.clipboard.height} ·{' '}
+                    {clipboardTileCount(editor.clipboard)} 图块
+                  </span>
+                </div>
+                <div className="clipboard-actions">
+                  <button
+                    type="button"
+                    className="mini-button"
+                    onClick={() => editor.enterPasteMode()}
+                  >
+                    粘贴 (Ctrl+V)
+                  </button>
+                  {editor.pasteMode ? (
+                    <button
+                      type="button"
+                      className="mini-button"
+                      onClick={() => editor.exitPasteMode()}
+                    >
+                      取消
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ) : (
+              <p className="panel-hint">用选区工具（M）选择区域后按 Ctrl+C 复制。</p>
+            )}
+          </div>
+        ) : null}
       </section>
 
       <section className="panel-section">

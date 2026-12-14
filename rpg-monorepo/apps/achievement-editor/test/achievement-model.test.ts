@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AchievementCondition, AchievementDef } from '@sylvie/types';
+import type {
+  AchievementCondition,
+  AchievementDef,
+  EncounterDef,
+} from '@sylvie/types';
 
 import {
   achievementsByEnemy,
+  buildEnemyVictoryFlags,
   conditionDepth,
   countLeaves,
   createAchievement,
@@ -11,7 +16,9 @@ import {
   describeCondition,
   normalizeAchievement,
   normalizeAchievements,
+  normalizeCondition,
   reorderAchievements,
+  safeNormalizeAchievements,
   validateAchievements,
 } from '../src/lib/achievement-model';
 import type { AchievementReferences } from '../src/lib/achievement-model';
@@ -103,6 +110,63 @@ describe('默认值与规范化', () => {
   });
 });
 
+describe('旗帜与任务状态语义', () => {
+  it('保留 flag.value=false 并在规范化、描述、校验与摘要中正确往返', () => {
+    const raw = { type: 'flag', flag: ' met_elder ', value: false } as const;
+    const normalized = normalizeCondition(raw);
+    expect(normalized).toEqual({ type: 'flag', flag: 'met_elder', value: false });
+    expect(normalizeAchievement(achievement('unset', raw)).condition).toEqual(normalized);
+    expect(describeCondition(normalized, references)).toBe('旗帜 met_elder 未设置');
+    expect(describeCondition({ type: 'flag', flag: 'met_elder' }, references)).toBe(
+      '旗帜 met_elder 已设置',
+    );
+    expect(validateAchievements([achievement('unset', normalized)], references)).toEqual([]);
+    expect(
+      validateAchievements(
+        [
+          achievement('bad_flag_value', {
+            type: 'flag',
+            flag: 'met_elder',
+            value: 'false' as never,
+          }),
+        ],
+        references,
+      ).some((issue) => issue.includes('布尔值')),
+    ).toBe(true);
+  });
+
+  it('任务任意状态映射 undefined，不把缺省状态当成已完成', () => {
+    const anyStatus = normalizeCondition({ type: 'quest', questId: ' main_moon ' });
+    expect(anyStatus).toEqual({ type: 'quest', questId: 'main_moon' });
+    expect(describeCondition(anyStatus, references)).toBe('任务「月之泪」任意状态');
+    expect(validateAchievements([achievement('q_any', anyStatus)], references)).toEqual([]);
+
+    const active = normalizeCondition({ type: 'quest', questId: 'main_moon', status: 'active' });
+    expect(active).toEqual({ type: 'quest', questId: 'main_moon', status: 'active' });
+    expect(describeCondition(active, references)).toBe('任务「月之泪」进行中');
+    expect(normalizeCondition({ type: 'quest', questId: 'main_moon', status: 'completed' })).toEqual({
+      type: 'quest',
+      questId: 'main_moon',
+      status: 'completed',
+    });
+    expect(describeCondition({ type: 'quest', questId: 'main_moon', status: 'completed' }, references)).toBe(
+      '任务「月之泪」已完成',
+    );
+    expect(
+      validateAchievements(
+        [
+          achievement('q_bad', {
+            type: 'quest',
+            questId: 'main_moon',
+            status: 'paused' as never,
+          }),
+        ],
+        references,
+      ).some((issue) => issue.includes('任务状态')),
+    ).toBe(true);
+  });
+});
+
 describe('校验', () => {
   it('发现重复 ID、空标题/描述与无效引用', () => {
     const issues = validateAchievements(
@@ -162,6 +226,56 @@ describe('校验', () => {
   });
 });
 
+describe('安全解析与形状容错', () => {
+  it('对 null、缺字段与畸形条件树返回可读 issues 而不抛错', () => {
+    const badInput: unknown[] = [
+      null,
+      { id: 42, title: null, description: [], condition: null },
+      {
+        id: 'bad_cond',
+        title: '坏条件',
+        description: '描述',
+        condition: { type: 'all', conditions: 'x' },
+      },
+      {
+        id: 'bad_child',
+        title: '坏子条件',
+        description: '描述',
+        condition: {
+          type: 'any',
+          conditions: [null, { type: 'nope' }],
+        },
+      },
+    ];
+    const parsed = safeNormalizeAchievements(badInput);
+    expect(parsed.achievements).toHaveLength(3);
+    expect(parsed.achievements[0]?.condition).toEqual({ type: 'flag', flag: '' });
+    expect(parsed.issues.some((issue) => issue.includes('第 1 项成就'))).toBe(true);
+    expect(parsed.issues.some((issue) => issue.includes('缺少解锁条件'))).toBe(true);
+    expect(parsed.issues.some((issue) => issue.includes('子条件必须是数组'))).toBe(true);
+    expect(parsed.issues.some((issue) => issue.includes('未知的条件类型'))).toBe(true);
+
+    const issues = validateAchievements(badInput, references);
+    expect(issues.some((issue) => issue.includes('第 1 项成就格式无效'))).toBe(true);
+    expect(issues.some((issue) => issue.includes('缺少 ID'))).toBe(true);
+    expect(issues.some((issue) => issue.includes('缺少解锁条件'))).toBe(true);
+    expect(issues.some((issue) => issue.includes('子条件必须是数组'))).toBe(true);
+    expect(issues.some((issue) => issue.includes('使用了未知的条件类型'))).toBe(true);
+    expect(issues.some((issue) => issue.includes('格式无效'))).toBe(true);
+
+    expect(safeNormalizeAchievements('not-array')).toEqual({
+      achievements: [],
+      issues: ['成就数据必须是数组'],
+    });
+    expect(validateAchievements(null, references)).toEqual(['成就数据必须是数组']);
+    expect(() =>
+      describeCondition({ type: 'all', conditions: null } as never, references),
+    ).not.toThrow();
+    expect(conditionDepth({ type: 'all', conditions: null } as never)).toBe(1);
+    expect(countLeaves(null)).toBe(1);
+  });
+});
+
 describe('条件摘要与统计', () => {
   it('解析引用名称并统计叶子与深度', () => {
     const condition: AchievementCondition = {
@@ -200,6 +314,58 @@ describe('条件摘要与统计', () => {
     const second = achievement('second', { type: 'kill', enemyId: 'wolf', count: 3 });
     const index = achievementsByEnemy([first, second]);
     expect(index.get('wolf')).toEqual([first, second]);
+  });
+
+  it('通过遭遇胜利旗帜把旗帜成就关联到对应敌人', () => {
+    const encounter: EncounterDef = {
+      id: 'boss_treant',
+      enemies: ['treant'],
+      background: 'forest',
+      boss: true,
+      victoryFlag: 'treant_defeated',
+      victoryEffects: [
+        { type: 'setFlag', flag: 'treant_defeated' },
+        { type: 'setFlag', flag: 'golem_defeated' },
+      ],
+    };
+    const flags = buildEnemyVictoryFlags({ boss_treant: encounter });
+    expect(flags).toEqual({
+      treant: ['golem_defeated', 'treant_defeated'],
+    });
+    const flagged = achievement('treant_defeated', {
+      type: 'flag',
+      flag: 'treant_defeated',
+    });
+    const nested = achievement('nested', {
+      type: 'all',
+      conditions: [
+        { type: 'quest', questId: 'main_moon', status: 'completed' },
+        { type: 'flag', flag: 'golem_defeated' },
+      ],
+    });
+    const kill = achievement('wolf_kill', { type: 'kill', enemyId: 'wolf', count: 1 });
+    const index = achievementsByEnemy([flagged, nested, kill], flags);
+    expect(index.get('treant')).toEqual([flagged, nested]);
+    expect(index.get('wolf')).toEqual([kill]);
+
+    const both = achievement('both', {
+      type: 'all',
+      conditions: [
+        { type: 'kill', enemyId: 'treant', count: 1 },
+        { type: 'flag', flag: 'treant_defeated' },
+      ],
+    });
+    expect(achievementsByEnemy([both], flags).get('treant')).toEqual([both]);
+    expect(
+      buildEnemyVictoryFlags({
+        empty: {
+          id: 'empty',
+          enemies: ['wolf'],
+          background: 'plains',
+          victoryEffects: [{ type: 'notify', text: '无旗帜' }],
+        },
+      }),
+    ).toEqual({});
   });
 
   it('校验图标资源并支持拖拽重排', () => {

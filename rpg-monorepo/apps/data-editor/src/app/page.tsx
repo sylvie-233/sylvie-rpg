@@ -1,10 +1,5 @@
 import { DataEditor } from '@/components/DataEditor';
-import {
-  DATA_REFERENCES,
-  DATA_RESOURCES,
-  DATA_USAGE_INDEX,
-  loadTables,
-} from '@/lib/server-content';
+import { loadEditorContext } from '@/lib/server-content';
 import { isTableKind } from '@/lib/table-model';
 import type { TableKind } from '@/lib/table-model';
 
@@ -15,7 +10,8 @@ interface PageProps {
 }
 
 export default async function Page({ searchParams }: PageProps) {
-  const [tables, params] = await Promise.all([loadTables(), searchParams]);
+  const [context, params] = await Promise.all([loadEditorContext(), searchParams]);
+  const tables = context.tables;
   const requestedKind = typeof params.kind === 'string' ? params.kind : '';
   const kind: TableKind = isTableKind(requestedKind) ? requestedKind : 'items';
   const requestedId = typeof params.id === 'string' ? params.id : '';
@@ -27,11 +23,12 @@ export default async function Page({ searchParams }: PageProps) {
   return (
     <DataEditor
       initialTables={tables}
+      initialVersion={context.version}
       initialKind={kind}
       initialSelected={selected}
-      references={DATA_REFERENCES}
-      usageIndex={DATA_USAGE_INDEX}
-      resources={DATA_RESOURCES}
+      references={context.references}
+      usageIndex={context.usageIndex}
+      resources={context.resources}
     />
   );
 }

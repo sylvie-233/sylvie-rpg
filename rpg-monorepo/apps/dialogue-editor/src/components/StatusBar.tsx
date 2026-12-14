@@ -3,7 +3,13 @@
 import { dialogueStats } from '@/lib/dialogue-model';
 import type { DialogueEditorApi } from '@/lib/use-dialogue-editor';
 
-export function StatusBar({ editor }: { editor: DialogueEditorApi }) {
+export function StatusBar({
+  editor,
+  version,
+}: {
+  editor: DialogueEditorApi;
+  version?: string;
+}) {
   const dialogueCount = Object.keys(editor.dialogues).length;
   const stats = editor.activeDialogue ? dialogueStats(editor.activeDialogue) : null;
 
@@ -11,6 +17,9 @@ export function StatusBar({ editor }: { editor: DialogueEditorApi }) {
     <footer className="editor-status">
       <div className="status-group">
         <span>对话 {dialogueCount}</span>
+        {version ? (
+          <span title={`文件版本 ${version}`}>版本 {version.slice(0, 8)}</span>
+        ) : null}
         <span>节点 {stats?.nodes ?? 0}</span>
         {stats ? (
           <>

@@ -8,12 +8,22 @@ import {
   referenceSetsFromIndex,
 } from '@sylvie/rpg-content-tools';
 import type { DialogueReferenceSets } from '@sylvie/rpg-content-tools';
+import {
+  readVersionedJson,
+  writeJsonAtomic,
+} from '@sylvie/rpg-content-tools/editor-io';
 import type { DialogueDef } from '@sylvie/types';
 
 import {
   normalizeDialogues,
 } from './dialogue-model';
-import type { DialogueReferences, DialogueUsage } from './dialogue-model';
+import type {
+  DialogueReferences,
+  DialogueUsage,
+  PreviewDefinitions,
+  PreviewPuzzleDef,
+  PreviewQuestDef,
+} from './dialogue-model';
 
 function findRepoRoot(): string {
   const candidates = [
@@ -50,8 +60,10 @@ const MAPS_META_PATH = path.join(CONTENT_DATA, 'maps.json');
 
 export interface DialogueBootstrap {
   dialogues: Record<string, DialogueDef>;
+  version: string;
   contentReferences: DialogueReferences;
   contentSets: DialogueReferenceSets;
+  previewDefinitions: PreviewDefinitions;
   usages: Record<string, DialogueUsage[]>;
 }
 
@@ -60,6 +72,7 @@ interface MapScan {
   flags: Set<string>;
   mapIds: Set<string>;
   mapNames: Map<string, string>;
+  mapSpawns: Record<string, string[]>;
 }
 
 async function loadMapScan(): Promise<MapScan> {
@@ -67,6 +80,7 @@ async function loadMapScan(): Promise<MapScan> {
   const flags = new Set<string>();
   const mapIds = new Set<string>();
   const mapNames = new Map<string, string>();
+  const spawnSets = new Map<string, Set<string>>();
 
   try {
     const metaRaw = JSON.parse(await fs.readFile(MAPS_META_PATH, 'utf8')) as unknown;
@@ -96,12 +110,14 @@ async function loadMapScan(): Promise<MapScan> {
       .filter((fileName) => fileName.endsWith('.json'))
       .sort();
   } catch {
-    return { usages, flags, mapIds, mapNames };
+    return { usages, flags, mapIds, mapNames, mapSpawns: {} };
   }
 
   for (const fileName of files) {
     const mapId = fileName.replace(/\.json$/i, '');
     mapIds.add(mapId);
+    const spawnSet = spawnSets.get(mapId) ?? new Set<string>();
+    spawnSets.set(mapId, spawnSet);
     let raw: unknown;
     try {
       raw = JSON.parse(await fs.readFile(path.join(MAPS_DIR, fileName), 'utf8'));
@@ -129,6 +145,9 @@ async function loadMapScan(): Promise<MapScan> {
         }
         const item = object as Record<string, unknown>;
         const objectName = typeof item.name === 'string' ? item.name : '';
+        if (item.type === 'spawn' && objectName) {
+          spawnSet.add(objectName);
+        }
         if (item.type === 'npc' && Array.isArray(item.properties)) {
           const dialogueProp = item.properties.find(
             (prop) =>
@@ -172,21 +191,65 @@ async function loadMapScan(): Promise<MapScan> {
       ),
     );
   }
-  return { usages, flags, mapIds, mapNames };
+  const mapSpawns: Record<string, string[]> = {};
+  for (const [mapId, spawnSet] of spawnSets) {
+    mapSpawns[mapId] = [...spawnSet].sort();
+  }
+  return { usages, flags, mapIds, mapNames, mapSpawns };
+}
+
+export async function loadDialoguesVersioned(): Promise<{
+  dialogues: Record<string, DialogueDef>;
+  version: string;
+}> {
+  const { data, version } = await readVersionedJson<unknown>(DIALOGUES_PATH);
+  return { dialogues: normalizeDialogues(data), version };
 }
 
 export async function loadDialogues(): Promise<Record<string, DialogueDef>> {
-  const raw = JSON.parse(await fs.readFile(DIALOGUES_PATH, 'utf8')) as unknown;
-  return normalizeDialogues(raw);
+  return (await loadDialoguesVersioned()).dialogues;
+}
+
+function buildPreviewDefinitions(): PreviewDefinitions {
+  const quests: Record<string, PreviewQuestDef> = {};
+  for (const [id, quest] of Object.entries(MOONLIT_CONTENT.quests)) {
+    quests[id] = {
+      title: quest.title,
+      stageCount: quest.stages.length,
+      ...(quest.rewards ? { rewards: structuredClone(quest.rewards) } : {}),
+    };
+  }
+  const puzzles: Record<string, PreviewPuzzleDef> = {};
+  for (const [id, puzzle] of Object.entries(MOONLIT_CONTENT.puzzles ?? {})) {
+    puzzles[id] = {
+      id: puzzle.id,
+      ...(puzzle.name ? { name: puzzle.name } : {}),
+      switches: puzzle.switches.map((entry) => ({
+        id: entry.id,
+        ...(entry.label ? { label: entry.label } : {}),
+      })),
+      solvedFlag: puzzle.solvedFlag,
+      ...(puzzle.solvedText ? { solvedText: puzzle.solvedText } : {}),
+      ...(puzzle.rewards ? { rewards: structuredClone(puzzle.rewards) } : {}),
+    };
+  }
+  return { quests, puzzles };
 }
 
 export async function loadDialogueBootstrap(): Promise<DialogueBootstrap> {
-  const [dialogues, mapScan] = await Promise.all([loadDialogues(), loadMapScan()]);
+  const [loaded, mapScan] = await Promise.all([
+    loadDialoguesVersioned(),
+    loadMapScan(),
+  ]);
+  const dialogues = loaded.dialogues;
   const index = buildContentReferences({
     ...MOONLIT_CONTENT,
     dialogues,
   });
-  const contentSets = referenceSetsFromIndex(index);
+  const contentSets: DialogueReferenceSets = {
+    ...referenceSetsFromIndex(index),
+    mapSpawns: mapScan.mapSpawns,
+  };
   const contentReferences: DialogueReferences = {
     flags: [...new Set([...index.flags, ...mapScan.flags])].sort(),
     items: index.items.map((entry) => entry.id),
@@ -196,29 +259,38 @@ export async function loadDialogueBootstrap(): Promise<DialogueBootstrap> {
     shops: index.shops.map((entry) => entry.id),
     maps: [...new Set([...contentSets.maps, ...mapScan.mapIds])].sort(),
     members: index.characters.map((entry) => entry.id),
+    puzzles: index.puzzles.map((entry) => entry.id),
+    puzzleSwitches: Object.entries(index.puzzleSwitches)
+      .flatMap(([puzzleId, switches]) =>
+        switches.map((switchId) => `${puzzleId}:${switchId}`),
+      )
+      .sort(),
     speakers: index.speakers,
     portraits: index.portraits,
   };
 
   return {
     dialogues,
+    version: loaded.version,
     contentReferences,
     contentSets,
+    previewDefinitions: buildPreviewDefinitions(),
     usages: mapScan.usages,
   };
 }
 
 export async function saveDialogues(
   raw: unknown,
-): Promise<Record<string, DialogueDef>> {
+  options: { expectedVersion?: string } = {},
+): Promise<{ dialogues: Record<string, DialogueDef>; version: string }> {
   const dialogues = normalizeDialogues(raw);
   if (Object.keys(dialogues).length === 0) {
     throw new Error('至少需要保留一个对话');
   }
-  await fs.writeFile(
-    DIALOGUES_PATH,
-    `${JSON.stringify(dialogues, null, 2)}\n`,
-    'utf8',
-  );
-  return dialogues;
+  const { version } = await writeJsonAtomic(DIALOGUES_PATH, dialogues, {
+    ...(options.expectedVersion !== undefined
+      ? { expectedVersion: options.expectedVersion }
+      : {}),
+  });
+  return { dialogues, version };
 }

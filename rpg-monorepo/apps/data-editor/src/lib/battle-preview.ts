@@ -1,17 +1,22 @@
 import type { EncounterDef, PartyMemberState, RpgContentPack } from '@sylvie/types';
 import { chooseAutoBattleAction, TurnBattle } from '@sylvie/rpg-combat';
 import type { BattleHooks, BattlePartyMember } from '@sylvie/rpg-combat';
-import { createBattleContent, getLearnedSkills, memberStats } from '@sylvie/rpg-session';
+import {
+  addExpToMember,
+  createBattleContent,
+  getLearnedSkills,
+  memberStats,
+} from '@sylvie/rpg-session';
 
 import { MAX_PREVIEW_ENEMIES, PREVIEW_BACKGROUNDS } from './battle-preview-types';
 import type { BattlePreviewInput, BattlePreviewResult } from './battle-preview-types';
 
 const MAX_STEPS = 500;
 
-export function buildPreviewParty(
+function buildPreviewMemberStates(
   content: RpgContentPack,
   level: number,
-): BattlePartyMember[] {
+): PartyMemberState[] {
   const safeLevel = Math.max(1, Math.min(content.rules.maxLevel, Math.round(level) || 1));
   return Object.values(content.characters)
     .slice(0, content.rules.maxParty)
@@ -29,18 +34,36 @@ export function buildPreviewParty(
         },
       };
       const stats = memberStats(content, member);
-      return {
-        id: character.id,
-        name: character.name,
-        portrait: character.portrait,
-        sprite: character.sprite,
-        level: safeLevel,
-        stats,
-        hp: stats.maxHp,
-        mp: stats.maxMp,
-        skills: getLearnedSkills(content, member),
-      };
+      return { ...member, hp: stats.maxHp, mp: stats.maxMp };
     });
+}
+
+function buildPreviewMembers(
+  content: RpgContentPack,
+  members: PartyMemberState[],
+): BattlePartyMember[] {
+  return members.map((member) => {
+    const character = content.characters[member.id];
+    const stats = memberStats(content, member);
+    return {
+      id: member.id,
+      name: character?.name ?? member.id,
+      portrait: character?.portrait ?? 'hero',
+      sprite: character?.sprite ?? 'hero',
+      level: member.level,
+      stats,
+      hp: Math.min(member.hp, stats.maxHp),
+      mp: Math.min(member.mp, stats.maxMp),
+      skills: getLearnedSkills(content, member),
+    };
+  });
+}
+
+export function buildPreviewParty(
+  content: RpgContentPack,
+  level: number,
+): BattlePartyMember[] {
+  return buildPreviewMembers(content, buildPreviewMemberStates(content, level));
 }
 
 function buildEncounter(
@@ -97,10 +120,11 @@ export function runBattlePreview(
   if ('error' in encounter) {
     return encounter;
   }
-  const party = buildPreviewParty(content, input.level);
-  if (party.length === 0) {
+  const memberStates = buildPreviewMemberStates(content, input.level);
+  if (memberStates.length === 0) {
     return { error: '内容包中没有可用角色' };
   }
+  const party = buildPreviewMembers(content, memberStates);
   const seed = Number.isFinite(input.seed) ? Math.abs(Math.floor(input.seed)) : 1;
   const inventory = new Map(
     (content.initial.inventory ?? []).map((stack) => [stack.itemId, stack.count]),
@@ -121,8 +145,29 @@ export function runBattlePreview(
     addGold: () => undefined,
     recordKill: () => undefined,
     grantDrop: () => undefined,
-    grantExperience: () => ({ party, levelUps: [] }),
-    syncParty: () => undefined,
+    grantExperience: (amount) => {
+      const levelUps: { memberId: string; name: string; level: number }[] = [];
+      for (const member of memberStates) {
+        const result = addExpToMember(content, member, amount);
+        for (const level of result.levels) {
+          levelUps.push({
+            memberId: member.id,
+            name: content.characters[member.id]?.name ?? member.id,
+            level,
+          });
+        }
+      }
+      return { party: buildPreviewMembers(content, memberStates), levelUps };
+    },
+    syncParty: (members) => {
+      for (const update of members) {
+        const member = memberStates.find((entry) => entry.id === update.id);
+        if (member) {
+          member.hp = update.hp;
+          member.mp = update.mp;
+        }
+      }
+    },
     applyEffects: () => undefined,
     setFlag: () => undefined,
     notify: () => undefined,

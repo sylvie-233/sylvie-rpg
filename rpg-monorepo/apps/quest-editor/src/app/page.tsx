@@ -1,5 +1,9 @@
 import { QuestEditor } from '@/components/QuestEditor';
-import { QUEST_REFERENCES, buildQuestFlow, loadQuests } from '@/lib/server-content';
+import {
+  buildQuestFlow,
+  buildQuestReferences,
+  loadQuests,
+} from '@/lib/server-content';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,15 +12,20 @@ interface PageProps {
 }
 
 export default async function Page({ searchParams }: PageProps) {
-  const [quests, params] = await Promise.all([loadQuests(), searchParams]);
+  const [loaded, params] = await Promise.all([loadQuests(), searchParams]);
   const requestedId = typeof params.id === 'string' ? params.id : '';
-  const flow = buildQuestFlow(quests);
+  const references = buildQuestReferences(loaded.quests);
+  const flowReport = buildQuestFlow(loaded.quests);
   return (
     <QuestEditor
-      initialQuests={quests}
-      references={QUEST_REFERENCES}
-      initialSelected={requestedId && quests[requestedId] ? requestedId : undefined}
-      flow={flow}
+      initialQuests={loaded.quests}
+      initialVersion={loaded.version}
+      initialLoadIssues={loaded.issues}
+      initialLoadWarnings={loaded.warnings}
+      references={references}
+      initialSelected={requestedId && loaded.quests[requestedId] ? requestedId : undefined}
+      flow={flowReport.index}
+      flowDiagnostics={flowReport.diagnostics}
     />
   );
 }

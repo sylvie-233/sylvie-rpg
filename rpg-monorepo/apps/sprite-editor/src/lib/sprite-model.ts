@@ -1,5 +1,22 @@
 /** 精灵表切分/打包与 TexturePacker JSON Hash 兼容模型。 */
 
+import { sanitizeFrameName } from '@sylvie/rpg-content-tools';
+import type {
+  AtlasAnimationSettings,
+  AtlasDocument,
+  AtlasFrameEntry,
+} from '@sylvie/rpg-content-tools';
+
+export { sanitizeFrameName, validateAtlasDocument } from '@sylvie/rpg-content-tools';
+export type {
+  AtlasAnimationSetting,
+  AtlasAnimationSettings,
+  AtlasDocument,
+  AtlasFrameEntry,
+  AtlasRect,
+  AtlasValidationIssue,
+} from '@sylvie/rpg-content-tools';
+
 export interface SpriteRect {
   x: number;
   y: number;
@@ -36,14 +53,6 @@ export interface PackedAtlas {
   frames: PackedFrame[];
 }
 
-export interface AtlasFrameEntry {
-  frame: SpriteRect;
-  rotated: false;
-  trimmed: boolean;
-  spriteSourceSize: SpriteRect;
-  sourceSize: { w: number; h: number };
-}
-
 export type SpriteAnchor =
   | 'top-left'
   | 'top-center'
@@ -56,6 +65,8 @@ export interface AtlasBuildOptions {
   align?: boolean;
   /** 帧在源画布中的对齐方式，默认 top-left（与 Aseprite 一致）。 */
   anchor?: SpriteAnchor;
+  /** 可选的逐动画播放设置；仅保留 animations 中存在的动画。 */
+  animationSettings?: AtlasAnimationSettings;
 }
 
 export interface FramePlacement {
@@ -63,19 +74,6 @@ export interface FramePlacement {
   y: number;
   sourceWidth: number;
   sourceHeight: number;
-}
-
-export interface AtlasDocument {
-  frames: Record<string, AtlasFrameEntry>;
-  animations?: Record<string, string[]>;
-  meta: {
-    app: string;
-    version: string;
-    image: string;
-    format: 'RGBA8888';
-    size: { w: number; h: number };
-    scale: '1';
-  };
 }
 
 export interface GridSliceOptions {
@@ -98,6 +96,9 @@ export interface DetectOptions {
   connectivity?: 4 | 8;
 }
 
+/** 网格切分帧数上限，避免 1×1 网格在超大图上冻结页面。 */
+export const MAX_GRID_FRAMES = 4096;
+
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
@@ -106,45 +107,106 @@ export function positiveInt(value: number, fallback = 1): number {
   return Number.isFinite(value) ? Math.max(1, Math.round(value)) : fallback;
 }
 
-export function sanitizeFrameName(name: string): string {
-  const base = name
-    .replace(/\.(png|webp|jpe?g)$/i, '')
-    .trim()
-    .replace(/[^A-Za-z0-9_-]+/g, '_')
-    .replace(/^_+|_+$/g, '');
-  return base || 'frame';
-}
-
+/**
+ * 生成全局唯一的帧名。
+ * 顺序处理每个名称；若候选名已被占用，就一直递增 `_2`、`_3`… 直到找到空位，
+ * 因此 `['a', 'a', 'a_2']` 不会产生重名。
+ */
 export function uniqueFrameNames(names: string[]): string[] {
-  const used = new Map<string, number>();
-  return names.map((name) => {
+  const used = new Set<string>();
+  const result: string[] = [];
+  for (const name of names) {
     const base = sanitizeFrameName(name);
-    const count = (used.get(base) ?? 0) + 1;
-    used.set(base, count);
-    return count === 1 ? base : `${base}_${count}`;
-  });
+    let candidate = base;
+    if (used.has(candidate)) {
+      let suffix = 2;
+      while (used.has(`${base}_${suffix}`)) {
+        suffix += 1;
+      }
+      candidate = `${base}_${suffix}`;
+    }
+    used.add(candidate);
+    result.push(candidate);
+  }
+  return result;
 }
 
-/** 按固定网格切分；可通过 columns/rows 限制数量。 */
-export function gridFrames(
+interface GridMetrics {
+  frameWidth: number;
+  frameHeight: number;
+  offsetX: number;
+  offsetY: number;
+  gapX: number;
+  gapY: number;
+  columns: number;
+  rows: number;
+}
+
+function gridMetrics(
   imageWidth: number,
   imageHeight: number,
   options: GridSliceOptions,
-): SpriteFrame[] {
+): GridMetrics {
   const frameWidth = positiveInt(options.frameWidth, 32);
   const frameHeight = positiveInt(options.frameHeight, 32);
   const offsetX = Math.max(0, Math.round(options.offsetX ?? 0));
   const offsetY = Math.max(0, Math.round(options.offsetY ?? 0));
   const gapX = Math.max(0, Math.round(options.gapX ?? 0));
   const gapY = Math.max(0, Math.round(options.gapY ?? 0));
-  const maxColumns = Math.max(0, Math.floor((imageWidth - offsetX + gapX) / (frameWidth + gapX)));
-  const maxRows = Math.max(0, Math.floor((imageHeight - offsetY + gapY) / (frameHeight + gapY)));
+  const maxColumns = Math.max(
+    0,
+    Math.floor((imageWidth - offsetX + gapX) / (frameWidth + gapX)),
+  );
+  const maxRows = Math.max(
+    0,
+    Math.floor((imageHeight - offsetY + gapY) / (frameHeight + gapY)),
+  );
   const columns = clamp(positiveInt(options.columns ?? maxColumns, maxColumns), 1, maxColumns);
   const rows = clamp(positiveInt(options.rows ?? maxRows, maxRows), 1, maxRows);
+  return { frameWidth, frameHeight, offsetX, offsetY, gapX, gapY, columns, rows };
+}
+
+/** 计算网格切分的总帧数（不受 MAX_GRID_FRAMES 截断），供 UI 提示。 */
+export function gridFrameCount(
+  imageWidth: number,
+  imageHeight: number,
+  options: GridSliceOptions,
+): number {
+  if (
+    !Number.isFinite(imageWidth) ||
+    !Number.isFinite(imageHeight) ||
+    imageWidth <= 0 ||
+    imageHeight <= 0
+  ) {
+    return 0;
+  }
+  const metrics = gridMetrics(imageWidth, imageHeight, options);
+  return metrics.columns * metrics.rows;
+}
+
+/** 按固定网格切分；可通过 columns/rows 限制数量，最多输出 MAX_GRID_FRAMES 帧。 */
+export function gridFrames(
+  imageWidth: number,
+  imageHeight: number,
+  options: GridSliceOptions,
+): SpriteFrame[] {
+  if (
+    !Number.isFinite(imageWidth) ||
+    !Number.isFinite(imageHeight) ||
+    imageWidth <= 0 ||
+    imageHeight <= 0
+  ) {
+    return [];
+  }
+  const { frameWidth, frameHeight, offsetX, offsetY, gapX, gapY, columns, rows } =
+    gridMetrics(imageWidth, imageHeight, options);
   const prefix = options.prefix?.trim() || 'frame';
   const frames: SpriteFrame[] = [];
-  for (let row = 0; row < rows; row += 1) {
+  outer: for (let row = 0; row < rows; row += 1) {
     for (let column = 0; column < columns; column += 1) {
+      if (frames.length >= MAX_GRID_FRAMES) {
+        break outer;
+      }
       const x = offsetX + column * (frameWidth + gapX);
       const y = offsetY + row * (frameHeight + gapY);
       if (x + frameWidth > imageWidth || y + frameHeight > imageHeight) {
@@ -171,9 +233,22 @@ export function detectSpriteRegions(
   height: number,
   options: DetectOptions = {},
 ): SpriteRect[] {
-  const alphaThreshold = clamp(options.alphaThreshold ?? 1, 0, 255);
-  const minWidth = Math.max(1, options.minWidth ?? 1);
-  const minHeight = Math.max(1, options.minHeight ?? 1);
+  const requestedThreshold = options.alphaThreshold ?? 1;
+  const alphaThreshold = clamp(
+    Number.isFinite(requestedThreshold) ? Math.round(requestedThreshold) : 1,
+    1,
+    255,
+  );
+  const requestedMinWidth = options.minWidth ?? 1;
+  const requestedMinHeight = options.minHeight ?? 1;
+  const minWidth = Math.max(
+    1,
+    Number.isFinite(requestedMinWidth) ? Math.round(requestedMinWidth) : 1,
+  );
+  const minHeight = Math.max(
+    1,
+    Number.isFinite(requestedMinHeight) ? Math.round(requestedMinHeight) : 1,
+  );
   const padding = Math.max(0, Math.round(options.padding ?? 0));
   const connectivity = options.connectivity ?? 8;
   const total = width * height;
@@ -227,15 +302,18 @@ export function detectSpriteRegions(
         }
       }
     }
+    const coreWidth = maxX - minX + 1;
+    const coreHeight = maxY - minY + 1;
+    if (coreWidth < minWidth || coreHeight < minHeight) {
+      continue;
+    }
     const rect = {
       x: Math.max(0, minX - padding),
       y: Math.max(0, minY - padding),
       w: Math.min(width, maxX + padding + 1) - Math.max(0, minX - padding),
       h: Math.min(height, maxY + padding + 1) - Math.max(0, minY - padding),
     };
-    if (rect.w >= minWidth && rect.h >= minHeight) {
-      boxes.push(rect);
-    }
+    boxes.push(rect);
   }
 
   return boxes.sort((a, b) => (a.y === b.y ? a.x - b.x : a.y - b.y));
@@ -277,23 +355,26 @@ export function packFrames(
   };
 }
 
-/** 从帧名前缀自动生成动画组，例如 hero-walk-down-0..3。 */
+/**
+ * 从帧名前缀自动生成动画组，例如 hero-walk-down-0..3。
+ * 识别出组后，组内顺序严格跟随传入帧顺序：拖拽/倒序会同步影响动画播放顺序；
+ * 网格或已有图集按文件名/数字后缀顺序传入时，自然保持数字顺序兼容。
+ */
 export function groupAnimations(
   frameNames: string[],
 ): Record<string, string[]> {
-  const groups = new Map<string, { index: number; name: string }[]>();
+  const groups = new Map<string, string[]>();
   for (const name of frameNames) {
     const match = /^(.*?)[-_ ]?(\d+)$/.exec(name);
     if (!match) {
       continue;
     }
     const group = match[1] ?? '';
-    const index = Number(match[2]);
     if (!group) {
       continue;
     }
     const entries = groups.get(group) ?? [];
-    entries.push({ index, name });
+    entries.push(name);
     groups.set(group, entries);
   }
   const animations: Record<string, string[]> = {};
@@ -301,9 +382,7 @@ export function groupAnimations(
     if (entries.length < 2) {
       continue;
     }
-    animations[group] = entries
-      .sort((a, b) => a.index - b.index)
-      .map((entry) => entry.name);
+    animations[group] = entries;
   }
   return animations;
 }
@@ -357,6 +436,9 @@ export function buildAtlasJson(
     : 1;
   const entries: Record<string, AtlasFrameEntry> = {};
   for (const frame of frames) {
+    if (Object.hasOwn(entries, frame.name)) {
+      throw new Error(`图集包含重复帧名：${frame.name}`);
+    }
     const placement = align
       ? placeFrame(frame, sourceWidth, sourceHeight, anchor)
       : {
@@ -381,9 +463,26 @@ export function buildAtlasJson(
       sourceSize: { w: placement.sourceWidth, h: placement.sourceHeight },
     };
   }
+  const animationEntries =
+    animations && Object.keys(animations).length > 0 ? animations : undefined;
+  let settingEntries: AtlasAnimationSettings | undefined;
+  if (animationEntries && options.animationSettings) {
+    const filtered: AtlasAnimationSettings = {};
+    for (const [name, setting] of Object.entries(options.animationSettings)) {
+      if (animationEntries[name] !== undefined && setting !== undefined) {
+        filtered[name] = setting;
+      }
+    }
+    if (Object.keys(filtered).length > 0) {
+      settingEntries = filtered;
+    }
+  }
   return {
     frames: entries,
-    ...(animations && Object.keys(animations).length > 0 ? { animations } : {}),
+    ...(animationEntries ? { animations: animationEntries } : {}),
+    ...(settingEntries && Object.keys(settingEntries).length > 0
+      ? { animationSettings: settingEntries }
+      : {}),
     meta: {
       app: 'Sylvie Sprite Editor',
       version: '1.0',
@@ -428,84 +527,4 @@ export function animationSequence<T extends { name: string }>(
   return (animations[group] ?? [])
     .map((name) => byName.get(name))
     .filter((frame): frame is T => Boolean(frame));
-}
-
-export interface AtlasValidationIssue {
-  severity: 'error' | 'warning';
-  message: string;
-}
-
-/** 校验 TexturePacker JSON Hash 图集结构、帧边界与动画引用 */
-export function validateAtlasDocument(atlas: AtlasDocument): AtlasValidationIssue[] {
-  const issues: AtlasValidationIssue[] = [];
-  const frames = atlas.frames && typeof atlas.frames === 'object' ? atlas.frames : {};
-  const frameNames = Object.keys(frames);
-  if (frameNames.length === 0) {
-    issues.push({ severity: 'error', message: '图集中没有帧' });
-  }
-  const size = atlas.meta?.size;
-  if (!size || size.w <= 0 || size.h <= 0) {
-    issues.push({ severity: 'error', message: '图集 meta.size 必须大于 0' });
-  }
-  if (!atlas.meta?.image?.trim()) {
-    issues.push({ severity: 'error', message: '图集 meta.image 不能为空' });
-  }
-  for (const name of frameNames) {
-    const entry = frames[name];
-    if (!entry || !entry.frame) {
-      issues.push({ severity: 'error', message: `帧 ${name} 缺少 frame 信息` });
-      continue;
-    }
-    const { x, y, w, h } = entry.frame;
-    if (w <= 0 || h <= 0) {
-      issues.push({ severity: 'error', message: `帧 ${name} 尺寸必须大于 0` });
-    }
-    if (x < 0 || y < 0) {
-      issues.push({ severity: 'error', message: `帧 ${name} 坐标不能为负数` });
-    }
-    if (size && size.w > 0 && size.h > 0 && (x + w > size.w || y + h > size.h)) {
-      issues.push({
-        severity: 'error',
-        message: `帧 ${name} 超出图集尺寸 ${size.w}×${size.h}`,
-      });
-    }
-    if (!entry.sourceSize || entry.sourceSize.w <= 0 || entry.sourceSize.h <= 0) {
-      issues.push({ severity: 'error', message: `帧 ${name} 的 sourceSize 必须大于 0` });
-    } else if (
-      entry.trimmed &&
-      entry.spriteSourceSize &&
-      (entry.spriteSourceSize.x < 0 ||
-        entry.spriteSourceSize.y < 0 ||
-        entry.spriteSourceSize.x + entry.spriteSourceSize.w > entry.sourceSize.w ||
-        entry.spriteSourceSize.y + entry.spriteSourceSize.h > entry.sourceSize.h)
-    ) {
-      issues.push({
-        severity: 'warning',
-        message: `帧 ${name} 的 trim 区域超出源画布`,
-      });
-    }
-  }
-  for (const [animation, names] of Object.entries(atlas.animations ?? {})) {
-    if (!Array.isArray(names) || names.length === 0) {
-      issues.push({ severity: 'warning', message: `动画 ${animation} 没有帧` });
-      continue;
-    }
-    const seen = new Set<string>();
-    for (const frameName of names) {
-      if (!frames[frameName]) {
-        issues.push({
-          severity: 'error',
-          message: `动画 ${animation} 引用了不存在的帧：${frameName}`,
-        });
-      }
-      if (seen.has(frameName)) {
-        issues.push({
-          severity: 'warning',
-          message: `动画 ${animation} 重复引用帧：${frameName}`,
-        });
-      }
-      seen.add(frameName);
-    }
-  }
-  return issues;
 }

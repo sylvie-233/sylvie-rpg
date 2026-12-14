@@ -6,10 +6,14 @@ import type { MapMeta } from '@sylvie/types';
 
 import {
   anySolidGid,
+  applyTransitionSize,
   clamp,
+  clearTileRegion,
   cloneMap,
+  copyTileRegion,
   createMap,
   createObject,
+  cutTileRegion,
   deleteObject,
   duplicateObject,
   paintBrush,
@@ -30,7 +34,8 @@ import {
   paintCell,
   paintRect,
   parseMapJson,
-  pickGidAt,
+  pasteTileClipboard,
+  pickTileAt,
   resizeMap,
   setObjectProperty,
   tileIndexFromGid,
@@ -50,6 +55,8 @@ import type {
   TiledMap,
   TiledObject,
   TiledPropertyValue,
+  TileClipboard,
+  TileRect,
   TilesetMeta,
   TilesetMetaTile,
   ViewportSize,
@@ -157,6 +164,9 @@ export interface EditorApi {
   objectTypeDef: ObjectTypeDef;
   selectedObjectId: number | null;
   selectedObject: TiledObject | null;
+  tileSelection: TileRect | null;
+  clipboard: TileClipboard | null;
+  pasteMode: boolean;
   view: ViewState;
   viewport: ViewportSize;
   showGrid: boolean;
@@ -182,12 +192,20 @@ export interface EditorApi {
   setShowCollision: (value: boolean) => void;
   setShowObjects: (value: boolean) => void;
   setCursor: (tile: { x: number; y: number } | null) => void;
-  beginStroke: () => void;
+  beginStroke: () => boolean;
   paintAt: (tx: number, ty: number) => void;
   toggleCollisionAt: (tx: number, ty: number) => void;
   fillAt: (tx: number, ty: number) => void;
   rectFill: (x1: number, y1: number, x2: number, y2: number) => void;
   pickAt: (tx: number, ty: number) => void;
+  setTileSelection: (rect: TileRect | null) => void;
+  clearTileSelection: () => void;
+  copySelection: () => boolean;
+  cutSelection: () => boolean;
+  clearSelectedTiles: () => boolean;
+  enterPasteMode: () => boolean;
+  exitPasteMode: () => void;
+  pasteClipboardAt: (tx: number, ty: number, recordHistory?: boolean) => boolean;
   placeObject: (type: string, tx: number, ty: number) => void;
   beginObjectDrag: (id: number) => void;
   moveObject: (id: number, tx: number, ty: number) => void;
@@ -236,6 +254,9 @@ export function useEditor(
   const [selectedTile, setSelectedTile] = useState(0);
   const [objectType, setObjectType] = useState('npc');
   const [selectedObjectId, setSelectedObjectId] = useState<number | null>(null);
+  const [tileSelection, setTileSelectionState] = useState<TileRect | null>(null);
+  const [clipboard, setClipboard] = useState<TileClipboard | null>(null);
+  const [pasteMode, setPasteMode] = useState(false);
   const [view, setViewState] = useState<ViewState>({ zoom: 1, panX: 0, panY: 0 });
   const [viewport, setViewportState] = useState<ViewportSize>({ width: 0, height: 0 });
   const [showGrid, setShowGrid] = useState(true);
@@ -365,6 +386,7 @@ export function useEditor(
   const setTool = useCallback(
     (nextTool: EditorTool) => {
       const current = mapRef.current;
+      setPasteMode(false);
       if (nextTool === 'object' || nextTool === 'select') {
         const layer = objectLayer(current);
         if (layer) {
@@ -375,8 +397,16 @@ export function useEditor(
       } else {
         const layer = current.layers.find((entry) => entry.name === activeLayer);
         if (!layer || isObjectLayer(layer)) {
-          setActiveLayerState('ground');
+          const fallback =
+            current.layers.find(
+              (entry) =>
+                isTileLayer(entry) && entry.name !== DEFAULT_COLLISION_TILE,
+            ) ?? findTileLayer(current, 'ground');
+          setActiveLayerState(fallback?.name ?? 'ground');
         }
+      }
+      if (nextTool === 'tile-select') {
+        setSelectedObjectId(null);
       }
       setToolState(nextTool);
     },
@@ -389,8 +419,12 @@ export function useEditor(
       if (!layer) {
         return;
       }
+      if (activeLayer !== name) {
+        setTileSelectionState(null);
+      }
       setActiveLayerState(name);
       if (isObjectLayer(layer)) {
+        setPasteMode(false);
         setToolState((previous) => (previous === 'object' ? previous : 'select'));
       } else {
         setToolState((previous) =>
@@ -399,15 +433,16 @@ export function useEditor(
       }
       setSelectedObjectId(null);
     },
-    [],
+    [activeLayer],
   );
 
   const beginStroke = useCallback(() => {
     const layer = mapRef.current.layers.find((entry) => entry.name === activeLayer);
-    if (!layer || layer.locked) {
-      return;
+    if (!layer || !isTileLayer(layer) || layer.locked) {
+      return false;
     }
     pushHistory();
+    return true;
   }, [activeLayer, pushHistory]);
 
   const paintAt = useCallback(
@@ -438,6 +473,9 @@ export function useEditor(
       const current = mapRef.current;
       const collision = findTileLayer(current, DEFAULT_COLLISION_TILE);
       if (!collision || collision.locked) {
+        return;
+      }
+      if (tx < 0 || ty < 0 || tx >= current.width || ty >= current.height) {
         return;
       }
       const index = ty * current.width + tx;
@@ -494,18 +532,197 @@ export function useEditor(
   const pickAt = useCallback(
     (tx: number, ty: number) => {
       const current = mapRef.current;
-      const gid = pickGidAt(current, tx, ty);
-      const index = tileIndexFromGid(current, gid);
+      const picked = pickTileAt(current, tx, ty);
+      if (!picked) {
+        notify(`(${tx}, ${ty}) 没有可吸取的图块`);
+        return;
+      }
+      const index = tileIndexFromGid(current, picked.gid);
       if (index < 0) {
         notify(`(${tx}, ${ty}) 没有可吸取的图块`);
         return;
       }
       setSelectedTile(index);
       setToolState('brush');
+      setPasteMode(false);
+      const currentLayer = current.layers.find((entry) => entry.name === activeLayer);
+      if (
+        !currentLayer ||
+        !isTileLayer(currentLayer) ||
+        currentLayer.name === DEFAULT_COLLISION_TILE ||
+        currentLayer.visible === false ||
+        currentLayer.locked
+      ) {
+        // 从碰撞层/对象层/隐藏层吸取后切回可绘制的普通图块层
+        setActiveLayerState(picked.layerName);
+      }
       const meta = tilesetMeta.tiles[index];
       notify(meta ? `已吸取 ${meta.name}${meta.solid ? '（阻挡）' : ''}` : '已吸取图块');
     },
-    [notify, tilesetMeta],
+    [activeLayer, notify, tilesetMeta],
+  );
+
+  const clearTileSelection = useCallback(() => {
+    setTileSelectionState(null);
+  }, []);
+
+  const setTileSelection = useCallback((rect: TileRect | null) => {
+    setTileSelectionState(rect);
+  }, []);
+
+  const ensureTileSelection = useCallback(():
+    | { current: TiledMap; layerName: string; rect: TileRect }
+    | null => {
+    const current = mapRef.current;
+    const layer = current.layers.find((entry) => entry.name === activeLayer);
+    if (!layer || !isTileLayer(layer)) {
+      notify('请先切换到图块图层');
+      return null;
+    }
+    if (!tileSelection) {
+      notify('请先用选区工具（M）选择图块区域');
+      return null;
+    }
+    return { current, layerName: layer.name, rect: tileSelection };
+  }, [activeLayer, notify, tileSelection]);
+
+  const copySelection = useCallback((): boolean => {
+    const selection = ensureTileSelection();
+    if (!selection) {
+      return false;
+    }
+    const copied = copyTileRegion(
+      selection.current,
+      selection.layerName,
+      selection.rect,
+    );
+    if (!copied) {
+      notify('选区超出地图范围');
+      return false;
+    }
+    setClipboard(copied);
+    notify(`已复制 ${copied.width} × ${copied.height} 选区`);
+    return true;
+  }, [ensureTileSelection, notify]);
+
+  const cutSelection = useCallback((): boolean => {
+    const selection = ensureTileSelection();
+    if (!selection) {
+      return false;
+    }
+    const layer = selection.current.layers.find(
+      (entry) => entry.name === selection.layerName,
+    );
+    if (layer?.locked) {
+      notify('图层已锁定，无法剪切');
+      return false;
+    }
+    const holder: { clipboard: TileClipboard | null; changed: boolean } = {
+      clipboard: null,
+      changed: false,
+    };
+    applyMap((draft) => {
+      const cut = cutTileRegion(draft, selection.layerName, selection.rect);
+      if (!cut) {
+        return false;
+      }
+      holder.clipboard = cut.clipboard;
+      holder.changed = cut.changed;
+      return cut.changed;
+    });
+    if (!holder.clipboard) {
+      notify('选区超出地图范围');
+      return false;
+    }
+    setClipboard(holder.clipboard);
+    notify(
+      holder.changed
+        ? `已剪切 ${holder.clipboard.width} × ${holder.clipboard.height} 选区`
+        : `已复制 ${holder.clipboard.width} × ${holder.clipboard.height} 选区`,
+    );
+    return true;
+  }, [applyMap, ensureTileSelection, notify]);
+
+  const clearSelectedTiles = useCallback((): boolean => {
+    const selection = ensureTileSelection();
+    if (!selection) {
+      return false;
+    }
+    const layer = selection.current.layers.find(
+      (entry) => entry.name === selection.layerName,
+    );
+    if (layer?.locked) {
+      notify('图层已锁定，无法清除图块');
+      return false;
+    }
+    const changed = applyMap((draft) =>
+      clearTileRegion(draft, selection.layerName, selection.rect),
+    );
+    if (changed) {
+      notify(`已清除 ${selection.rect.width} × ${selection.rect.height} 选区图块`);
+    } else {
+      notify('选区中没有可清除的图块');
+    }
+    return changed;
+  }, [applyMap, ensureTileSelection, notify]);
+
+  const enterPasteMode = useCallback((): boolean => {
+    if (!clipboard) {
+      notify('剪贴板为空，请先复制图块选区');
+      return false;
+    }
+    const current = mapRef.current;
+    let layer = current.layers.find((entry) => entry.name === activeLayer);
+    if (!layer || !isTileLayer(layer)) {
+      const fallback =
+        current.layers.find(
+          (entry) =>
+            isTileLayer(entry) &&
+            entry.name !== DEFAULT_COLLISION_TILE &&
+            entry.visible !== false,
+        ) ??
+        findTileLayer(current, 'ground') ??
+        findTileLayer(current, 'decor');
+      if (!fallback) {
+        notify('没有可粘贴的图块图层');
+        return false;
+      }
+      setActiveLayerState(fallback.name);
+      layer = fallback;
+    }
+    if (layer.locked) {
+      notify('当前图层已锁定，无法粘贴');
+      return false;
+    }
+    setSelectedObjectId(null);
+    setToolState('tile-select');
+    setPasteMode(true);
+    notify(
+      `粘贴 ${clipboard.width} × ${clipboard.height}：点击或拖动盖章，Esc 取消`,
+    );
+    return true;
+  }, [activeLayer, clipboard, notify]);
+
+  const exitPasteMode = useCallback(() => {
+    setPasteMode(false);
+  }, []);
+
+  const pasteClipboardAt = useCallback(
+    (tx: number, ty: number, recordHistory = true): boolean => {
+      if (!clipboard) {
+        return false;
+      }
+      const current = mapRef.current;
+      const layer = current.layers.find((entry) => entry.name === activeLayer);
+      if (!layer || !isTileLayer(layer) || layer.locked) {
+        return false;
+      }
+      return applyMap(
+        (draft) => pasteTileClipboard(draft, layer.name, clipboard, tx, ty),
+        recordHistory,
+      );
+    },
+    [activeLayer, applyMap, clipboard],
   );
 
   const selectObject = useCallback((id: number | null) => {
@@ -544,7 +761,7 @@ export function useEditor(
   const beginObjectDrag = useCallback(
     (id: number) => {
       const layer = objectLayer(mapRef.current);
-      if (!layer || layer.locked) {
+      if (!layer || layer.locked || layer.visible === false) {
         return;
       }
       if (findObject(mapRef.current, id)) {
@@ -558,7 +775,7 @@ export function useEditor(
     (id: number, tx: number, ty: number) => {
       const current = mapRef.current;
       const layer = objectLayer(current);
-      if (!layer || layer.locked) {
+      if (!layer || layer.locked || layer.visible === false) {
         return;
       }
       const size = tileSize(current);
@@ -578,6 +795,11 @@ export function useEditor(
 
   const updateObject = useCallback(
     (id: number, mutator: (object: TiledObject) => boolean) => {
+      const layer = objectLayer(mapRef.current);
+      if (!layer || layer.locked) {
+        notify('对象图层已锁定，解锁后才能编辑对象');
+        return;
+      }
       applyMap((draft) => {
         const object = findObject(draft, id);
         if (!object) {
@@ -586,7 +808,7 @@ export function useEditor(
         return mutator(object);
       });
     },
-    [applyMap],
+    [applyMap, notify],
   );
 
   const setObjectName = useCallback(
@@ -620,6 +842,9 @@ export function useEditor(
     (id: number, widthTiles: number, heightTiles: number) => {
       const size = tileSize(mapRef.current);
       updateObject(id, (object) => {
+        if (object.type === 'transition') {
+          return applyTransitionSize(object, widthTiles, heightTiles, size);
+        }
         const width = Math.max(1, Math.round(widthTiles)) * size;
         const height = Math.max(1, Math.round(heightTiles)) * size;
         if (object.width === width && object.height === height) {
@@ -684,6 +909,8 @@ export function useEditor(
     setMap(previous);
     setDirty(true);
     setSelectedObjectId(null);
+    setTileSelectionState(null);
+    setPasteMode(false);
     notify('已撤销');
   }, [notify, redoStack, undoStack]);
 
@@ -698,6 +925,8 @@ export function useEditor(
     setMap(next);
     setDirty(true);
     setSelectedObjectId(null);
+    setTileSelectionState(null);
+    setPasteMode(false);
     notify('已重做');
   }, [notify, redoStack, undoStack]);
 
@@ -723,6 +952,8 @@ export function useEditor(
       pushHistory();
       const next = resizeMap(current, nextWidth, nextHeight);
       adoptMap(next);
+      setTileSelectionState(null);
+      setPasteMode(false);
       setMapMeta((previous) => ({
         ...previous,
         width: nextWidth,
@@ -817,6 +1048,8 @@ export function useEditor(
         if (activeLayer === name) {
           setActiveLayerState('ground');
           setToolState('brush');
+          setTileSelectionState(null);
+          setPasteMode(false);
         }
         notify(`已删除图层 ${name}`);
       }
@@ -845,6 +1078,9 @@ export function useEditor(
       setUndoStack([]);
       setRedoStack([]);
       setDirty(false);
+      setTileSelectionState(null);
+      setPasteMode(false);
+      setClipboard(null);
       setActiveLayerState('ground');
       setToolState('brush');
       setFitToken((value) => value + 1);
@@ -863,9 +1099,13 @@ export function useEditor(
         setFileName(safeName);
         setMapMeta(metaForMap(safeName, parsed, metaList));
         setSelectedObjectId(null);
+        setCursor(null);
         setUndoStack([]);
         setRedoStack([]);
         setDirty(true);
+        setTileSelectionState(null);
+        setPasteMode(false);
+        setClipboard(null);
         setToolState('brush');
         setActiveLayerState('ground');
         setFitToken((value) => value + 1);
@@ -906,6 +1146,9 @@ export function useEditor(
       setUndoStack([]);
       setRedoStack([]);
       setDirty(true);
+      setTileSelectionState(null);
+      setPasteMode(false);
+      setClipboard(null);
       setToolState('brush');
       setActiveLayerState('ground');
       setFitToken((value) => value + 1);
@@ -1014,6 +1257,9 @@ export function useEditor(
     objectTypeDef: objectTypeDefValue,
     selectedObjectId,
     selectedObject,
+    tileSelection,
+    clipboard,
+    pasteMode,
     view,
     viewport,
     showGrid,
@@ -1045,6 +1291,14 @@ export function useEditor(
     fillAt,
     rectFill,
     pickAt,
+    setTileSelection,
+    clearTileSelection,
+    copySelection,
+    cutSelection,
+    clearSelectedTiles,
+    enterPasteMode,
+    exitPasteMode,
+    pasteClipboardAt,
     placeObject,
     beginObjectDrag,
     moveObject,

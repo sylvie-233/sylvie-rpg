@@ -5,6 +5,7 @@ import type { EnemyDef, ItemDef, RpgContentPack, SkillDef } from '@sylvie/types'
 
 import { runBattlePreview } from '@/lib/battle-preview';
 import type { BattlePreviewInput } from '@/lib/battle-preview-types';
+import { loadTables } from '@/lib/server-content';
 import type { DataTables } from '@/lib/table-model';
 
 export const dynamic = 'force-dynamic';
@@ -13,21 +14,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-function buildContent(tables: unknown): RpgContentPack {
-  if (!isRecord(tables)) {
-    return MOONLIT_CONTENT;
-  }
+function buildContent(tables: unknown, latest: DataTables): RpgContentPack {
+  const incoming = isRecord(tables) ? tables : {};
   return {
     ...MOONLIT_CONTENT,
-    items: isRecord(tables.items)
-      ? (tables.items as unknown as Record<string, ItemDef>)
-      : MOONLIT_CONTENT.items,
-    skills: isRecord(tables.skills)
-      ? (tables.skills as unknown as Record<string, SkillDef>)
-      : MOONLIT_CONTENT.skills,
-    enemies: isRecord(tables.enemies)
-      ? (tables.enemies as unknown as Record<string, EnemyDef>)
-      : MOONLIT_CONTENT.enemies,
+    items: isRecord(incoming.items)
+      ? (incoming.items as unknown as Record<string, ItemDef>)
+      : latest.items,
+    skills: isRecord(incoming.skills)
+      ? (incoming.skills as unknown as Record<string, SkillDef>)
+      : latest.skills,
+    enemies: isRecord(incoming.enemies)
+      ? (incoming.enemies as unknown as Record<string, EnemyDef>)
+      : latest.enemies,
   };
 }
 
@@ -39,7 +38,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (!Array.isArray(body.enemies)) {
       return NextResponse.json({ ok: false, error: '缺少敌人配置' }, { status: 400 });
     }
-    const result = runBattlePreview(buildContent(body.tables), {
+    const latestTables = await loadTables();
+    const result = runBattlePreview(buildContent(body.tables, latestTables), {
       enemies: body.enemies,
       level: Number(body.level ?? 5),
       seed: Number(body.seed ?? 1),

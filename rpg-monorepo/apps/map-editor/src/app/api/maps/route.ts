@@ -1,8 +1,10 @@
+import { VersionConflictError } from '@sylvie/rpg-content-tools/editor-io';
 import { NextResponse } from 'next/server';
 
 import {
   loadMapMetaList,
   loadMaps,
+  MapContentValidationError,
   saveMapToContentPack,
 } from '@/lib/server-content';
 
@@ -48,13 +50,45 @@ export async function POST(request: Request) {
       );
     }
     const record = body as Record<string, unknown>;
+    if (record.baseVersion !== undefined && typeof record.baseVersion !== 'string') {
+      return NextResponse.json(
+        { ok: false, error: 'baseVersion 必须是字符串' },
+        { status: 400 },
+      );
+    }
     const saved = await saveMapToContentPack(
       record.fileName,
       record.map,
       record.meta,
+      typeof record.baseVersion === 'string'
+        ? { baseVersion: record.baseVersion }
+        : {},
     );
     return NextResponse.json({ ok: true, ...saved });
   } catch (error) {
+    if (error instanceof VersionConflictError) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: 'VERSION_CONFLICT',
+          error: error.message,
+          expectedVersion: error.expectedVersion,
+          currentVersion: error.currentVersion,
+        },
+        { status: 409 },
+      );
+    }
+    if (error instanceof MapContentValidationError) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: 'CONTENT_INVALID',
+          error: error.message,
+          issues: error.issues,
+        },
+        { status: 422 },
+      );
+    }
     const message = error instanceof Error ? error.message : '保存地图失败';
     return NextResponse.json({ ok: false, error: message }, { status: 400 });
   }

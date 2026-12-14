@@ -1,23 +1,38 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  applyTransitionSize,
+  buildSpriteCatalog,
+  cellsBetween,
+  clearTileRegion,
+  clipTileRect,
+  combineVersions,
+  copyTileRegion,
   createMap,
   createObject,
+  cutTileRegion,
   deleteObject,
   duplicateObject,
   floodFill,
   gidFromTileIndex,
   hitTestObject,
+  isValidNpcSchedule,
   moveMapLayer,
   isSolidTileIndex,
   normalizeMap,
+  normalizeTileSelection,
+  npcPreviewBounds,
   objectLayer,
   paintBrush,
   paintCell,
   parseMapJson,
+  pasteTileClipboard,
+  pickGidAt,
+  pickTileAt,
   resizeMap,
   serializeMap,
   setObjectProperty,
+  splitVersions,
   validateMapContent,
 } from '../src/lib/map-utils';
 import type { MapEditorReferences, TilesetMeta } from '../src/lib/types';
@@ -255,5 +270,369 @@ describe('地图数据工具', () => {
     expect(map.layers.map((layer) => layer.name)).toEqual(before);
     expect(moveMapLayer(map, 'ground', -1)).toBe(false);
     expect(moveMapLayer(map, 'missing', 1)).toBe(false);
+  });
+
+  it('创建地图使用阻挡基础图块时会填充碰撞层', () => {
+    const map = createMap({ width: 4, height: 3, baseTileIndex: 1, meta: META });
+    const collision = map.layers.find((layer) => layer.name === 'collision');
+    expect(collision?.type).toBe('tilelayer');
+    if (collision?.type === 'tilelayer') {
+      expect(collision.data).toHaveLength(12);
+      expect(new Set(collision.data)).toEqual(new Set([2]));
+    }
+    const soft = createTestMap();
+    const softCollision = soft.layers.find((layer) => layer.name === 'collision');
+    if (softCollision?.type === 'tilelayer') {
+      expect(softCollision.data.every((gid) => gid === 0)).toBe(true);
+    }
+  });
+
+  it('碰撞层锁定时普通图层绘制与剪贴板操作不会改写碰撞层', () => {
+    const map = createTestMap();
+    const collision = map.layers.find((layer) => layer.name === 'collision');
+    if (collision?.type !== 'tilelayer') {
+      throw new Error('缺少碰撞层');
+    }
+    collision.locked = true;
+    const water = gidFromTileIndex(map, 1);
+    expect(paintCell(map, 'decor', 1, 1, water)).toBe(true);
+    expect(collision.data[1 * map.width + 1]).toBe(0);
+
+    expect(
+      pasteTileClipboard(
+        map,
+        'decor',
+        { width: 1, height: 1, data: [water] },
+        2,
+        2,
+      ),
+    ).toBe(true);
+    expect(collision.data[2 * map.width + 2]).toBe(0);
+
+    expect(clearTileRegion(map, 'decor', { x: 1, y: 1, width: 1, height: 1 })).toBe(
+      true,
+    );
+    expect(collision.data[1 * map.width + 1]).toBe(0);
+    collision.locked = false;
+    expect(paintCell(map, 'decor', 1, 1, water)).toBe(true);
+    expect(collision.data[1 * map.width + 1]).toBe(water);
+  });
+
+  it('隐藏对象层不参与命中测试与选取', () => {
+    const map = createTestMap();
+    const npc = createObject(map, 'npc', 2, 3)!;
+    expect(hitTestObject(map, npc.x, npc.y, 1)?.id).toBe(npc.id);
+    const layer = objectLayer(map);
+    if (!layer) {
+      throw new Error('缺少对象层');
+    }
+    layer.visible = false;
+    expect(hitTestObject(map, npc.x, npc.y, 1)).toBeNull();
+    layer.visible = true;
+    expect(hitTestObject(map, npc.x, npc.y, 1)?.id).toBe(npc.id);
+  });
+
+  it('点传送保持点命中，修改尺寸后转换为对齐当前格的矩形', () => {
+    const map = createTestMap();
+    const transition = createObject(map, 'transition', 2, 3)!;
+    transition.point = true;
+    transition.width = 0;
+    transition.height = 0;
+    expect(hitTestObject(map, transition.x, transition.y, 1)?.id).toBe(transition.id);
+    expect(applyTransitionSize(transition, 2, 1, 32)).toBe(true);
+    expect(transition.point).toBeUndefined();
+    expect(transition.x).toBe(64);
+    expect(transition.y).toBe(96);
+    expect(transition.width).toBe(64);
+    expect(transition.height).toBe(32);
+    expect(hitTestObject(map, 64 + 40, 96 + 16, 1)?.id).toBe(transition.id);
+    expect(applyTransitionSize(transition, 2, 1, 32)).toBe(false);
+  });
+
+  it('吸取图块会跳过碰撞层与隐藏图层并返回来源图层', () => {
+    const map = createTestMap();
+    const grass = gidFromTileIndex(map, 0);
+    const water = gidFromTileIndex(map, 1);
+    paintCell(map, 'ground', 1, 1, grass);
+    paintCell(map, 'decor', 1, 1, water);
+    expect(pickTileAt(map, 1, 1)).toEqual({ gid: water, layerName: 'decor' });
+    const collision = map.layers.find((layer) => layer.name === 'collision');
+    if (collision?.type === 'tilelayer') {
+      collision.data[1 * map.width + 2] = water;
+    }
+    // 碰撞层存在图块时仍只吸取可见普通图层（此时命中 ground 基础图块）
+    expect(pickTileAt(map, 2, 1)).toEqual({ gid: 1, layerName: 'ground' });
+    const ground = map.layers.find((layer) => layer.name === 'ground');
+    if (ground?.type === 'tilelayer') {
+      ground.data[1 * map.width + 2] = 0;
+    }
+    expect(pickTileAt(map, 2, 1)).toBeNull();
+    expect(pickGidAt(map, 2, 1)).toBe(0);
+    const decor = map.layers.find((layer) => layer.name === 'decor');
+    if (decor) {
+      decor.visible = false;
+    }
+    expect(pickTileAt(map, 1, 1)).toEqual({ gid: grass, layerName: 'ground' });
+  });
+
+  it('矩形选区规范化并裁剪到地图边界', () => {
+    expect(normalizeTileSelection(4, 3, 1, 1, 6, 5)).toEqual({
+      x: 1,
+      y: 1,
+      width: 4,
+      height: 3,
+    });
+    expect(normalizeTileSelection(-3, -2, 2, 1, 6, 5)).toEqual({
+      x: 0,
+      y: 0,
+      width: 3,
+      height: 2,
+    });
+    expect(normalizeTileSelection(10, 10, 12, 12, 6, 5)).toBeNull();
+    expect(clipTileRect({ x: -2, y: 1, width: 4, height: 2 }, 6, 5)).toEqual({
+      x: 0,
+      y: 1,
+      width: 2,
+      height: 2,
+    });
+    expect(clipTileRect({ x: 7, y: 0, width: 2, height: 2 }, 6, 5)).toBeNull();
+  });
+
+  it('复制/剪切/粘贴/清除保留空图块并裁剪越界目标', () => {
+    const map = createTestMap();
+    const water = gidFromTileIndex(map, 1);
+    const tree = gidFromTileIndex(map, 2);
+    const decor = map.layers.find((layer) => layer.name === 'decor');
+    if (decor?.type !== 'tilelayer') {
+      throw new Error('缺少 decor 层');
+    }
+    decor.data[0] = water;
+    decor.data[1] = 0;
+    decor.data[map.width] = tree;
+    decor.data[map.width + 1] = water;
+
+    const copied = copyTileRegion(map, 'decor', { x: 0, y: 0, width: 2, height: 2 });
+    expect(copied).toEqual({
+      width: 2,
+      height: 2,
+      data: [water, 0, tree, water],
+      sourceLayer: 'decor',
+    });
+    // 超出边界的复制会裁剪多余列
+    const clippedCopy = copyTileRegion(map, 'decor', {
+      x: 5,
+      y: 4,
+      width: 3,
+      height: 2,
+    });
+    expect(clippedCopy).toEqual({
+      width: 1,
+      height: 1,
+      data: [0],
+      sourceLayer: 'decor',
+    });
+
+    // 粘贴保留 0 空图块，覆盖目标区域；越界部分被裁剪
+    expect(pasteTileClipboard(map, 'decor', copied!, 4, 3)).toBe(true);
+    expect(decor.data[3 * map.width + 4]).toBe(water);
+    expect(decor.data[3 * map.width + 5]).toBe(0);
+    expect(decor.data[4 * map.width + 4]).toBe(tree);
+    expect(decor.data[4 * map.width + 5]).toBe(water);
+    expect(decor.data[3 * map.width + 3]).toBe(0);
+
+    // 剪切返回剪贴板并清空源区域
+    const cut = cutTileRegion(map, 'decor', {
+      x: 0,
+      y: 0,
+      width: 2,
+      height: 2,
+    });
+    expect(cut?.changed).toBe(true);
+    expect(cut?.clipboard.data).toEqual([water, 0, tree, water]);
+    expect(decor.data[0]).toBe(0);
+    expect(decor.data[map.width]).toBe(0);
+
+    // 锁定图层不能剪切、清空或粘贴
+    decor.locked = true;
+    expect(
+      cutTileRegion(map, 'decor', { x: 0, y: 0, width: 1, height: 1 }),
+    ).toBeNull();
+    expect(
+      clearTileRegion(map, 'decor', { x: 4, y: 3, width: 1, height: 1 }),
+    ).toBe(false);
+    expect(
+      pasteTileClipboard(map, 'decor', copied!, 0, 0),
+    ).toBe(false);
+  });
+
+  it('快速拖动路径补全所有经过的图块格', () => {
+    expect(cellsBetween(0, 0, 3, 0)).toEqual([
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 2, y: 0 },
+      { x: 3, y: 0 },
+    ]);
+    expect(cellsBetween(0, 0, 2, 2)).toEqual([
+      { x: 0, y: 0 },
+      { x: 1, y: 1 },
+      { x: 2, y: 2 },
+    ]);
+    expect(cellsBetween(1, 1, 1, 1)).toEqual([{ x: 1, y: 1 }]);
+  });
+
+  it('NPC 预览范围遵循 displayHeight/scale/origin/offset 与敌人固定尺寸', () => {
+    const map = createTestMap();
+    const npc = createObject(map, 'npc', 2, 3)!;
+    expect(npcPreviewBounds(npc, 32)).toEqual({
+      x: 80 - 16,
+      y: 112 - 16,
+      width: 32,
+      height: 32,
+    });
+    setObjectProperty(npc, 'displayHeight', 31);
+    setObjectProperty(npc, 'originY', 1);
+    setObjectProperty(npc, 'offsetY', 16);
+    expect(npcPreviewBounds(npc, 32)).toEqual({
+      x: 80 - 15.5,
+      y: 112 + 16 - 31,
+      width: 31,
+      height: 31,
+    });
+    setObjectProperty(npc, 'scale', 2);
+    expect(npcPreviewBounds(npc, 32)).toEqual({
+      x: 80 + 0 - 32,
+      y: 112 + 16 - 64,
+      width: 64,
+      height: 64,
+    });
+    setObjectProperty(npc, 'sprite', 'enemy:slime');
+    expect(npcPreviewBounds(npc, 32)).toEqual({
+      x: 80 - 26,
+      y: 112 + 16 - 52,
+      width: 52,
+      height: 52,
+    });
+  });
+
+  it('日程校验覆盖 parseNpcSchedule 的合法值', () => {
+    for (const value of [
+      '',
+      'always',
+      'day',
+      'night',
+      'dawn',
+      'dusk',
+      'dawn,night',
+      'dawn,day,dusk',
+      'DAY, Night',
+    ]) {
+      expect(isValidNpcSchedule(value), value).toBe(true);
+    }
+    for (const value of ['noon', 'day,noon', 'always,night', 'dawn,', ',night']) {
+      expect(isValidNpcSchedule(value), value).toBe(false);
+    }
+  });
+
+  it('运行时资源目录与 NPC 贴图/动画/帧/日程校验一致', () => {
+    const catalog = buildSpriteCatalog({
+      characterTextures: ['villager', 'elder'],
+      enemyTextures: ['slime', 'shadow_knight'],
+      atlases: [
+        {
+          key: 'star-seer-atlas',
+          frames: ['star-seer_000', 'star-seer_001'],
+          animations: ['idle'],
+        },
+        {
+          key: 'future-visitor',
+          frames: ['frame_0', 'frame_1'],
+          animations: ['idle'],
+        },
+      ],
+      characterDefs: [{ sprite: 'villager' }],
+      enemyDefs: [{ sprite: 'shadow_knight' }],
+    });
+    expect(catalog.characterTextures).toEqual(['elder', 'villager']);
+    expect(catalog.enemyTextures).toEqual(['shadow_knight', 'slime']);
+    expect(catalog.atlasKeys).toEqual(['future-visitor', 'star-seer-atlas']);
+    expect(catalog.animations).toContain('future-visitor-idle');
+    expect(catalog.animations).toContain('star-seer-atlas-idle');
+    expect(catalog.animations).toContain('villager-walk-down');
+    expect(catalog.atlasFrames['star-seer-atlas']).toEqual([
+      'star-seer_000',
+      'star-seer_001',
+    ]);
+    expect(catalog.sprites).toContain('enemy:slime');
+    expect(catalog.sprites).toContain('star-seer-atlas');
+    expect(catalog.sprites).not.toContain('enemy:star-seer_000');
+
+    const references: MapEditorReferences = {
+      dialogues: [{ id: 'star_seer', name: 'star_seer' }],
+      items: [{ id: 'herb', name: '药草' }],
+      encounters: [],
+      maps: [],
+      flags: [],
+      enemies: [],
+      characters: [],
+      sprites: catalog.sprites,
+      spriteTextures: catalog.spriteTextures,
+      characterTextures: catalog.characterTextures,
+      enemyTextures: catalog.enemyTextures,
+      atlasKeys: catalog.atlasKeys,
+      animations: catalog.animations,
+      atlasFrames: catalog.atlasFrames,
+    };
+    const map = createTestMap();
+    const npc = createObject(map, 'npc', 1, 1)!;
+    setObjectProperty(npc, 'dialogue', 'star_seer');
+    setObjectProperty(npc, 'sprite', 'star-seer-atlas');
+    setObjectProperty(npc, 'frame', 'star-seer_000');
+    setObjectProperty(npc, 'animation', 'star-seer-atlas-idle');
+    setObjectProperty(npc, 'schedule', 'dawn,night');
+    expect(validateMapContent(map, references)).toEqual([]);
+
+    setObjectProperty(npc, 'sprite', 'star-seer-atlas');
+    setObjectProperty(npc, 'frame', 'missing_frame');
+    setObjectProperty(npc, 'animation', 'missing-animation');
+    setObjectProperty(npc, 'schedule', 'day,noon');
+    const warnings = validateMapContent(map, references).map((issue) => issue.message);
+    expect(warnings.join(' ')).toContain('NPC 图集帧不存在：missing_frame');
+    expect(warnings.join(' ')).toContain('NPC 动画不存在：missing-animation');
+    expect(warnings.join(' ')).toContain('NPC 日程无法识别：day,noon');
+
+    setObjectProperty(npc, 'sprite', 'enemy:eclipse_guardian');
+    setObjectProperty(npc, 'frame', 'star-seer_000');
+    setObjectProperty(npc, 'animation', 'future-visitor-idle');
+    setObjectProperty(npc, 'schedule', 'always');
+    const enemyWarnings = validateMapContent(map, references).map(
+      (issue) => issue.message,
+    );
+    expect(enemyWarnings.join(' ')).toContain(
+      'NPC 敌人贴图纹理不存在：eclipse_guardian',
+    );
+    expect(enemyWarnings.join(' ')).toContain('NPC frame 仅适用于图集贴图');
+
+    setObjectProperty(npc, 'sprite', 'enemy:star-seer-atlas');
+    setObjectProperty(npc, 'frame', 'star-seer_001');
+    setObjectProperty(npc, 'animation', 'future-visitor-idle');
+    expect(
+      validateMapContent(map, references).filter((issue) => issue.severity === 'warning'),
+    ).toEqual([]);
+  });
+
+  it('版本指纹可组合与解析，非法格式返回 null', () => {
+    const token = combineVersions('abc123', 'def456');
+    expect(splitVersions(token)).toEqual({
+      mapVersion: 'abc123',
+      metaVersion: 'def456',
+    });
+    expect(splitVersions('missing:def456')).toEqual({
+      mapVersion: 'missing',
+      metaVersion: 'def456',
+    });
+    expect(splitVersions('nocolon')).toBeNull();
+    expect(splitVersions(':meta')).toBeNull();
+    expect(splitVersions('map:')).toBeNull();
+    expect(splitVersions('a:b:c')).toBeNull();
   });
 });

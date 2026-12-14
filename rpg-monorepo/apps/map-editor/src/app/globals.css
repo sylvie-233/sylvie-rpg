@@ -1113,3 +1113,65 @@ textarea.editor-input {
 .tile-search-input {
   margin-bottom: 8px;
 }
+
+.object-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.object-fieldset:disabled {
+  opacity: 0.72;
+}
+
+.clipboard-panel {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.clipboard-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.clipboard-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.clipboard-actions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.clipboard-thumb {
+  display: grid;
+  gap: 1px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #0a0e14;
+  width: max-content;
+}
+
+.clipboard-thumb-tile {
+  width: 10px;
+  height: 10px;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+.clipboard-thumb-empty {
+  width: 10px;
+  height: 10px;
+  background: rgba(255, 255, 255, 0.04);
+}

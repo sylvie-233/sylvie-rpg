@@ -115,8 +115,26 @@ export type EditorTool =
   | 'fill'
   | 'picker'
   | 'collision'
+  | 'tile-select'
   | 'select'
   | 'object';
+
+/** 矩形图块选区，坐标为图块格且宽高均为正数。 */
+export interface TileRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** 图块剪贴板快照；0 表示空图块，粘贴时会按原样覆盖目标区域。 */
+export interface TileClipboard {
+  width: number;
+  height: number;
+  data: number[];
+  /** 复制来源图层名，仅用于界面提示 */
+  sourceLayer?: string;
+}
 
 export interface ToolDef {
   id: EditorTool;
@@ -135,6 +153,8 @@ export interface ObjectFieldDef {
   min?: number;
   max?: number;
   step?: number;
+  /** 属性未设置时显示的默认值（与运行时默认一致） */
+  defaultValue?: number;
   options?: { value: string; label: string }[];
 }
 
@@ -188,7 +208,17 @@ export interface MapEditorReferences {
   flags: string[];
   enemies: MapReferenceOption[];
   characters: MapReferenceOption[];
+  /** 所有可填写的 NPC sprite 值（纹理名与 enemy:<texture>） */
   sprites: string[];
+  /** 普通 PNG 纹理（角色/敌人）与图集 key */
+  spriteTextures?: string[];
+  characterTextures?: string[];
+  enemyTextures?: string[];
+  atlasKeys?: string[];
+  /** 运行时动画 key：图集 <atlas>-<animation> 与角色 <char>-walk-* */
+  animations?: string[];
+  /** 图集 key → 有效帧名列表 */
+  atlasFrames?: Record<string, string[]>;
 }
 
 export type MapIssueSeverity = 'error' | 'warning';
@@ -200,9 +230,18 @@ export interface MapValidationIssue {
   message: string;
 }
 
+/** 页面加载时的文件版本指纹，用于保存时的乐观并发校验。 */
+export interface EditorVersions {
+  /** maps.json 的内容版本，缺失时为 missing */
+  metaVersion: string;
+  /** 地图文件名（含 .json）→ 地图文件内容版本 */
+  mapFiles: Record<string, string>;
+}
+
 export interface EditorBootstrap {
   maps: MapFile[];
   metaList: MapMeta[];
   tilesetMeta: TilesetMeta;
   references: MapEditorReferences;
+  versions: EditorVersions;
 }

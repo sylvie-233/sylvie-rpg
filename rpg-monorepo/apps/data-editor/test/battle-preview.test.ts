@@ -84,3 +84,71 @@ describe('runBattlePreview', () => {
     );
   });
 });
+
+describe('runBattlePreview 结束状态', () => {
+  function lethalSlime() {
+    const slime = MOONLIT_CONTENT.enemies.slime;
+    if (!slime) {
+      throw new Error('缺少史莱姆');
+    }
+    return {
+      ...slime,
+      name: '致命史莱姆',
+      stats: {
+        ...slime.stats,
+        maxHp: 1,
+        maxMp: 0,
+        attack: 999,
+        defense: 0,
+        speed: 999,
+      },
+      exp: 1,
+      gold: 1,
+      actions: [],
+      drops: [],
+    };
+  }
+
+  it('胜利后保留最终 HP/MP 与阵亡状态，不被初始满血覆盖', () => {
+    const content: RpgContentPack = {
+      ...MOONLIT_CONTENT,
+      enemies: {
+        ...MOONLIT_CONTENT.enemies,
+        slime: lethalSlime(),
+      },
+    };
+    const result = runBattlePreview(content, input({ seed: 42 }));
+    if ('error' in result) {
+      throw new Error(result.error);
+    }
+    expect(result.outcome).toBe('victory');
+    const fallen = result.party.filter((member) => !member.alive);
+    expect(fallen.length).toBeGreaterThan(0);
+    expect(fallen[0]?.hp).toBe(0);
+    expect(result.party.some((member) => member.hp < member.maxHp)).toBe(true);
+  });
+
+  it('胜利结算升级后仍保留阵亡成员与真实升级结果', () => {
+    const content: RpgContentPack = {
+      ...MOONLIT_CONTENT,
+      rules: {
+        ...MOONLIT_CONTENT.rules,
+        expCurve: { base: 1, exponent: 0, maxLevel: 30 },
+      },
+      enemies: {
+        ...MOONLIT_CONTENT.enemies,
+        slime: lethalSlime(),
+      },
+    };
+    const result = runBattlePreview(content, input({ level: 5, seed: 42 }));
+    if ('error' in result) {
+      throw new Error(result.error);
+    }
+    expect(result.outcome).toBe('victory');
+    expect(result.rewards?.levelUps).toHaveLength(3);
+    expect(result.party.every((member) => member.level === 6)).toBe(true);
+    const fallen = result.party.filter((member) => !member.alive);
+    expect(fallen.length).toBeGreaterThan(0);
+    expect(fallen.every((member) => member.hp === 0)).toBe(true);
+  });
+});

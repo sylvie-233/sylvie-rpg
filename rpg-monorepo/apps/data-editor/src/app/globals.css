@@ -218,6 +218,25 @@ textarea {
   background: transparent;
   color: var(--text);
   text-align: left;
+}
+
+.editor-list-check {
+  flex: 0 0 auto;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+
+.editor-list-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
   cursor: pointer;
 }
 
@@ -230,7 +249,7 @@ textarea {
   background: rgba(229, 192, 106, 0.1);
 }
 
-.editor-list-item span:last-child {
+.editor-list-main span:last-child {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -245,6 +264,34 @@ textarea {
 .editor-list-item small {
   color: var(--muted);
   font-size: 0.72em;
+}
+
+.editor-list-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.76em;
+}
+
+.editor-mini-button {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font-size: 0.94em;
+  cursor: pointer;
+}
+
+.editor-mini-button:hover:not(:disabled) {
+  border-color: var(--gold);
+}
+
+.editor-mini-button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .editor-kind {
@@ -708,4 +755,237 @@ textarea.editor-input {
 
 .usage-list a:hover {
   text-decoration: underline;
+}
+
+/* ---------------- 批量数值编辑 ---------------- */
+
+.batch-card {
+  border-color: rgba(229, 192, 106, 0.45);
+}
+
+.batch-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.batch-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 0.78em;
+  margin-top: 0;
+}
+
+.batch-controls label:nth-child(1) {
+  min-width: 190px;
+}
+
+.batch-controls label:nth-child(2) {
+  min-width: 150px;
+}
+
+.batch-controls label:nth-child(3) {
+  flex: 0 0 110px;
+}
+
+.batch-controls .batch-round {
+  flex-direction: row;
+  align-items: center;
+  margin-top: 0;
+  padding-bottom: 8px;
+  color: var(--text);
+  font-size: 0.82em;
+  cursor: pointer;
+}
+
+.batch-controls .batch-round input {
+  accent-color: var(--gold);
+}
+
+.batch-apply {
+  margin-left: auto;
+}
+
+.batch-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 0.78em;
+  color: var(--muted);
+}
+
+.batch-summary span {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.batch-issues {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: #e9a0a0;
+  font-size: 0.78em;
+}
+
+.batch-change-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 180px;
+  overflow: auto;
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.18);
+  list-style: none;
+  font-size: 0.78em;
+}
+
+.batch-change-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.batch-change-list span {
+  color: var(--gold-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- CSV 差异导入 ---------------- */
+
+.csv-preview-card {
+  margin-bottom: 14px;
+  border-color: rgba(229, 192, 106, 0.45);
+}
+
+.csv-preview-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 0.78em;
+}
+
+.csv-preview-counts span {
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+}
+
+.csv-preview-counts .is-added {
+  color: var(--green);
+  border-color: rgba(127, 201, 139, 0.4);
+}
+
+.csv-preview-counts .is-updated {
+  color: var(--gold-bright);
+  border-color: rgba(229, 192, 106, 0.4);
+}
+
+.csv-preview-counts .is-removed,
+.csv-preview-counts .is-warning {
+  color: #e9a0a0;
+  border-color: rgba(214, 106, 106, 0.4);
+}
+
+.csv-preview-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-bottom: 6px;
+}
+
+.csv-preview-modes .editor-check {
+  margin-top: 4px;
+}
+
+.csv-preview-issues {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border: 1px solid rgba(214, 106, 106, 0.35);
+  border-radius: 6px;
+  background: rgba(214, 106, 106, 0.06);
+  color: #d8b8b8;
+  font-size: 0.78em;
+}
+
+.csv-preview-issues strong {
+  color: #e9a0a0;
+}
+
+.csv-preview-issues ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.csv-diff-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 220px;
+  overflow: auto;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.78em;
+}
+
+.csv-diff-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 8px;
+  border-left: 2px solid var(--border);
+  border-radius: 0 4px 4px 0;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.csv-diff-list li.is-added {
+  border-left-color: var(--green);
+}
+
+.csv-diff-list li.is-updated {
+  border-left-color: var(--gold);
+}
+
+.csv-diff-list li.is-removed {
+  border-left-color: var(--danger);
+}
+
+.csv-diff-list small {
+  color: var(--muted);
+}
+
+.csv-diff-status {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.86em;
+}
+
+.csv-diff-list li.is-added .csv-diff-status {
+  color: var(--green);
+}
+
+.csv-diff-list li.is-updated .csv-diff-status {
+  color: var(--gold-bright);
+}
+
+.csv-diff-list li.is-removed .csv-diff-status {
+  color: #e9a0a0;
+}
+
+@media (max-width: 760px) {
+  .batch-apply {
+    margin-left: 0;
+  }
 }

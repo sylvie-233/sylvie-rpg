@@ -4,8 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 
 import {
+  cellsBetween,
   clamp,
   isTileLayer,
+  normalizeTileSelection,
+  npcPreviewBounds,
   objectLayer,
   objectTypeDef,
   tileSize,
@@ -28,6 +31,8 @@ type DragState =
     }
   | { mode: 'paint'; lastX: number; lastY: number }
   | { mode: 'collision'; lastX: number; lastY: number }
+  | { mode: 'paste'; lastX: number; lastY: number }
+  | { mode: 'tile-select'; startX: number; startY: number; endX: number; endY: number }
   | {
       mode: 'rect';
       startX: number;
@@ -35,7 +40,7 @@ type DragState =
       endX: number;
       endY: number;
     }
-  | { mode: 'object'; id: number };
+  | { mode: 'object'; id: number; offsetX: number; offsetY: number };
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
@@ -78,6 +83,9 @@ export function MapCanvas({ editor, tilesetImageUrl }: MapCanvasProps) {
     showCollision,
     showObjects,
     selectedObjectId,
+    tileSelection,
+    clipboard,
+    pasteMode,
     setShowCollision,
     ...actions
   } = editor;
@@ -328,6 +336,33 @@ export function MapCanvas({ editor, tilesetImageUrl }: MapCanvasProps) {
       for (const object of layer.objects) {
         const def = objectTypeDef(object.type);
         const selected = object.id === selectedObjectId;
+        if (object.type === 'transition' && object.point) {
+          // 点传送在运行时按所在格 1×1 区域触发，绘制实际格虚线避免误解
+          const tileX = Math.floor(object.x / size);
+          const tileY = Math.floor(object.y / size);
+          context.save();
+          context.setLineDash([4 / view.zoom, 3 / view.zoom]);
+          context.strokeStyle = selected ? '#ffffff' : def.color;
+          context.lineWidth = 1.4 / view.zoom;
+          context.strokeRect(
+            tileX * size + 1 / view.zoom,
+            tileY * size + 1 / view.zoom,
+            size - 2 / view.zoom,
+            size - 2 / view.zoom,
+          );
+          context.restore();
+        }
+        const preview =
+          object.type === 'npc' ? npcPreviewBounds(object, size) : null;
+        if (preview) {
+          context.fillStyle = selected
+            ? 'rgba(121, 192, 255, 0.24)'
+            : 'rgba(121, 192, 255, 0.12)';
+          context.fillRect(preview.x, preview.y, preview.width, preview.height);
+          context.strokeStyle = selected ? '#ffffff' : 'rgba(121, 192, 255, 0.8)';
+          context.lineWidth = (selected ? 2.2 : 1.2) / view.zoom;
+          context.strokeRect(preview.x, preview.y, preview.width, preview.height);
+        }
         if (object.point) {
           const radius = Math.max(5, 7 / view.zoom);
           context.beginPath();
@@ -365,6 +400,97 @@ export function MapCanvas({ editor, tilesetImageUrl }: MapCanvasProps) {
           context.fillText(label, object.x + 9 / view.zoom, object.y - 6 / view.zoom);
         }
       }
+    }
+
+    if (tileSelection) {
+      const selX = tileSelection.x * size;
+      const selY = tileSelection.y * size;
+      const selWidth = tileSelection.width * size;
+      const selHeight = tileSelection.height * size;
+      context.fillStyle = 'rgba(230, 180, 80, 0.16)';
+      context.fillRect(selX, selY, selWidth, selHeight);
+      context.lineWidth = 2 / view.zoom;
+      context.strokeStyle = 'rgba(255, 209, 102, 0.95)';
+      context.strokeRect(
+        selX + 1 / view.zoom,
+        selY + 1 / view.zoom,
+        selWidth - 2 / view.zoom,
+        selHeight - 2 / view.zoom,
+      );
+      const label = `选区 ${tileSelection.width}×${tileSelection.height}`;
+      context.font = `${11 / view.zoom}px "Microsoft YaHei", "PingFang SC", sans-serif`;
+      context.textBaseline = 'bottom';
+      context.lineWidth = 3 / view.zoom;
+      context.strokeStyle = 'rgba(3, 6, 10, 0.88)';
+      context.strokeText(label, selX + 4 / view.zoom, selY - 4 / view.zoom);
+      context.fillStyle = '#ffd166';
+      context.fillText(label, selX + 4 / view.zoom, selY - 4 / view.zoom);
+    }
+
+    if (pasteMode && clipboard && cursor) {
+      const previewTileset = map.tilesets[0];
+      context.save();
+      for (let cy = 0; cy < clipboard.height; cy += 1) {
+        for (let cx = 0; cx < clipboard.width; cx += 1) {
+          const tx = cursor.x + cx;
+          const ty = cursor.y + cy;
+          if (tx < 0 || ty < 0 || tx >= map.width || ty >= map.height) {
+            continue;
+          }
+          const gid = clipboard.data[cy * clipboard.width + cx] ?? 0;
+          if (gid <= 0) {
+            context.fillStyle = 'rgba(126, 231, 135, 0.08)';
+            context.fillRect(tx * size, ty * size, size, size);
+            continue;
+          }
+          const tileIndex = gid - (previewTileset?.firstgid ?? 1);
+          if (
+            image &&
+            imageReady &&
+            previewTileset &&
+            tileIndex >= 0 &&
+            tileIndex < previewTileset.tilecount
+          ) {
+            const sx =
+              (tileIndex % previewTileset.columns) * previewTileset.tilewidth +
+              (previewTileset.margin ?? 0);
+            const sy =
+              Math.floor(tileIndex / previewTileset.columns) * previewTileset.tileheight +
+              (previewTileset.margin ?? 0);
+            context.globalAlpha = 0.58;
+            context.drawImage(
+              image,
+              sx,
+              sy,
+              previewTileset.tilewidth,
+              previewTileset.tileheight,
+              tx * size,
+              ty * size,
+              size,
+              size,
+            );
+            context.globalAlpha = 1;
+          } else {
+            context.fillStyle = 'rgba(126, 231, 135, 0.35)';
+            context.fillRect(tx * size, ty * size, size, size);
+          }
+        }
+      }
+      const clipLeft = cursor.x * size;
+      const clipTop = cursor.y * size;
+      const clipWidth = clipboard.width * size;
+      const clipHeight = clipboard.height * size;
+      context.fillStyle = 'rgba(126, 231, 135, 0.08)';
+      context.fillRect(clipLeft, clipTop, clipWidth, clipHeight);
+      context.lineWidth = 1.8 / view.zoom;
+      context.strokeStyle = 'rgba(126, 231, 135, 0.95)';
+      context.strokeRect(
+        clipLeft + 0.5 / view.zoom,
+        clipTop + 0.5 / view.zoom,
+        clipWidth - 1 / view.zoom,
+        clipHeight - 1 / view.zoom,
+      );
+      context.restore();
     }
 
     if (cursor) {
@@ -408,14 +534,17 @@ export function MapCanvas({ editor, tilesetImageUrl }: MapCanvasProps) {
     context.restore();
   }, [
     canvasSize,
+    clipboard,
     cursor,
     imageReady,
     map,
+    pasteMode,
     rectPreview,
     selectedObjectId,
     showCollision,
     showGrid,
     showObjects,
+    tileSelection,
     view,
   ]);
 
@@ -470,12 +599,51 @@ export function MapCanvas({ editor, tilesetImageUrl }: MapCanvasProps) {
     if (cell.x < 0 || cell.y < 0 || cell.x >= map.width || cell.y >= map.height) {
       return;
     }
+    if (tool === 'tile-select') {
+      if (pasteMode) {
+        if (!clipboard) {
+          return;
+        }
+        if (!actions.beginStroke()) {
+          actions.notify('当前图层已锁定或不可绘制，无法粘贴');
+          return;
+        }
+        actions.pasteClipboardAt(cell.x, cell.y, false);
+        dragRef.current = { mode: 'paste', lastX: cell.x, lastY: cell.y };
+        return;
+      }
+      dragRef.current = {
+        mode: 'tile-select',
+        startX: cell.x,
+        startY: cell.y,
+        endX: cell.x,
+        endY: cell.y,
+      };
+      setRectPreview({
+        startX: cell.x,
+        startY: cell.y,
+        endX: cell.x,
+        endY: cell.y,
+      });
+      return;
+    }
     if (tool === 'select') {
       const hit = actions.hitTest(cell.worldX, cell.worldY, view.zoom);
       if (hit) {
         actions.selectObject(hit.id);
         actions.beginObjectDrag(hit.id);
-        dragRef.current = { mode: 'object', id: hit.id };
+        const size = tileSize(map);
+        let offsetX = 0;
+        let offsetY = 0;
+        if (!hit.point) {
+          const objectTileX = Math.floor(hit.x / size);
+          const objectTileY = Math.floor(hit.y / size);
+          const widthTiles = Math.max(1, Math.round(hit.width / size));
+          const heightTiles = Math.max(1, Math.round(hit.height / size));
+          offsetX = clamp(cell.x - objectTileX, 0, Math.max(0, widthTiles - 1));
+          offsetY = clamp(cell.y - objectTileY, 0, Math.max(0, heightTiles - 1));
+        }
+        dragRef.current = { mode: 'object', id: hit.id, offsetX, offsetY };
       } else {
         actions.selectObject(null);
       }
@@ -510,12 +678,16 @@ export function MapCanvas({ editor, tilesetImageUrl }: MapCanvasProps) {
       return;
     }
     if (tool === 'collision') {
-      actions.beginStroke();
+      if (!actions.beginStroke()) {
+        return;
+      }
       actions.toggleCollisionAt(cell.x, cell.y);
       dragRef.current = { mode: 'collision', lastX: cell.x, lastY: cell.y };
       return;
     }
-    actions.beginStroke();
+    if (!actions.beginStroke()) {
+      return;
+    }
     actions.paintAt(cell.x, cell.y);
     dragRef.current = { mode: 'paint', lastX: cell.x, lastY: cell.y };
   };
@@ -538,11 +710,13 @@ export function MapCanvas({ editor, tilesetImageUrl }: MapCanvasProps) {
     }
     if (drag.mode === 'object') {
       if (cell.x >= 0 && cell.y >= 0 && cell.x < map.width && cell.y < map.height) {
-        actions.moveObject(drag.id, cell.x, cell.y);
+        const targetX = clamp(cell.x - drag.offsetX, 0, Math.max(0, map.width - 1));
+        const targetY = clamp(cell.y - drag.offsetY, 0, Math.max(0, map.height - 1));
+        actions.moveObject(drag.id, targetX, targetY);
       }
       return;
     }
-    if (drag.mode === 'rect') {
+    if (drag.mode === 'rect' || drag.mode === 'tile-select') {
       const clampedX = clamp(cell.x, 0, map.width - 1);
       const clampedY = clamp(cell.y, 0, map.height - 1);
       drag.endX = clampedX;
@@ -566,19 +740,46 @@ export function MapCanvas({ editor, tilesetImageUrl }: MapCanvasProps) {
     if (drag.lastX === cell.x && drag.lastY === cell.y) {
       return;
     }
+    const path = cellsBetween(drag.lastX, drag.lastY, cell.x, cell.y).slice(1);
     drag.lastX = cell.x;
     drag.lastY = cell.y;
-    if (drag.mode === 'paint') {
-      actions.paintAt(cell.x, cell.y);
-    } else if (drag.mode === 'collision') {
-      actions.toggleCollisionAt(cell.x, cell.y);
+    for (const step of path) {
+      if (
+        step.x < 0 ||
+        step.y < 0 ||
+        step.x >= map.width ||
+        step.y >= map.height
+      ) {
+        continue;
+      }
+      if (drag.mode === 'paint') {
+        actions.paintAt(step.x, step.y);
+      } else if (drag.mode === 'collision') {
+        actions.toggleCollisionAt(step.x, step.y);
+      } else if (drag.mode === 'paste') {
+        actions.pasteClipboardAt(step.x, step.y, false);
+      }
     }
   };
 
-  const endDrag = (): void => {
+  const endDrag = (commit: boolean): void => {
     const drag = dragRef.current;
-    if (drag?.mode === 'rect') {
+    if (commit && drag?.mode === 'rect') {
       actions.rectFill(drag.startX, drag.startY, drag.endX, drag.endY);
+    }
+    if (commit && drag?.mode === 'tile-select') {
+      const rect = normalizeTileSelection(
+        drag.startX,
+        drag.startY,
+        drag.endX,
+        drag.endY,
+        map.width,
+        map.height,
+      );
+      actions.setTileSelection(rect);
+      if (rect) {
+        actions.notify(`已选择 ${rect.width} × ${rect.height} 图块区域`);
+      }
     }
     dragRef.current = null;
     setRectPreview(null);
@@ -590,7 +791,7 @@ export function MapCanvas({ editor, tilesetImageUrl }: MapCanvasProps) {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
-    endDrag();
+    endDrag(true);
   };
 
   const onPointerCancel = (
@@ -599,7 +800,8 @@ export function MapCanvas({ editor, tilesetImageUrl }: MapCanvasProps) {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
-    endDrag();
+    // pointercancel 不应提交矩形填充或新选区
+    endDrag(false);
   };
 
   const cursorStyle = spaceDown
@@ -610,7 +812,9 @@ export function MapCanvas({ editor, tilesetImageUrl }: MapCanvasProps) {
         ? 'copy'
         : tool === 'object'
           ? 'cell'
-          : 'crosshair';
+          : tool === 'tile-select' && pasteMode
+            ? 'copy'
+            : 'crosshair';
 
   return (
     <div className="editor-canvas-wrap" ref={containerRef}>
@@ -633,6 +837,16 @@ export function MapCanvas({ editor, tilesetImageUrl }: MapCanvasProps) {
         <span>空格 / 中键拖动平移</span>
         <span>滚轮缩放</span>
         <span>当前图层：{activeLayer}</span>
+        {tileSelection ? (
+          <span>
+            选区：{tileSelection.width} × {tileSelection.height}
+          </span>
+        ) : null}
+        {pasteMode && clipboard ? (
+          <span>
+            粘贴：{clipboard.width} × {clipboard.height} · Esc 取消
+          </span>
+        ) : null}
       </div>
       <button
         type="button"

@@ -22,7 +22,8 @@ export function usageHref(usage: DataUsage): string | undefined {
     return `${ACHIEVEMENT_EDITOR_URL}/?id=${encodeURIComponent(usage.targetId)}`;
   }
   if (usage.editor === 'dialogue') {
-    return `${DIALOGUE_EDITOR_URL}/?dialogue=${encodeURIComponent(usage.targetId)}`;
+    const base = `${DIALOGUE_EDITOR_URL}/?dialogue=${encodeURIComponent(usage.targetId)}`;
+    return usage.nodeId ? `${base}&node=${encodeURIComponent(usage.nodeId)}` : base;
   }
   const mapId = usage.mapId ?? '';
   return `${MAP_EDITOR_URL}/?map=${encodeURIComponent(mapId)}&object=${encodeURIComponent(usage.targetId)}`;

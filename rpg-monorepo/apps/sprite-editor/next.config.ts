@@ -2,6 +2,7 @@ import type { NextConfig } from 'next';
 
 const config: NextConfig = {
   reactStrictMode: true,
+  transpilePackages: ['@sylvie/rpg-content-tools'],
   devIndicators: false,
   allowedDevOrigins: ['127.0.0.1'],
   agentRules: false,

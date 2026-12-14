@@ -13,6 +13,7 @@ export default async function Page() {
         initialMetaList={bootstrap.metaList}
         tilesetMeta={bootstrap.tilesetMeta}
         initialReferences={bootstrap.references}
+        initialVersions={bootstrap.versions}
         tilesetImageUrl="/api/tileset-image"
       />
     );

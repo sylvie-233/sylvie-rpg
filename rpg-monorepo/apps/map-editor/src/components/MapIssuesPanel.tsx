@@ -40,7 +40,8 @@ export function MapIssuesPanel({ editor }: { editor: EditorApi }) {
         )}
       </div>
       <p className="panel-hint">
-        检查 NPC 对话、宝箱物品、传送目标地图/出生点、旗帜与贴图引用。保存后仍建议运行
+        检查 NPC 对话/贴图/动画/图集帧/日程、宝箱物品、传送目标地图/出生点、旗帜与贴图引用。
+        保存后仍建议运行
         <code>pnpm validate:content</code>。
       </p>
       {warnings > 0 ? (

@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  MAX_GRID_FRAMES,
   animationSequence,
   buildAtlasJson,
   detectSpriteRegions,
+  gridFrameCount,
   gridFrames,
   groupAnimations,
   packFrames,
+  sanitizeFrameName,
   validateAtlasDocument,
   reorderItems,
   uniqueFrameNames,
@@ -182,5 +185,129 @@ describe('精灵表模型', () => {
       meta: { app: 'x', version: '1', image: '', format: 'RGBA8888', size: { w: 0, h: 0 }, scale: '1' },
     });
     expect(empty.some((issue) => issue.message.includes('没有帧'))).toBe(true);
+  });
+
+  it('保证帧名全局唯一，后缀不撞已有名称', () => {
+    expect(uniqueFrameNames(['a', 'a', 'a_2'])).toEqual(['a', 'a_2', 'a_2_2']);
+    expect(uniqueFrameNames(['a', 'a_2', 'a', 'a'])).toEqual(['a', 'a_2', 'a_3', 'a_4']);
+    expect(uniqueFrameNames(['a_2', 'a', 'a'])).toEqual(['a_2', 'a', 'a_3']);
+  });
+
+  it('非 ASCII 帧名按确定性规则编码并保留动画分组', () => {
+    expect(sanitizeFrameName('hero walk 0')).toBe('hero_walk_0');
+    expect(sanitizeFrameName('hero--walk')).toBe('hero--walk');
+    expect(sanitizeFrameName('英雄-走路-0')).toBe('u82f1_u96c4-u8d70_u8def-0');
+    expect(sanitizeFrameName('英雄-走路-1')).toBe('u82f1_u96c4-u8d70_u8def-1');
+    expect(groupAnimations(['英雄-走路-0', '英雄-走路-1'])).toEqual({
+      '英雄-走路': ['英雄-走路-0', '英雄-走路-1'],
+    });
+    const names = uniqueFrameNames(['英雄-走路-0', '英雄-走路-1']);
+    expect(names).toEqual([
+      'u82f1_u96c4-u8d70_u8def-0',
+      'u82f1_u96c4-u8d70_u8def-1',
+    ]);
+    expect(groupAnimations(names)).toEqual({
+      'u82f1_u96c4-u8d70_u8def': [
+        'u82f1_u96c4-u8d70_u8def-0',
+        'u82f1_u96c4-u8d70_u8def-1',
+      ],
+    });
+    expect(uniqueFrameNames(['相同', '相同'])).toEqual([
+      'u76f8_u540c',
+      'u76f8_u540c_2',
+    ]);
+  });
+
+  it('动画组内顺序跟随传入帧顺序，未重排时保持数字顺序', () => {
+    expect(groupAnimations(['walk-0', 'walk-1', 'walk-2'])).toEqual({
+      walk: ['walk-0', 'walk-1', 'walk-2'],
+    });
+    expect(groupAnimations(['walk-2', 'walk-0', 'walk-1'])).toEqual({
+      walk: ['walk-2', 'walk-0', 'walk-1'],
+    });
+    expect(groupAnimations(['idle-1', 'walk-0', 'idle-0'])).toEqual({
+      idle: ['idle-1', 'idle-0'],
+    });
+  });
+
+  it('buildAtlasJson 遇到重复帧名抛错并写入动画设置', () => {
+    expect(() =>
+      buildAtlasJson(
+        [
+          { name: 'a', x: 0, y: 0, w: 8, h: 8 },
+          { name: 'a', x: 8, y: 0, w: 8, h: 8 },
+        ],
+        'hero.png',
+        16,
+        8,
+      ),
+    ).toThrow(/重复帧名/);
+
+    const json = buildAtlasJson(
+      [{ name: 'walk-0', x: 0, y: 0, w: 8, h: 8 }],
+      'hero.png',
+      8,
+      8,
+      { walk: ['walk-0'] },
+      {
+        animationSettings: {
+          walk: { frameRate: 12, repeat: 0, yoyo: true },
+          ghost: { frameRate: 4 },
+        },
+      },
+    );
+    expect(json.animationSettings).toEqual({
+      walk: { frameRate: 12, repeat: 0, yoyo: true },
+    });
+    expect(validateAtlasDocument(json)).toEqual([]);
+  });
+
+  it('网格切分限制最大帧数并暴露总帧数供 UI 提示', () => {
+    const options = { frameWidth: 1, frameHeight: 1 };
+    expect(gridFrameCount(100, 100, options)).toBe(10000);
+    const frames = gridFrames(100, 100, options);
+    expect(frames).toHaveLength(MAX_GRID_FRAMES);
+    expect(frames[frames.length - 1]?.id).toBe(`grid-${MAX_GRID_FRAMES - 1}`);
+  });
+
+  it('自动查找：阈值 0 不把透明背景视为区域，最小尺寸在 padding 前判断', () => {
+    const width = 6;
+    const height = 6;
+    const data = new Uint8ClampedArray(width * height * 4);
+    const paint = (x: number, y: number): void => {
+      data[(y * width + x) * 4 + 3] = 255;
+    };
+    paint(2, 2);
+    // 透明像素不应因阈值 0 被纳入
+    expect(
+      detectSpriteRegions(data, width, height, {
+        alphaThreshold: 0,
+        minWidth: 1,
+        minHeight: 1,
+      }),
+    ).toEqual([{ x: 2, y: 2, w: 1, h: 1 }]);
+    // 透明整图 + 阈值 0 应为空
+    expect(
+      detectSpriteRegions(new Uint8ClampedArray(width * height * 4), width, height, {
+        alphaThreshold: 0,
+      }),
+    ).toEqual([]);
+    // 1×1 内容即使外扩 2px 也不应通过最小 2×2 过滤
+    expect(
+      detectSpriteRegions(data, width, height, {
+        alphaThreshold: 1,
+        minWidth: 2,
+        minHeight: 2,
+        padding: 2,
+      }),
+    ).toEqual([]);
+    expect(
+      detectSpriteRegions(data, width, height, {
+        alphaThreshold: 1,
+        minWidth: 1,
+        minHeight: 1,
+        padding: 2,
+      }),
+    ).toEqual([{ x: 0, y: 0, w: 5, h: 5 }]);
   });
 });

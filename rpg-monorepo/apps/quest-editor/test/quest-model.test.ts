@@ -3,15 +3,22 @@ import { describe, expect, it } from 'vitest';
 import type { AchievementDef, DialogueDef } from '@sylvie/types';
 
 import {
+  augmentQuestReferences,
   createQuest,
+  defaultRequirementLabel,
   duplicateStage,
   makeRequirement,
   moveStage,
   normalizeQuest,
+  normalizeRequirement,
+  parseQuestImport,
   reorderStage,
+  requirementDisplayLabel,
   requirementKind,
   validateQuest,
+  validateQuestIssues,
   validateQuestMap,
+  validateQuestMapIssues,
 } from '../src/lib/quest-model';
 import { buildQuestFlowIndex } from '../src/lib/quest-model';
 import type { QuestReferences } from '../src/lib/quest-model';
@@ -138,5 +145,285 @@ describe('任务编辑模型', () => {
     expect(reorderStage(stages, -1, 0)).toBe(stages);
     expect(reorderStage(stages, 0, 0)).toBe(stages);
     expect(duplicateStage(stages, 9)).toBe(stages);
+  });
+
+  it('normalizeRequirement 容错非法类型与数量，不产生 NaN', () => {
+    expect(normalizeRequirement(null)).toBeUndefined();
+    expect(normalizeRequirement({ type: 'unknown', count: 2 })).toBeUndefined();
+    expect(normalizeRequirement({ type: 'item', itemId: 123, count: 'abc', label: null })).toEqual({
+      type: 'item',
+      itemId: '',
+      count: 1,
+      label: '',
+    });
+    expect(normalizeRequirement({ type: 'kill', enemyId: 'wolf', count: Number.NaN })).toEqual({
+      type: 'kill',
+      enemyId: 'wolf',
+      count: 1,
+      label: '',
+    });
+    expect(normalizeRequirement({ type: 'item', itemId: 'herb', count: Infinity })).toEqual({
+      type: 'item',
+      itemId: 'herb',
+      count: 1,
+      label: '',
+    });
+    expect(normalizeRequirement({ type: 'kill', enemyId: 'wolf', count: -3 })).toEqual({
+      type: 'kill',
+      enemyId: 'wolf',
+      count: 1,
+      label: '',
+    });
+    expect(normalizeRequirement({ type: 'item', itemId: 'herb', count: 2.9 })).toEqual({
+      type: 'item',
+      itemId: 'herb',
+      count: 2,
+      label: '',
+    });
+    expect(normalizeRequirement({ type: 'flag', flag: 'met_elder', label: '见过村长' })).toEqual({
+      type: 'flag',
+      flag: 'met_elder',
+      label: '见过村长',
+    });
+  });
+
+  it('normalizeQuest 容错缺失字段、旧字段与畸形奖励', () => {
+    expect(normalizeQuest('bad', null)).toEqual({
+      id: 'bad',
+      title: '',
+      summary: '',
+      kind: 'side',
+      stages: [],
+      rewards: { gold: 0, exp: 0, items: [] },
+    });
+    const normalized = normalizeQuest('legacy', {
+      id: 'legacy',
+      name: '旧任务',
+      description: '旧简介',
+      kind: 'unknown',
+      stages: [
+        { text: '旧目标', requirement: { type: 'weird' } },
+        null,
+        { objective: '  ' },
+        {
+          objective: '收集',
+          requirement: { type: 'item', itemId: ' herb ', count: Number.NaN, label: 9 },
+        },
+      ],
+      rewards: {
+        gold: '10',
+        exp: -2,
+        items: [
+          null,
+          { itemId: ' herb ', count: Number.NaN },
+          { itemId: '', count: 2 },
+          { id: 'potion', count: 2.8 },
+        ],
+      },
+    });
+    expect(normalized.id).toBe('legacy');
+    expect(normalized.title).toBe('旧任务');
+    expect(normalized.summary).toBe('旧简介');
+    expect(normalized.kind).toBe('side');
+    expect(normalized.stages).toEqual([
+      { objective: '旧目标' },
+      { objective: '收集', requirement: { type: 'item', itemId: 'herb', count: 1, label: '' } },
+    ]);
+    expect(normalized.rewards).toEqual({
+      gold: 0,
+      exp: 0,
+      items: [
+        { itemId: 'herb', count: 1 },
+        { itemId: 'potion', count: 2 },
+      ],
+    });
+    expect(Number.isFinite(normalized.rewards?.gold)).toBe(true);
+    expect(Number.isFinite(normalized.rewards?.exp)).toBe(true);
+  });
+
+  it('parseQuestImport 容错包装对象、数组、旧格式与畸形条目', () => {
+    const wrapped = parseQuestImport({
+      version: 1,
+      quests: {
+        main: {
+          id: 'other',
+          title: '主线',
+          description: '旧简介',
+          stages: [{ text: '旧目标' }],
+        },
+        broken: { title: '无阶段', stages: 'oops' },
+        badEntry: 'not-an-object',
+        invalidCondition: {
+          title: '未知条件',
+          stages: [
+            { objective: '目标', requirement: { type: 'mystery' } },
+            {
+              objective: '数量非法',
+              requirement: { type: 'item', itemId: 'herb', count: -2 },
+            },
+          ],
+          rewards: { gold: -1, exp: 'x', items: [{ itemId: 'herb', count: 0 }] },
+        },
+      },
+    });
+    expect(wrapped.warnings.some((item) => item.includes('包装对象'))).toBe(true);
+    expect(wrapped.issues.some((item) => item.includes('badEntry'))).toBe(true);
+    expect(wrapped.quests.main?.title).toBe('主线');
+    expect(wrapped.quests.main?.summary).toBe('旧简介');
+    expect(wrapped.quests.main?.stages[0]?.objective).toBe('旧目标');
+    expect(wrapped.warnings.some((item) => item.includes('id 字段'))).toBe(true);
+    expect(wrapped.warnings.some((item) => item.includes('旧字段 description'))).toBe(true);
+    expect(wrapped.warnings.some((item) => item.includes('旧字段 text'))).toBe(true);
+    expect(wrapped.quests.broken?.stages).toEqual([]);
+    expect(wrapped.quests.invalidCondition?.stages[0]?.requirement).toBeUndefined();
+    expect(wrapped.quests.invalidCondition?.stages[1]?.requirement).toEqual({
+      type: 'item',
+      itemId: 'herb',
+      count: 1,
+      label: '',
+    });
+    expect(wrapped.warnings.some((item) => item.includes('数量非法'))).toBe(true);
+    expect(wrapped.warnings.some((item) => item.includes('条件类型未知'))).toBe(true);
+
+    const fromArray = parseQuestImport([
+      { id: 'a', title: 'A', stages: [{ objective: '一' }] },
+      { title: '缺少 ID' },
+      { id: 'a', title: '重复', stages: [{ objective: '二' }] },
+      null,
+    ]);
+    expect(Object.keys(fromArray.quests)).toEqual(['a']);
+    expect(fromArray.issues.some((item) => item.includes('缺少任务 ID'))).toBe(true);
+    expect(fromArray.issues.some((item) => item.includes('重复'))).toBe(true);
+    expect(fromArray.issues.some((item) => item.includes('不是任务对象'))).toBe(true);
+
+    expect(parseQuestImport([]).issues).toContain('任务 JSON 为空，没有可导入的任务');
+    expect(parseQuestImport('oops').issues.length).toBeGreaterThan(0);
+  });
+
+  it('validateQuestIssues 校验数量、类型、奖励与空 label 警告', () => {
+    const quest = createQuest('check');
+    quest.stages = [
+      {
+        objective: '阶段一',
+        requirement: { type: 'item', itemId: 'herb', count: 0, label: '' },
+      },
+      {
+        objective: '阶段二',
+        requirement: { type: 'kill', enemyId: 'wolf', count: 1.5, label: ' ' },
+      },
+      {
+        objective: '阶段三',
+        requirement: { type: 'flag', flag: 'unknown_flag', label: '旗帜' },
+      },
+      {
+        objective: '阶段四',
+        requirement: { type: 'weird' as unknown as 'flag', flag: 'x', label: 'x' },
+      },
+    ];
+    quest.rewards = {
+      gold: -1,
+      exp: 1.5,
+      items: [{ itemId: 'herb', count: 0 }],
+    };
+    const issues = validateQuestIssues('check', quest, {
+      items: [{ id: 'herb', name: '药草' }],
+      enemies: [{ id: 'wolf', name: '野狼' }],
+      flags: ['known_flag'],
+    });
+    const messages = issues.map((issue) => issue.message);
+    expect(messages.some((item) => item.includes('数量必须是有限正整数'))).toBe(true);
+    expect(messages.some((item) => item.includes('条件类型无效'))).toBe(true);
+    expect(messages.some((item) => item.includes('金币奖励'))).toBe(true);
+    expect(messages.some((item) => item.includes('经验奖励'))).toBe(true);
+    expect(messages.some((item) => item.includes('奖励物品 1 数量'))).toBe(true);
+    expect(messages.some((item) => item.includes('条件说明（label）为空'))).toBe(true);
+    const warning = issues.find((issue) => issue.message.includes('未知旗帜'));
+    expect(warning?.severity).toBe('warning');
+  });
+
+  it('未知旗帜为 warning，任务完成旗帜与已知旗帜不告警', () => {
+    const quest = createQuest('flag_ok');
+    quest.stages = [
+      {
+        objective: '一',
+        requirement: { type: 'flag', flag: 'known_flag', label: '已知' },
+      },
+      {
+        objective: '二',
+        requirement: { type: 'flag', flag: 'quest_completed:other', label: '前置' },
+      },
+    ];
+    const base: QuestReferences = {
+      items: [],
+      enemies: [],
+      flags: ['known_flag'],
+    };
+    const issues = validateQuestMapIssues(
+      { flag_ok: quest, other: createQuest('other') },
+      base,
+    );
+    expect(issues.some((issue) => issue.message.includes('未知旗帜'))).toBe(false);
+    const augmented = augmentQuestReferences(base, { other: createQuest('other') });
+    expect(augmented.flags).toContain('quest_completed:other');
+    expect(augmented.flags).not.toContain('quest_completed:missing');
+    const unknownIssues = validateQuestIssues(
+      'flag_ok',
+      {
+        ...quest,
+        stages: [
+          {
+            objective: '一',
+            requirement: { type: 'flag', flag: 'mystery_flag', label: '未知' },
+          },
+        ],
+      },
+      base,
+    );
+    expect(unknownIssues.find((issue) => issue.message.includes('未知旗帜'))?.severity).toBe(
+      'warning',
+    );
+  });
+
+  it('条件说明与预览标签解析真实物品/敌人名并回退', () => {
+    const itemRequirement = {
+      type: 'item' as const,
+      itemId: 'herb',
+      count: 2,
+      label: '',
+    };
+    const killRequirement = {
+      type: 'kill' as const,
+      enemyId: 'wolf',
+      count: 3,
+      label: '清除野狼',
+    };
+    const flagRequirement = {
+      type: 'flag' as const,
+      flag: 'met_elder',
+      label: '',
+    };
+    expect(defaultRequirementLabel(itemRequirement, references)).toBe('药草');
+    expect(requirementDisplayLabel(itemRequirement, references)).toBe('药草');
+    expect(defaultRequirementLabel(killRequirement, references)).toBe('野狼');
+    expect(requirementDisplayLabel(killRequirement, references)).toBe('清除野狼');
+    expect(requirementDisplayLabel(flagRequirement, references)).toBe('met_elder');
+    expect(
+      requirementDisplayLabel(
+        { type: 'item', itemId: 'missing', count: 1, label: '' },
+        references,
+      ),
+    ).toBe('missing');
+    expect(
+      requirementDisplayLabel(
+        { type: 'item', itemId: '', count: 1, label: '' },
+        references,
+      ),
+    ).toBe('未选择物品');
+    expect(
+      requirementDisplayLabel(
+        { type: 'kill', enemyId: '', count: 1, label: '' },
+        references,
+      ),
+    ).toBe('未选择敌人');
   });
 });
