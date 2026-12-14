@@ -26,6 +26,16 @@ try {
   const page = await app.firstWindow();
   await page.waitForSelector('text=新的旅程', { timeout: 20000 });
   assert.match(await page.title(), /月影物语/);
+  await page.waitForFunction(
+    () => window.__sylvieGame?.textures.exists('bg-title'),
+    null,
+    { timeout: 10000 },
+  );
+  assert.equal(
+    await page.evaluate(() => window.__sylvieGame?.textures.exists('bg-title')),
+    true,
+    '标题场景背景纹理 bg-title 应在启动阶段加载',
+  );
 
   await page.getByRole('button', { name: '新的旅程' }).click();
   await page.waitForSelector('.rpg-hud', { timeout: 20000 });

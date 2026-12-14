@@ -138,6 +138,7 @@ export const ASSET_MANIFEST: AssetManifest = {
   images: {
     tileset: TILESET_URL,
     prompt: PROMPT_URL,
+    ...(BACKGROUND_ASSETS.title ? { 'bg-title': BACKGROUND_ASSETS.title } : {}),
   },
   spritesheets: Object.fromEntries(
     Object.entries(CHARACTER_ASSETS).map(([key, url]) => [
