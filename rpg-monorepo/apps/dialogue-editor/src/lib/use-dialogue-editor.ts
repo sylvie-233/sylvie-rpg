@@ -74,7 +74,7 @@ function buildInitial(
   usages: Record<string, DialogueUsage[]>,
 ): InitialState {
   const ids = Object.keys(dialogues).sort();
-  const activeId = ids.includes('elder') ? 'elder' : (ids[0] ?? '');
+  const activeId = ids[0] ?? '';
   return { dialogues, activeId, references, contentSets, usages };
 }
 
@@ -887,7 +887,7 @@ export function useDialogueEditor(
         }
         pushHistory();
         const ids = Object.keys(imported).sort();
-        const first = ids.includes('elder') ? 'elder' : ids[0] ?? '';
+        const first = ids[0] ?? '';
         const dialogue = imported[first];
         syncRefs(imported, first, dialogue?.entry ?? null);
         setDialoguesState(imported);

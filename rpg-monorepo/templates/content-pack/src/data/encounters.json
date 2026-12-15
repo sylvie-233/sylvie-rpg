@@ -1,0 +1,9 @@
+{
+  "slime1": {
+    "id": "slime1",
+    "enemies": [
+      "slime"
+    ],
+    "background": "plains"
+  }
+}

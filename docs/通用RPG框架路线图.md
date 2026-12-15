@@ -12,7 +12,7 @@
 - [x] React 子包：`rpg-react-dialogue` / `rpg-react-battle` / `rpg-react-save` / `rpg-react-settings` / `rpg-react-hud`
 - [x] 本作内容/配接层与框架层分离
 - [x] 成就、魔物图鉴实际接入
-- [x] 685 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
+- [x] 717 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
 
 ---
 
@@ -71,7 +71,10 @@
 - [x] 本地化核心 `@sylvie/rpg-i18n`：文本 key、回退语言、插值/复数、Intl 格式化与字体映射
 - [x] 本地化接入：`RpgI18nProvider`、语言设置与存档、内容快照深度翻译、简体中文/English 词条
 - [x] 剧情演出模块：`@sylvie/rpg-cutscene` 触发差异/一次性规则/步骤运行器、`@sylvie/rpg-react-cutscene` 视频/图片/字幕/镜头效果播放器、`@sylvie/rpg-phaser-cutscene` 镜头与自定义命令导演；`RpgSession` 触发排队、跳过与 `playedCutscenes` 存档记录
-- [x] 可插拔小游戏：`@sylvie/rpg-minigame` 插件契约/注册表/运行时、`@sylvie/rpg-minigame-fishing` 湖边钓鱼（抛竿/咬钩/收线/加权鱼种/难度/旗帜解锁）；`minigames.json` 内容定义、地图 `minigame` 对象、对话 `startMiniGame` 效果、渔获 `fish` 物品并在商店按不同价格出售；详见 `docs/小游戏系统.md`
+- [x] 可插拔小游戏：`@sylvie/rpg-minigame` 插件契约/注册表/运行时、`@sylvie/rpg-minigame-fishing` 湖边钓鱼（抛竿/咬钩/收线/加权鱼种/难度/旗帜解锁）；`minigames.json` 内容定义、地图 `minigame` 对象、对话/演出/战斗效果 `startMiniGame`、渔获 `fish` 物品并在商店按不同价格出售；小游戏编辑器（5182）；详见 `docs/小游戏系统.md`
+- [x] 开箱即用的新游戏流程：`pnpm new:game` 生成 JSON 内容包 + 可运行 `game/`/`ui/` + 起步素材 + `game.config.json`；桌面端按 `SYLVIE_GAME` 加载对应游戏与品牌标题；`pnpm game validate/dev/build` 与 `pnpm editor dev` 统一入口
+- [x] 多游戏项目解析：`@sylvie/rpg-content-tools/editor-project` 动态加载任意 `contents/<game>` 内容包并叠加 JSON 表，原有七个编辑器全部项目无关，并新增小游戏编辑器；`SYLVIE_GAME` 切换
+- [x] 自定义 UI 扩展：`rules.branding` 数据驱动标题/主题色；`openCustomScreen` + `registerCustomScreen` 自定义界面；`registerMiniGameRenderer` 小游戏渲染器注册；`docs/自定义UI.md`
 - [x] 时间/昼夜模块：`@sylvie/rpg-world` 的 `clock` 游戏时钟、跨天推进、昼夜阶段与 NPC 日程；已接入会话移动/旅店休息、存档、HUD 与地图 NPC 出现时段
 - [x] 队伍管理模块：`@sylvie/rpg-progression` 的 `party` 出战/后备编组、替补互换、队长提升；`@sylvie/rpg-combat` 支持前/后排物理攻防修正与敌方前排优先；已接入会话、存档与菜单
 - [x] 天赋树模块：`@sylvie/rpg-progression` 的 `skill-tree` 天赋点、前置条件、属性加成、提前解锁技能与重置；已接入会话、菜单与存档
@@ -104,12 +107,14 @@
 - [x] 任务编辑器：阶段、目标条件、奖励配置、搜索筛选、完整流程触发图谱与诊断（含剧情演出效果）、任务依赖/时间线与环检测、任务试玩沙盒、撤销重做、游戏内预览与引用跳转、版本化保存，直接读写 quests.json
 - [x] 物品/技能/敌人/商店/配方数据表编辑器：JSON 单一数据源、跨表引用/阶段/解毒同步校验、请求级引用与使用索引、批量数值编辑、CSV 差异预览与合并/替换、撤销重做、原子写与并发保护；详见 `docs/数据表编辑器.md`
 - [x] 图鉴/成就配置器：成就 JSON、AND/OR 嵌套条件树、点数/分类/图标、排序与筛选、与运行时同语义的条件试算模拟器、条件来源/可达性分析与演出去向、撤销重做、JSON 导入导出、引用校验、敌人胜利旗帜成就关联与魔物图鉴预览；详见 `docs/成就编辑器.md`
+- [x] 小游戏编辑器（Next.js Web，5182）：小游戏定义 CRUD、钓鱼配置表单（鱼种/权重/难度/尺寸/解锁旗帜）、概率与 50% 收购价预览、自定义 kind JSON 回退、服务端校验与乐观并发保存；详见 `docs/小游戏系统.md`
+- [x] 编辑器多项目与统一操作：八个编辑器按 `SYLVIE_GAME` 解析 `contents/<game>`，页面动态显示项目名/路径；`pnpm editor dev/build/start <editor> [game]`；`pnpm game list/info/validate/test/typecheck/dev/build/make`
 - [x] 编辑器内内容预览：地图编辑器可视化地图、对话编辑器情景模拟、任务编辑器状态机沙盒、成就条件试算、数据表编辑器自动战斗预览（不启动完整游戏）
 - [x] 编辑器共享底座：`@sylvie/rpg-content-tools/editor-io` 原子写/版本指纹/409 冲突保护；共享图集校验与 PNG 尺寸检查；请求级动态 JSON 引用刷新
 - [x] 调试面板：F2 开关，传送/开战、给物品、金币、等级、旗帜、回满、遇敌开关
 - [x] 资源缺失检查与占位图：内容资源清单、`assets:check`、`assets:placeholders` 生成带网格占位 PNG；详见 `docs/内容创作指南.md`
 
-**进度**：七个编辑器均已接入共享内容目录、`editor-io` 安全写入与统一校验，形成地图/对话/图集/任务/数据表/成就/剧情演出内容闭环；`pnpm validate:content` 同时校验内容包、地图对象、图集成对/尺寸/动画、剧情演出与 NPC 资源引用。剧情演出采用「通用模块 + 内容契约」：`cutscenes.json` 驱动视频/图片/字幕与 Phaser 镜头命令，`world.refresh` 可在动画后刷新地图状态；独立 `apps/cutscene-editor` 提供触发器/步骤时间线、媒体与播放器预览及版本化保存；详见 `docs/剧情演出.md`、`docs/剧情演出编辑器.md`、`docs/内容开发闭环.md`、`docs/数据表编辑器.md`、`docs/成就编辑器.md` 与 `docs/精灵表编辑器.md`。
+**进度**：八个编辑器均通过 `editor-project` 支持任意 `contents/<game>` 项目，共享内容引用、`editor-io` 安全写入与统一校验，形成地图/对话/图集/任务/数据表/成就/剧情演出/小游戏内容闭环；`pnpm new:game` 生成可运行新游戏，`pnpm game`/`pnpm editor` 贯穿全生命周期。`pnpm validate:content` 同时校验内容包、地图对象、图集成对/尺寸/动画、剧情演出、小游戏配置与 NPC 资源引用。完整流程见 `docs/内容创作指南.md`，自定义 UI 见 `docs/自定义UI.md`；详见 `docs/内容开发闭环.md`、`docs/剧情演出.md` 及各编辑器文档。
 
 **验收**：策划可在不打开 IDE 的情况下完成一轮内容迭代。
 
@@ -124,7 +129,7 @@
 - [x] 对象池：战斗飘字 Text 复用（`createObjectPool`）
 - [x] 地图按需加载：WorldScene 在 preload 中只加载当前地图 Tiled JSON
 - [x] 资源按需加载：地图 Tiled JSON、战斗背景/敌人/战斗立绘在进入场景时加载
-- [x] GitHub Actions CI：仅 `v*` 标签或手动触发；校验 / 七编辑器构建 / Windows 桌面端打包、制品上传与 GitHub Release 发布
+- [x] GitHub Actions CI：仅 `v*` 标签或手动触发；校验 / 八编辑器构建 / Windows 桌面端打包、制品上传与 GitHub Release 发布
 - [x] 可访问性：键盘/手柄焦点导航、界面文字缩放、减少动效、高对比度
 - [x] 多分辨率/窗口缩放回归：960×540 / 1280×720 / 1920×1080，HUD 宽度与提示位置自适应
 - [x] 打包：Windows NSIS 已验证；macOS/Linux ZIP/DEB/RPM 已配置预留

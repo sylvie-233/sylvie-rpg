@@ -1,0 +1,19 @@
+{
+  "salve": {
+    "id": "salve",
+    "name": "药膏",
+    "description": "用药草熬制更高效的回复药膏。",
+    "category": "药剂",
+    "output": {
+      "itemId": "salve",
+      "count": 1
+    },
+    "materials": [
+      {
+        "itemId": "herb",
+        "count": 2
+      }
+    ],
+    "gold": 5
+  }
+}

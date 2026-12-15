@@ -1,0 +1,11 @@
+[
+  {
+    "id": "first_talk",
+    "title": "初次交谈",
+    "description": "与村民交谈。",
+    "condition": {
+      "type": "flag",
+      "flag": "met_villager"
+    }
+  }
+]

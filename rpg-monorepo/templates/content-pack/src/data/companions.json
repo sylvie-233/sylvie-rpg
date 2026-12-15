@@ -1,0 +1,39 @@
+{
+  "moon_sprite": {
+    "id": "moon_sprite",
+    "name": "月光精灵",
+    "description": "跟随冒险者的微光精灵。",
+    "icon": "moon-crystal",
+    "unlockFlag": "met_villager",
+    "unlockHint": "与村民交谈后加入",
+    "stats": {
+      "maxMp": 4,
+      "magic": 1
+    },
+    "portrait": "hero",
+    "favoriteItemId": "herb",
+    "fieldSkill": {
+      "id": "sprite_heal",
+      "name": "月光治愈",
+      "description": "回复全队 20% 最大 HP。",
+      "type": "heal",
+      "healRatio": 0.2,
+      "cooldownDays": 1
+    },
+    "battle": {
+      "stats": {
+        "maxHp": 30,
+        "maxMp": 10,
+        "attack": 5,
+        "defense": 3,
+        "magic": 6,
+        "spirit": 4,
+        "speed": 5,
+        "luck": 3
+      },
+      "skills": [
+        "slash"
+      ]
+    }
+  }
+}

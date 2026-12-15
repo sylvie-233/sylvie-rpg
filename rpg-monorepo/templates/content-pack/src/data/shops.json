@@ -1,0 +1,23 @@
+{
+  "shop1": {
+    "id": "shop1",
+    "name": "杂货店",
+    "restock": "daily",
+    "items": [
+      {
+        "itemId": "herb",
+        "stock": 20
+      },
+      {
+        "itemId": "salve",
+        "stock": 10
+      },
+      {
+        "itemId": "training-sword"
+      },
+      {
+        "itemId": "training-vest"
+      }
+    ]
+  }
+}

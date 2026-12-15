@@ -28,6 +28,7 @@ interface EditorAppProps {
   contentSets: DialogueReferenceSets;
   previewDefinitions: PreviewDefinitions;
   usages: Record<string, DialogueUsage[]>;
+  projectName?: string;
 }
 
 interface SaveResponse {
@@ -58,6 +59,7 @@ export function EditorApp({
   contentSets,
   previewDefinitions,
   usages,
+  projectName,
 }: EditorAppProps) {
   const editor = useDialogueEditor(
     initialDialogues,
@@ -76,7 +78,7 @@ export function EditorApp({
   editorRef.current = editor;
   const savingRef = useRef(false);
 
-  // 支持从地图编辑器跳转：?dialogue=elder&node=first_1
+  // 支持从地图编辑器跳转：?dialogue=intro&node=start
   useEffect(() => {
     if (queryHandled.current) {
       return;
@@ -191,8 +193,8 @@ export function EditorApp({
   };
 
   useEffect(() => {
-    document.title = `${editor.dirty ? '● ' : ''}月影对话编辑器`;
-  }, [editor.dirty]);
+    document.title = `${editor.dirty ? '● ' : ''}${projectName ? `${projectName} ` : ''}对话编辑器`;
+  }, [editor.dirty, projectName]);
 
   useEffect(() => {
     const beforeUnload = (event: BeforeUnloadEvent): void => {
@@ -279,6 +281,7 @@ export function EditorApp({
       <Toolbar
         editor={editor}
         saving={saving}
+        {...(projectName ? { projectName } : {})}
         onSave={() => void save()}
         onImport={() => fileInputRef.current?.click()}
         onDownload={download}

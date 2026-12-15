@@ -1,0 +1,31 @@
+{
+  "starter_fishing": {
+    "id": "starter_fishing",
+    "name": "村边垂钓",
+    "description": "在村边池塘抛竿垂钓，不同鱼类可以卖到不同价格。",
+    "kind": "fishing",
+    "config": {
+      "maxCasts": 3,
+      "waitMinMs": 700,
+      "waitMaxMs": 1800,
+      "biteWindowMs": 1200,
+      "reelDurationMs": 10000,
+      "fish": [
+        {
+          "itemId": "lake_fish",
+          "weight": 60,
+          "difficulty": 1,
+          "minSize": 8,
+          "maxSize": 18
+        },
+        {
+          "itemId": "golden_carp",
+          "weight": 15,
+          "difficulty": 3,
+          "minSize": 30,
+          "maxSize": 70
+        }
+      ]
+    }
+  }
+}

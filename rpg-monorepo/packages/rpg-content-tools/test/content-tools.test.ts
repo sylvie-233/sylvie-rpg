@@ -498,6 +498,20 @@ describe('小游戏内容校验', () => {
     expect(issues.some((issue) => issue.message.includes('missing-game'))).toBe(true);
   });
 
+  it('校验 openCustomScreen 效果的 screenId 必填', () => {
+    const content = makeContent();
+    content.dialogues.hello!.nodes.start!.effects = [
+      { type: 'openCustomScreen', screenId: '' },
+    ];
+    const issues = validateContentPack(content);
+    expect(issues.some((issue) => issue.code === 'effect.customScreen')).toBe(true);
+    const sets = referenceSetsFromIndex(buildContentReferences(content));
+    const dialogueIssues = validateDialogueReferences(content.dialogues, sets);
+    expect(
+      dialogueIssues.some((issue) => issue.message.includes('自定义界面 ID')),
+    ).toBe(true);
+  });
+
   it('报告小游戏字段与插件配置错误', () => {
     const content = makeContent();
     content.miniGames = {
@@ -621,6 +635,12 @@ describe('资源清单与占位图', () => {
   it('区分可生成占位图的图片资源与地图 JSON', () => {
     expect(contentAssetPath('icon', 'herb')).toBe('moonlit/ui/assets/icons/herb.png');
     expect(contentAssetPath('map', 'village')).toBe('moonlit/game/assets/maps/village.json');
+    expect(contentAssetPath('icon', 'herb', 'my-rpg')).toBe('my-rpg/ui/assets/icons/herb.png');
+    expect(
+      collectContentAssets(makeContent(), { game: 'my-rpg' }).find(
+        (asset) => asset.kind === 'icon' && asset.name === 'herb',
+      )?.path,
+    ).toBe('my-rpg/ui/assets/icons/herb.png');
     expect(isPlaceholderAsset('icon')).toBe(true);
     expect(isPlaceholderAsset('map')).toBe(false);
   });

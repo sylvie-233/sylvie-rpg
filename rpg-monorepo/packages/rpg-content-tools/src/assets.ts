@@ -73,9 +73,14 @@ export function isPlaceholderAsset(kind: ContentAssetKind): kind is PlaceholderA
   return kind !== 'map';
 }
 
-export function contentAssetPath(kind: ContentAssetKind, name: string): string {
+export function contentAssetPath(
+  kind: ContentAssetKind,
+  name: string,
+  game = 'moonlit',
+): string {
   const config = CONTENT_ASSET_CONFIG[kind];
-  return `${config.dir}/${name}.${config.extension}`;
+  const dir = config.dir.replace(/^moonlit\//, `${game}/`);
+  return `${dir}/${name}.${config.extension}`;
 }
 
 export function contentAssetSize(
@@ -91,7 +96,11 @@ export function contentAssetSize(
  * 从内容包收集全部预期资源，并按「类型 + 名称」去重。
  * 不访问文件系统：CLI、编辑器和测试可共享同一份清单。
  */
-export function collectContentAssets(content: RpgContentPack): ContentAssetRef[] {
+export function collectContentAssets(
+  content: RpgContentPack,
+  options: { game?: string } = {},
+): ContentAssetRef[] {
+  const game = options.game ?? 'moonlit';
   const assets = new Map<string, ContentAssetRef>();
   const add = (kind: ContentAssetKind, name: string | null | undefined, source: string): void => {
     const value = name?.trim();
@@ -110,7 +119,7 @@ export function collectContentAssets(content: RpgContentPack): ContentAssetRef[]
     assets.set(key, {
       kind,
       name: value,
-      path: contentAssetPath(kind, value),
+      path: contentAssetPath(kind, value, game),
       ...(config.width && config.height
         ? { width: config.width, height: config.height }
         : {}),

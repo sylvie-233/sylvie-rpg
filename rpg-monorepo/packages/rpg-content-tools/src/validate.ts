@@ -237,6 +237,11 @@ export function validateContentPack(
           );
         }
         break;
+      case 'openCustomScreen':
+        if (!effect.screenId?.trim()) {
+          error('effect.customScreen', path, '打开自定义界面效果缺少 screenId');
+        }
+        break;
       default:
         break;
     }

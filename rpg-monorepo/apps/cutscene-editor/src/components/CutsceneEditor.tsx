@@ -20,6 +20,7 @@ import {
   cutsceneListFromMap,
   cutsceneMapFromList,
   cutsceneMatchesSearch,
+  DEFAULT_MEDIA_DIR_HINT,
   describeTrigger,
   duplicateStep,
   isRecord,
@@ -65,6 +66,8 @@ interface CutsceneEditorProps {
   initialSelectedId?: string;
   references: CutsceneReferences;
   media: CutsceneMediaItem[];
+  /** 当前项目的媒体目录相对路径提示 */
+  mediaDirHint?: string;
   links: EditorLinks;
   usages: CutsceneUsageIndex;
   flagSources: FlagSourceIndex;
@@ -143,11 +146,13 @@ export function CutsceneEditor({
   initialSelectedId,
   references,
   media,
+  mediaDirHint,
   links,
   usages,
   flagSources,
   achievementInfo,
 }: CutsceneEditorProps) {
+  const resolvedMediaDirHint = mediaDirHint?.trim() || DEFAULT_MEDIA_DIR_HINT;
   const initialList = useMemo(() => cutsceneListFromMap(initialCutscenes), [initialCutscenes]);
   const initialMapJson = useMemo(
     () => JSON.stringify(cutsceneMapFromList(initialList)),
@@ -289,7 +294,10 @@ export function CutsceneEditor({
         }
       }
       issues.push(
-        ...validateCutscene({ ...def, id }, liveReferences, { media }),
+        ...validateCutscene({ ...def, id }, liveReferences, {
+          media,
+          mediaDirHint: resolvedMediaDirHint,
+        }),
       );
       issues.push(
         ...collectTriggerProvenanceIssues(
@@ -310,6 +318,7 @@ export function CutsceneEditor({
     liveReferences,
     liveUsages,
     media,
+    resolvedMediaDirHint,
     provenanceContext,
   ]);
 
@@ -1589,6 +1598,7 @@ export function CutsceneEditor({
             run={previewRun}
             entry={entry}
             media={media}
+            mediaDirHint={resolvedMediaDirHint}
             onStart={startPreview}
             onStop={stopPreview}
             onAdvance={advancePreview}

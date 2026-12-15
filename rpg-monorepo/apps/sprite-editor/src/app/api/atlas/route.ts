@@ -17,6 +17,8 @@ import {
   writeFileAtomic,
   writeJsonAtomic,
 } from '@sylvie/rpg-content-tools/editor-io';
+import { resolveEditorProject } from '@sylvie/rpg-content-tools/editor-project';
+import type { EditorProject } from '@sylvie/rpg-content-tools/editor-project';
 import type { AtlasDocument, AtlasValidationIssue } from '@sylvie/rpg-content-tools';
 
 import {
@@ -32,9 +34,6 @@ import type {
 
 const MAX_IMAGE_BYTES = 32 * 1024 * 1024;
 const MAX_BODY_CHARS = MAX_IMAGE_BYTES * 2;
-const ATLAS_DIR_REL = 'contents/moonlit/game/assets/atlases';
-const MAPS_DIR_REL = 'contents/moonlit/game/assets/maps';
-const GAME_SRC_REL = 'contents/moonlit/game/src';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -48,27 +47,20 @@ function withAtlasWriteLock<T>(task: () => Promise<T>): Promise<T> {
   return run;
 }
 
-function findRepoRoot(): string {
-  const candidates = [
-    process.cwd(),
-    path.resolve(/* turbopackIgnore: true */ process.cwd(), '..'),
-    path.resolve(/* turbopackIgnore: true */ process.cwd(), '../..'),
-    path.resolve(/* turbopackIgnore: true */ process.cwd(), '../../..'),
-  ];
-  for (const candidate of candidates) {
-    if (existsSync(path.join(candidate, 'contents/moonlit/game/assets/maps'))) {
-      return candidate;
-    }
-  }
-  throw new Error('无法定位仓库根目录');
+function getAtlasDir(project: EditorProject): string {
+  return path.join(project.gameAssetsDir, 'atlases');
+}
+
+function toProjectRelativePath(project: EditorProject, filePath: string): string {
+  return path.relative(project.repoRoot, filePath).split(path.sep).join('/');
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-async function readMapDocuments(root: string): Promise<Record<string, unknown>> {
-  const mapsDir = path.join(root, MAPS_DIR_REL);
+async function readMapDocuments(project: EditorProject): Promise<Record<string, unknown>> {
+  const mapsDir = project.mapsDir;
   const result: Record<string, unknown> = {};
   let entries: string[];
   try {
@@ -90,8 +82,8 @@ async function readMapDocuments(root: string): Promise<Record<string, unknown>> 
   return result;
 }
 
-async function readSourceFiles(root: string): Promise<Record<string, string>> {
-  const srcDir = path.join(root, GAME_SRC_REL);
+async function readSourceFiles(project: EditorProject): Promise<Record<string, string>> {
+  const srcDir = project.gameSrcDir;
   const result: Record<string, string> = {};
   async function walk(dir: string): Promise<void> {
     const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => null);
@@ -112,7 +104,7 @@ async function readSourceFiles(root: string): Promise<Record<string, string>> {
         if (stat.size > 512 * 1024) {
           continue;
         }
-        const relative = path.relative(root, fullPath).split(path.sep).join('/');
+        const relative = toProjectRelativePath(project, fullPath);
         result[relative] = await fs.readFile(fullPath, 'utf8');
       } catch {
         // 忽略单个不可读源码文件
@@ -152,12 +144,12 @@ function collectReferences(
 }
 
 async function buildLibraryEntry(
-  root: string,
+  project: EditorProject,
   name: string,
   maps: Record<string, unknown>,
   sourceFiles: Record<string, string>,
 ): Promise<AtlasLibraryEntry> {
-  const targetDir = path.join(root, ATLAS_DIR_REL);
+  const targetDir = getAtlasDir(project);
   const jsonName = `${name}.json`;
   const imageName = `${name}.png`;
   const jsonPath = path.join(targetDir, jsonName);
@@ -293,8 +285,8 @@ async function buildLibraryEntry(
 
 export async function GET(): Promise<NextResponse<AtlasLibraryResponse>> {
   try {
-    const root = findRepoRoot();
-    const targetDir = path.join(root, ATLAS_DIR_REL);
+    const project = resolveEditorProject();
+    const targetDir = getAtlasDir(project);
     let entries: string[] = [];
     try {
       entries = await fs.readdir(targetDir);
@@ -312,14 +304,22 @@ export async function GET(): Promise<NextResponse<AtlasLibraryResponse>> {
       }
     }
     const [maps, sourceFiles] = await Promise.all([
-      readMapDocuments(root),
-      readSourceFiles(root),
+      readMapDocuments(project),
+      readSourceFiles(project),
     ]);
     const atlases: AtlasLibraryEntry[] = [];
     for (const name of [...names].sort((left, right) => left.localeCompare(right))) {
-      atlases.push(await buildLibraryEntry(root, name, maps, sourceFiles));
+      atlases.push(await buildLibraryEntry(project, name, maps, sourceFiles));
     }
-    return NextResponse.json({ ok: true, atlases });
+    return NextResponse.json({
+      ok: true,
+      atlases,
+      project: {
+        id: project.game,
+        name: project.meta.name,
+        ...(project.meta.title ? { title: project.meta.title } : {}),
+      },
+    });
   } catch (error) {
     return NextResponse.json(
       {
@@ -432,8 +432,8 @@ export async function POST(
       );
     }
 
-    const root = findRepoRoot();
-    const targetDir = path.join(root, ATLAS_DIR_REL);
+    const project = resolveEditorProject();
+    const targetDir = getAtlasDir(project);
     const jsonPath = path.join(targetDir, `${name}.json`);
     const imagePath = path.join(targetDir, imageName);
     const expectedVersion =
@@ -470,8 +470,8 @@ export async function POST(
           existingAtlas = null;
         }
         const [maps, sourceFiles] = await Promise.all([
-          readMapDocuments(root),
-          readSourceFiles(root),
+          readMapDocuments(project),
+          readSourceFiles(project),
         ]);
         const oldRefs = collectReferences(name, existingAtlas, maps, sourceFiles);
         const newRefs = collectReferences(name, atlas, maps, sourceFiles);
@@ -527,8 +527,8 @@ export async function POST(
       return NextResponse.json({
         ok: true,
         name,
-        image: `${ATLAS_DIR_REL}/${imageName}`,
-        json: `${ATLAS_DIR_REL}/${name}.json`,
+        image: toProjectRelativePath(project, imagePath),
+        json: toProjectRelativePath(project, jsonPath),
         version: jsonWrite.version,
         versions: { image: imageWrite.version, json: jsonWrite.version },
         meta: atlas.meta,

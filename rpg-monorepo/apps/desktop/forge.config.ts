@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 
 import type { ForgeConfig } from '@electron-forge/shared-types';
@@ -7,10 +8,32 @@ import MakerRpm from '@electron-forge/maker-rpm';
 import MakerZIP from '@electron-forge/maker-zip';
 import MakerNsis from 'electron-forge-maker-nsis';
 
+interface DesktopGameMeta {
+  productName?: string;
+  executableName?: string;
+  name?: string;
+  version?: string;
+}
+
+function readDesktopGameMeta(): DesktopGameMeta {
+  const gameSlug = process.env.SYLVIE_GAME?.trim() || 'moonlit';
+  const metaPath = path.resolve(__dirname, '../../contents', gameSlug, 'game.config.json');
+  try {
+    return JSON.parse(fs.readFileSync(metaPath, 'utf8')) as DesktopGameMeta;
+  } catch {
+    return {};
+  }
+}
+
+const gameMeta = readDesktopGameMeta();
+const productName = gameMeta.productName ?? gameMeta.name ?? '月影物语';
+const executableName = gameMeta.executableName ?? 'SylvieRpg';
+
 const config: ForgeConfig = {
   packagerConfig: {
+    name: productName,
     asar: true,
-    executableName: 'SylvieRpg',
+    executableName,
     icon: path.resolve(__dirname, 'assets/icon'),
     // 首次打包时从国内镜像下载 Electron 运行时
     download: {
@@ -22,7 +45,7 @@ const config: ForgeConfig = {
     win32metadata: {
       CompanyName: 'Sylvie',
       FileDescription: '月影物语 · Moonlit Tale',
-      ProductName: '月影物语',
+      ProductName: productName,
     },
   },
   rebuildConfig: {},
@@ -33,9 +56,9 @@ const config: ForgeConfig = {
       perMachine: false,
       createDesktopShortcut: true,
       createStartMenuShortcut: true,
-      shortcutName: '月影物语',
-      uninstallDisplayName: '月影物语',
-      artifactName: 'SylvieRpg-Setup-${version}.${ext}',
+      shortcutName: productName,
+      uninstallDisplayName: productName,
+      artifactName: executableName + '-Setup-${version}.${ext}',
       installerIcon: path.resolve(__dirname, 'assets/icon.ico'),
       uninstallerIcon: path.resolve(__dirname, 'assets/icon.ico'),
       language: '2052',

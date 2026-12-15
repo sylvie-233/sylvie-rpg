@@ -256,6 +256,32 @@ class GameMap:
         self.place(x, y, 'crystal_altar')
         self.add_object(object_id, 'spring', x, y, point=True)
 
+    def add_minigame(
+        self,
+        object_id: str,
+        x: int,
+        y: int,
+        minigame_id: str,
+        label: str,
+        sprite: str = '',
+        hide_flag: str | None = None,
+        solid: bool = True,
+    ) -> None:
+        self.add_object(
+            object_id,
+            'minigame',
+            x,
+            y,
+            {
+                'name': label,
+                'minigameId': minigame_id,
+                'sprite': sprite or None,
+                'hideFlag': hide_flag,
+                'solid': solid,
+            },
+            point=True,
+        )
+
     def scatter(self, seed: int, kinds: list[str], count: int, base_tiles: set[str] | None = None) -> None:
         rng = random.Random(seed)
         allowed = base_tiles or GRASS_TILES

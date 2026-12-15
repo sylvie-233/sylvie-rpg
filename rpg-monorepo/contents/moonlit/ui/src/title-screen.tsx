@@ -19,6 +19,15 @@ export function TitleScreen({
   const [confirmNewGame, setConfirmNewGame] = useState(false);
   const [confirmExit, setConfirmExit] = useState(false);
   const t = useTranslate();
+  const branding = state.branding;
+  const title = branding?.title ?? t('月影物语');
+  const subtitle = branding?.subtitle;
+  const tagline = branding?.tagline?.length
+    ? branding.tagline
+    : [
+        t('风见村的守护水晶黯淡了。'),
+        t('循着月光，踏上夺回「月之泪」的旅程。'),
+      ];
 
   const startNewGame = (): void => {
     setConfirmNewGame(false);
@@ -45,15 +54,18 @@ export function TitleScreen({
     <div className="rpg-title-screen">
       <div className="rpg-title-vignette" />
       <div className="rpg-title-content">
-        <p className="rpg-title-kicker">MOONLIT TALE</p>
+        <p className="rpg-title-kicker">{branding?.kicker ?? 'MOONLIT TALE'}</p>
         <h1 className="rpg-title-logo">
-          {t('月影物语')}
-          <span>月の涙</span>
+          {title}
+          {subtitle ? <span>{subtitle}</span> : null}
         </h1>
         <p className="rpg-title-sub">
-          {t('风见村的守护水晶黯淡了。')}
-          <br />
-          {t('循着月光，踏上夺回「月之泪」的旅程。')}
+          {tagline.map((line, index) => (
+            <span key={index}>
+              {index > 0 ? <br /> : null}
+              {line}
+            </span>
+          ))}
         </p>
         <div className="rpg-title-menu">
           <Button

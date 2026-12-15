@@ -1,8 +1,10 @@
-import { fileURLToPath } from 'node:url';
-
 import { describe, expect, it } from 'vitest';
 
 import { getFileVersion } from '@sylvie/rpg-content-tools/editor-io';
+import {
+  projectDataFile,
+  resolveEditorProject,
+} from '@sylvie/rpg-content-tools/editor-project';
 import type { CutsceneDef } from '@sylvie/types';
 
 import {
@@ -15,12 +17,7 @@ import {
 } from '../src/lib/server-content';
 import { resolveEditorLinks } from '../src/lib/editor-links';
 
-const cutscenesPath = fileURLToPath(
-  new URL(
-    '../../../contents/moonlit/content/src/data/cutscenes.json',
-    import.meta.url,
-  ),
-);
+const cutscenesPath = projectDataFile(resolveEditorProject(), 'cutscenes.json');
 
 function cloneCutscenes(
   cutscenes: Record<string, CutsceneDef>,

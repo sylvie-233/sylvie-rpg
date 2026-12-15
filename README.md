@@ -1,13 +1,13 @@
 # 月影物语 · Moonlit Tale
 
-> 日系回合制 RPG 桌面游戏。Electron + React + Phaser 4 + TypeScript 构建，框架层与游戏内容分离，附带 7 个 Next.js Web 内容编辑器。
+> 日系回合制 RPG 桌面游戏。Electron + React + Phaser 4 + TypeScript 构建，框架层与游戏内容分离，附带 8 个 Next.js Web 内容编辑器，可通过 `pnpm new:game` 一键生成可运行的新游戏项目。
 
 ![标题画面](docs/screenshots/title.png)
 
 ## 功能特性
 
 - **完整 JRPG 循环**：标题 → 探索 → 对话 → 任务 → 战斗 → 养成 → 商店 → 存档 → 结局 → 二周目继承。
-- **两章主线 + 支线**：月之泪、蚀月之章，以及采集、寻猫、挖矿、讨伐、月影试炼与星光试炼；10 张 Tiled 地图与条件传送门。
+- **两章主线 + 支线**：月之泪、蚀月之章，以及采集、寻猫、挖矿、讨伐、月影试炼与星光试炼；11 张 Tiled 地图与条件传送门。
 - **回合制战斗**：速度排序、元素弱点、暴击/命中、状态效果、敌方 AI、自动战斗；BOSS 按 HP 阈值切换行动、弱点与阶段提示；强力技能支持冷却回合。
 - **角色养成**：4 名角色、等级成长、出战/后备编队、前/后排站位、天赋树、羁绊与分支结局、装备强化、装备套装。
 - **伙伴系统**：月灵·露娜、星见猫、蚀月残灵、星见狐按旗帜 / 任务解锁，一名伙伴同行并提供全队属性光环；配置了战斗数据的伙伴会作为自动行动单位参战；喂食偏好物品可提升好感并强化光环；同行伙伴可在场景使用按天冷却的主动技能。
@@ -19,9 +19,10 @@
 - **音频**：7 个 BGM 与 20 个外部 SFX 文件按场景播放，缺失时回退程序化 WebAudio；音量分组与静音；解锁后预加载当前地图、战斗与 BOSS BGM。
 - **存档**：3 个手动槽 + 自动槽，缩略图、校验和、版本迁移、Electron safeStorage 加密与 HTTP 云存档适配。
 - **像素风 UI**：对话、HUD、菜单、商店、战斗全部 React 覆盖层；快捷栏、小地图、手柄导航、字号缩放、减少动效与高对比度。
-- **内容开发闭环**：地图 / 对话 / 精灵表 / 任务 / 数据表 / 图鉴成就 / 剧情演出 7 个 Web 编辑器共享内容目录与 `editor-io` 原子写/版本冲突保护，支持引用与图集校验、跨编辑器深链、地图可达性分析与连接图谱、对话递归 OR 条件/情景预览、精灵紧凑装箱与洋葱皮、任务时间线/依赖分析与试玩沙盒、五表数据编辑（含商店/配方）与批量数值/CSV、成就条件来源与试算模拟器、剧情演出引用/触发试算，以及自动战斗预览。
+- **内容开发闭环**：地图 / 对话 / 精灵表 / 任务 / 数据表 / 图鉴成就 / 剧情演出 / 小游戏 8 个 Web 编辑器共享多游戏项目解析（`SYLVIE_GAME`）与 `editor-io` 原子写/版本冲突保护，支持引用与图集校验、跨编辑器深链、地图可达性分析与连接图谱、对话递归 OR 条件/情景预览、精灵紧凑装箱与洋葱皮、任务时间线/依赖分析与试玩沙盒、五表数据编辑（含商店/配方）与批量数值/CSV、成就条件来源与试算模拟器、剧情演出引用/触发试算、小游戏配置/概率/收购价预览，以及自动战斗预览。
 - **剧情演出**：通用 `@sylvie/rpg-cutscene` 触发引擎、`@sylvie/rpg-react-cutscene` 视频/图片/字幕播放器与 `@sylvie/rpg-phaser-cutscene` 镜头导演；支持旗帜/机关、成就或进入地图触发，步骤效果与 `world.refresh` 可在动画后改变地图状态，支持跳过与存档记录。
-- **可插拔小游戏**：`@sylvie/rpg-minigame` 提供插件契约、注册表与纯状态运行时，`@sylvie/rpg-minigame-fishing` 实现湖边钓鱼（抛竿、咬钩窗口、收线时机、按权重鱼种与难度、旗帜解锁）；渔获作为 `fish` 物品进入背包，可在任意商店按不同售价出售；支持地图 `minigame` 对象与对话 `startMiniGame` 效果触发，新增玩法只需登记插件与 UI 渲染器。
+- **可插拔小游戏**：`@sylvie/rpg-minigame` 提供插件契约、注册表与纯状态运行时，`@sylvie/rpg-minigame-fishing` 实现湖边钓鱼（抛竿、咬钩窗口、收线时机、按权重鱼种与难度、旗帜解锁）；渔获作为 `fish` 物品进入背包，可在任意商店按不同售价出售；支持地图 `minigame` 对象、对话/演出/战斗效果 `startMiniGame` 触发，小游戏编辑器可配置钓鱼参数与概率预览，新增玩法只需登记插件与 UI 渲染器。
+- **开箱即用的新游戏**：`pnpm new:game my-rpg "我的 RPG"` 生成 JSON 数据驱动的内容包、可运行的游戏/UI 层、起步素材和 `game.config.json`；`pnpm game validate/dev/build <game>` 与 `pnpm editor dev <editor> <game>` 贯穿校验、运行、打包与八个编辑器；`rules.branding` 支持数据驱动标题/主题色，`openCustomScreen` + `registerCustomScreen` 与 `registerMiniGameRenderer` 支持不改框架包扩展自定义界面。
 - **可复用框架**：战斗、背包、任务、对话、存档、伙伴、世界、音频、本地化、小游戏、Phaser 与 React UI 均拆为独立 `rpg-*` 包，新 RPG 只需提供内容包与场景适配。
 
 ## 页面预览
@@ -81,11 +82,24 @@ pnpm test:e2e        # Electron E2E：标题/新游戏/存档/读档/切换地�
 pnpm make            # 生成 NSIS 中文安装包
 ```
 
+### 新游戏快速开始
+
+```bash
+cd rpg-monorepo
+pnpm new:game my-rpg "我的 RPG"     # 生成内容包 + game/ui 层 + 起步素材，并自动 pnpm install
+pnpm game validate my-rpg           # 内容与资源校验
+pnpm game dev my-rpg                # 启动桌面游戏（标题/村庄/对话/战斗/钓鱼/商店开箱即用）
+pnpm editor dev map my-rpg          # 打开地图编辑器（可换 dialogue/sprite/quest/data/achievement/cutscene/minigame）
+pnpm game build my-rpg              # 打包为独立桌面应用
+```
+
+完整全流程（建项、内容创作、素材、小游戏、自定义 UI、本地化、校验、打包）见 [docs/内容创作指南.md](docs/内容创作指南.md) 与 [docs/自定义UI.md](docs/自定义UI.md)。
+
 ### 内容编辑器
 
 以下命令在 `rpg-monorepo/` 下执行：
 
-| 应用 | 命令 | 地址 |
+| 应用 | 命令（也可 `pnpm editor dev <名称> [game]`） | 地址 |
 | --- | --- | --- |
 | 地图编辑器 | `pnpm dev:map-editor` | <http://localhost:5175> |
 | 对话编辑器 | `pnpm dev:dialogue-editor` | <http://localhost:5176> |
@@ -94,13 +108,15 @@ pnpm make            # 生成 NSIS 中文安装包
 | 数据表编辑器 | `pnpm dev:data-editor` | <http://localhost:5179> |
 | 图鉴/成就编辑器 | `pnpm dev:achievement-editor` | <http://localhost:5180> |
 | 剧情演出编辑器 | `pnpm dev:cutscene-editor` | <http://localhost:5181> |
+| 小游戏编辑器 | `pnpm dev:minigame-editor` | <http://localhost:5182> |
 
-编辑器直接读写 `rpg-monorepo/contents/moonlit/` 下的内容与资源。Docker 部署：
+编辑器直接读写 `rpg-monorepo/contents/<game>/` 下的内容与资源；默认 `moonlit`，通过环境变量 `SYLVIE_GAME=<game>` 或 `pnpm editor ... <game>` 切换目标游戏。Docker 部署：
 
 ```bash
-pwsh ./manage.ps1 up        # 构建并启动 7 个编辑器容器
-pwsh ./manage.ps1 status    # 容器状态与访问地址
-pwsh ./manage.ps1 validate  # 内容校验
+pwsh ./manage.ps1 up              # 构建并启动 8 个编辑器容器
+pwsh ./manage.ps1 up -Game my-rpg # 编辑指定游戏
+pwsh ./manage.ps1 status          # 容器状态与访问地址
+pwsh ./manage.ps1 validate        # 内容校验
 ```
 
 常用质量命令：
@@ -120,10 +136,10 @@ pnpm assets:placeholders
 ```text
 sylvie-rpg/
 ├── rpg-monorepo/
-│   ├── apps/                 desktop + 7 个 Next.js 编辑器
+│   ├── apps/                 desktop + 8 个 Next.js 编辑器
 │   ├── packages/             可复用 rpg-* 框架、types、共享配置
-│   ├── contents/moonlit/     本作 content / game / ui 自定义层
-│   └── templates/            content-pack 与地图 DSL 模板
+│   ├── contents/moonlit/     示例游戏 content / game / ui 自定义层（任意新游戏放 contents/<game>/）
+│   └── templates/            content-pack、game-starter 与地图 DSL 模板
 ├── docs/                     功能清单、架构、编辑器与内容指南、截图
 ├── scripts/                  素材 / 地图脚本、Docker Compose
 ├── manage.ps1                编辑器部署与运维入口
@@ -136,11 +152,12 @@ sylvie-rpg/
 
 - [功能清单](docs/功能清单.md)：完整玩法、系统与当前边界
 - [架构与复用](docs/架构与复用.md)：分层、依赖方向与新 RPG 接入
-- [内容创作指南](docs/内容创作指南.md)：内容包、对话 DSL、任务 DSL、资源与校验
-- [内容开发闭环](docs/内容开发闭环.md)：7 个编辑器协作、深链与游戏联调
+- [内容创作指南](docs/内容创作指南.md)：新游戏脚手架、八个编辑器、素材、校验、运行与打包全流程
+- [自定义 UI](docs/自定义UI.md)：品牌主题、openCustomScreen、小游戏渲染器与表现层定制
+- [内容开发闭环](docs/内容开发闭环.md)：8 个编辑器协作、深链、多游戏项目与联调
 - [通用 RPG 框架路线图](docs/通用RPG框架路线图.md)：阶段规划与完成度
 - [地图编辑器](docs/地图编辑器.md) / [对话编辑器](docs/对话编辑器.md) / [精灵表编辑器](docs/精灵表编辑器.md)
-- [任务编辑器](docs/任务编辑器.md) / [数据表编辑器](docs/数据表编辑器.md) / [成就编辑器](docs/成就编辑器.md) / [剧情演出编辑器](docs/剧情演出编辑器.md)
+- [任务编辑器](docs/任务编辑器.md) / [数据表编辑器](docs/数据表编辑器.md) / [成就编辑器](docs/成就编辑器.md) / [剧情演出编辑器](docs/剧情演出编辑器.md) / [小游戏编辑器](docs/小游戏系统.md)
 - [小游戏系统](docs/小游戏系统.md)：可插拔插件契约、钓鱼玩法、渔获出售与扩充步骤
 - [模块 API 速查](docs/模块API.md) / [音频系统](docs/音频系统.md) / [打包与发布](docs/打包与发布.md) / [贡献指南](CONTRIBUTING.md)
 - CI：[.github/workflows/ci.yml](.github/workflows/ci.yml)

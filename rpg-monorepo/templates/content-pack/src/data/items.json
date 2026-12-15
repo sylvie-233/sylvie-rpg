@@ -1,0 +1,64 @@
+{
+  "herb": {
+    "id": "herb",
+    "name": "药草",
+    "description": "回复 50 点 HP。",
+    "kind": "consumable",
+    "icon": "herb",
+    "price": 20,
+    "healHp": 50,
+    "usableInBattle": true,
+    "usableInField": true
+  },
+  "salve": {
+    "id": "salve",
+    "name": "药膏",
+    "description": "以药草熬制的药膏，回复 120 点 HP。",
+    "kind": "consumable",
+    "icon": "potion",
+    "price": 55,
+    "healHp": 120,
+    "usableInBattle": true,
+    "usableInField": true
+  },
+  "training-sword": {
+    "id": "training-sword",
+    "name": "训练剑",
+    "description": "新手的木制训练剑。",
+    "kind": "weapon",
+    "icon": "wooden-sword",
+    "price": 15,
+    "stats": {
+      "attack": 3
+    }
+  },
+  "training-vest": {
+    "id": "training-vest",
+    "name": "训练背心",
+    "description": "轻便的布制护具。",
+    "kind": "armor",
+    "icon": "cloth-robe",
+    "price": 15,
+    "stats": {
+      "defense": 2
+    }
+  },
+  "lake_fish": {
+    "id": "lake_fish",
+    "name": "银鳞小鱼",
+    "description": "村边池塘常见的小鱼，可以卖给商店换钱。",
+    "kind": "fish",
+    "icon": "fish-minnow",
+    "price": 40,
+    "sellable": true
+  },
+  "golden_carp": {
+    "id": "golden_carp",
+    "name": "金鳞鱼",
+    "description": "偶尔跃出水面的金色鲤鱼，收购价更高。",
+    "kind": "fish",
+    "icon": "fish-carp",
+    "price": 160,
+    "sellable": true
+  }
+}

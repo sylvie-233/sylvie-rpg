@@ -3,16 +3,22 @@ import type { Dirent } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
 import {
   buildContentReferences,
   validateContentPack,
 } from '@sylvie/rpg-content-tools';
 import {
+  getFileVersion,
   readVersionedJson,
   VersionConflictError,
   writeJsonAtomic,
 } from '@sylvie/rpg-content-tools/editor-io';
+import {
+  loadEditorContent,
+  projectDataFile,
+  resolveEditorProject,
+} from '@sylvie/rpg-content-tools/editor-project';
+import type { EditorProject } from '@sylvie/rpg-content-tools/editor-project';
 import type {
   AchievementDef,
   CutsceneDef,
@@ -59,40 +65,112 @@ import {
   VIDEO_EXTENSIONS,
 } from './media-http';
 
-function findRepoRoot(): string {
-  const candidates = [
-    process.cwd(),
-    path.resolve(/* turbopackIgnore: true */ process.cwd(), '..'),
-    path.resolve(/* turbopackIgnore: true */ process.cwd(), '../..'),
-    path.resolve(/* turbopackIgnore: true */ process.cwd(), '../../..'),
-  ];
-  for (const candidate of candidates) {
-    if (
-      existsSync(
-        path.join(candidate, 'contents/moonlit/content/src/data/cutscenes.json'),
-      )
-    ) {
-      return candidate;
-    }
-  }
-  throw new Error('无法定位仓库根目录（缺少 cutscenes.json）');
+interface ProjectPaths {
+  dataDir: string;
+  cutscenesPath: string;
+  dialoguesPath: string;
+  mapsMetaPath: string;
+  achievementsPath: string;
+  questsPath: string;
+  mapsAssetsDir: string;
+  mediaDir: string;
 }
 
-const REPO_ROOT = findRepoRoot();
-const DATA_DIR = path.join(REPO_ROOT, 'contents/moonlit/content/src/data');
-const CUTSCENES_PATH = path.join(DATA_DIR, 'cutscenes.json');
-const DIALOGUES_PATH = path.join(DATA_DIR, 'dialogues.json');
-const MAPS_META_PATH = path.join(DATA_DIR, 'maps.json');
-const ACHIEVEMENTS_PATH = path.join(DATA_DIR, 'achievements.json');
-const QUESTS_PATH = path.join(DATA_DIR, 'quests.json');
-const MAPS_ASSETS_DIR = path.join(
-  REPO_ROOT,
-  'contents/moonlit/game/assets/maps',
-);
-export const CUTSCENE_MEDIA_DIR = path.join(
-  REPO_ROOT,
-  'contents/moonlit/ui/assets/cutscenes',
-);
+/** 解析当前项目的数据文件、地图资源与演出媒体目录 */
+function projectPaths(project: EditorProject = resolveEditorProject()): ProjectPaths {
+  return {
+    dataDir: project.dataDir,
+    cutscenesPath: projectDataFile(project, 'cutscenes.json'),
+    dialoguesPath: projectDataFile(project, 'dialogues.json'),
+    mapsMetaPath: projectDataFile(project, 'maps.json'),
+    achievementsPath: projectDataFile(project, 'achievements.json'),
+    questsPath: projectDataFile(project, 'quests.json'),
+    mapsAssetsDir: project.mapsDir,
+    mediaDir: resolveCutsceneMediaDir(project),
+  };
+}
+
+/** 当前项目的剧情演出媒体目录（contents/<game>/ui/assets/cutscenes） */
+export function resolveCutsceneMediaDir(
+  project: EditorProject = resolveEditorProject(),
+): string {
+  return path.join(project.uiAssetsDir, 'cutscenes');
+}
+
+/** 展示给用户的项目相对媒体目录提示 */
+export function projectMediaDirHint(
+  project: EditorProject = resolveEditorProject(),
+): string {
+  return `contents/${project.game}/ui/assets/cutscenes/`;
+}
+
+function resolveDefaultMediaDir(): string {
+  try {
+    return resolveCutsceneMediaDir();
+  } catch {
+    return path.join(
+      process.cwd(),
+      'contents',
+      '<game>',
+      'ui',
+      'assets',
+      'cutscenes',
+    );
+  }
+}
+
+/** 兼容导出：默认项目的媒体目录；请求处理请使用 resolveCutsceneMediaDir(project) */
+export const CUTSCENE_MEDIA_DIR = resolveDefaultMediaDir();
+
+const SNAPSHOT_TABLE_FILES = [
+  'dialogues.json',
+  'maps.json',
+  'achievements.json',
+  'quests.json',
+] as const;
+
+/** 快照解析器已覆盖的表文件，其损坏 warning 由快照解析统一给出 */
+function isSnapshotLoaderWarning(message: string): boolean {
+  return SNAPSHOT_TABLE_FILES.some(
+    (file) =>
+      message.startsWith(`读取 ${file} `) || message.startsWith(`${file} `),
+  );
+}
+
+function createEmptyContent(): RpgContentPack {
+  return {
+    id: '',
+    name: '',
+    characters: {},
+    skills: {},
+    items: {},
+    enemies: {},
+    encounters: {},
+    quests: {},
+    dialogues: {},
+    shops: {},
+    maps: {},
+    achievements: [],
+    initial: {
+      party: [],
+      inventory: [],
+      gold: 0,
+      mapId: '',
+      spawn: '',
+      quests: [],
+    },
+    rules: {
+      maxParty: 1,
+      maxLevel: 1,
+      saveVersion: 1,
+      expCurve: { base: 1, exponent: 1, maxLevel: 1 },
+      display: { width: 960, height: 540, tileSize: 32 },
+    },
+  };
+}
+
+/** buildCutsceneReferences / collectSharedEffectIssues 同步默认内容（需先加载项目内容） */
+let activeProjectContent: RpgContentPack = createEmptyContent();
 
 export interface CutscenesState {
   cutscenes: Record<string, CutsceneDef>;
@@ -118,6 +196,8 @@ export interface CutsceneEditorData {
   achievementInfo: AchievementInfoIndex;
   /** 每个演出的触发器来源分析（初始快照） */
   triggerProvenance: TriggerProvenanceIndex;
+  /** 当前项目的媒体目录相对路径提示（如 contents/<game>/ui/assets/cutscenes/） */
+  mediaDirHint: string;
 }
 
 export type SaveCutscenesResult =
@@ -260,7 +340,7 @@ function resolveServerEditorLinks(): EditorLinks {
  */
 export function buildCutsceneReferences(
   cutscenes: Record<string, CutsceneDef> = {},
-  content: RpgContentPack = MOONLIT_CONTENT,
+  content: RpgContentPack = activeProjectContent,
   extraFlags: readonly string[] = [],
 ): CutsceneReferences {
   const index = buildContentReferences({ ...content, cutscenes });
@@ -290,17 +370,21 @@ export function buildCutsceneReferences(
     shops: index.shops,
     puzzles: index.puzzles,
     cutscenes: index.cutscenes,
+    miniGames: index.miniGames,
   };
 }
 
-/** 扫描 contents/moonlit/ui/assets/cutscenes 下的视频与图片媒体 */
-export function scanCutsceneMedia(): CutsceneMediaItem[] {
-  if (!existsSync(CUTSCENE_MEDIA_DIR)) {
+/** 扫描当前项目 ui/assets/cutscenes 下的视频与图片媒体 */
+export function scanCutsceneMedia(
+  project: EditorProject = resolveEditorProject(),
+): CutsceneMediaItem[] {
+  const mediaDir = resolveCutsceneMediaDir(project);
+  if (!existsSync(mediaDir)) {
     return [];
   }
   let entries: Dirent[];
   try {
-    entries = readdirSync(CUTSCENE_MEDIA_DIR, { withFileTypes: true });
+    entries = readdirSync(mediaDir, { withFileTypes: true });
   } catch {
     return [];
   }
@@ -337,12 +421,15 @@ export function scanCutsceneMedia(): CutsceneMediaItem[] {
   );
 }
 
-/** 将媒体请求文件名解析为磁盘路径；不合法时返回 null */
-export function resolveCutsceneMediaPath(fileName: string): string | null {
+/** 将媒体请求文件名解析为当前项目媒体目录内的磁盘路径；不合法时返回 null */
+export function resolveCutsceneMediaPath(
+  fileName: string,
+  project: EditorProject = resolveEditorProject(),
+): string | null {
   if (!isAllowedMediaFileName(fileName)) {
     return null;
   }
-  const dir = path.resolve(CUTSCENE_MEDIA_DIR);
+  const dir = path.resolve(resolveCutsceneMediaDir(project));
   const resolved = path.resolve(dir, fileName);
   if (path.dirname(resolved) !== dir) {
     return null;
@@ -416,13 +503,13 @@ function collectMapChestsFromLayers(
 }
 
 /** 扫描地图 Tiled JSON 中的宝箱对象，它们会写入 chest:<objectName> 旗帜 */
-async function scanRawMapChests(): Promise<{
+async function scanRawMapChests(mapsAssetsDir: string): Promise<{
   chests: RawMapChest[];
   warnings: string[];
 }> {
   let files: string[];
   try {
-    files = (await readdir(MAPS_ASSETS_DIR))
+    files = (await readdir(mapsAssetsDir))
       .filter((fileName) => fileName.toLowerCase().endsWith('.json'))
       .sort();
   } catch {
@@ -435,7 +522,7 @@ async function scanRawMapChests(): Promise<{
     let raw: unknown;
     try {
       raw = JSON.parse(
-        await readFile(path.join(MAPS_ASSETS_DIR, fileName), 'utf8'),
+        await readFile(path.join(mapsAssetsDir, fileName), 'utf8'),
       ) as unknown;
     } catch (error) {
       warnings.push(
@@ -493,19 +580,39 @@ function applyParsedPart<T>(
   return { value: parsed.value, source: 'disk', warnings };
 }
 
+function isNotFoundError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === 'ENOENT'
+  );
+}
+
 /**
  * 读取最新磁盘内容快照（dialogues / maps / achievements / quests + 地图宝箱），
- * 任意文件缺失或格式无效时回退到内存内容包并附带 warning。
+ * 任意文件缺失或格式无效时回退到当前项目内容包并附带 warning。
+ * 其余表的磁盘 JSON 覆盖由 loadEditorContent() 统一加载。
  */
-export async function loadContentSnapshot(): Promise<ContentSnapshot> {
-  const [dialoguesResult, mapsResult, achievementsResult, questsResult, mapScan] =
-    await Promise.all([
-      readJsonFile(DIALOGUES_PATH, 'dialogues.json'),
-      readJsonFile(MAPS_META_PATH, 'maps.json'),
-      readJsonFile(ACHIEVEMENTS_PATH, 'achievements.json'),
-      readJsonFile(QUESTS_PATH, 'quests.json'),
-      scanRawMapChests(),
-    ]);
+export async function loadContentSnapshot(
+  project: EditorProject = resolveEditorProject(),
+): Promise<ContentSnapshot> {
+  const paths = projectPaths(project);
+  const [
+    loaded,
+    dialoguesResult,
+    mapsResult,
+    achievementsResult,
+    questsResult,
+    mapScan,
+  ] = await Promise.all([
+    loadEditorContent(project),
+    readJsonFile(paths.dialoguesPath, 'dialogues.json'),
+    readJsonFile(paths.mapsMetaPath, 'maps.json'),
+    readJsonFile(paths.achievementsPath, 'achievements.json'),
+    readJsonFile(paths.questsPath, 'quests.json'),
+    scanRawMapChests(paths.mapsAssetsDir),
+  ]);
   const warnings: string[] = [...mapScan.warnings];
 
   const dialoguesPart = applyParsedPart<Record<string, DialogueDef>>(
@@ -533,6 +640,9 @@ export async function loadContentSnapshot(): Promise<ContentSnapshot> {
     ...mapsPart.warnings,
     ...achievementsPart.warnings,
     ...questsPart.warnings,
+    ...loaded.warnings.filter(
+      (message) => !isSnapshotLoaderWarning(message),
+    ),
   );
 
   const parts: ParsedContentParts = {
@@ -543,7 +653,29 @@ export async function loadContentSnapshot(): Promise<ContentSnapshot> {
       : {}),
     ...(questsPart.value !== undefined ? { quests: questsPart.value } : {}),
   };
-  const content = createEffectiveContent(MOONLIT_CONTENT, parts);
+  const needsBaseFallback =
+    dialoguesPart.source === 'fallback' ||
+    mapsPart.source === 'fallback' ||
+    achievementsPart.source === 'fallback' ||
+    questsPart.source === 'fallback';
+  // 快照文件失败时回退到不含 JSON 覆盖的基础内容包，避免把已覆盖的损坏值当作内存版本
+  const baseContent = needsBaseFallback
+    ? (
+        await loadEditorContent({
+          ...project,
+          dataDir: path.join(project.contentRoot, '.sylvie-editor-no-data'),
+        })
+      ).content
+    : loaded.content;
+  const effectiveSnapshot = createEffectiveContent(baseContent, parts);
+  const content: RpgContentPack = {
+    ...loaded.content,
+    dialogues: effectiveSnapshot.dialogues,
+    maps: effectiveSnapshot.maps,
+    achievements: effectiveSnapshot.achievements,
+    quests: effectiveSnapshot.quests,
+  };
+  activeProjectContent = content;
   const mapChests: MapChestSource[] = mapScan.chests.map((chest) => ({
     ...chest,
     mapName: content.maps[chest.mapId]?.name ?? chest.mapId,
@@ -568,7 +700,7 @@ export async function loadContentSnapshot(): Promise<ContentSnapshot> {
  */
 function collectSharedEffectIssues(
   cutscenes: Record<string, CutsceneDef>,
-  content: RpgContentPack = MOONLIT_CONTENT,
+  content: RpgContentPack = activeProjectContent,
 ): string[] {
   const merged = { ...content, cutscenes };
   const issues = validateContentPack(merged);
@@ -585,11 +717,21 @@ function collectSharedEffectIssues(
   return messages;
 }
 
-export async function loadCutscenesState(): Promise<CutscenesState> {
+export async function loadCutscenesState(
+  project: EditorProject = resolveEditorProject(),
+): Promise<CutscenesState> {
+  const cutscenesPath = projectDataFile(project, 'cutscenes.json');
   let loaded: { data: unknown; version: string };
   try {
-    loaded = await readVersionedJson<unknown>(CUTSCENES_PATH);
+    loaded = await readVersionedJson<unknown>(cutscenesPath);
   } catch (error) {
+    if (isNotFoundError(error)) {
+      return {
+        cutscenes: {},
+        version: await getFileVersion(cutscenesPath),
+        issues: [],
+      };
+    }
     if (error instanceof SyntaxError) {
       throw new Error(`cutscenes.json 不是有效的 JSON：${error.message}`);
     }
@@ -605,8 +747,9 @@ export async function loadCutscenesState(): Promise<CutscenesState> {
 
 export async function loadCutsceneReferences(
   cutscenes: Record<string, CutsceneDef>,
+  project: EditorProject = resolveEditorProject(),
 ): Promise<CutsceneReferences> {
-  const snapshot = await loadContentSnapshot();
+  const snapshot = await loadContentSnapshot(project);
   return buildCutsceneReferences(
     cutscenes,
     snapshot.content,
@@ -614,11 +757,13 @@ export async function loadCutsceneReferences(
   );
 }
 
-export async function loadEditorData(): Promise<CutsceneEditorData> {
+export async function loadEditorData(
+  project: EditorProject = resolveEditorProject(),
+): Promise<CutsceneEditorData> {
   const [state, media, snapshot] = await Promise.all([
-    loadCutscenesState(),
-    Promise.resolve(scanCutsceneMedia()),
-    loadContentSnapshot(),
+    loadCutscenesState(project),
+    Promise.resolve(scanCutsceneMedia(project)),
+    loadContentSnapshot(project),
   ]);
   const extraFlags = mapChestExtraFlags(snapshot);
   const references = buildCutsceneReferences(
@@ -627,6 +772,7 @@ export async function loadEditorData(): Promise<CutsceneEditorData> {
     extraFlags,
   );
   const links = resolveServerEditorLinks();
+  const mediaDirHint = projectMediaDirHint(project);
   const referenceIndex = buildCutsceneReferenceIndex({
     content: snapshot.content,
     cutscenes: state.cutscenes,
@@ -635,6 +781,7 @@ export async function loadEditorData(): Promise<CutsceneEditorData> {
   });
   const validationIssues = validateCutsceneMap(state.cutscenes, references, {
     media,
+    mediaDirHint,
   });
   const issues = dedupeCutsceneIssues([
     ...state.issues.map((message) => ({ severity: 'error' as const, message })),
@@ -656,12 +803,14 @@ export async function loadEditorData(): Promise<CutsceneEditorData> {
     flagSources: referenceIndex.flagSources,
     achievementInfo: referenceIndex.achievementInfo,
     triggerProvenance: referenceIndex.triggerProvenance,
+    mediaDirHint,
   };
 }
 
 export async function saveCutscenes(
   input: unknown,
   baseVersion: unknown,
+  project: EditorProject = resolveEditorProject(),
 ): Promise<SaveCutscenesResult> {
   if (!isRecord(input)) {
     return {
@@ -680,8 +829,8 @@ export async function saveCutscenes(
 
   const normalizedResult = safeNormalizeCutsceneMap(input);
   const [snapshot, media] = await Promise.all([
-    loadContentSnapshot(),
-    Promise.resolve(scanCutsceneMedia()),
+    loadContentSnapshot(project),
+    Promise.resolve(scanCutsceneMedia(project)),
   ]);
   const extraFlags = mapChestExtraFlags(snapshot);
   const references = buildCutsceneReferences(
@@ -693,7 +842,7 @@ export async function saveCutscenes(
   const validationIssues = validateCutsceneMap(
     normalizedResult.cutscenes,
     references,
-    { media },
+    { media, mediaDirHint: projectMediaDirHint(project) },
   );
   const sharedEffectIssues = collectSharedEffectIssues(
     normalizedResult.cutscenes,
@@ -755,7 +904,7 @@ export async function saveCutscenes(
 
   try {
     const result = await writeJsonAtomic(
-      CUTSCENES_PATH,
+      projectDataFile(project, 'cutscenes.json'),
       normalizedResult.cutscenes,
       { expectedVersion: baseVersion },
     );

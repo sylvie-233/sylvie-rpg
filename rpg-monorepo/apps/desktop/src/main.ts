@@ -3,7 +3,14 @@ import path from 'node:path';
 
 import { app, BrowserWindow, ipcMain, Menu, safeStorage, shell } from 'electron';
 
-const APP_TITLE = '月影物语 · Moonlit Tale';
+const APP_TITLE =
+  typeof __SYLVIE_APP_TITLE__ !== 'undefined'
+    ? __SYLVIE_APP_TITLE__
+    : '月影物语 · Moonlit Tale';
+const APP_ID =
+  typeof __SYLVIE_APP_ID__ !== 'undefined'
+    ? __SYLVIE_APP_ID__
+    : 'com.sylvie.moonlittale';
 const WINDOW_WIDTH = 1280;
 const WINDOW_HEIGHT = 720;
 const MAX_SAVE_BYTES = 5 * 1024 * 1024;
@@ -179,7 +186,7 @@ if (!gotSingleInstanceLock) {
     .whenReady()
     .then(() => {
       Menu.setApplicationMenu(null);
-      app.setAppUserModelId('com.sylvie.moonlittale');
+      app.setAppUserModelId(APP_ID);
       mainWindow = buildWindow();
       mainWindow.on('closed', () => {
         mainWindow = null;

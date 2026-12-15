@@ -149,6 +149,19 @@ const miniDialogue: DialogueDef = {
   },
 };
 
+const customScreenDialogue: DialogueDef = {
+  id: 'custom_intro',
+  entry: 'start',
+  nodes: {
+    start: {
+      text: '打开自定义界面。',
+      effects: [
+        { type: 'openCustomScreen', screenId: 'slot_machine', payload: { bet: 10 } },
+      ],
+    },
+  },
+};
+
 const village: MapMeta = {
   id: 'village',
   name: '测试村',
@@ -170,7 +183,12 @@ const CONTENT: RpgContentPack = {
     slime1: { id: 'slime1', enemies: ['slime'], background: 'plains' },
   },
   quests: { quest1: quest },
-  dialogues: { intro: dialogue, cutscene_intro: cutsceneDialogue, mini_intro: miniDialogue },
+  dialogues: {
+    intro: dialogue,
+    cutscene_intro: cutsceneDialogue,
+    mini_intro: miniDialogue,
+    custom_intro: customScreenDialogue,
+  },
   shops: { shop1: { id: 'shop1', name: '测试商店', itemIds: ['herb'] } },
   maps: { village },
   achievements: [
@@ -880,6 +898,55 @@ describe('RpgSession 小游戏', () => {
     session.finishMiniGame({ outcome: 'completed', rewards: [], gold: -10 });
     expect(session.getState()?.gold).toBe(5);
     expect(session.getMode()).toBe('explore');
+  });
+
+  it('剧情演出步骤效果 startMiniGame 在演出结束后进入小游戏', () => {
+    const content = structuredClone(CONTENT) as RpgContentPack;
+    content.cutscenes = {
+      ...(content.cutscenes ?? {}),
+      cutscene_fishing: {
+        id: 'cutscene_fishing',
+        title: '垂钓邀请',
+        triggers: [{ type: 'flag', flag: 'fishing_invite' }],
+        once: true,
+        steps: [
+          {
+            type: 'text',
+            text: '去湖边钓鱼吧。',
+            duration: 100,
+            effects: [{ type: 'startMiniGame', miniGameId: 'demo_fishing' }],
+          },
+        ],
+      },
+    };
+    const session = new RpgSession(content, { now: () => 1000 });
+    session.newGame();
+    session.pollCutsceneTriggers();
+    session.debugSetFlag('fishing_invite', true);
+    expect(session.pollCutsceneTriggers()).toEqual(['cutscene_fishing']);
+    expect(session.getMode()).toBe('cutscene');
+    session.advanceCutscene();
+    expect(session.getMode()).toBe('minigame');
+    const snapshot = session.buildSnapshot(true, [], false);
+    expect(snapshot.minigame?.id).toBe('demo_fishing');
+    session.finishMiniGame({ outcome: 'abandoned', rewards: [] });
+    expect(session.getMode()).toBe('explore');
+  });
+
+  it('对话效果 openCustomScreen 进入自定义界面并携带负载，关闭后返回探索', () => {
+    const session = new RpgSession(CONTENT, { now: () => 1000 });
+    session.newGame();
+    session.startDialogue('custom_intro');
+    session.advanceDialogue();
+    expect(session.getMode()).toBe('custom');
+    const snapshot = session.buildSnapshot(true, [], false);
+    expect(snapshot.customScreen).toEqual({ id: 'slot_machine', payload: { bet: 10 } });
+    expect(snapshot.dialogue).toBeNull();
+    // 自定义界面模式不能开启小游戏
+    expect(session.startMiniGame('demo_fishing')).toBe(false);
+    session.closeCustomScreen();
+    expect(session.getMode()).toBe('explore');
+    expect(session.buildSnapshot(true, [], false).customScreen).toBeNull();
   });
 
   it('对话效果 startMiniGame 结束对话并进入小游戏，读档会清理活动小游戏', () => {

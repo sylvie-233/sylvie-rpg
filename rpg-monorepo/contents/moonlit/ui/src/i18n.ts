@@ -333,6 +333,9 @@ export const UI_MESSAGES: LocaleCatalogs = {
     '隐藏成就': 'Hidden Achievement',
     '饰品：{name}': 'Accessory: {name}',
     '魔物图鉴': 'Bestiary',
+    '未注册自定义界面：{id}': 'Unregistered custom screen: {id}',
+    '请在游戏 UI 层调用 registerCustomScreen 注册对应组件。':
+      'Register the component with registerCustomScreen in your game UI layer.',
     '？？？': '???',
     // 小游戏 / 垂钓
     '鱼类': 'Fish',

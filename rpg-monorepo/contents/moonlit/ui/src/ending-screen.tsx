@@ -23,7 +23,9 @@ export function EndingScreen({
     <div className="rpg-ending-layer">
       <div className="rpg-ending-moon" />
       <div className="rpg-ending">
-        <p className="rpg-menu-kicker">MOONLIT TALE · FIN</p>
+        <p className="rpg-menu-kicker">
+          {state.branding?.kicker ?? 'MOONLIT TALE'} · FIN
+        </p>
         <h1>{ending.title}</h1>
         <div className="rpg-ending-text">
           {ending.paragraphs.map((paragraph, index) =>

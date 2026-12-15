@@ -39,7 +39,12 @@
     "generate:schema": "pnpm --filter @sylvie/rpg-content-tools generate:schema",
     "assets:check": "pnpm --filter @sylvie/content-moonlit assets:check",
     "assets:placeholders": "pnpm --filter @sylvie/content-moonlit assets:placeholders",
-    "test:e2e": "pnpm --filter @sylvie/desktop test:e2e"
+    "test:e2e": "pnpm --filter @sylvie/desktop test:e2e",
+    "new:game": "node ../scripts/scaffold-content.mjs",
+    "editor": "node ../scripts/editor.mjs",
+    "game": "node ../scripts/game.mjs",
+    "dev:minigame-editor": "pnpm --filter @sylvie/minigame-editor dev",
+    "build:minigame-editor": "pnpm --filter @sylvie/minigame-editor build"
   },
   "devDependencies": {
     "prettier": "^3.4.2",

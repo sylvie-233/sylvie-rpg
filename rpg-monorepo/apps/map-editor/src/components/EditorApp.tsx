@@ -44,6 +44,7 @@ interface EditorAppProps {
   initialVersions: EditorVersions;
   initialDialogues?: Record<string, DialogueDef>;
   tilesetImageUrl: string;
+  mapsPathLabel?: string;
 }
 
 function fileId(fileName: string): string {
@@ -101,6 +102,7 @@ export function EditorApp({
   initialVersions,
   initialDialogues,
   tilesetImageUrl,
+  mapsPathLabel = 'contents/<game>/game/assets/maps',
 }: EditorAppProps) {
   const editor = useEditor(
     initialMaps,
@@ -554,6 +556,7 @@ export function EditorApp({
       {newOpen ? (
         <NewMapDialog
           tilesetMeta={tilesetMeta}
+          mapsPath={mapsPathLabel}
           onCancel={() => setNewOpen(false)}
           onCreate={(input) => {
             editor.createNewMap(input);

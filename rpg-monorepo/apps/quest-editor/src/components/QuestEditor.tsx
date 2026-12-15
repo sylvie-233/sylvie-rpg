@@ -58,6 +58,8 @@ interface QuestEditorProps {
   flow: QuestFlowIndex;
   flowDiagnostics: QuestFlowDiagnostic[];
   timeline: QuestTimelineReport;
+  projectName?: string;
+  dataFilePath?: string;
 }
 
 interface SaveResponse {
@@ -142,6 +144,8 @@ export function QuestEditor({
   flow,
   flowDiagnostics,
   timeline,
+  projectName,
+  dataFilePath = 'quests.json',
 }: QuestEditorProps) {
   const initialSelectedId = initialSelected ?? Object.keys(initialQuests)[0] ?? '';
   const [quests, setQuests] = useState<Record<string, QuestDef>>(initialQuests);
@@ -745,10 +749,12 @@ export function QuestEditor({
     <div className="editor-shell">
       <header className="editor-top">
         <div>
-          <p className="editor-kicker">QUEST EDITOR</p>
+          <p className="editor-kicker">
+            QUEST EDITOR{projectName ? ` · ${projectName}` : ''}
+          </p>
           <h1>任务编辑器</h1>
           <p className="editor-muted">
-            直接读写 quests.json · 阶段 / 目标 / 奖励 · 引用可跳转数据表 · Ctrl+S 保存 · 版本{' '}
+            直接读写 {dataFilePath} · 阶段 / 目标 / 奖励 · 引用可跳转数据表 · Ctrl+S 保存 · 版本{' '}
             {baseVersion.slice(0, 8)}
           </p>
         </div>
@@ -813,7 +819,7 @@ export function QuestEditor({
           <div>
             <strong>保存冲突</strong>
             <p>
-              quests.json 已被其它编辑器或标签页修改（磁盘版本{' '}
+              {dataFilePath} 已被其它编辑器或标签页修改（磁盘版本{' '}
               {conflictVersion.slice(0, 8)}）。请刷新页面读取最新内容后重新编辑，避免覆盖他人修改。
             </p>
           </div>

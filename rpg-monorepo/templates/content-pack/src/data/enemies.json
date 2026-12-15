@@ -1,0 +1,36 @@
+{
+  "slime": {
+    "id": "slime",
+    "name": "史莱姆",
+    "description": "最初的敌人。",
+    "sprite": "slime",
+    "stats": {
+      "maxHp": 24,
+      "maxMp": 10,
+      "attack": 6,
+      "defense": 5,
+      "magic": 5,
+      "spirit": 5,
+      "speed": 3,
+      "luck": 3
+    },
+    "element": "physical",
+    "exp": 8,
+    "gold": 5,
+    "actions": [],
+    "drops": [
+      {
+        "itemId": "herb",
+        "chance": 0.2
+      }
+    ],
+    "phases": [
+      {
+        "id": "wobble",
+        "name": "颤抖",
+        "hpBelow": 0.4,
+        "message": "史莱姆剧烈颤抖起来！"
+      }
+    ]
+  }
+}

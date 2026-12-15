@@ -1,15 +1,17 @@
-import { existsSync } from 'node:fs';
-import path from 'node:path';
-
-import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
 import { buildContentReferences } from '@sylvie/rpg-content-tools';
+import {
+  loadEditorContent,
+  projectDataFile,
+  resolveEditorProject,
+} from '@sylvie/rpg-content-tools/editor-project';
+import type { EditorProject } from '@sylvie/rpg-content-tools/editor-project';
 import {
   getFileVersion,
   readVersionedText,
   VersionConflictError,
   writeJsonAtomic,
 } from '@sylvie/rpg-content-tools/editor-io';
-import type { QuestDef } from '@sylvie/types';
+import type { QuestDef, RpgContentPack } from '@sylvie/types';
 
 import {
   augmentQuestReferences,
@@ -25,26 +27,13 @@ import type { QuestFlowReport } from './quest-flow';
 import { buildQuestTimelineReport } from './quest-timeline';
 import type { QuestTimelineReport } from './quest-timeline';
 
-function findRepoRoot(): string {
-  const candidates = [
-    process.cwd(),
-    path.resolve(/* turbopackIgnore: true */ process.cwd(), '..'),
-    path.resolve(/* turbopackIgnore: true */ process.cwd(), '../..'),
-    path.resolve(/* turbopackIgnore: true */ process.cwd(), '../../..'),
-  ];
-  for (const candidate of candidates) {
-    if (existsSync(path.join(candidate, 'contents/moonlit/content/src/data/quests.json'))) {
-      return candidate;
-    }
-  }
-  throw new Error('无法定位仓库根目录（缺少 quests.json）');
+function resolveProject(project?: EditorProject): EditorProject {
+  return project ?? resolveEditorProject();
 }
 
-const REPO_ROOT = findRepoRoot();
-const QUESTS_PATH = path.join(
-  REPO_ROOT,
-  'contents/moonlit/content/src/data/quests.json',
-);
+function resolveQuestsPath(project?: EditorProject): string {
+  return projectDataFile(resolveProject(project), 'quests.json');
+}
 
 export interface QuestFileLoadResult {
   quests: Record<string, QuestDef>;
@@ -73,33 +62,34 @@ export type QuestSaveResult = QuestSaveSuccess | QuestSaveFailure;
 /** 构建引用索引，并补充谜题、遭遇效果、初始旗帜与任务完成旗帜等本地来源 */
 export function buildQuestReferences(
   quests: Record<string, QuestDef>,
+  content: RpgContentPack,
 ): QuestReferences {
-  const base = buildContentReferences(MOONLIT_CONTENT);
+  const base = buildContentReferences(content);
   const flags = new Set(base.flags);
-  for (const puzzle of Object.values(MOONLIT_CONTENT.puzzles ?? {})) {
+  for (const puzzle of Object.values(content.puzzles ?? {})) {
     if (puzzle.solvedFlag) {
       flags.add(puzzle.solvedFlag);
     }
   }
-  for (const encounter of Object.values(MOONLIT_CONTENT.encounters)) {
+  for (const encounter of Object.values(content.encounters ?? {})) {
     for (const effect of encounter.victoryEffects ?? []) {
       if (effect.type === 'setFlag') {
         flags.add(effect.flag);
       }
     }
   }
-  for (const flag of Object.keys(MOONLIT_CONTENT.initial.flags ?? {})) {
+  for (const flag of Object.keys(content.initial?.flags ?? {})) {
     flags.add(flag);
   }
   for (const questId of Object.keys(quests)) {
     flags.add(`quest_completed:${questId}`);
   }
   return {
-    items: Object.values(MOONLIT_CONTENT.items).map((item) => ({
+    items: Object.values(content.items ?? {}).map((item) => ({
       id: item.id,
       name: item.name,
     })),
-    enemies: Object.values(MOONLIT_CONTENT.enemies).map((enemy) => ({
+    enemies: Object.values(content.enemies ?? {}).map((enemy) => ({
       id: enemy.id,
       name: enemy.name,
     })),
@@ -109,17 +99,18 @@ export function buildQuestReferences(
 
 export function buildQuestFlow(
   quests: Record<string, QuestDef>,
+  content: RpgContentPack,
 ): QuestFlowReport {
   return buildQuestFlowReport(
     quests,
-    MOONLIT_CONTENT.dialogues,
-    MOONLIT_CONTENT.achievements,
+    content.dialogues,
+    content.achievements,
     {
-      encounters: MOONLIT_CONTENT.encounters,
-      cutscenes: MOONLIT_CONTENT.cutscenes,
-      companions: MOONLIT_CONTENT.companions,
-      initialQuests: MOONLIT_CONTENT.initial.quests,
-      mainQuestId: MOONLIT_CONTENT.rules.mainQuestId,
+      encounters: content.encounters,
+      cutscenes: content.cutscenes,
+      companions: content.companions,
+      initialQuests: content.initial.quests,
+      mainQuestId: content.rules.mainQuestId,
     },
   );
 }
@@ -127,24 +118,26 @@ export function buildQuestFlow(
 /** 基于当前内容包生成任务依赖与剧情时间线分析 */
 export function buildQuestTimeline(
   quests: Record<string, QuestDef>,
+  content: RpgContentPack,
 ): QuestTimelineReport {
   return buildQuestTimelineReport(
     quests,
-    MOONLIT_CONTENT.dialogues,
-    MOONLIT_CONTENT.achievements,
+    content.dialogues,
+    content.achievements,
     {
-      encounters: MOONLIT_CONTENT.encounters,
-      cutscenes: MOONLIT_CONTENT.cutscenes,
-      initialQuests: MOONLIT_CONTENT.initial.quests,
-      mainQuestId: MOONLIT_CONTENT.rules.mainQuestId,
+      encounters: content.encounters,
+      cutscenes: content.cutscenes,
+      initialQuests: content.initial.quests,
+      mainQuestId: content.rules.mainQuestId,
     },
   );
 }
 
 /** 读取 quests.json：容错规范化并附带磁盘版本指纹与解析问题 */
-export async function loadQuests(): Promise<QuestFileLoadResult> {
+export async function loadQuests(project?: EditorProject): Promise<QuestFileLoadResult> {
   try {
-    const { text, version } = await readVersionedText(QUESTS_PATH);
+    const questsPath = resolveQuestsPath(project);
+    const { text, version } = await readVersionedText(questsPath);
     let data: unknown;
     try {
       data = JSON.parse(text) as unknown;
@@ -240,6 +233,7 @@ function dedupeIssueList(issues: QuestIssue[]): QuestIssue[] {
 export async function saveQuests(
   input: unknown,
   baseVersion: string | undefined,
+  project?: EditorProject,
 ): Promise<QuestSaveResult> {
   const shapeIssues = structureIssues(input);
   if (shapeIssues.length > 0) {
@@ -254,9 +248,21 @@ export async function saveQuests(
     rawQuests[rawKey.trim()] = value as QuestDef;
   }
 
+  let resolvedProject: EditorProject;
+  let questsPath: string;
+  try {
+    resolvedProject = resolveProject(project);
+    questsPath = projectDataFile(resolvedProject, 'quests.json');
+  } catch (error) {
+    return {
+      ok: false,
+      issues: [error instanceof Error ? error.message : '无法定位项目内容目录'],
+    };
+  }
+
   let currentVersion: string;
   try {
-    currentVersion = await getFileVersion(QUESTS_PATH);
+    currentVersion = await getFileVersion(questsPath);
   } catch (error) {
     return {
       ok: false,
@@ -272,8 +278,20 @@ export async function saveQuests(
     };
   }
 
+  let content: RpgContentPack;
+  try {
+    content = (await loadEditorContent(resolvedProject)).content;
+  } catch (error) {
+    return {
+      ok: false,
+      issues: [
+        `加载内容包失败：${error instanceof Error ? error.message : '未知错误'}`,
+      ],
+    };
+  }
+
   const rawReferences = augmentQuestReferences(
-    buildQuestReferences(rawQuests),
+    buildQuestReferences(rawQuests, content),
     rawQuests,
   );
   const rawIssues: QuestIssue[] = [];
@@ -285,11 +303,11 @@ export async function saveQuests(
 
   const normalized = normalizeQuestMap(rawQuests);
   const normalizedReferences = augmentQuestReferences(
-    buildQuestReferences(normalized),
+    buildQuestReferences(normalized, content),
     normalized,
   );
   const normalizedIssues = validateQuestMapIssues(normalized, normalizedReferences);
-  const flow = buildQuestFlow(normalized);
+  const flow = buildQuestFlow(normalized, content);
 
   const validationIssues = dedupeIssueList([...rawIssues, ...normalizedIssues]);
   const errors = new Set<string>();
@@ -317,7 +335,7 @@ export async function saveQuests(
   }
 
   try {
-    const result = await writeJsonAtomic(QUESTS_PATH, normalized, {
+    const result = await writeJsonAtomic(questsPath, normalized, {
       expectedVersion: baseVersion,
     });
     return {

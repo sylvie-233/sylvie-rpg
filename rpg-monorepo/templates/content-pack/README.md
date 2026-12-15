@@ -1,14 +1,33 @@
 # __DISPLAY_NAME__ 内容包
 
-由 `pnpm new:content` 生成。
+由 `pnpm new:game __NAME__ "__DISPLAY_NAME__"` 生成。内容数据全部位于 `src/data/*.json`，可直接使用 Web 编辑器维护：
+
+- 地图：`pnpm dev:map-editor`（`SYLVIE_GAME=__NAME__`）
+- 对话：`pnpm dev:dialogue-editor`
+- 精灵表：`pnpm dev:sprite-editor`
+- 任务：`pnpm dev:quest-editor`
+- 数据表：`pnpm dev:data-editor`
+- 图鉴/成就：`pnpm dev:achievement-editor`
+- 剧情演出：`pnpm dev:cutscene-editor`
+- 小游戏：`pnpm dev:minigame-editor`
+
+在仓库根目录执行（推荐用统一入口）：
+
+```bash
+cd rpg-monorepo
+pnpm editor dev map __NAME__
+pnpm editor dev data __NAME__
+pnpm game dev __NAME__          # 运行游戏
+pnpm game validate __NAME__     # 内容 + 资源校验
+pnpm game build __NAME__        # 打包桌面端
+```
 
 ## 下一步
 
-1. 编辑 `src/content.ts`：角色、技能、物品、敌人、任务、对话、商店、地图、成就、初始状态、规则；
-   - 模板已包含装备套装、伙伴、敌人阶段、难度与二周目缩放示例；
-   - 保存结构版本为 2，后续修改请同步迁移；
-2. 补充资源：角色/敌人/立绘/图标/地图 JSON；
-3. 运行：
+1. 修改 `src/data/content-config.json`（名称、规则、初始状态、品牌/主题色与结局）；
+2. 用编辑器或直接编辑 `src/data/*.json` 添加角色、物品、技能、敌人、任务、对话、地图与小游戏；
+3. 替换 `game/assets/` 与 `ui/assets/` 中的占位素材；
+4. 运行校验与测试：
 
 ```bash
 pnpm install
@@ -17,18 +36,11 @@ pnpm --filter @sylvie/content-__NAME__ validate
 pnpm --filter @sylvie/content-__NAME__ test
 ```
 
-## 接入会话引擎
+## 目录约定
 
-```ts
-import { RpgSession } from '@sylvie/rpg-session';
-import { CONTENT } from '@sylvie/content-__NAME__';
+- `content/src/data/*.json`：内容表（编辑器读写）
+- `content/src/data/content-config.json`：规则、初始状态、语言、品牌与结局
+- `game/src`、`ui/src`：游戏表现层与 React 覆盖层（可自由定制主题/组件，无需改 `packages/`）
+- `game/assets`、`ui/assets`：贴图、音频、地图、图标、立绘等素材
 
-const session = new RpgSession(CONTENT);
-session.newGame();
-```
-
-然后按 `docs/架构与复用.md` 接入 Phaser 世界场景、资源清单与 React UI。
-
-## 本地化
-
-`content.ts` 的 `locales` 可声明多语言，`messages` 以中文原文为 key，缺失时回退中文；`rules.defaultLocaleId` 指定默认语言。React UI 通过 `@sylvie/rpg-react` 的 `RpgI18nProvider` / `useTranslate` 接入，详见 `docs/本地化.md`。
+详见 `docs/内容创作指南.md` 与 `docs/小游戏系统.md`。

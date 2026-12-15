@@ -32,7 +32,15 @@ export async function GET(request: Request): Promise<Response> {
   if (!isAllowedMediaFileName(file)) {
     return jsonError(400, '文件名无效或媒体类型不受支持');
   }
-  const filePath = resolveCutsceneMediaPath(file);
+  let filePath: string | null;
+  try {
+    filePath = resolveCutsceneMediaPath(file);
+  } catch (error) {
+    return jsonError(
+      500,
+      error instanceof Error ? error.message : '无法定位当前游戏项目',
+    );
+  }
   if (!filePath) {
     return jsonError(400, '文件路径无效');
   }

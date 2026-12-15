@@ -23,6 +23,8 @@ export interface CutsceneReferences {
   shops: ReferenceOption[];
   puzzles: ReferenceOption[];
   cutscenes: ReferenceOption[];
+  /** 小游戏定义（startMiniGame 效果引用） */
+  miniGames?: ReferenceOption[];
 }
 
 export interface CutsceneMediaItem {
@@ -46,9 +48,13 @@ export interface CutsceneJsonDraft {
   error?: string;
 }
 
+export const DEFAULT_MEDIA_DIR_HINT = 'contents/<game>/ui/assets/cutscenes/';
+
 export interface CutsceneValidationOptions {
   /** 提供媒体目录清单时检查本地媒体资源是否存在；缺失记为 warning */
   media?: readonly CutsceneMediaItem[];
+  /** 媒体缺失提示中展示的项目媒体目录（由服务端按当前游戏注入） */
+  mediaDirHint?: string;
 }
 
 export type CutsceneValidationInput =
@@ -65,6 +71,16 @@ function resolveValidationMedia(
     return input as readonly CutsceneMediaItem[];
   }
   return (input as CutsceneValidationOptions).media;
+}
+
+function resolveValidationMediaDirHint(
+  input: CutsceneValidationInput | undefined,
+): string {
+  if (!input || Array.isArray(input)) {
+    return DEFAULT_MEDIA_DIR_HINT;
+  }
+  const hint = (input as CutsceneValidationOptions).mediaDirHint?.trim();
+  return hint || DEFAULT_MEDIA_DIR_HINT;
 }
 
 export interface CutsceneNormalizeResult {
@@ -179,6 +195,8 @@ export const EFFECT_TYPE_HINTS = [
   'affinity',
   'puzzleSwitch',
   'playCutscene',
+  'startMiniGame',
+  'openCustomScreen',
   'notify',
   'ending',
 ] as const;
@@ -938,6 +956,7 @@ export function validateCutscene(
   options: CutsceneValidationInput = {},
 ): CutsceneIssue[] {
   const validationMedia = resolveValidationMedia(options);
+  const mediaDirHint = resolveValidationMediaDirHint(options);
   const issues: CutsceneIssue[] = [];
   const error = (path: string, message: string): void => {
     issues.push({ severity: 'error', message, path });
@@ -1036,7 +1055,7 @@ export function validateCutscene(
     if (matches.length === 0) {
       warn(
         path,
-        `缺少${label}资源：${src}（请将文件放到 contents/moonlit/ui/assets/cutscenes/）`,
+        `缺少${label}资源：${src}（请将文件放到 ${mediaDirHint}）`,
       );
     } else if (!matches.some((item) => item.kind === kind)) {
       warn(path, `${label}资源类型不匹配：${src}（需要${kind === 'video' ? '视频' : '图片'}）`);

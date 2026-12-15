@@ -2,7 +2,7 @@
   "name": "@sylvie/data-editor",
   "version": "0.1.0",
   "private": true,
-  "description": "月影数据表编辑器（Next.js Web 端：物品 / 技能 / 敌人与 CSV 导入导出）",
+  "description": "数据表编辑器（Next.js Web 端：物品 / 技能 / 敌人 / 商店 / 配方与 CSV 导入导出）",
   "license": "MIT",
   "scripts": {
     "dev": "next dev -p 5179",

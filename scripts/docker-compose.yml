@@ -5,15 +5,17 @@
 #   + data-editor (Next.js 数据表编辑 / CSV)
 #   + achievement-editor (Next.js 图鉴 / 成就编辑)
 #   + cutscene-editor (Next.js 剧情演出编辑 / 播放器预览)
+#   + minigame-editor (Next.js 小游戏编辑 / 钓鱼参数与概率预览)
 #
 # 启动：
 #   docker compose -f scripts/docker-compose.yml up -d --build
 # 停止：
 #   docker compose -f scripts/docker-compose.yml down
 #
-# 七个容器共享同一个镜像与宿主内容目录：
+# 八个容器共享同一个镜像与宿主内容目录：
 #   ../rpg-monorepo/contents -> /app/contents
-# 编辑器会把地图、对话、地图元数据与精灵图集直接写回该目录。
+# 编辑器会把地图、对话、元数据、精灵图集、内容表与小游戏配置直接写回该目录。
+# 通过 SYLVIE_GAME 选择编辑 contents/<game> 下的哪个游戏（默认 moonlit）。
 #
 # NEXT_PUBLIC_* 是 Next.js 构建时变量，修改公网地址后需要重新 build。
 # ============================================================================
@@ -29,6 +31,7 @@ x-editor-build: &editor-build
     NEXT_PUBLIC_DATA_EDITOR_URL: ${DATA_EDITOR_PUBLIC_URL:-http://localhost:5179}
     NEXT_PUBLIC_ACHIEVEMENT_EDITOR_URL: ${ACHIEVEMENT_EDITOR_PUBLIC_URL:-http://localhost:5180}
     NEXT_PUBLIC_CUTSCENE_EDITOR_URL: ${CUTSCENE_EDITOR_PUBLIC_URL:-http://localhost:5181}
+    NEXT_PUBLIC_MINIGAME_EDITOR_URL: ${MINIGAME_EDITOR_PUBLIC_URL:-http://localhost:5182}
 
 x-editor-common: &editor-common
   image: sylvie-editors:local
@@ -37,6 +40,7 @@ x-editor-common: &editor-common
   environment:
     NODE_ENV: production
     TZ: ${TZ:-Asia/Shanghai}
+    SYLVIE_GAME: ${SYLVIE_GAME:-moonlit}
   volumes:
     - ${SYLVIE_CONTENT_DIR:-../rpg-monorepo/contents}:/app/contents
   stop_grace_period: 10s
@@ -163,6 +167,24 @@ services:
         - node
         - -e
         - "fetch('http://127.0.0.1:5181/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  minigame-editor:
+    <<: *editor-common
+    build: *editor-build
+    container_name: sylvie-minigame-editor
+    command: ['pnpm', '--filter', '@sylvie/minigame-editor', 'start']
+    ports:
+      - '${MINIGAME_EDITOR_PORT:-5182}:5182'
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:5182/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
       interval: 10s
       timeout: 5s
       retries: 12

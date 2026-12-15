@@ -24,6 +24,8 @@ const DIALOGUE_EDITOR_URL =
   process.env.NEXT_PUBLIC_DIALOGUE_EDITOR_URL ?? 'http://localhost:5176';
 const DATA_EDITOR_URL =
   process.env.NEXT_PUBLIC_DATA_EDITOR_URL ?? 'http://localhost:5179';
+const MINIGAME_EDITOR_URL =
+  process.env.NEXT_PUBLIC_MINIGAME_EDITOR_URL ?? 'http://localhost:5182';
 
 function ObjectField({
   editor,
@@ -110,18 +112,34 @@ function ObjectField({
   }
 
   if (field.key === 'minigameId') {
+    const value = getObjectString(object, field.key, '');
     return (
       <label className="field">
         <span>{field.label}</span>
-        <input
-          className={commonClass}
-          list="map-ref-minigames"
-          placeholder={field.placeholder}
-          value={getObjectString(object, field.key, '')}
-          onChange={(event) =>
-            editor.setObjectField(object.id, field.key, event.target.value)
-          }
-        />
+        <div className="inline-action">
+          <input
+            className={commonClass}
+            list="map-ref-minigames"
+            placeholder={field.placeholder}
+            value={value}
+            onChange={(event) =>
+              editor.setObjectField(object.id, field.key, event.target.value)
+            }
+          />
+          <a
+            className="mini-button link-button"
+            href={
+              value
+                ? `${MINIGAME_EDITOR_URL}/?id=${encodeURIComponent(value)}`
+                : MINIGAME_EDITOR_URL
+            }
+            target="_blank"
+            rel="noreferrer"
+            title="在小游戏编辑器中打开"
+          >
+            编辑
+          </a>
+        </div>
       </label>
     );
   }

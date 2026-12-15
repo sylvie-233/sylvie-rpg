@@ -34,11 +34,12 @@ UI / 场景适配（contents/<game>/ui、contents/<game>/game）
 | `@sylvie/rpg-cutscene` | `diffCutsceneSignals`、`matchCutsceneTrigger`、`collectTriggeredCutscenes`、`CutsceneRunner`、`stepAutoAdvanceMs` | 剧情演出触发与步骤运行 |
 | `@sylvie/rpg-minigame` | `MiniGameRuntime`、`MiniGameRegistry`、`MiniGamePlugin` | 可插拔小游戏插件契约与纯状态运行时 |
 | `@sylvie/rpg-minigame-fishing` | `FISHING_MINI_GAME_PLUGIN`、`normalizeFishingConfig`、`validateFishingConfig`、`selectFishingFish`、`fishingReelParams` | 钓鱼小游戏插件（抛竿/咬钩/收线） |
+| `@sylvie/rpg-content-tools/editor-project`（Node） | `resolveEditorProject`、`listEditorProjects`、`loadEditorContent`、`projectDataFile`、`findMonorepoRoot` | 任意游戏项目解析与内容包动态加载 |
 | `@sylvie/rpg-input` | `InputBindings`、`resolveGamepadActions`、`pickFocusTarget` | 键鼠 / 手柄 |
 | `@sylvie/rpg-audio` | `AudioService`、`createAudioManager`、`collectBgmPreloadAssets` | 文件音频 + 程序化回退 |
 | `@sylvie/rpg-i18n` | `createTranslator`、`createLocaleStore`、`localeFontFamily` | 文本 key、回退、复数与格式化 |
 | `@sylvie/rpg-core` | 转发以上运行时模块 | 兼容聚合 |
-| `@sylvie/rpg-session` | `RpgSession`（含 `pollCutsceneTriggers` / `advanceCutscene` / `skipCutscene` / `playCutscene`、`startMiniGame` / `finishMiniGame` / `getMiniGameView`）、`createSaveCodec`、`createGameSaveService`、`memberStats`、`buildBattleParty` | 会话引擎 |
+| `@sylvie/rpg-session` | `RpgSession`（含 `pollCutsceneTriggers` / `advanceCutscene` / `skipCutscene` / `playCutscene`、`startMiniGame` / `finishMiniGame` / `getMiniGameView`、`openCustomScreen` / `closeCustomScreen` / `getCustomScreenView`）、`createSaveCodec`、`createGameSaveService`、`memberStats`、`buildBattleParty` | 会话引擎 |
 
 ## 表现层包
 
@@ -50,6 +51,7 @@ UI / 场景适配（contents/<game>/ui、contents/<game>/game）
 | `@sylvie/rpg-phaser-cutscene` | `PhaserCutsceneDirector`、`parseCutsceneColor`（镜头/等待/自定义命令） |
 | `@sylvie/rpg-phaser` | `AssetManifest`、`SceneRouter`（兼容聚合） |
 | `@sylvie/rpg-react` | `RpgAssetProvider`、`GameControllerProvider`、UI 原语、`useGameController` |
+| 游戏 UI 层注册表（`contents/<game>/ui`） | `registerMiniGameRenderer`、`registerCustomScreen`、`CustomScreenLayer`、`MiniGameScreen` |
 | `@sylvie/rpg-react-dialogue` | `DialogueBox` |
 | `@sylvie/rpg-react-battle` | `BattleCommandPanel` |
 | `@sylvie/rpg-react-save` | `SaveSlotsPanel` |
@@ -67,7 +69,7 @@ const session = new RpgSession(content);
 session.newGame();
 ```
 
-内容包包含角色、技能、物品、敌人、遭遇、任务、对话、商店、地图、成就、伙伴、套装、规则与初始状态。可选字段包括 `companions`、`itemSets`、`difficulties`、`recipes`、`enhancements`、`puzzles`、`statusEffects`、`skillTrees`、`cutscenes`、`miniGames`。
+内容包包含角色、技能、物品、敌人、遭遇、任务、对话、商店、地图、成就、伙伴、套装、规则与初始状态。可选字段包括 `companions`、`itemSets`、`difficulties`、`recipes`、`enhancements`、`puzzles`、`statusEffects`、`skillTrees`、`cutscenes`、`miniGames`；`rules.branding` 控制标题/主题色，`locales` 控制语言词条。
 
 ### 战斗注入
 
@@ -114,11 +116,12 @@ React 只依赖 `GameController` 与 `UiState`。新增交互时扩展 `@sylvie/
 | `apps/data-editor` | 物品 / 技能 / 敌人 JSON、CSV 差异合并、批量数值、战斗预览 |
 | `apps/achievement-editor` | 成就条件树、条件试算模拟器、图鉴预览、版本化保存 |
 | `apps/cutscene-editor` | 剧情演出触发器/步骤/媒体、引用与旗帜来源、触发器试算、播放器预览 |
+| `apps/minigame-editor` | 小游戏 JSON、钓鱼配置表单、概率与收购价预览、自定义 kind JSON 回退、版本化保存 |
 
 ## 新项目接入
 
-1. `pnpm new:content <name> "显示名"` 生成内容包；
-2. 提供 `RpgContentPack`、贴图、地图与场景适配；
-3. 用 `RpgSession` 驱动状态，用 `RpgBridge` 连接 Phaser / React；
-4. 运行 `pnpm typecheck`、`pnpm test`、`pnpm validate:content`；
-5. 按需启用存档、音频、输入、伙伴、天气、难度等模块。
+1. 在 `rpg-monorepo/` 下执行 `pnpm new:game <name> "显示名"`：生成 JSON 内容包、可运行的 `game/` 与 `ui/`、起步素材和 `game.config.json`；
+2. 用 `pnpm editor dev <editor> <name>` 编辑内容（或直接修改 `content/src/data/*.json` 与素材）；
+3. 用 `pnpm game validate <name>`、`pnpm game test <name>` 校验；
+4. 用 `pnpm game dev <name>` 运行、`pnpm game build <name>` 打包；
+5. 需要品牌/主题时配置 `rules.branding`；需要额外界面时使用 `openCustomScreen` + `registerCustomScreen`；需要新玩法时实现 `MiniGamePlugin` 并 `registerMiniGameRenderer`；无需修改框架包或桌面端外壳。

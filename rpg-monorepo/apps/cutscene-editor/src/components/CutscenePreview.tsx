@@ -7,6 +7,7 @@ import { CutscenePlayer } from '@sylvie/rpg-react-cutscene';
 import type { CutsceneDef, CutsceneStepDef } from '@sylvie/types';
 
 import {
+  DEFAULT_MEDIA_DIR_HINT,
   findMediaForSrc,
   isDirectMediaSrc,
   isKnownMedia,
@@ -20,6 +21,8 @@ interface CutscenePreviewProps {
   run: CutscenePreviewRun | null;
   entry: CutsceneDef | undefined;
   media: CutsceneMediaItem[];
+  /** 当前项目的媒体目录相对路径提示 */
+  mediaDirHint?: string;
   onStart(): void;
   onStop(): void;
   onAdvance(): void;
@@ -36,6 +39,7 @@ function mediaIssueForValue(
   kind: 'video' | 'image',
   label: string,
   media: readonly CutsceneMediaItem[],
+  mediaDirHint: string,
 ): string | null {
   const src = value?.trim() ?? '';
   if (!src) {
@@ -51,30 +55,49 @@ function mediaIssueForValue(
   if (other) {
     return `${label}类型不匹配：${src} 是${other.kind === 'video' ? '视频' : '图片'}，当前步骤需要${kind === 'video' ? '视频' : '图片'}`;
   }
-  return `未找到${label}媒体：${src}（请将文件放入 contents/moonlit/ui/assets/cutscenes/）`;
+  return `未找到${label}媒体：${src}（请将文件放入 ${mediaDirHint}）`;
 }
 
 function collectStepMediaIssues(
   step: CutsceneStepDef | undefined,
   media: readonly CutsceneMediaItem[],
+  mediaDirHint: string,
 ): string[] {
   if (!step) {
     return [];
   }
   const issues: string[] = [];
   if (step.type === 'video') {
-    const srcIssue = mediaIssueForValue(step.src, 'video', '视频', media);
+    const srcIssue = mediaIssueForValue(
+      step.src,
+      'video',
+      '视频',
+      media,
+      mediaDirHint,
+    );
     if (srcIssue) {
       issues.push(srcIssue);
     }
     if (step.poster?.trim()) {
-      const posterIssue = mediaIssueForValue(step.poster, 'image', '视频封面', media);
+      const posterIssue = mediaIssueForValue(
+        step.poster,
+        'image',
+        '视频封面',
+        media,
+        mediaDirHint,
+      );
       if (posterIssue) {
         issues.push(posterIssue);
       }
     }
   } else if (step.type === 'image') {
-    const srcIssue = mediaIssueForValue(step.src, 'image', '图片', media);
+    const srcIssue = mediaIssueForValue(
+      step.src,
+      'image',
+      '图片',
+      media,
+      mediaDirHint,
+    );
     if (srcIssue) {
       issues.push(srcIssue);
     }
@@ -92,6 +115,7 @@ export function CutscenePreview({
   run,
   entry,
   media,
+  mediaDirHint,
   onStart,
   onStop,
   onAdvance,
@@ -104,9 +128,10 @@ export function CutscenePreview({
     [run],
   );
   const playing = run?.status === 'playing' && view !== null;
+  const resolvedMediaDirHint = mediaDirHint?.trim() || DEFAULT_MEDIA_DIR_HINT;
   const mediaIssues = useMemo(
-    () => collectStepMediaIssues(view?.step, media),
-    [media, view?.step],
+    () => collectStepMediaIssues(view?.step, media, resolvedMediaDirHint),
+    [media, resolvedMediaDirHint, view?.step],
   );
 
   useEffect(() => {

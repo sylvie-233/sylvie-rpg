@@ -1,0 +1,11 @@
+[
+  {
+    "id": "village",
+    "name": "起始村庄",
+    "width": 20,
+    "height": 20,
+    "safe": true,
+    "encounterRate": 0,
+    "encounters": []
+  }
+]

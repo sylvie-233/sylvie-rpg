@@ -176,7 +176,7 @@ def load_layout(path: Path) -> dict[str, Any]:
         if name in names:
             raise LayoutError(f'对象 name 重复：{name}')
         names.add(name)
-        if kind not in {'spawn', 'npc', 'chest', 'sign', 'savepoint', 'spring', 'transition'}:
+        if kind not in {'spawn', 'npc', 'chest', 'sign', 'savepoint', 'spring', 'transition', 'minigame'}:
             raise LayoutError(f'未知对象类型：{kind}')
         x = _read_int(obj, 'x', -1)
         y = _read_int(obj, 'y', -1)
@@ -250,6 +250,20 @@ def build_map(data: dict[str, Any]) -> GameMap:
             game_map.add_savepoint(name, x, y, _read_str(obj, 'tile', 'statue'))
         elif kind == 'spring':
             game_map.add_spring(name, x, y)
+        elif kind == 'minigame':
+            minigame_id = _read_str(obj, 'minigameId')
+            if not minigame_id:
+                raise LayoutError(f'小游戏对象 {name} 缺少 minigameId')
+            game_map.add_minigame(
+                name,
+                x,
+                y,
+                minigame_id,
+                _read_str(obj, 'label', name),
+                _read_str(obj, 'sprite'),
+                _read_str(obj, 'hideFlag') or None,
+                _read_bool(obj, 'solid', True),
+            )
         elif kind == 'transition':
             tile = _read_str(obj, 'tile')
             if tile:

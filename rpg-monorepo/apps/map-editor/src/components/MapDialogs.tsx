@@ -20,10 +20,12 @@ export interface NewMapInput {
 
 export function NewMapDialog({
   tilesetMeta,
+  mapsPath = 'contents/<game>/game/assets/maps',
   onCancel,
   onCreate,
 }: {
   tilesetMeta: TilesetMeta;
+  mapsPath?: string;
   onCancel: () => void;
   onCreate: (input: NewMapInput) => void;
 }) {
@@ -112,7 +114,7 @@ export function NewMapDialog({
             </select>
           </label>
           <p className="panel-hint">
-            创建后是未保存状态；保存才会写入 <code>contents/moonlit/game/assets/maps</code>。
+            创建后是未保存状态；保存才会写入 <code>{mapsPath}</code>。
           </p>
         </div>
         <div className="modal-actions">

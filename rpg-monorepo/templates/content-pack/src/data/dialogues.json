@@ -1,0 +1,37 @@
+{
+  "villager_intro": {
+    "id": "villager_intro",
+    "entry": "line_1",
+    "speaker": "村民",
+    "portrait": "villager",
+    "nodes": {
+      "line_1": {
+        "text": "欢迎来到这个世界。",
+        "next": "line_2"
+      },
+      "line_2": {
+        "text": "先去村子周围看看吧。池塘边可以钓鱼，商店在广场附近。",
+        "effects": [
+          {
+            "type": "setFlag",
+            "flag": "met_villager"
+          },
+          {
+            "type": "advanceQuest",
+            "questId": "main_quest"
+          }
+        ]
+      }
+    },
+    "layout": {
+      "line_1": {
+        "x": 0,
+        "y": 0
+      },
+      "line_2": {
+        "x": 320,
+        "y": 0
+      }
+    }
+  }
+}

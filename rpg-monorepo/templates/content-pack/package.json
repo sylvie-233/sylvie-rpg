@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "__DISPLAY_NAME__ 内容包",
+  "description": "__DISPLAY_NAME__ 内容包（JSON 数据驱动）",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
@@ -20,7 +20,9 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "clean": "rimraf .turbo",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "assets:check": "tsx scripts/placeholders.ts",
+    "assets:placeholders": "tsx scripts/placeholders.ts --generate"
   },
   "dependencies": {
     "@sylvie/rpg-content-tools": "workspace:*",
@@ -34,6 +36,8 @@
     "tsx": "^4.19.2",
     "typescript": "^5.7.3",
     "vitest": "^5.1.2",
-    "@types/node": "^22.10.5"
+    "@types/node": "^22.10.5",
+    "@sylvie/rpg-session": "workspace:*",
+    "@sylvie/rpg-minigame-fishing": "workspace:*"
   }
 }

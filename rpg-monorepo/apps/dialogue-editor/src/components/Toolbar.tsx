@@ -8,6 +8,7 @@ const MAP_EDITOR_URL =
 interface ToolbarProps {
   editor: DialogueEditorApi;
   saving: boolean;
+  projectName?: string;
   onSave: () => void;
   onImport: () => void;
   onDownload: () => void;
@@ -17,6 +18,7 @@ interface ToolbarProps {
 export function Toolbar({
   editor,
   saving,
+  projectName,
   onSave,
   onImport,
   onDownload,
@@ -32,8 +34,9 @@ export function Toolbar({
       <div className="brand">
         <div className="brand-mark">语</div>
         <div>
-          <strong>月影对话编辑器</strong>
+          <strong>对话编辑器</strong>
           <span>
+            {projectName ? `${projectName} · ` : ''}
             {editor.activeId || '未选择对话'}
             {editor.dirty ? <i className="dirty-dot" title="有未保存修改" /> : null}
           </span>

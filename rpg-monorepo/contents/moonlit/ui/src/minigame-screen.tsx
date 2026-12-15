@@ -29,15 +29,34 @@ function difficultyStars(difficulty: number): string {
   return '★'.repeat(level) + '☆'.repeat(5 - level);
 }
 
-interface MiniGameRendererProps {
+export interface MiniGameRendererProps {
   mini: MiniGameView;
   controller: GameController;
 }
 
-/** 小游戏 kind → React 渲染器登记表；新增插件在此登记即可，会话层无需改动 */
-const MINIGAME_RENDERERS: Record<string, ComponentType<MiniGameRendererProps>> = {
+export type MiniGameRenderer = ComponentType<MiniGameRendererProps>;
+
+/** 小游戏 kind → React 渲染器登记表；新增插件时调用 registerMiniGameRenderer 即可 */
+const MINIGAME_RENDERERS: Record<string, MiniGameRenderer> = {
   fishing: FishingMiniGame,
 };
+
+/** 注册/覆盖某个小游戏 kind 的 React 渲染器（在游戏 UI 层调用，无需修改框架包） */
+export function registerMiniGameRenderer(
+  kind: string,
+  renderer: MiniGameRenderer,
+): void {
+  const normalized = kind.trim();
+  if (!normalized) {
+    throw new Error('小游戏 kind 不能为空');
+  }
+  MINIGAME_RENDERERS[normalized] = renderer;
+}
+
+/** 列出当前已注册的小游戏渲染器 kind */
+export function listMiniGameRenderers(): string[] {
+  return Object.keys(MINIGAME_RENDERERS).sort();
+}
 
 /**
  * 小游戏覆盖层：按 `minigame.kind` 选择具体渲染器。

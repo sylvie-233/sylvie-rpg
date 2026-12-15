@@ -1,0 +1,95 @@
+{
+  "id": "village",
+  "name": "起始村庄",
+  "base": "grass",
+  "legend": {
+    ".": "grass",
+    "#": "path",
+    "T": "tree",
+    "~": "water",
+    "s": "sand"
+  },
+  "layout": [
+    "TTTTTTTTTTTTTTTTTTTT",
+    "T..................T",
+    "T..................T",
+    "T..TT..........TT..T",
+    "T..T......#.....T..T",
+    "T.........#........T",
+    "T.........#.sssss..T",
+    "T.........#.s~~~s..T",
+    "T.........#.s~~~s..T",
+    "T.........#.sssss..T",
+    "T...############...T",
+    "T.........#........T",
+    "T.........#........T",
+    "T.........#.....T..T",
+    "T.........#.....T..T",
+    "T..TT.....#........T",
+    "T..................T",
+    "T.....TT..#........T",
+    "T..................T",
+    "TTTTTTTTTTTTTTTTTTTT"
+  ],
+  "objects": [
+    {
+      "type": "spawn",
+      "name": "start",
+      "x": 10,
+      "y": 16
+    },
+    {
+      "type": "npc",
+      "name": "npc_villager",
+      "label": "村民",
+      "x": 10,
+      "y": 8,
+      "dialogue": "villager_intro",
+      "sprite": "villager",
+      "solid": true
+    },
+    {
+      "type": "chest",
+      "name": "chest_village",
+      "x": 15,
+      "y": 15,
+      "itemId": "herb",
+      "count": 2
+    },
+    {
+      "type": "sign",
+      "name": "sign_village",
+      "x": 8,
+      "y": 15,
+      "text": "【起始村庄】\n向东走到池塘边可以钓鱼，西边广场有商店与存档点。"
+    },
+    {
+      "type": "savepoint",
+      "name": "save_village",
+      "x": 7,
+      "y": 16
+    },
+    {
+      "type": "spring",
+      "name": "spring_village",
+      "x": 16,
+      "y": 10
+    },
+    {
+      "type": "minigame",
+      "name": "minigame_pond_fishing",
+      "label": "村边池塘",
+      "x": 12,
+      "y": 8,
+      "minigameId": "starter_fishing",
+      "sprite": "fishing_spot",
+      "solid": true
+    }
+  ],
+  "meta": {
+    "name": "起始村庄",
+    "safe": true,
+    "encounterRate": 0,
+    "encounters": []
+  }
+}

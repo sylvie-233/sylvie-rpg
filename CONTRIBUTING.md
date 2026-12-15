@@ -19,7 +19,7 @@ pnpm dev:desktop
 - `pnpm typecheck` / `lint` / `test`
 - `pnpm validate:content` / `assets:check`
 - JSON Schema 与类型同步检查
-- 六个编辑器生产构建
+- 八个编辑器生产构建
 
 本地提交前至少跑一遍上述命令；桌面端修改额外运行 `pnpm build:desktop` 与 `pnpm test:e2e`。
 
@@ -64,14 +64,15 @@ pnpm generate:schema
 - 优先使用 Web 编辑器修改 JSON / 地图 / 图集；
 - 修改后运行 `pnpm validate:content`；
 - 新增资源后可用 `pnpm assets:check` 与 `pnpm assets:placeholders`；
-- 编辑器保存会直接写回 `contents/moonlit/`，提交前检查 diff。
+- 编辑器保存会直接写回 `contents/<game>/`（由 `SYLVIE_GAME` 选择，默认 `moonlit`），提交前检查 diff。
+- 新游戏使用 `pnpm new:game <slug> "显示名"` 生成，不要把游戏专用代码放入 `packages/` 或 `apps/desktop`。
 
 ## 编辑器修改
 
 - 编辑器统一使用 Next.js App Router，不打包 Electron；
 - 端口：地图 5175、对话 5176、精灵表 5177、任务 5178、数据表 5179、成就 5180；
 - 修改后至少运行对应应用的 `typecheck`、`lint`、`test` 与 `build`；
-- 跨编辑器链接使用 `NEXT_PUBLIC_*_EDITOR_URL`。
+- 跨编辑器链接使用 `NEXT_PUBLIC_*_EDITOR_URL`；后端项目解析统一使用 `@sylvie/rpg-content-tools/editor-project`，不要在编辑器里硬编码 `contents/moonlit`。
 
 ## 提交
 

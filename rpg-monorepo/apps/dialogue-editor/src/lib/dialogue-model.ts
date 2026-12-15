@@ -1468,6 +1468,10 @@ export function applyPreviewEffects(
         stopped = `开始小游戏：${effect.miniGameId}`;
         logs.push(stopped);
         break;
+      case 'openCustomScreen':
+        stopped = `打开自定义界面：${effect.screenId}`;
+        logs.push(stopped);
+        break;
       case 'notify':
         logs.push(`提示：${effect.text}`);
         break;
@@ -1771,6 +1775,8 @@ export function effectSummary(effect: GameEffect): string {
       return `播放剧情演出 ${effect.cutsceneId}`;
     case 'startMiniGame':
       return `开始小游戏 ${effect.miniGameId}`;
+    case 'openCustomScreen':
+      return `打开自定义界面 ${effect.screenId}`;
     case 'notify':
       return `提示：${effect.text}`;
     case 'affinity':

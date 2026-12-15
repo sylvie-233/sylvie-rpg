@@ -495,6 +495,9 @@ export function validateDialogueReferences(
                 label: '小游戏',
               });
               break;
+            case 'openCustomScreen':
+              checkText(dialogueId, nodeId, '自定义界面 ID', effect.screenId, true);
+              break;
             case 'notify':
               checkText(dialogueId, nodeId, '提示文本', effect.text, true);
               break;

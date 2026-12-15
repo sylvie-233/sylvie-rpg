@@ -46,7 +46,7 @@ jobs:
         run: git diff --exit-code -- packages/rpg-content-tools/schema/content-pack.schema.json
 
   editors:
-    name: 七个编辑器生产构建
+    name: 八个编辑器生产构建
     runs-on: ubuntu-latest
     needs: checks
     defaults:
@@ -70,6 +70,7 @@ jobs:
       - run: pnpm build:data-editor
       - run: pnpm build:achievement-editor
       - run: pnpm build:cutscene-editor
+      - run: pnpm build:minigame-editor
 
   desktop:
     name: 桌面端构建（Windows）

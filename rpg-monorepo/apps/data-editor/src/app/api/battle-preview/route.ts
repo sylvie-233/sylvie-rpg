@@ -1,11 +1,10 @@
 import { NextResponse } from 'next/server';
 
-import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
 import type { EnemyDef, ItemDef, RpgContentPack, SkillDef } from '@sylvie/types';
 
 import { runBattlePreview } from '@/lib/battle-preview';
 import type { BattlePreviewInput } from '@/lib/battle-preview-types';
-import { loadTables } from '@/lib/server-content';
+import { loadFreshContent } from '@/lib/server-content';
 import type { DataTables } from '@/lib/table-model';
 
 export const dynamic = 'force-dynamic';
@@ -14,19 +13,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-function buildContent(tables: unknown, latest: DataTables): RpgContentPack {
+function buildContent(tables: unknown, base: RpgContentPack): RpgContentPack {
   const incoming = isRecord(tables) ? tables : {};
   return {
-    ...MOONLIT_CONTENT,
+    ...base,
     items: isRecord(incoming.items)
       ? (incoming.items as unknown as Record<string, ItemDef>)
-      : latest.items,
+      : base.items,
     skills: isRecord(incoming.skills)
       ? (incoming.skills as unknown as Record<string, SkillDef>)
-      : latest.skills,
+      : base.skills,
     enemies: isRecord(incoming.enemies)
       ? (incoming.enemies as unknown as Record<string, EnemyDef>)
-      : latest.enemies,
+      : base.enemies,
   };
 }
 
@@ -38,8 +37,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (!Array.isArray(body.enemies)) {
       return NextResponse.json({ ok: false, error: '缺少敌人配置' }, { status: 400 });
     }
-    const latestTables = await loadTables();
-    const result = runBattlePreview(buildContent(body.tables, latestTables), {
+    const content = await loadFreshContent();
+    const result = runBattlePreview(buildContent(body.tables, content), {
       enemies: body.enemies,
       level: Number(body.level ?? 5),
       seed: Number(body.seed ?? 1),

@@ -2,6 +2,7 @@ import type {
   AudioGroup,
   BattleAction,
   BattleEvent,
+  CustomScreenView,
   CutsceneDef,
   CutsceneView,
   DialogueCondition,
@@ -183,6 +184,9 @@ export class RpgSession {
   private battleEvents: BattleEvent[] = [];
   private activeCutscene: ActiveCutscene | null = null;
   private activeMiniGame: MiniGameDef | null = null;
+  private pendingMiniGameId: string | null = null;
+  private activeCustomScreen: CustomScreenView | null = null;
+  private pendingCustomScreen: CustomScreenView | null = null;
   private cutsceneQueue: QueuedCutscene[] = [];
   private cutsceneBaseline: CutsceneTriggerState | null = null;
   private globalSettings: Settings;
@@ -268,6 +272,9 @@ export class RpgSession {
     this.mode = 'explore';
     this.activeCutscene = null;
     this.activeMiniGame = null;
+    this.pendingMiniGameId = null;
+    this.activeCustomScreen = null;
+    this.pendingCustomScreen = null;
     this.cutsceneQueue = [];
     this.cutsceneBaseline = null;
     this.dialogueRunner.end();
@@ -294,6 +301,9 @@ export class RpgSession {
     this.mode = 'explore';
     this.activeCutscene = null;
     this.activeMiniGame = null;
+    this.pendingMiniGameId = null;
+    this.activeCustomScreen = null;
+    this.pendingCustomScreen = null;
     this.cutsceneQueue = [];
     this.cutsceneBaseline = cutsceneTriggerState(this.state);
     this.dialogueRunner.end();
@@ -325,6 +335,9 @@ export class RpgSession {
     this.mode = 'explore';
     this.activeCutscene = null;
     this.activeMiniGame = null;
+    this.pendingMiniGameId = null;
+    this.activeCustomScreen = null;
+    this.pendingCustomScreen = null;
     this.cutsceneQueue = [];
     this.cutsceneBaseline = cutsceneTriggerState(state);
     this.dialogueRunner.end();
@@ -345,6 +358,9 @@ export class RpgSession {
     this.mode = 'title';
     this.activeCutscene = null;
     this.activeMiniGame = null;
+    this.pendingMiniGameId = null;
+    this.activeCustomScreen = null;
+    this.pendingCustomScreen = null;
     this.cutsceneQueue = [];
     this.cutsceneBaseline = null;
     this.dialogueRunner.end();
@@ -647,7 +663,11 @@ export class RpgSession {
     if (!this.state) {
       return false;
     }
-    if (this.mode !== 'explore' && this.mode !== 'dialogue') {
+    if (
+      this.mode !== 'explore' &&
+      this.mode !== 'dialogue' &&
+      this.mode !== 'cutscene'
+    ) {
       return false;
     }
     const def = this.content.miniGames?.[miniGameId];
@@ -707,6 +727,7 @@ export class RpgSession {
       }
     }
     this.activeMiniGame = null;
+    this.pendingMiniGameId = null;
     this.mode = 'explore';
     this.dialogueRunner.end();
     this.state.updatedAt = this.now();
@@ -718,6 +739,59 @@ export class RpgSession {
     } else {
       this.notify(`${def.name}结束，没有获得奖励。`, 'info');
     }
+  }
+
+  /** 打开一个由游戏 UI 层注册的自定义界面；可从探索/对话/演出效果触发 */
+  openCustomScreen(screenId: string, payload?: Record<string, unknown>): boolean {
+    if (!this.state) {
+      return false;
+    }
+    const id = screenId.trim();
+    if (!id) {
+      this.notify('自定义界面 ID 不能为空。', 'warning');
+      return false;
+    }
+    if (
+      this.mode !== 'explore' &&
+      this.mode !== 'dialogue' &&
+      this.mode !== 'cutscene'
+    ) {
+      return false;
+    }
+    this.activeCustomScreen = {
+      id,
+      ...(payload && typeof payload === 'object' ? { payload: { ...payload } } : {}),
+    };
+    this.mode = 'custom';
+    this.dialogueRunner.end();
+    this.state.updatedAt = this.now();
+    return true;
+  }
+
+  /** 关闭当前自定义界面，返回探索模式 */
+  closeCustomScreen(): void {
+    if (this.mode !== 'custom') {
+      return;
+    }
+    this.activeCustomScreen = null;
+    this.pendingCustomScreen = null;
+    this.mode = 'explore';
+    this.dialogueRunner.end();
+    if (this.state) {
+      this.state.updatedAt = this.now();
+    }
+  }
+
+  getCustomScreenView(): CustomScreenView | null {
+    if (this.mode !== 'custom' || !this.activeCustomScreen) {
+      return null;
+    }
+    return {
+      id: this.activeCustomScreen.id,
+      ...(this.activeCustomScreen.payload
+        ? { payload: { ...this.activeCustomScreen.payload } }
+        : {}),
+    };
   }
 
   getMiniGameView(): MiniGameView | null {
@@ -1228,7 +1302,24 @@ export class RpgSession {
           this.queueCutsceneRequest(effect.cutsceneId);
           break;
         case 'startMiniGame':
+          if (this.mode === 'battle') {
+            // 战斗胜利效果在战斗结算过程中执行，待战斗结束回到探索后再开启小游戏
+            this.pendingMiniGameId = effect.miniGameId;
+            return;
+          }
           if (this.startMiniGame(effect.miniGameId)) {
+            return;
+          }
+          break;
+        case 'openCustomScreen':
+          if (this.mode === 'battle') {
+            this.pendingCustomScreen = {
+              id: effect.screenId,
+              ...(effect.payload ? { payload: { ...effect.payload } } : {}),
+            };
+            return;
+          }
+          if (this.openCustomScreen(effect.screenId, effect.payload)) {
             return;
           }
           break;
@@ -1865,6 +1956,15 @@ export class RpgSession {
       this.battleSystem = null;
       this.mode = 'explore';
       this.pushGameEvent({ type: 'battle-end', outcome: phase });
+      const pendingMiniGame = this.pendingMiniGameId;
+      const pendingCustomScreen = this.pendingCustomScreen;
+      this.pendingMiniGameId = null;
+      this.pendingCustomScreen = null;
+      if (pendingMiniGame) {
+        this.startMiniGame(pendingMiniGame);
+      } else if (pendingCustomScreen) {
+        this.openCustomScreen(pendingCustomScreen.id, pendingCustomScreen.payload);
+      }
       return { outcome: phase, boss };
     }
     if (phase === 'defeat') {
@@ -2021,6 +2121,7 @@ export class RpgSession {
       dialogue: this.dialogueRunner,
       cutscene: this.getCutsceneView(),
       miniGame: this.getMiniGameView(),
+      customScreen: this.getCustomScreenView(),
       battleView: this.battleSystem?.getView() ?? null,
     });
   }

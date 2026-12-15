@@ -109,6 +109,16 @@ export const MOONLIT_CONTENT: RpgContentPack = {
     },
     defaultDifficultyId: 'normal',
     defaultLocaleId: 'zh-CN',
+    branding: {
+      kicker: 'MOONLIT TALE',
+      title: '月影物语',
+      subtitle: '月の涙',
+      windowTitle: '月影物语 · Moonlit Tale',
+      tagline: [
+        '风见村的守护水晶黯淡了。',
+        '循着月光，踏上夺回「月之泪」的旅程。',
+      ],
+    },
     ending: {
       title: '月之泪 · 完',
       paragraphs: [
@@ -138,5 +148,7 @@ export const MOONLIT_CONTENT: RpgContentPack = {
     },
   },
 };
+
+export const CONTENT = MOONLIT_CONTENT;
 
 export const MOONLIT_DISPLAY = MOONLIT_CONTENT.rules.display;

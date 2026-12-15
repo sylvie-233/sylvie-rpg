@@ -2,7 +2,7 @@
 
 import type { GameEffect } from '@sylvie/types';
 
-import { cutsceneHref, itemHref, questHref } from '@/lib/editor-links';
+import { cutsceneHref, itemHref, miniGameHref, questHref } from '@/lib/editor-links';
 
 import type { DialogueReferences } from '@/lib/dialogue-model';
 
@@ -32,6 +32,7 @@ const EFFECT_LABELS = {
   puzzleSwitch: '机关开关',
   playCutscene: '播放剧情演出',
   startMiniGame: '开启小游戏',
+  openCustomScreen: '打开自定义界面',
   notify: '提示文本',
 } as const;
 
@@ -75,6 +76,8 @@ function defaultEffect(type: EffectType): GameEffect {
       return { type, cutsceneId: '' };
     case 'startMiniGame':
       return { type, miniGameId: '' };
+    case 'openCustomScreen':
+      return { type, screenId: '' };
     case 'notify':
       return { type, text: '' };
   }
@@ -319,6 +322,16 @@ export function EffectsEditor({ effects, references, onChange }: EffectsEditorPr
                   'ref-minigames',
                   (value) => update(index, { miniGameId: value }),
                   'miniGameId',
+                  effect.miniGameId ? miniGameHref(effect.miniGameId) : undefined,
+                )
+              : null}
+            {effect.type === 'openCustomScreen'
+              ? textField(
+                  '界面 ID',
+                  effect.screenId,
+                  undefined,
+                  (value) => update(index, { screenId: value }),
+                  'my_custom_screen',
                 )
               : null}
             {effect.type === 'notify' ? (

@@ -327,6 +327,12 @@ export class RpgBridge implements GameController {
     this.rebuild();
   }
 
+  closeCustomScreen(): void {
+    this.engine.closeCustomScreen();
+    this.playSfx('cancel');
+    this.rebuild();
+  }
+
   skipCutscene(): void {
     this.engine.skipCutscene();
     this.rebuild();

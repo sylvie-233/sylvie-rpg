@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MiniGameDef } from '@sylvie/types';
 
-import { MiniGameRegistry, MiniGameRuntime } from '../src';
+import { MiniGameRegistry, MiniGameRuntime, createMiniGameRegistry } from '../src';
 import type { MiniGamePlugin } from '../src';
 
 interface CounterConfig {
@@ -117,6 +117,13 @@ describe('MiniGameRegistry', () => {
     const runtime = registry.createRuntime(definition, { rng: () => 0.5 });
     expect(runtime).not.toBeNull();
     expect(runtime?.definition.id).toBe('demo');
+  });
+
+  it('createMiniGameRegistry 支持直接传入插件', () => {
+    const registry = createMiniGameRegistry([counterPlugin]);
+    expect(registry.has('counter')).toBe(true);
+    const runtime = registry.createRuntime(definition);
+    expect(runtime?.dispatch({ type: 'count' })).toEqual(['count']);
   });
 
   it('未注册的插件类型返回错误', () => {

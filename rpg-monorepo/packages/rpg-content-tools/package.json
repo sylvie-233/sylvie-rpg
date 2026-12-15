@@ -22,6 +22,10 @@
     "./editor-io": {
       "types": "./src/editor-io.ts",
       "import": "./src/editor-io.ts"
+    },
+    "./editor-project": {
+      "types": "./src/editor-project.ts",
+      "import": "./src/editor-project.ts"
     }
   },
   "files": [
@@ -37,7 +41,8 @@
   },
   "dependencies": {
     "@sylvie/types": "workspace:*",
-    "ajv": "^8.20.0"
+    "ajv": "^8.20.0",
+    "tsx": "^4.19.2"
   },
   "devDependencies": {
     "@sylvie/eslint-config": "workspace:*",

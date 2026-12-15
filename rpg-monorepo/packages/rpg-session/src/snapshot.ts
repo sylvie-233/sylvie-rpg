@@ -3,6 +3,7 @@ import type {
   BattleView,
   BestiaryView,
   CraftingRecipeView,
+  CustomScreenView,
   CutsceneView,
   DialogueView,
   EnhancementView,
@@ -72,6 +73,7 @@ export interface SnapshotInput {
   dialogue: DialogueRunner;
   cutscene?: CutsceneView | null;
   miniGame?: MiniGameView | null;
+  customScreen?: CustomScreenView | null;
   battleView: BattleView | null;
 }
 
@@ -103,9 +105,14 @@ export function buildUiSnapshot(input: SnapshotInput): UiState {
   const defaultLocaleId =
     content.rules.defaultLocaleId ?? locales[0]?.id ?? 'zh-CN';
   const localeId = input.settings.localeId || defaultLocaleId;
+  const branding = content.rules.branding;
   const snapshot: UiState = {
     ready: input.ready,
     mode: input.mode,
+    branding: {
+      ...branding,
+      title: branding?.title ?? content.name,
+    },
     party: state ? buildPartyViews(content, state, state.party, companionAura) : [],
     reserve: state ? buildPartyViews(content, state, state.reserve, companionAura) : [],
     gold: state?.gold ?? 0,
@@ -159,6 +166,7 @@ export function buildUiSnapshot(input: SnapshotInput): UiState {
     dialogue: buildDialogueView(input.dialogue, input.mode),
     cutscene: input.cutscene ?? null,
     minigame: input.miniGame ?? null,
+    customScreen: input.customScreen ?? null,
     battle: input.battleView,
     shop: state ? buildShopView(content, state, input.mode, input.shopId) : null,
     saveSlots: input.saveSlots,

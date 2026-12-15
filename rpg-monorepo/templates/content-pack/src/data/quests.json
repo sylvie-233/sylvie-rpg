@@ -1,0 +1,23 @@
+{
+  "main_quest": {
+    "id": "main_quest",
+    "title": "新的旅程",
+    "summary": "与村口的村民交谈，了解这个世界。",
+    "kind": "main",
+    "stages": [
+      {
+        "objective": "与村民交谈"
+      }
+    ],
+    "rewards": {
+      "gold": 50,
+      "exp": 20,
+      "items": [
+        {
+          "itemId": "herb",
+          "count": 1
+        }
+      ]
+    }
+  }
+}

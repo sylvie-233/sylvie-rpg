@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { CSSProperties } from 'react';
 
 import {
   RpgAssetProvider,
@@ -15,6 +16,7 @@ import { cutsceneAssetUrl, iconUrl, portraitUrl } from './assets';
 import { FALLBACK_LOCALE, GAME_MESSAGES, localeFontFamily } from './i18n';
 import { BattleScreen } from './battle-screen';
 import { DebugPanel } from './debug-panel';
+import { CustomScreenLayer } from './custom-screen';
 import { DialogueBox } from './dialogue-box';
 import { EndingScreen } from './ending-screen';
 import { ExploreHud } from './explore-hud';
@@ -49,7 +51,7 @@ export function RpgOverlay({ controller }: { controller: GameController }) {
 
   useGamepadNavigation({
     onMenu: () => {
-      if (state.cutscene || state.mode === 'minigame') {
+      if (state.cutscene || state.mode === 'minigame' || state.mode === 'custom') {
         return;
       }
       if (state.mode === 'menu') {
@@ -68,6 +70,22 @@ export function RpgOverlay({ controller }: { controller: GameController }) {
     document.documentElement.lang = localeId;
   }, [localeId]);
 
+  useEffect(() => {
+    const title = state.branding?.windowTitle ?? state.branding?.title;
+    if (title) {
+      document.title = title;
+    }
+  }, [state.branding?.title, state.branding?.windowTitle]);
+
+  const brandingVars = state.branding?.accentColor
+    ? ({
+        '--gold': state.branding.accentColor,
+        ...(state.branding.accentBright
+          ? { '--gold-bright': state.branding.accentBright }
+          : {}),
+      } as CSSProperties)
+    : undefined;
+
   return (
     <RpgAssetProvider value={ASSET_RESOLVER}>
       <RpgI18nProvider
@@ -78,7 +96,11 @@ export function RpgOverlay({ controller }: { controller: GameController }) {
         <div
           className={`rpg-overlay rpg-overlay-${state.mode}`}
           data-mode={state.mode}
-          style={fontFamily ? { fontFamily } : undefined}
+          style={
+            fontFamily || brandingVars
+              ? { ...(fontFamily ? { fontFamily } : {}), ...brandingVars }
+              : undefined
+          }
         >
           {state.cutscene ? (
             <CutscenePlayer
@@ -111,6 +133,9 @@ export function RpgOverlay({ controller }: { controller: GameController }) {
               {state.mode === 'minigame' ? (
                 <MiniGameScreen state={state} controller={controller} />
               ) : null}
+              {state.mode === 'custom' ? (
+                <CustomScreenLayer state={state} controller={controller} />
+              ) : null}
               {state.mode === 'shop' ? <ShopScreen state={state} controller={controller} /> : null}
               {state.mode === 'battle' ? (
                 <BattleScreen state={state} controller={controller} />
@@ -123,7 +148,7 @@ export function RpgOverlay({ controller }: { controller: GameController }) {
               ) : null}
 
               {state.notification ? <Toast notification={state.notification} /> : null}
-              {debugOpen && state.ready && state.mode !== 'title' && state.mode !== 'minigame' ? (
+              {debugOpen && state.ready && state.mode !== 'title' && state.mode !== 'minigame' && state.mode !== 'custom' ? (
                 <DebugPanel
                   state={state}
                   controller={controller}

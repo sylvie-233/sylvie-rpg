@@ -1023,6 +1023,27 @@
                       "properties": {
                         "type": {
                           "type": "string",
+                          "const": "openCustomScreen"
+                        },
+                        "screenId": {
+                          "type": "string"
+                        },
+                        "payload": {
+                          "type": "object",
+                          "additionalProperties": {}
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "screenId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
                           "const": "notify"
                         },
                         "text": {
@@ -1638,6 +1659,27 @@
                             "properties": {
                               "type": {
                                 "type": "string",
+                                "const": "openCustomScreen"
+                              },
+                              "screenId": {
+                                "type": "string"
+                              },
+                              "payload": {
+                                "type": "object",
+                                "additionalProperties": {}
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "screenId"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
                                 "const": "notify"
                               },
                               "text": {
@@ -2054,6 +2096,27 @@
                                   "required": [
                                     "type",
                                     "miniGameId"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "openCustomScreen"
+                                    },
+                                    "screenId": {
+                                      "type": "string"
+                                    },
+                                    "payload": {
+                                      "type": "object",
+                                      "additionalProperties": {}
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "screenId"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -3349,6 +3412,27 @@
                                 "properties": {
                                   "type": {
                                     "type": "string",
+                                    "const": "openCustomScreen"
+                                  },
+                                  "screenId": {
+                                    "type": "string"
+                                  },
+                                  "payload": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "screenId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
                                     "const": "notify"
                                   },
                                   "text": {
@@ -3746,6 +3830,27 @@
                                 "required": [
                                   "type",
                                   "miniGameId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "const": "openCustomScreen"
+                                  },
+                                  "screenId": {
+                                    "type": "string"
+                                  },
+                                  "payload": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "screenId"
                                 ],
                                 "additionalProperties": false
                               },
@@ -4152,6 +4257,27 @@
                                 "properties": {
                                   "type": {
                                     "type": "string",
+                                    "const": "openCustomScreen"
+                                  },
+                                  "screenId": {
+                                    "type": "string"
+                                  },
+                                  "payload": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "screenId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
                                     "const": "notify"
                                   },
                                   "text": {
@@ -4532,6 +4658,27 @@
                                 "required": [
                                   "type",
                                   "miniGameId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "const": "openCustomScreen"
+                                  },
+                                  "screenId": {
+                                    "type": "string"
+                                  },
+                                  "payload": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "screenId"
                                 ],
                                 "additionalProperties": false
                               },
@@ -4938,6 +5085,27 @@
                                 "properties": {
                                   "type": {
                                     "type": "string",
+                                    "const": "openCustomScreen"
+                                  },
+                                  "screenId": {
+                                    "type": "string"
+                                  },
+                                  "payload": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "screenId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
                                     "const": "notify"
                                   },
                                   "text": {
@@ -5323,6 +5491,27 @@
                                 "required": [
                                   "type",
                                   "miniGameId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "const": "openCustomScreen"
+                                  },
+                                  "screenId": {
+                                    "type": "string"
+                                  },
+                                  "payload": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "screenId"
                                 ],
                                 "additionalProperties": false
                               },
@@ -5719,6 +5908,27 @@
                                 "required": [
                                   "type",
                                   "miniGameId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "const": "openCustomScreen"
+                                  },
+                                  "screenId": {
+                                    "type": "string"
+                                  },
+                                  "payload": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "screenId"
                                 ],
                                 "additionalProperties": false
                               },
@@ -6535,6 +6745,44 @@
             "defaultLocaleId": {
               "type": "string",
               "description": "默认语言 id；缺省第一个 locale 或 zh-CN"
+            },
+            "branding": {
+              "type": "object",
+              "properties": {
+                "kicker": {
+                  "type": "string",
+                  "description": "标题画面小标题（英文/假名 kicker）"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "游戏主标题；缺省使用内容包 name"
+                },
+                "subtitle": {
+                  "type": "string",
+                  "description": "标题画面副标题"
+                },
+                "tagline": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "标题画面简介段落"
+                },
+                "windowTitle": {
+                  "type": "string",
+                  "description": "浏览器/窗口默认标题；缺省使用 title"
+                },
+                "accentColor": {
+                  "type": "string",
+                  "description": "主题主色（CSS --gold）"
+                },
+                "accentBright": {
+                  "type": "string",
+                  "description": "主题高亮色（CSS --gold-bright）"
+                }
+              },
+              "additionalProperties": false,
+              "description": "可选品牌/主题配置，UI 快照会透传给 React 覆盖层"
             }
           },
           "required": [

@@ -1,8 +1,6 @@
-import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
 import {
   buildContentReferences,
   referenceSetsFromIndex,
@@ -12,7 +10,13 @@ import {
   readVersionedJson,
   writeJsonAtomic,
 } from '@sylvie/rpg-content-tools/editor-io';
-import type { DialogueDef } from '@sylvie/types';
+import {
+  loadEditorContent,
+  projectDataFile,
+  resolveEditorProject,
+} from '@sylvie/rpg-content-tools/editor-project';
+import type { EditorProject } from '@sylvie/rpg-content-tools/editor-project';
+import type { DialogueDef, RpgContentPack } from '@sylvie/types';
 
 import {
   normalizeDialogues,
@@ -25,38 +29,24 @@ import type {
   PreviewQuestDef,
 } from './dialogue-model';
 
-function findRepoRoot(): string {
-  const candidates = [
-    process.cwd(),
-    path.resolve(/* turbopackIgnore: true */ process.cwd(), '..'),
-    path.resolve(/* turbopackIgnore: true */ process.cwd(), '../..'),
-    path.resolve(/* turbopackIgnore: true */ process.cwd(), '../../..'),
-  ];
-  for (const candidate of candidates) {
-    if (
-      existsSync(
-        path.join(
-          candidate,
-          'contents/moonlit/content/src/data/dialogues.json',
-        ),
-      )
-    ) {
-      return candidate;
-    }
-  }
-  throw new Error(
-    '无法定位仓库根目录（缺少 contents/moonlit/content/src/data/dialogues.json）',
+function isNotFound(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === 'ENOENT'
   );
 }
 
-const REPO_ROOT = findRepoRoot();
-const CONTENT_DATA = path.join(
-  REPO_ROOT,
-  'contents/moonlit/content/src/data',
-);
-const MAPS_DIR = path.join(REPO_ROOT, 'contents/moonlit/game/assets/maps');
-export const DIALOGUES_PATH = path.join(CONTENT_DATA, 'dialogues.json');
-const MAPS_META_PATH = path.join(CONTENT_DATA, 'maps.json');
+/** 解析某个项目中的 dialogues.json 路径 */
+export function dialoguesPathFor(
+  project: EditorProject = resolveEditorProject(),
+): string {
+  return projectDataFile(project, 'dialogues.json');
+}
+
+/** 当前项目（默认或 SYLVIE_GAME 指定）的对话 JSON 路径；请求处理内部会按请求重新解析 */
+export const DIALOGUES_PATH = dialoguesPathFor(resolveEditorProject());
 
 export interface DialogueBootstrap {
   dialogues: Record<string, DialogueDef>;
@@ -75,15 +65,31 @@ interface MapScan {
   mapSpawns: Record<string, string[]>;
 }
 
-async function loadMapScan(): Promise<MapScan> {
+async function loadMapScan(
+  project: EditorProject,
+  contentMaps: RpgContentPack['maps'] = {},
+): Promise<MapScan> {
   const usages: Record<string, DialogueUsage[]> = {};
   const flags = new Set<string>();
   const mapIds = new Set<string>();
   const mapNames = new Map<string, string>();
   const spawnSets = new Map<string, Set<string>>();
 
+  // 先用内容包（含 data/maps.json 覆盖）中的地图元数据作为回退，再读取 maps.json 与 Tiled 文件
+  for (const [id, map] of Object.entries(contentMaps)) {
+    if (!id) {
+      continue;
+    }
+    mapIds.add(id);
+    if (typeof map?.name === 'string' && map.name) {
+      mapNames.set(id, map.name);
+    }
+  }
+
   try {
-    const metaRaw = JSON.parse(await fs.readFile(MAPS_META_PATH, 'utf8')) as unknown;
+    const metaRaw = JSON.parse(
+      await fs.readFile(projectDataFile(project, 'maps.json'), 'utf8'),
+    ) as unknown;
     if (Array.isArray(metaRaw)) {
       for (const entry of metaRaw) {
         if (!entry || typeof entry !== 'object') {
@@ -101,12 +107,12 @@ async function loadMapScan(): Promise<MapScan> {
       }
     }
   } catch {
-    // maps.json 缺失时仍可从地图文件收集
+    // maps.json 缺失时仍可从内容包与地图文件收集
   }
 
   let files: string[] = [];
   try {
-    files = (await fs.readdir(MAPS_DIR))
+    files = (await fs.readdir(project.mapsDir))
       .filter((fileName) => fileName.endsWith('.json'))
       .sort();
   } catch {
@@ -120,7 +126,7 @@ async function loadMapScan(): Promise<MapScan> {
     spawnSets.set(mapId, spawnSet);
     let raw: unknown;
     try {
-      raw = JSON.parse(await fs.readFile(path.join(MAPS_DIR, fileName), 'utf8'));
+      raw = JSON.parse(await fs.readFile(path.join(project.mapsDir, fileName), 'utf8'));
     } catch {
       continue;
     }
@@ -198,21 +204,55 @@ async function loadMapScan(): Promise<MapScan> {
   return { usages, flags, mapIds, mapNames, mapSpawns };
 }
 
-export async function loadDialoguesVersioned(): Promise<{
+interface DialoguesFileSnapshot {
   dialogues: Record<string, DialogueDef>;
   version: string;
-}> {
-  const { data, version } = await readVersionedJson<unknown>(DIALOGUES_PATH);
-  return { dialogues: normalizeDialogues(data), version };
 }
 
-export async function loadDialogues(): Promise<Record<string, DialogueDef>> {
-  return (await loadDialoguesVersioned()).dialogues;
+/** 读取磁盘上的 dialogues.json；文件不存在时返回 null。 */
+async function readDialoguesFile(
+  project: EditorProject,
+): Promise<DialoguesFileSnapshot | null> {
+  const filePath = dialoguesPathFor(project);
+  try {
+    const { data, version } = await readVersionedJson<unknown>(filePath);
+    return { dialogues: normalizeDialogues(data), version };
+  } catch (error) {
+    if (isNotFound(error)) {
+      return null;
+    }
+    throw error;
+  }
 }
 
-function buildPreviewDefinitions(): PreviewDefinitions {
+/**
+ * 读取当前项目的对话 JSON 版本与内容。
+ * 新项目尚未生成 dialogues.json 时，回退到基础内容包中的对话（版本标记为 missing，
+ * 首次保存会创建 JSON 文件）。
+ */
+export async function loadDialoguesVersioned(
+  project: EditorProject = resolveEditorProject(),
+): Promise<DialoguesFileSnapshot> {
+  const snapshot = await readDialoguesFile(project);
+  if (snapshot) {
+    return snapshot;
+  }
+  const loaded = await loadEditorContent(project);
+  return {
+    dialogues: normalizeDialogues(loaded.content.dialogues ?? {}),
+    version: 'missing',
+  };
+}
+
+export async function loadDialogues(
+  project: EditorProject = resolveEditorProject(),
+): Promise<Record<string, DialogueDef>> {
+  return (await loadDialoguesVersioned(project)).dialogues;
+}
+
+function buildPreviewDefinitions(content: RpgContentPack): PreviewDefinitions {
   const quests: Record<string, PreviewQuestDef> = {};
-  for (const [id, quest] of Object.entries(MOONLIT_CONTENT.quests)) {
+  for (const [id, quest] of Object.entries(content.quests ?? {})) {
     quests[id] = {
       title: quest.title,
       stageCount: quest.stages.length,
@@ -220,7 +260,7 @@ function buildPreviewDefinitions(): PreviewDefinitions {
     };
   }
   const puzzles: Record<string, PreviewPuzzleDef> = {};
-  for (const [id, puzzle] of Object.entries(MOONLIT_CONTENT.puzzles ?? {})) {
+  for (const [id, puzzle] of Object.entries(content.puzzles ?? {})) {
     puzzles[id] = {
       id: puzzle.id,
       ...(puzzle.name ? { name: puzzle.name } : {}),
@@ -236,14 +276,21 @@ function buildPreviewDefinitions(): PreviewDefinitions {
   return { quests, puzzles };
 }
 
-export async function loadDialogueBootstrap(): Promise<DialogueBootstrap> {
-  const [loaded, mapScan] = await Promise.all([
-    loadDialoguesVersioned(),
-    loadMapScan(),
+export async function loadDialogueBootstrap(
+  project: EditorProject = resolveEditorProject(),
+): Promise<DialogueBootstrap> {
+  const [dialoguesSnapshot, loadedContent] = await Promise.all([
+    readDialoguesFile(project),
+    loadEditorContent(project),
   ]);
-  const dialogues = loaded.dialogues;
+  const content = loadedContent.content;
+  const dialogues = dialoguesSnapshot
+    ? dialoguesSnapshot.dialogues
+    : normalizeDialogues(content.dialogues ?? {});
+  const version = dialoguesSnapshot ? dialoguesSnapshot.version : 'missing';
+  const mapScan = await loadMapScan(project, content.maps);
   const index = buildContentReferences({
-    ...MOONLIT_CONTENT,
+    ...content,
     dialogues,
   });
   const contentSets: DialogueReferenceSets = {
@@ -273,10 +320,10 @@ export async function loadDialogueBootstrap(): Promise<DialogueBootstrap> {
 
   return {
     dialogues,
-    version: loaded.version,
+    version,
     contentReferences,
     contentSets,
-    previewDefinitions: buildPreviewDefinitions(),
+    previewDefinitions: buildPreviewDefinitions(content),
     usages: mapScan.usages,
   };
 }
@@ -284,12 +331,13 @@ export async function loadDialogueBootstrap(): Promise<DialogueBootstrap> {
 export async function saveDialogues(
   raw: unknown,
   options: { expectedVersion?: string } = {},
+  project: EditorProject = resolveEditorProject(),
 ): Promise<{ dialogues: Record<string, DialogueDef>; version: string }> {
   const dialogues = normalizeDialogues(raw);
   if (Object.keys(dialogues).length === 0) {
     throw new Error('至少需要保留一个对话');
   }
-  const { version } = await writeJsonAtomic(DIALOGUES_PATH, dialogues, {
+  const { version } = await writeJsonAtomic(dialoguesPathFor(project), dialogues, {
     ...(options.expectedVersion !== undefined
       ? { expectedVersion: options.expectedVersion }
       : {}),

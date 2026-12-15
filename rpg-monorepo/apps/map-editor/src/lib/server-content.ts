@@ -1,8 +1,6 @@
-import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
 import { buildContentReferences } from '@sylvie/rpg-content-tools';
 import {
   getFileVersion,
@@ -11,7 +9,18 @@ import {
   writeFileAtomic,
   writeJsonAtomic,
 } from '@sylvie/rpg-content-tools/editor-io';
-import type { DialogueDef, MapEncounterWeight, MapMeta } from '@sylvie/types';
+import {
+  loadEditorContent,
+  projectDataFile,
+  resolveEditorProject,
+} from '@sylvie/rpg-content-tools/editor-project';
+import type { EditorProject } from '@sylvie/rpg-content-tools/editor-project';
+import type {
+  DialogueDef,
+  MapEncounterWeight,
+  MapMeta,
+  RpgContentPack,
+} from '@sylvie/types';
 
 import {
   buildSpriteCatalog,
@@ -33,42 +42,47 @@ import type {
   TilesetMeta,
 } from './types';
 
-// 内容工具直接读写仓库内的内容包素材，不复制第二份地图数据。
-function findRepoRoot(): string {
-  const candidates = [
-    process.cwd(),
-    path.resolve(/* turbopackIgnore: true */ process.cwd(), '..'),
-    path.resolve(/* turbopackIgnore: true */ process.cwd(), '../..'),
-    path.resolve(/* turbopackIgnore: true */ process.cwd(), '../../..'),
-  ];
-  for (const candidate of candidates) {
-    if (existsSync(path.join(candidate, 'contents/moonlit/game/assets/maps'))) {
-      return candidate;
-    }
-  }
-  throw new Error('无法定位仓库根目录（缺少 contents/moonlit/game/assets/maps）');
+// 内容工具直接读写当前项目的内容包素材，不复制第二份地图数据。
+// MAPS_DIR 保留给旧调用方/测试使用；内部读写始终按项目动态解析路径。
+const DEFAULT_PROJECT = resolveEditorProject();
+export const MAPS_DIR = DEFAULT_PROJECT.mapsDir;
+
+/** 供脚手架项目（尚无 tileset 素材）使用的占位图块元数据 */
+function fallbackTilesetMeta(): TilesetMeta {
+  return {
+    name: 'main',
+    image: 'main.png',
+    tileWidth: 32,
+    tileHeight: 32,
+    columns: 1,
+    tileCount: 1,
+    tiles: [{ index: 0, name: '空地', solid: false }],
+  };
 }
 
-const REPO_ROOT = findRepoRoot();
-export const MAPS_DIR = path.join(REPO_ROOT, 'contents/moonlit/game/assets/maps');
-const ASSETS_DIR = path.join(REPO_ROOT, 'contents/moonlit/game/assets');
-const CHARACTERS_DIR = path.join(ASSETS_DIR, 'characters');
-const ENEMIES_DIR = path.join(ASSETS_DIR, 'enemies');
-const ATLASES_DIR = path.join(ASSETS_DIR, 'atlases');
-const CONTENT_DATA_DIR = path.join(
-  REPO_ROOT,
-  'contents/moonlit/content/src/data',
-);
-const CONTENT_MAPS_PATH = path.join(CONTENT_DATA_DIR, 'maps.json');
-const DIALOGUES_PATH = path.join(CONTENT_DATA_DIR, 'dialogues.json');
-const TILESET_META_PATH = path.join(
-  REPO_ROOT,
-  'contents/moonlit/game/assets/tilesets/main.json',
-);
-const TILESET_IMAGE_PATH = path.join(
-  REPO_ROOT,
-  'contents/moonlit/game/assets/tilesets/main.png',
-);
+function charactersDir(project: EditorProject): string {
+  return path.join(project.gameAssetsDir, 'characters');
+}
+
+function enemiesDir(project: EditorProject): string {
+  return path.join(project.gameAssetsDir, 'enemies');
+}
+
+function atlasesDir(project: EditorProject): string {
+  return path.join(project.gameAssetsDir, 'atlases');
+}
+
+function tilesetMetaPath(project: EditorProject): string {
+  return path.join(project.gameAssetsDir, 'tilesets', 'main.json');
+}
+
+function tilesetImagePath(project: EditorProject): string {
+  return path.join(project.gameAssetsDir, 'tilesets', 'main.png');
+}
+
+function contentMapsPath(project: EditorProject): string {
+  return projectDataFile(project, 'maps.json');
+}
 
 const FILE_NAME_PATTERN = /^[A-Za-z0-9_-]+\.json$/;
 
@@ -81,11 +95,17 @@ function isNotFound(error: unknown): boolean {
   );
 }
 
-export async function loadTilesetMeta(): Promise<TilesetMeta> {
+export async function loadTilesetMeta(
+  project: EditorProject = resolveEditorProject(),
+): Promise<TilesetMeta> {
   let raw: TilesetMeta;
   try {
-    raw = JSON.parse(await fs.readFile(TILESET_META_PATH, 'utf8')) as TilesetMeta;
-  } catch {
+    raw = JSON.parse(await fs.readFile(tilesetMetaPath(project), 'utf8')) as TilesetMeta;
+  } catch (error) {
+    // 新脚手架项目还没有生成 tileset 素材时，提供最小可用的占位元数据。
+    if (isNotFound(error)) {
+      return fallbackTilesetMeta();
+    }
     throw new Error('读取图块元数据 main.json 失败或 JSON 无效');
   }
   if (!Array.isArray(raw.tiles) || !raw.tileCount) {
@@ -94,8 +114,10 @@ export async function loadTilesetMeta(): Promise<TilesetMeta> {
   return raw;
 }
 
-export async function readTilesetImage(): Promise<Uint8Array> {
-  return new Uint8Array(await fs.readFile(TILESET_IMAGE_PATH));
+export async function readTilesetImage(
+  project: EditorProject = resolveEditorProject(),
+): Promise<Uint8Array> {
+  return new Uint8Array(await fs.readFile(tilesetImagePath(project)));
 }
 
 function parseEncounters(value: unknown): MapEncounterWeight[] {
@@ -176,9 +198,11 @@ export interface VersionedMapMetaList {
  * 读取 maps.json 与内容版本。
  * JSON 解析失败必须抛出可读错误，避免保存时把无法解析的文件覆盖成空数组。
  */
-export async function loadMapMetaListWithVersion(): Promise<VersionedMapMetaList> {
+export async function loadMapMetaListWithVersion(
+  project: EditorProject = resolveEditorProject(),
+): Promise<VersionedMapMetaList> {
   try {
-    const loaded = await readVersionedJson<unknown>(CONTENT_MAPS_PATH);
+    const loaded = await readVersionedJson<unknown>(contentMapsPath(project));
     return {
       metaList: parseMetaList(loaded.data),
       version: loaded.version,
@@ -199,8 +223,10 @@ export async function loadMapMetaListWithVersion(): Promise<VersionedMapMetaList
   }
 }
 
-export async function loadMapMetaList(): Promise<MapMeta[]> {
-  return (await loadMapMetaListWithVersion()).metaList;
+export async function loadMapMetaList(
+  project: EditorProject = resolveEditorProject(),
+): Promise<MapMeta[]> {
+  return (await loadMapMetaListWithVersion(project)).metaList;
 }
 
 export interface VersionedMaps {
@@ -208,9 +234,19 @@ export interface VersionedMaps {
   versions: Record<string, string>;
 }
 
-export async function loadMapsWithVersions(): Promise<VersionedMaps> {
-  const meta = await loadTilesetMeta();
-  const entries = await fs.readdir(MAPS_DIR, { withFileTypes: true });
+export async function loadMapsWithVersions(
+  project: EditorProject = resolveEditorProject(),
+): Promise<VersionedMaps> {
+  const meta = await loadTilesetMeta(project);
+  let entries;
+  try {
+    entries = await fs.readdir(project.mapsDir, { withFileTypes: true });
+  } catch (error) {
+    if (isNotFound(error)) {
+      return { maps: [], versions: {} };
+    }
+    throw error;
+  }
   const files = entries
     .filter((entry) => entry.isFile() && entry.name.endsWith('.json'))
     .map((entry) => entry.name)
@@ -219,7 +255,7 @@ export async function loadMapsWithVersions(): Promise<VersionedMaps> {
   const versions: Record<string, string> = {};
   for (const fileName of files) {
     try {
-      const loaded = await readVersionedJson<unknown>(path.join(MAPS_DIR, fileName));
+      const loaded = await readVersionedJson<unknown>(path.join(project.mapsDir, fileName));
       maps.push({ fileName, map: normalizeMap(loaded.data, meta) });
       versions[fileName] = loaded.version;
     } catch (error) {
@@ -229,20 +265,26 @@ export async function loadMapsWithVersions(): Promise<VersionedMaps> {
   return { maps, versions };
 }
 
-export async function loadMaps(): Promise<MapFile[]> {
-  return (await loadMapsWithVersions()).maps;
+export async function loadMaps(
+  project: EditorProject = resolveEditorProject(),
+): Promise<MapFile[]> {
+  return (await loadMapsWithVersions(project)).maps;
 }
 
-async function loadCurrentDialogues(): Promise<Record<string, DialogueDef>> {
-  try {
-    const raw = JSON.parse(await fs.readFile(DIALOGUES_PATH, 'utf8')) as unknown;
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-      return MOONLIT_CONTENT.dialogues;
-    }
-    return raw as Record<string, DialogueDef>;
-  } catch {
-    return MOONLIT_CONTENT.dialogues;
+/** 通过统一内容加载器读取当前项目内容（TS 基础包 + data/*.json 覆盖）。 */
+async function loadProjectContent(project: EditorProject): Promise<RpgContentPack> {
+  const loaded = await loadEditorContent(project);
+  for (const warning of loaded.warnings) {
+    console.warn(`[map-editor] ${warning}`);
   }
+  return loaded.content;
+}
+
+export async function loadCurrentDialogues(
+  project: EditorProject = resolveEditorProject(),
+): Promise<Record<string, DialogueDef>> {
+  const content = await loadProjectContent(project);
+  return content.dialogues;
 }
 
 async function readDirNames(dir: string): Promise<string[]> {
@@ -263,8 +305,9 @@ function stripExtension(fileName: string): string {
   return fileName.replace(/\.[^.]+$/i, '');
 }
 
-async function scanRuntimeAtlases(): Promise<RuntimeAtlasInput[]> {
-  const names = await readDirNames(ATLASES_DIR);
+async function scanRuntimeAtlases(project: EditorProject): Promise<RuntimeAtlasInput[]> {
+  const dir = atlasesDir(project);
+  const names = await readDirNames(dir);
   const pngKeys = new Set(
     names
       .filter((name) => /\.png$/i.test(name))
@@ -282,7 +325,7 @@ async function scanRuntimeAtlases(): Promise<RuntimeAtlasInput[]> {
     }
     try {
       const definition = JSON.parse(
-        await fs.readFile(path.join(ATLASES_DIR, file), 'utf8'),
+        await fs.readFile(path.join(dir, file), 'utf8'),
       ) as {
         frames?: Record<string, unknown>;
         animations?: Record<string, unknown>;
@@ -299,11 +342,14 @@ async function scanRuntimeAtlases(): Promise<RuntimeAtlasInput[]> {
   return atlases;
 }
 
-async function loadRuntimeSpriteCatalog() {
+async function loadRuntimeSpriteCatalog(
+  project: EditorProject,
+  content: RpgContentPack,
+) {
   const [characterFiles, enemyFiles, atlases] = await Promise.all([
-    readDirNames(CHARACTERS_DIR),
-    readDirNames(ENEMIES_DIR),
-    scanRuntimeAtlases(),
+    readDirNames(charactersDir(project)),
+    readDirNames(enemiesDir(project)),
+    scanRuntimeAtlases(project),
   ]);
   const characterTextures = characterFiles
     .filter((name) => /\.png$/i.test(name))
@@ -315,25 +361,24 @@ async function loadRuntimeSpriteCatalog() {
     characterTextures,
     enemyTextures,
     atlases,
-    characterDefs: Object.values(MOONLIT_CONTENT.characters).map((character) => ({
+    characterDefs: Object.values(content.characters ?? {}).map((character) => ({
       sprite: character.sprite,
     })),
-    enemyDefs: Object.values(MOONLIT_CONTENT.enemies).map((enemy) => ({
+    enemyDefs: Object.values(content.enemies ?? {}).map((enemy) => ({
       sprite: enemy.sprite,
     })),
   });
 }
 
 async function buildMapReferences(
+  project: EditorProject,
   maps: MapFile[],
   metaList: MapMeta[],
-  dialogues: Record<string, DialogueDef>,
+  pack: RpgContentPack,
 ): Promise<MapEditorReferences> {
-  const content = buildContentReferences({
-    ...MOONLIT_CONTENT,
-    dialogues,
-  });
-  const catalog = await loadRuntimeSpriteCatalog();
+  const dialogues = pack.dialogues;
+  const content = buildContentReferences(pack);
+  const catalog = await loadRuntimeSpriteCatalog(project, pack);
   const metaById = new Map(metaList.map((meta) => [meta.id, meta]));
   const fileMaps = new Map<string, MapFile>();
   for (const file of maps) {
@@ -391,17 +436,20 @@ async function buildMapReferences(
   };
 }
 
-export async function loadEditorBootstrap(): Promise<EditorBootstrap> {
-  const [mapsResult, metaResult, tilesetMeta, dialogues] = await Promise.all([
-    loadMapsWithVersions(),
-    loadMapMetaListWithVersion(),
-    loadTilesetMeta(),
-    loadCurrentDialogues(),
+export async function loadEditorBootstrap(
+  project: EditorProject = resolveEditorProject(),
+): Promise<EditorBootstrap> {
+  const [mapsResult, metaResult, tilesetMeta, pack] = await Promise.all([
+    loadMapsWithVersions(project),
+    loadMapMetaListWithVersion(project),
+    loadTilesetMeta(project),
+    loadProjectContent(project),
   ]);
   const references = await buildMapReferences(
+    project,
     mapsResult.maps,
     metaResult.metaList,
-    dialogues,
+    pack,
   );
   const versions: EditorVersions = {
     metaVersion: metaResult.version,
@@ -413,7 +461,8 @@ export async function loadEditorBootstrap(): Promise<EditorBootstrap> {
     tilesetMeta,
     references,
     versions,
-    dialogues,
+    dialogues: pack.dialogues,
+    projectGame: project.game,
   };
 }
 
@@ -432,6 +481,8 @@ export class MapContentValidationError extends Error {
 export interface SaveMapOptions {
   /** 来自页面加载的版本指纹（地图文件版本:maps.json 版本），缺省时向后兼容 */
   baseVersion?: string;
+  /** 显式指定目标项目（测试或批处理使用）；缺省按 SYLVIE_GAME / 默认项目解析 */
+  project?: EditorProject;
 }
 
 export interface SaveMapResult {
@@ -457,17 +508,19 @@ async function saveMapInternal(
   rawMap: unknown,
   rawMeta: unknown,
   options: SaveMapOptions,
+  project: EditorProject,
 ): Promise<SaveMapResult> {
   if (typeof fileName !== 'string' || !FILE_NAME_PATTERN.test(fileName)) {
     throw new Error('文件名只能包含字母、数字、下划线或短横线，并以 .json 结尾');
   }
-  const meta = await loadTilesetMeta();
+  const meta = await loadTilesetMeta(project);
   const map = normalizeMap(rawMap, meta);
   const id = fileName.replace(/\.json$/i, '');
   const mapMeta = parseMetaEntry(rawMeta, id, map.width, map.height);
 
   // maps.json 解析失败会在此抛出可读错误，后续不会覆盖写盘
-  const metaLoaded = await loadMapMetaListWithVersion();
+  const metaLoaded = await loadMapMetaListWithVersion(project);
+  const mapsJsonPath = contentMapsPath(project);
   const nextMetaList = [...metaLoaded.metaList];
   const metaIndex = nextMetaList.findIndex((entry) => entry.id === id);
   if (metaIndex >= 0) {
@@ -477,7 +530,7 @@ async function saveMapInternal(
   }
 
   // 写盘前用服务端资源/引用索引执行完整校验，error 级问题拒绝保存
-  const existingMaps = await loadMaps();
+  const existingMaps = await loadMaps(project);
   const proposedFile: MapFile = { fileName, map };
   const proposedIndex = existingMaps.findIndex((entry) => entry.fileName === fileName);
   if (proposedIndex >= 0) {
@@ -486,15 +539,15 @@ async function saveMapInternal(
     existingMaps.push(proposedFile);
     existingMaps.sort((left, right) => left.fileName.localeCompare(right.fileName));
   }
-  const dialogues = await loadCurrentDialogues();
-  const references = await buildMapReferences(existingMaps, nextMetaList, dialogues);
+  const pack = await loadProjectContent(project);
+  const references = await buildMapReferences(project, existingMaps, nextMetaList, pack);
   const issues = validateMapContent(map, references, mapMeta);
   const errors = issues.filter((issue) => issue.severity === 'error');
   if (errors.length > 0) {
     throw new MapContentValidationError(errors);
   }
 
-  const mapPath = path.join(MAPS_DIR, fileName);
+  const mapPath = path.join(project.mapsDir, fileName);
   let expectedMapVersion: string | undefined;
   let expectedMetaVersion: string | undefined;
   if (options.baseVersion !== undefined) {
@@ -506,7 +559,7 @@ async function saveMapInternal(
     expectedMetaVersion = parsed.metaVersion;
     const [currentMapVersion, currentMetaVersion] = await Promise.all([
       getFileVersion(mapPath),
-      getFileVersion(CONTENT_MAPS_PATH),
+      getFileVersion(mapsJsonPath),
     ]);
     if (
       currentMapVersion !== expectedMapVersion ||
@@ -520,7 +573,7 @@ async function saveMapInternal(
     }
   }
 
-  await fs.mkdir(MAPS_DIR, { recursive: true });
+  await fs.mkdir(project.mapsDir, { recursive: true });
   let mapWrite;
   try {
     mapWrite = await writeFileAtomic(
@@ -532,7 +585,7 @@ async function saveMapInternal(
     if (error instanceof VersionConflictError) {
       const [currentMapVersion, currentMetaVersion] = await Promise.all([
         getFileVersion(mapPath),
-        getFileVersion(CONTENT_MAPS_PATH),
+        getFileVersion(mapsJsonPath),
       ]);
       throw new VersionConflictError(
         mapPath,
@@ -545,7 +598,7 @@ async function saveMapInternal(
   let metaWrite;
   try {
     metaWrite = await writeJsonAtomic(
-      CONTENT_MAPS_PATH,
+      mapsJsonPath,
       nextMetaList,
       expectedMetaVersion !== undefined ? { expectedVersion: expectedMetaVersion } : {},
     );
@@ -553,7 +606,7 @@ async function saveMapInternal(
     if (error instanceof VersionConflictError) {
       const [currentMapVersion, currentMetaVersion] = await Promise.all([
         getFileVersion(mapPath),
-        getFileVersion(CONTENT_MAPS_PATH),
+        getFileVersion(mapsJsonPath),
       ]);
       throw new VersionConflictError(
         mapPath,
@@ -586,7 +639,10 @@ export function saveMapToContentPack(
   rawMeta: unknown,
   options: SaveMapOptions = {},
 ): Promise<SaveMapResult> {
-  return enqueueSave(() => saveMapInternal(fileName, rawMap, rawMeta, options));
+  return enqueueSave(() => {
+    const project = options.project ?? resolveEditorProject();
+    return saveMapInternal(fileName, rawMap, rawMeta, options, project);
+  });
 }
 
 export function isValidMapFileName(fileName: string): boolean {

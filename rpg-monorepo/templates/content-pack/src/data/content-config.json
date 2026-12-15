@@ -1,0 +1,134 @@
+{
+  "id": "__ID__",
+  "name": "__DISPLAY_NAME__",
+  "locales": [
+    {
+      "id": "zh-CN",
+      "name": "简体中文"
+    },
+    {
+      "id": "en",
+      "name": "English",
+      "messages": {
+        "主角": "Hero",
+        "冒险者": "Adventurer",
+        "药草": "Herb",
+        "药膏": "Salve",
+        "训练剑": "Training Sword",
+        "训练背心": "Training Vest",
+        "银鳞小鱼": "Silver Scale Fish",
+        "金鳞鱼": "Golden Carp",
+        "史莱姆": "Slime",
+        "村民": "Villager",
+        "新的旅程": "A New Journey",
+        "与村口的村民交谈，了解这个世界。": "Speak with the villager at the village entrance and learn about this world.",
+        "欢迎来到这个世界。": "Welcome to this world.",
+        "先去村子周围看看吧。池塘边可以钓鱼，商店在广场附近。": "Look around the village. You can fish by the pond, and the shop is near the plaza.",
+        "初次交谈": "First Meeting",
+        "与村民交谈。": "Talk to the villager.",
+        "村边垂钓": "Village Pond Fishing",
+        "在村边池塘抛竿垂钓，不同鱼类可以卖到不同价格。": "Cast a line at the village pond. Different fish sell for different prices.",
+        "杂货店": "General Store",
+        "回复 50 点 HP。": "Restores 50 HP.",
+        "以药草熬制的药膏，回复 120 点 HP。": "A salve brewed from herbs. Restores 120 HP.",
+        "新手的木制训练剑。": "A wooden training sword for beginners.",
+        "轻便的布制护具。": "Light cloth armor.",
+        "村边池塘常见的小鱼，可以卖给商店换钱。": "A small fish common in the village pond. It can be sold at shops.",
+        "偶尔跃出水面的金色鲤鱼，收购价更高。": "A golden carp that sometimes leaps from the water. It sells for a higher price.",
+        "这是由内容包驱动的冒险起点。": "An adventure starter driven by a content pack.",
+        "与村民交谈，开始你的旅程。": "Talk to the villager to begin your journey.",
+        "月光精灵": "Moon Sprite",
+        "跟随冒险者的微光精灵。": "A faintly glowing sprite that follows the adventurer.",
+        "训练套装": "Training Set",
+        "训练剑与训练背心组成的入门套装。": "A starter set of training sword and vest."
+      }
+    }
+  ],
+  "initial": {
+    "party": [
+      {
+        "characterId": "hero",
+        "level": 1
+      }
+    ],
+    "inventory": [
+      {
+        "itemId": "herb",
+        "count": 3
+      }
+    ],
+    "gold": 50,
+    "mapId": "village",
+    "spawn": "start",
+    "quests": [
+      "main_quest"
+    ],
+    "intro": "旅程开始了。"
+  },
+  "rules": {
+    "maxParty": 3,
+    "maxLevel": 20,
+    "saveVersion": 2,
+    "expCurve": {
+      "base": 24,
+      "exponent": 1.55,
+      "maxLevel": 20
+    },
+    "mainQuestId": "main_quest",
+    "display": {
+      "width": 960,
+      "height": 540,
+      "tileSize": 32
+    },
+    "time": {
+      "startDay": 1,
+      "startHour": 8,
+      "minutesPerStep": 1,
+      "dayStartHour": 6,
+      "nightStartHour": 18
+    },
+    "newGamePlus": {
+      "enemyStatsMultiplier": 1.2,
+      "expMultiplier": 1.1,
+      "goldMultiplier": 1.1
+    },
+    "difficulties": {
+      "story": {
+        "id": "story",
+        "name": "故事",
+        "description": "敌人更弱。",
+        "enemyStatsMultiplier": 0.8
+      },
+      "normal": {
+        "id": "normal",
+        "name": "标准",
+        "description": "推荐难度。"
+      },
+      "hard": {
+        "id": "hard",
+        "name": "困难",
+        "description": "敌人更强。",
+        "enemyStatsMultiplier": 1.2
+      }
+    },
+    "defaultDifficultyId": "normal",
+    "defaultLocaleId": "zh-CN",
+    "branding": {
+      "kicker": "__NAME_UPPER__",
+      "title": "__DISPLAY_NAME__",
+      "windowTitle": "__DISPLAY_NAME__",
+      "tagline": [
+        "这是由内容包驱动的冒险起点。",
+        "与村民交谈，开始你的旅程。"
+      ],
+      "accentColor": "#c9a24a",
+      "accentBright": "#f0d78a"
+    },
+    "ending": {
+      "title": "__DISPLAY_NAME__ · 完",
+      "paragraphs": [
+        "感谢游玩。"
+      ]
+    }
+  }
+}

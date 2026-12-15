@@ -378,6 +378,7 @@ export type GameEffect =
   | { type: 'puzzleSwitch'; puzzleId: string; switchId: string }
   | { type: 'playCutscene'; cutsceneId: string }
   | { type: 'startMiniGame'; miniGameId: string }
+  | { type: 'openCustomScreen'; screenId: string; payload?: Record<string, unknown> }
   | { type: 'notify'; text: string };
 
 /* ------------------------------------------------------------------ */
@@ -607,6 +608,12 @@ export interface MiniGameConfigIssue {
   severity: 'error' | 'warning';
   path?: string;
   message: string;
+}
+
+/** 自定义界面快照：id 与可选 JSON 负载，由游戏 UI 层按 id 渲染 */
+export interface CustomScreenView {
+  id: string;
+  payload?: Record<string, unknown>;
 }
 
 /** UI 快照中的当前小游戏视图 */
@@ -985,6 +992,24 @@ export interface NewGamePlusRules {
   goldMultiplier?: number;
 }
 
+/** 可选品牌/主题配置：让新游戏通过内容数据定制标题与主题色，无需改框架 UI 代码 */
+export interface RpgBrandingConfig {
+  /** 标题画面小标题（英文/假名 kicker） */
+  kicker?: string;
+  /** 游戏主标题；缺省使用内容包 name */
+  title?: string;
+  /** 标题画面副标题 */
+  subtitle?: string;
+  /** 标题画面简介段落 */
+  tagline?: string[];
+  /** 浏览器/窗口默认标题；缺省使用 title */
+  windowTitle?: string;
+  /** 主题主色（CSS --gold） */
+  accentColor?: string;
+  /** 主题高亮色（CSS --gold-bright） */
+  accentBright?: string;
+}
+
 export interface RpgRules {
   maxParty: number;
   /** 后备队伍上限，缺省 0（不启用编组） */
@@ -1007,6 +1032,8 @@ export interface RpgRules {
   defaultDifficultyId?: string;
   /** 默认语言 id；缺省第一个 locale 或 zh-CN */
   defaultLocaleId?: string;
+  /** 可选品牌/主题配置，UI 快照会透传给 React 覆盖层 */
+  branding?: RpgBrandingConfig;
 }
 
 export interface RpgInitialConfig {
@@ -1138,6 +1165,7 @@ export type UiMode =
   | 'dialogue'
   | 'cutscene'
   | 'minigame'
+  | 'custom'
   | 'menu'
   | 'battle'
   | 'shop'
@@ -1395,6 +1423,8 @@ export interface SettingsView {
 export interface UiState {
   ready: boolean;
   mode: UiMode;
+  /** 内容包品牌/主题配置（标题、窗口标题与主题色） */
+  branding?: RpgBrandingConfig;
   party: PartyMemberView[];
   reserve: PartyMemberView[];
   gold: number;
@@ -1429,6 +1459,8 @@ export interface UiState {
   cutscene?: CutsceneView | null;
   /** 当前打开的小游戏；未打开时缺省/为 null */
   minigame?: MiniGameView | null;
+  /** 当前打开的自定义界面（由 openCustomScreen 效果触发，UI 层按 id 渲染） */
+  customScreen?: CustomScreenView | null;
   battle: BattleView | null;
   /** 自动战斗开关；由桥接层维护 */
   autoBattle?: boolean;
@@ -1526,6 +1558,8 @@ export interface GameController {
 
   /** 结束当前小游戏并结算结果（物品/金币/旗帜） */
   finishMiniGame(result: MiniGameResult): void;
+  /** 关闭当前自定义界面并返回探索 */
+  closeCustomScreen(): void;
 
   openMenu(tab?: MenuTab): void;
   closeMenu(): void;

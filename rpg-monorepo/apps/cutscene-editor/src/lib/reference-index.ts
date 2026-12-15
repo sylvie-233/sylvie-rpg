@@ -1530,6 +1530,8 @@ const OTHER_EFFECT_LABELS: Record<string, string> = {
   rest: '旅店休息',
   notify: '提示消息',
   ending: '触发结局',
+  startMiniGame: '开启小游戏',
+  openCustomScreen: '打开自定义界面',
 };
 
 function optionName(
@@ -1696,6 +1698,12 @@ export function summarizeCutsceneEffects(
           });
           break;
         }
+        case 'startMiniGame':
+          addOther('startMiniGame', stepIndex);
+          break;
+        case 'openCustomScreen':
+          addOther('openCustomScreen', stepIndex);
+          break;
         case 'joinParty':
         case 'affinity': {
           const memberId = trimmed(effect.memberId);

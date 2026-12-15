@@ -1,0 +1,12 @@
+{
+  "id": "moonlit",
+  "name": "月影物语",
+  "title": "月影物语 · Moonlit Tale",
+  "description": "日系回合制 RPG 示例游戏：风见村、月之泪与蚀月遗迹。",
+  "contentPackage": "@sylvie/content-moonlit",
+  "version": "0.1.0",
+  "productName": "月影物语",
+  "executableName": "SylvieRpg",
+  "appId": "com.sylvie.moonlittale",
+  "windowTitle": "月影物语 · Moonlit Tale"
+}

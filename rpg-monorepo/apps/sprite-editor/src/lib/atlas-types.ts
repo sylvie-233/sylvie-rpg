@@ -21,9 +21,16 @@ export interface AtlasLibraryEntry {
   } | null;
 }
 
+export interface AtlasProjectInfo {
+  id: string;
+  name: string;
+  title?: string;
+}
+
 export interface AtlasLibraryResponse {
   ok: boolean;
   atlases?: AtlasLibraryEntry[];
+  project?: AtlasProjectInfo;
   error?: string;
 }
 

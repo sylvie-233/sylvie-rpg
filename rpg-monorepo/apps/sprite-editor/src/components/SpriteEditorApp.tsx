@@ -10,6 +10,7 @@ import type { AtlasReference } from '@/lib/atlas-references';
 import type {
   AtlasLibraryEntry,
   AtlasLibraryResponse,
+  AtlasProjectInfo,
   AtlasSaveResponse,
 } from '@/lib/atlas-types';
 import {
@@ -860,6 +861,7 @@ export function SpriteEditorApp() {
   const [sliceAnimations, setSliceAnimations] = useState<AnimationDraft[] | null>(null);
   const [makerAnimations, setMakerAnimations] = useState<AnimationDraft[] | null>(null);
   const [atlasLibrary, setAtlasLibrary] = useState<AtlasLibraryEntry[]>([]);
+  const [projectInfo, setProjectInfo] = useState<AtlasProjectInfo | null>(null);
   const [libraryLoading, setLibraryLoading] = useState(false);
   const [libraryError, setLibraryError] = useState('');
   const [loadedAtlas, setLoadedAtlas] = useState<{ name: string; version: string } | null>(
@@ -911,6 +913,7 @@ export function SpriteEditorApp() {
         throw new Error(data.error || '读取图集库失败');
       }
       setAtlasLibrary(data.atlases ?? []);
+      setProjectInfo(data.project ?? null);
     } catch (error) {
       setLibraryError(error instanceof Error ? error.message : '读取图集库失败');
     } finally {
@@ -2338,8 +2341,10 @@ export function SpriteEditorApp() {
         <div className="sprite-brand">
           <div className="sprite-brand-mark">帧</div>
           <div>
-            <strong>月影精灵表工坊</strong>
-            <span>切分 · 打包 · 动画预览</span>
+            <strong>精灵表工坊</strong>
+            <span>
+              {projectInfo ? `${projectInfo.name} · ` : ''}切分 · 打包 · 动画预览
+            </span>
           </div>
         </div>
         <div className="sprite-mode-tabs">

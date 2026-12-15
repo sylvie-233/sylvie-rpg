@@ -169,14 +169,22 @@ export class MiniGameRegistry {
   }
 }
 
+export function createMiniGameRegistry(): MiniGameRegistry;
+export function createMiniGameRegistry<Config, State, Action, View>(
+  plugin: MiniGamePlugin<Config, State, Action, View>,
+): MiniGameRegistry;
+export function createMiniGameRegistry<Config, State, Action, View>(
+  plugins: ReadonlyArray<MiniGamePlugin<Config, State, Action, View>>,
+): MiniGameRegistry;
 export function createMiniGameRegistry(
-  plugins: MiniGamePlugin<never, never, never, never>[] = [],
+  pluginsOrPlugin:
+    | MiniGamePlugin<unknown, unknown, unknown, unknown>
+    | ReadonlyArray<MiniGamePlugin<unknown, unknown, unknown, unknown>> = [],
 ): MiniGameRegistry {
   const registry = new MiniGameRegistry();
+  const plugins = Array.isArray(pluginsOrPlugin) ? pluginsOrPlugin : [pluginsOrPlugin];
   for (const plugin of plugins) {
-    registry.register(
-      plugin as unknown as MiniGamePlugin<unknown, unknown, unknown, unknown>,
-    );
+    registry.register(plugin);
   }
   return registry;
 }

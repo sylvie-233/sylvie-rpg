@@ -1,0 +1,21 @@
+{
+  "training": {
+    "id": "training",
+    "name": "训练套装",
+    "description": "训练剑与训练背心组成的入门套装。",
+    "members": [
+      "training-sword",
+      "training-vest"
+    ],
+    "bonuses": [
+      {
+        "pieces": 2,
+        "label": "训练有素",
+        "stats": {
+          "attack": 2,
+          "defense": 2
+        }
+      }
+    ]
+  }
+}

@@ -1,11 +1,12 @@
 <#
 .SYNOPSIS
-    月影物语内容编辑器运维脚本（地图 + 对话 + 精灵表 + 任务 + 数据表 + 成就 + 剧情演出编辑器）。
+    内容编辑器运维脚本（地图 + 对话 + 精灵表 + 任务 + 数据表 + 成就 + 剧情演出 + 小游戏编辑器）。
 
 .DESCRIPTION
     封装 scripts/docker-compose.yml 的常用操作：构建、启动、停止、重启、日志、状态、
-    打开页面、进入容器、内容校验与内容备份。七个 Next.js 编辑器共用一个 Docker 镜像，
-    并将宿主 rpg-monorepo/contents 挂载到容器内 /app/contents。
+    打开页面、进入容器、内容校验与内容备份。八个 Next.js 编辑器共用一个 Docker 镜像，
+    并将宿主 rpg-monorepo/contents 挂载到容器内 /app/contents；
+    通过 -Game 选择 contents/<game> 下的游戏项目（默认 SYLVIE_GAME / moonlit）。
 
 .PARAMETER Action
     默认 status：
@@ -17,13 +18,16 @@
       status    查看容器健康状态与访问地址
       dev       在本机启动目标 Next.js dev server（热更新，不经过 Docker）
       validate  执行 pnpm validate:content
-      backup    打包对话、任务、地图元数据、Tiled 地图、精灵图集、数据表、成就与剧情演出到 backups/
+      backup    打包当前游戏的内容 JSON、Tiled 地图与精灵图集到 backups/
       open      在浏览器打开目标编辑器
       shell     进入目标编辑器容器
       pull      拉取 Node 基础镜像
 
 .PARAMETER Target
-    map / dialogue / sprite / quest / data / achievement / cutscene / all，默认 all。
+    map / dialogue / sprite / quest / data / achievement / cutscene / minigame / all，默认 all。
+
+.PARAMETER Game
+    要操作的游戏目录名（contents/<game>），例如 moonlit 或 my-rpg；缺省读取 SYLVIE_GAME 或 moonlit。
 
 .PARAMETER Force
     build 时禁用 Docker 构建缓存。
@@ -65,6 +69,12 @@
     pwsh ./manage.ps1 up -Target cutscene
 
 .EXAMPLE
+    pwsh ./manage.ps1 up -Target minigame
+
+.EXAMPLE
+    pwsh ./manage.ps1 up -Game my-rpg
+
+.EXAMPLE
     pwsh ./manage.ps1 status
 
 .EXAMPLE
@@ -86,8 +96,11 @@ param(
     [ValidateSet('up', 'down', 'restart', 'build', 'logs', 'status', 'dev', 'validate', 'backup', 'open', 'shell', 'pull')]
     [string]$Action = 'status',
 
-    [ValidateSet('map', 'dialogue', 'sprite', 'quest', 'data', 'achievement', 'cutscene', 'all')]
+    [ValidateSet('map', 'dialogue', 'sprite', 'quest', 'data', 'achievement', 'cutscene', 'minigame', 'all')]
     [string]$Target = 'all',
+
+    [ValidatePattern('^[a-z][a-z0-9-]*$')]
+    [string]$Game = '',
 
     [switch]$Force,
     [switch]$Follow,
@@ -114,6 +127,10 @@ $MonorepoRoot = Join-Path $ScriptRoot 'rpg-monorepo'
 $ContentRoot = Join-Path $MonorepoRoot 'contents'
 $BackupRoot = Join-Path $ScriptRoot 'backups'
 
+if ($Game) {
+    $env:SYLVIE_GAME = $Game
+}
+
 $ContainerNames = @{
     'map-editor'      = 'sylvie-map-editor'
     'dialogue-editor' = 'sylvie-dialogue-editor'
@@ -122,6 +139,7 @@ $ContainerNames = @{
     'data-editor'     = 'sylvie-data-editor'
     'achievement-editor' = 'sylvie-achievement-editor'
     'cutscene-editor' = 'sylvie-cutscene-editor'
+    'minigame-editor' = 'sylvie-minigame-editor'
 }
 
 $ServiceLabels = @{
@@ -132,6 +150,7 @@ $ServiceLabels = @{
     'data-editor'     = '数据表编辑器'
     'achievement-editor' = '图鉴/成就编辑器'
     'cutscene-editor' = '剧情演出编辑器'
+    'minigame-editor' = '小游戏编辑器'
 }
 
 function Assert-Prerequisites {
@@ -184,7 +203,8 @@ function Get-TargetServices {
         'data' { return @('data-editor') }
         'achievement' { return @('achievement-editor') }
         'cutscene' { return @('cutscene-editor') }
-        default { return @('map-editor', 'dialogue-editor', 'sprite-editor', 'quest-editor', 'data-editor', 'achievement-editor', 'cutscene-editor') }
+        'minigame' { return @('minigame-editor') }
+        default { return @('map-editor', 'dialogue-editor', 'sprite-editor', 'quest-editor', 'data-editor', 'achievement-editor', 'cutscene-editor', 'minigame-editor') }
     }
 }
 
@@ -213,6 +233,7 @@ function Get-AccessUrls {
     $dataPort = Get-EnvValue -Name 'DATA_EDITOR_PORT' -Default '5179'
     $achievementPort = Get-EnvValue -Name 'ACHIEVEMENT_EDITOR_PORT' -Default '5180'
     $cutscenePort = Get-EnvValue -Name 'CUTSCENE_EDITOR_PORT' -Default '5181'
+    $minigamePort = Get-EnvValue -Name 'MINIGAME_EDITOR_PORT' -Default '5182'
     return @{
         'map-editor'      = "http://localhost:$mapPort"
         'dialogue-editor' = "http://localhost:$dialoguePort"
@@ -221,6 +242,7 @@ function Get-AccessUrls {
         'data-editor'     = "http://localhost:$dataPort"
         'achievement-editor' = "http://localhost:$achievementPort"
         'cutscene-editor' = "http://localhost:$cutscenePort"
+        'minigame-editor' = "http://localhost:$minigamePort"
     }
 }
 
@@ -248,6 +270,9 @@ function Write-AccessUrls {
     }
     if ($Target -in @('cutscene', 'all')) {
         Write-Host "  剧情演出编辑器 $($urls['cutscene-editor'])"
+    }
+    if ($Target -in @('minigame', 'all')) {
+        Write-Host "  小游戏编辑器 $($urls['minigame-editor'])"
     }
     Write-Host "  内容目录     $ContentRoot"
 }
@@ -300,7 +325,7 @@ function Write-Status {
 
     Write-Host ''
     Write-Host '容器健康状态：' -ForegroundColor Cyan
-    foreach ($service in @('map-editor', 'dialogue-editor', 'sprite-editor', 'quest-editor', 'data-editor', 'achievement-editor', 'cutscene-editor')) {
+    foreach ($service in @('map-editor', 'dialogue-editor', 'sprite-editor', 'quest-editor', 'data-editor', 'achievement-editor', 'cutscene-editor', 'minigame-editor')) {
         $container = $ContainerNames[$service]
         $health = Get-ContainerHealth -ContainerName $container
         $label = $ServiceLabels[$service]
@@ -343,49 +368,66 @@ function Invoke-DevMode {
         'data-editor'     = '@sylvie/data-editor'
         'achievement-editor' = '@sylvie/achievement-editor'
         'cutscene-editor' = '@sylvie/cutscene-editor'
+        'minigame-editor' = '@sylvie/minigame-editor'
     }
     foreach ($service in $services) {
         $package = $packageNames[$service]
         $url = $urls[$service]
         $label = $ServiceLabels[$service]
         Write-Host "启动 $label：$url" -ForegroundColor Cyan
-        $command = "Set-Location -LiteralPath '$MonorepoRoot'; pnpm --filter $package dev"
+        $gamePrefix = if ($env:SYLVIE_GAME) { "$env:SYLVIE_GAME='$($env:SYLVIE_GAME)'; " } else { '' }
+        $command = "Set-Location -LiteralPath '$MonorepoRoot'; ${gamePrefix}pnpm --filter $package dev"
         Start-Process -FilePath 'pwsh' -ArgumentList @('-NoExit', '-Command', $command) | Out-Null
     }
 
     Write-Host '已在新 PowerShell 窗口启动开发服务器；Ctrl+C 结束对应窗口即可。' -ForegroundColor Green
 }
 
+function Resolve-ActiveGame {
+    if ($env:SYLVIE_GAME) {
+        return $env:SYLVIE_GAME.Trim()
+    }
+    return (Get-EnvValue -Name 'SYLVIE_GAME' -Default 'moonlit')
+}
+
 function Invoke-Backup {
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    $activeGame = Resolve-ActiveGame
+    $gameContentRoot = Join-Path $ContentRoot $activeGame
+    if (-not (Test-Path -LiteralPath (Join-Path $gameContentRoot 'content'))) {
+        throw "找不到游戏内容目录：contents/$activeGame/content"
+    }
+
     $temp = Join-Path ([System.IO.Path]::GetTempPath()) "sylvie-editors-backup-$stamp"
-    $staging = Join-Path $temp 'contents/moonlit'
+    $staging = Join-Path $temp "contents/$activeGame"
     $dataDir = Join-Path $staging 'content/src/data'
     $mapsDir = Join-Path $staging 'game/assets/maps'
     $atlasesDir = Join-Path $staging 'game/assets/atlases'
     New-Item -ItemType Directory -Force -Path $dataDir, $mapsDir, $atlasesDir | Out-Null
 
-    $sourceData = Join-Path $ContentRoot 'moonlit/content/src/data'
-    Copy-Item -LiteralPath (Join-Path $sourceData 'dialogues.json') -Destination $dataDir -Force
-    Copy-Item -LiteralPath (Join-Path $sourceData 'maps.json') -Destination $dataDir -Force
-    Copy-Item -LiteralPath (Join-Path $sourceData 'quests.json') -Destination $dataDir -Force
-    Copy-Item -LiteralPath (Join-Path $sourceData 'items.json') -Destination $dataDir -Force
-    Copy-Item -LiteralPath (Join-Path $sourceData 'skills.json') -Destination $dataDir -Force
-    Copy-Item -LiteralPath (Join-Path $sourceData 'enemies.json') -Destination $dataDir -Force
-    Copy-Item -LiteralPath (Join-Path $sourceData 'achievements.json') -Destination $dataDir -Force
-    Copy-Item -LiteralPath (Join-Path $sourceData 'cutscenes.json') -Destination $dataDir -Force
-    Copy-Item -Path (Join-Path $ContentRoot 'moonlit/game/assets/maps/*.json') -Destination $mapsDir -Force
-    $sourceAtlases = Join-Path $ContentRoot 'moonlit/game/assets/atlases'
+    $sourceData = Join-Path $gameContentRoot 'content/src/data'
+    if (Test-Path -LiteralPath $sourceData) {
+        Copy-Item -Path (Join-Path $sourceData '*.json') -Destination $dataDir -Force
+    }
+    $sourceMaps = Join-Path $gameContentRoot 'game/assets/maps'
+    if (Test-Path -LiteralPath $sourceMaps) {
+        Copy-Item -Path (Join-Path $sourceMaps '*.json') -Destination $mapsDir -Force
+    }
+    $sourceAtlases = Join-Path $gameContentRoot 'game/assets/atlases'
     if (Test-Path -LiteralPath $sourceAtlases) {
         Copy-Item -Path (Join-Path $sourceAtlases '*') -Destination $atlasesDir -Force
     }
+    $gameConfig = Join-Path $gameContentRoot 'game.config.json'
+    if (Test-Path -LiteralPath $gameConfig) {
+        Copy-Item -LiteralPath $gameConfig -Destination $staging -Force
+    }
 
     New-Item -ItemType Directory -Force -Path $BackupRoot | Out-Null
-    $zip = Join-Path $BackupRoot "sylvie-editors-$stamp.zip"
+    $zip = Join-Path $BackupRoot "sylvie-editors-$activeGame-$stamp.zip"
     Compress-Archive -Path (Join-Path $temp '*') -DestinationPath $zip -Force
     Remove-Item -LiteralPath $temp -Recurse -Force
 
-    Write-Host "内容备份完成：$zip" -ForegroundColor Green
+    Write-Host "内容备份完成（$activeGame）：$zip" -ForegroundColor Green
 }
 
 if ($Action -in @('up', 'down', 'restart', 'build', 'logs', 'status', 'shell', 'pull')) {
@@ -442,7 +484,12 @@ switch ($Action) {
         Assert-NodePrerequisites
         Push-Location $MonorepoRoot
         try {
-            & pnpm validate:content
+            $activeGame = Resolve-ActiveGame
+            if ($activeGame -eq 'moonlit' -and -not $Game) {
+                & pnpm validate:content
+            } else {
+                & node ../scripts/game.mjs validate $activeGame
+            }
             if ($LASTEXITCODE -ne 0) {
                 throw "内容校验失败（退出码 $LASTEXITCODE）。"
             }
@@ -466,7 +513,7 @@ switch ($Action) {
 
     'shell' {
         if ($Target -eq 'all') {
-            throw 'shell 需要 -Target map、dialogue、sprite、quest、data、achievement 或 cutscene。'
+            throw 'shell 需要 -Target map、dialogue、sprite、quest、data、achievement、cutscene 或 minigame。'
         }
         $service = (Get-TargetServices)[0]
         Invoke-Compose -ComposeArgs @('exec', $service, 'sh')

@@ -248,4 +248,6 @@ export interface EditorBootstrap {
   versions: EditorVersions;
   /** 当前 dialogues.json 内容，供客户端实时构建跨地图连接图谱 */
   dialogues: Record<string, DialogueDef>;
+  /** 当前编辑的游戏目录 slug（用于界面展示 contents/<game>/... 路径） */
+  projectGame?: string;
 }

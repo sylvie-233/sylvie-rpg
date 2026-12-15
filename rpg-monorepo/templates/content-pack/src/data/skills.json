@@ -1,0 +1,13 @@
+{
+  "slash": {
+    "id": "slash",
+    "name": "斩击",
+    "description": "对单个敌人造成物理伤害。",
+    "mpCost": 0,
+    "target": "enemy",
+    "kind": "physical",
+    "element": "physical",
+    "power": 1.5,
+    "icon": "physical"
+  }
+}
