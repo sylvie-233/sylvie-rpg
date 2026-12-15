@@ -370,6 +370,89 @@ export type GameEffect =
   | { type: 'puzzleSwitch'; puzzleId: string; switchId: string }
   | { type: 'notify'; text: string };
 
+/* ------------------------------------------------------------------ */
+/* 剧情演出（Cutscene）                                                */
+/* ------------------------------------------------------------------ */
+
+export type CutsceneTriggerDef =
+  | { type: 'flag'; flag: string; value?: boolean }
+  | { type: 'achievement'; achievementId: string }
+  | { type: 'enter-map'; mapId: string }
+  | { type: 'manual' };
+
+export interface CutsceneStepBase {
+  /** 进入该步骤时先应用的状态效果（例如动画结束后改变旗帜/地图状态） */
+  effects?: GameEffect[];
+  /** 为 false 时当前步骤不可跳过 */
+  skippable?: boolean;
+  /** 可选步骤说明，便于编辑器与调试 */
+  label?: string;
+}
+
+export type CutsceneStepDef = CutsceneStepBase &
+  (
+    | {
+        type: 'video';
+        /** 资源键或直接 URL；由宿主资源解析器解析 */
+        src: string;
+        poster?: string;
+        volume?: number;
+        muted?: boolean;
+        loop?: boolean;
+        /** 视频加载失败时的兜底停留毫秒 */
+        fallbackDuration?: number;
+      }
+    | {
+        type: 'image';
+        src: string;
+        caption?: string;
+        /** 自动推进时长；缺省或为 0 时等待玩家确认 */
+        duration?: number;
+        fit?: 'cover' | 'contain';
+        waitForInput?: boolean;
+      }
+    | {
+        type: 'text';
+        text: string;
+        speaker?: string;
+        /** 自动推进时长；缺省或为 0 时等待玩家确认 */
+        duration?: number;
+        waitForInput?: boolean;
+      }
+    | { type: 'wait'; duration: number }
+    | { type: 'fade'; direction?: 'in' | 'out'; color?: string; duration?: number }
+    | { type: 'flash'; color?: string; duration?: number; intensity?: number }
+    | {
+        type: 'command';
+        /** 宿主（Phaser/其他引擎）命令名，例如 camera.shake / world.refresh */
+        command: string;
+        args?: Record<string, unknown>;
+        /** 缺省 true：等待命令执行完成；false 时发出后立即继续 */
+        wait?: boolean;
+      }
+  );
+
+export interface CutsceneDef {
+  id: string;
+  title?: string;
+  description?: string;
+  triggers?: CutsceneTriggerDef[];
+  /** 默认 true：同一存档内只自动触发一次 */
+  once?: boolean;
+  /** 默认 true：允许玩家跳过 */
+  skippable?: boolean;
+  steps: CutsceneStepDef[];
+}
+
+export interface CutsceneView {
+  id: string;
+  title?: string;
+  step: CutsceneStepDef;
+  stepIndex: number;
+  totalSteps: number;
+  skippable: boolean;
+}
+
 export interface DialogueChoiceDef {
   label: string;
   condition?: DialogueCondition;
@@ -624,6 +707,8 @@ export interface GameState {
   /** 自定义成就条件键：由游戏逻辑通过 RpgSession.setCustomKey 写入；旧存档缺省为空 */
   custom?: Record<string, boolean>;
   achievements: Record<string, { unlockedAt: number }>;
+  /** 已播放的剧情演出记录；旧存档缺省为空 */
+  playedCutscenes?: Record<string, { playedAt: number }>;
   bestiary: Record<
     string,
     { seen: number; defeated: number; firstSeenAt: number; firstDefeatedAt: number }
@@ -959,6 +1044,8 @@ export interface RpgContentPack {
   statusEffects?: Record<string, StatusEffectDef>;
   /** 按角色 id 索引的天赋树 */
   skillTrees?: Record<string, SkillTreeDef>;
+  /** 可选剧情演出：视频、地图动画/镜头与状态切换 */
+  cutscenes?: Record<string, CutsceneDef>;
   /** 可选伙伴/宠物 */
   companions?: Record<string, CompanionDef>;
   /** 可选装备套装：按已装备件数提供累计属性加成 */
@@ -977,6 +1064,7 @@ export type UiMode =
   | 'title'
   | 'explore'
   | 'dialogue'
+  | 'cutscene'
   | 'menu'
   | 'battle'
   | 'shop'
@@ -1264,6 +1352,8 @@ export interface UiState {
   weather?: WeatherView | null;
   playtime: number;
   dialogue: DialogueView | null;
+  /** 当前播放的剧情演出；未播放时缺省/为 null */
+  cutscene?: CutsceneView | null;
   battle: BattleView | null;
   /** 自动战斗开关；由桥接层维护 */
   autoBattle?: boolean;
@@ -1348,6 +1438,16 @@ export interface GameController {
   advanceDialogue(): void;
   chooseDialogue(choiceIndex: number): void;
 
+  /** 推进当前剧情演出的下一步（视频结束 / 计时结束 / 文本确认） */
+  advanceCutscene(): void;
+  /** 跳过当前可跳过的剧情演出 */
+  skipCutscene(): void;
+  /** 执行剧情演出中的宿主场景命令；未实现时 UI 直接跳过命令步骤 */
+  runCutsceneCommand?(
+    command: string,
+    args?: Record<string, unknown>,
+  ): Promise<void> | void;
+
   openMenu(tab?: MenuTab): void;
   closeMenu(): void;
   useFieldItem(itemId: string, memberId: string): void;
@@ -1399,6 +1499,7 @@ export interface GameController {
   debugEnterMap(mapId: string, spawn: string): void;
   debugStartBattle(encounterId: string): void;
   debugStartDialogue(dialogueId: string): void;
+  debugStartCutscene(cutsceneId: string): void;
   debugOpenShop(shopId: string): void;
   debugTriggerEnding(): void;
 }

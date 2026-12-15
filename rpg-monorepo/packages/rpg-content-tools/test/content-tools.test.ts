@@ -533,3 +533,54 @@ describe('遭遇胜利效果与成就资源校验', () => {
     ).toBe(true);
   });
 });
+
+describe('剧情演出内容校验', () => {
+  it('校验触发器引用、步骤字段与媒体资源', () => {
+    const content = makeContent();
+    content.cutscenes = {
+      broken: {
+        id: 'broken',
+        triggers: [
+          { type: 'achievement', achievementId: 'missing_achievement' },
+          { type: 'enter-map', mapId: 'missing_map' },
+        ],
+        steps: [
+          { type: 'video', src: 'missing-video' },
+          { type: 'command', command: '' },
+          { type: 'wait', duration: -1 },
+        ],
+      },
+    };
+    const issues = validateContentPack(content, {
+      assets: { cutsceneVideoExists: () => false },
+    });
+    const codes = new Set(issues.map((issue) => issue.code));
+    expect(codes.has('cutscene.trigger.achievement')).toBe(true);
+    expect(codes.has('cutscene.trigger.map')).toBe(true);
+    expect(codes.has('asset.video')).toBe(true);
+    expect(codes.has('cutscene.command')).toBe(true);
+    expect(codes.has('cutscene.wait')).toBe(true);
+  });
+
+  it('合法的剧情演出没有错误', () => {
+    const content = makeContent();
+    content.cutscenes = {
+      intro: {
+        id: 'intro',
+        title: '开场',
+        triggers: [{ type: 'flag', flag: 'met_npc' }],
+        steps: [
+          { type: 'image', src: 'intro', caption: '开场', duration: 1200 },
+          { type: 'command', command: 'camera.shake', args: { duration: 300 } },
+        ],
+      },
+    };
+    const issues = validateContentPack(content, {
+      assets: {
+        cutsceneImageExists: (name) => name === 'intro',
+        cutsceneVideoExists: () => true,
+      },
+    });
+    expect(issues.filter((issue) => issue.severity === 'error')).toEqual([]);
+  });
+});

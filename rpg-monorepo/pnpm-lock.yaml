@@ -454,6 +454,9 @@ importers:
       '@sylvie/rpg-phaser-battle':
         specifier: workspace:*
         version: link:../../../packages/rpg-phaser-battle
+      '@sylvie/rpg-phaser-cutscene':
+        specifier: workspace:*
+        version: link:../../../packages/rpg-phaser-cutscene
       '@sylvie/rpg-phaser-fx':
         specifier: workspace:*
         version: link:../../../packages/rpg-phaser-fx
@@ -512,6 +515,9 @@ importers:
       '@sylvie/rpg-react-battle':
         specifier: workspace:*
         version: link:../../../packages/rpg-react-battle
+      '@sylvie/rpg-react-cutscene':
+        specifier: workspace:*
+        version: link:../../../packages/rpg-react-cutscene
       '@sylvie/rpg-react-dialogue':
         specifier: workspace:*
         version: link:../../../packages/rpg-react-dialogue
@@ -697,6 +703,9 @@ importers:
       '@sylvie/rpg-combat':
         specifier: workspace:*
         version: link:../rpg-combat
+      '@sylvie/rpg-cutscene':
+        specifier: workspace:*
+        version: link:../rpg-cutscene
       '@sylvie/rpg-items':
         specifier: workspace:*
         version: link:../rpg-items
@@ -721,6 +730,31 @@ importers:
       '@sylvie/rpg-world':
         specifier: workspace:*
         version: link:../rpg-world
+      '@sylvie/types':
+        specifier: workspace:*
+        version: link:../types
+    devDependencies:
+      '@sylvie/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@sylvie/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      eslint:
+        specifier: ^9.18.0
+        version: 9.39.5(jiti@2.7.0)
+      rimraf:
+        specifier: ^6.0.1
+        version: 6.1.4
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
+  packages/rpg-cutscene:
+    dependencies:
       '@sylvie/types':
         specifier: workspace:*
         version: link:../types
@@ -838,6 +872,9 @@ importers:
       '@sylvie/rpg-phaser-battle':
         specifier: workspace:*
         version: link:../rpg-phaser-battle
+      '@sylvie/rpg-phaser-cutscene':
+        specifier: workspace:*
+        version: link:../rpg-phaser-cutscene
       '@sylvie/rpg-phaser-fx':
         specifier: workspace:*
         version: link:../rpg-phaser-fx
@@ -872,6 +909,31 @@ importers:
       '@sylvie/types':
         specifier: workspace:*
         version: link:../types
+      phaser:
+        specifier: ^4.2.1
+        version: 4.2.1
+    devDependencies:
+      '@sylvie/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@sylvie/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      eslint:
+        specifier: ^9.18.0
+        version: 9.39.5(jiti@2.7.0)
+      rimraf:
+        specifier: ^6.0.1
+        version: 6.1.4
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
+  packages/rpg-phaser-cutscene:
+    dependencies:
       phaser:
         specifier: ^4.2.1
         version: 4.2.1
@@ -1088,6 +1150,40 @@ importers:
         specifier: ^5.7.3
         version: 5.9.3
 
+  packages/rpg-react-cutscene:
+    dependencies:
+      '@sylvie/rpg-cutscene':
+        specifier: workspace:*
+        version: link:../rpg-cutscene
+      '@sylvie/types':
+        specifier: workspace:*
+        version: link:../types
+    devDependencies:
+      '@sylvie/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@sylvie/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@types/react':
+        specifier: ^19.0.7
+        version: 19.3.3
+      eslint:
+        specifier: ^9.18.0
+        version: 9.39.5(jiti@2.7.0)
+      react:
+        specifier: ^19.0.0
+        version: 19.3.1
+      rimraf:
+        specifier: ^6.0.1
+        version: 6.1.4
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
   packages/rpg-react-dialogue:
     dependencies:
       '@sylvie/rpg-react':
@@ -1248,6 +1344,9 @@ importers:
       '@sylvie/rpg-companion':
         specifier: workspace:*
         version: link:../rpg-companion
+      '@sylvie/rpg-cutscene':
+        specifier: workspace:*
+        version: link:../rpg-cutscene
       '@sylvie/rpg-i18n':
         specifier: workspace:*
         version: link:../rpg-i18n

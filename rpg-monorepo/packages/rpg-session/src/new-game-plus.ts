@@ -60,6 +60,7 @@ export function createNewGamePlusState(
     affinity: { ...(previous.affinity ?? {}) },
     custom: {},
     achievements: { ...previous.achievements },
+    playedCutscenes: { ...(previous.playedCutscenes ?? {}) },
     bestiary: Object.fromEntries(
       Object.entries(previous.bestiary).map(([enemyId, record]) => [
         enemyId,

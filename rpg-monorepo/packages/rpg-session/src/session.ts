@@ -2,6 +2,8 @@ import type {
   AudioGroup,
   BattleAction,
   BattleEvent,
+  CutsceneDef,
+  CutsceneView,
   DialogueCondition,
   DialogueDef,
   DialogueNodeDef,
@@ -52,6 +54,11 @@ import {
   startQuest as startQuestProgress,
 } from '@sylvie/rpg-narrative';
 import { applyEnhancement, checkEnhancement } from '@sylvie/rpg-items';
+import {
+  collectTriggeredCutscenes,
+  diffCutsceneSignals,
+} from '@sylvie/rpg-cutscene';
+import type { CutsceneTriggerState } from '@sylvie/rpg-cutscene';
 import { DEFAULT_SETTINGS } from './constants';
 import { buildEndingView, buildUiSnapshot } from './snapshot';
 import {
@@ -94,6 +101,50 @@ interface ShopRuntime {
   name: string;
 }
 
+interface ActiveCutscene {
+  id: string;
+  def: CutsceneDef;
+  stepIndex: number;
+  returnMode: UiMode;
+}
+
+interface QueuedCutscene {
+  id: string;
+  manual: boolean;
+}
+
+function cutsceneTriggerState(state: GameState): CutsceneTriggerState {
+  // 必须复制快照：state.flags / state.achievements 会被后续效果原地修改，
+  // 若保存引用会导致触发差异永远为空。
+  return {
+    flags: { ...state.flags },
+    achievements: { ...state.achievements },
+    mapId: state.currentMap,
+  };
+}
+
+function normalizePlayedCutscenes(
+  raw: unknown,
+): Record<string, { playedAt: number }> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {};
+  }
+  const result: Record<string, { playedAt: number }> = {};
+  for (const [id, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!id.trim()) {
+      continue;
+    }
+    const playedAt =
+      value && typeof value === 'object' &&
+      typeof (value as { playedAt?: unknown }).playedAt === 'number' &&
+      Number.isFinite((value as { playedAt: number }).playedAt)
+        ? Math.max(0, Math.floor((value as { playedAt: number }).playedAt))
+        : 0;
+    result[id] = { playedAt };
+  }
+  return result;
+}
+
 export interface RpgSessionOptions {
   now?: () => number;
   settings?: Settings;
@@ -127,6 +178,9 @@ export class RpgSession {
   private notificationSeq = 1;
   private gameEvents: GameEvent[] = [];
   private battleEvents: BattleEvent[] = [];
+  private activeCutscene: ActiveCutscene | null = null;
+  private cutsceneQueue: QueuedCutscene[] = [];
+  private cutsceneBaseline: CutsceneTriggerState | null = null;
   private globalSettings: Settings;
   private mapDirty = false;
   private readonly now: () => number;
@@ -180,6 +234,7 @@ export class RpgSession {
       puzzles: {},
       companions: {},
       achievements: {},
+      playedCutscenes: {},
       bestiary: {},
       shopStocks: {},
       currentMap: this.content.initial.mapId,
@@ -207,6 +262,9 @@ export class RpgSession {
     this.state = state;
     this.globalSettings = { ...state.settings };
     this.mode = 'explore';
+    this.activeCutscene = null;
+    this.cutsceneQueue = [];
+    this.cutsceneBaseline = null;
     this.dialogueRunner.end();
     this.battleSystem = null;
     this.shop = null;
@@ -229,6 +287,9 @@ export class RpgSession {
     this.state = createNewGamePlusState(this.content, this.state, now);
     this.globalSettings = { ...this.state.settings };
     this.mode = 'explore';
+    this.activeCutscene = null;
+    this.cutsceneQueue = [];
+    this.cutsceneBaseline = cutsceneTriggerState(this.state);
     this.dialogueRunner.end();
     this.battleSystem = null;
     this.shop = null;
@@ -247,6 +308,7 @@ export class RpgSession {
     state.reserve = Array.isArray(state.reserve) ? state.reserve : [];
     state.custom =
       state.custom && typeof state.custom === 'object' ? state.custom : {};
+    state.playedCutscenes = normalizePlayedCutscenes(state.playedCutscenes);
     state.weather = normalizeWeatherState(
       state.weather,
       this.content.rules.weather,
@@ -255,6 +317,9 @@ export class RpgSession {
     this.state = state;
     this.globalSettings = { ...state.settings };
     this.mode = 'explore';
+    this.activeCutscene = null;
+    this.cutsceneQueue = [];
+    this.cutsceneBaseline = cutsceneTriggerState(state);
     this.dialogueRunner.end();
     this.battleSystem = null;
     this.shop = null;
@@ -271,6 +336,9 @@ export class RpgSession {
     }
     this.state = null;
     this.mode = 'title';
+    this.activeCutscene = null;
+    this.cutsceneQueue = [];
+    this.cutsceneBaseline = null;
     this.dialogueRunner.end();
     this.battleSystem = null;
     this.shop = null;
@@ -636,6 +704,193 @@ export class RpgSession {
     if (!this.dialogueRunner.active && this.mode === 'dialogue') {
       this.mode = 'explore';
     }
+  }
+
+  // ------------------------------------------------------------------
+  // 剧情演出（Cutscene）
+  // ------------------------------------------------------------------
+
+  /**
+   * 对比上次检查后的状态变化，自动排队并启动命中的剧情演出。
+   * 由宿主在每次状态变化后的刷新周期调用（桥接层 rebuild 中调用）。
+   */
+  pollCutsceneTriggers(): string[] {
+    if (!this.state) {
+      return [];
+    }
+    const next = cutsceneTriggerState(this.state);
+    const signals = diffCutsceneSignals(this.cutsceneBaseline, next);
+    this.cutsceneBaseline = next;
+    if (Object.keys(this.content.cutscenes ?? {}).length === 0) {
+      return [];
+    }
+    const triggered = collectTriggeredCutscenes(
+      this.content.cutscenes,
+      signals,
+      this.state.playedCutscenes ?? {},
+    );
+    const queued: string[] = [];
+    for (const id of triggered) {
+      if (
+        this.activeCutscene?.id === id ||
+        this.cutsceneQueue.some((entry) => entry.id === id)
+      ) {
+        continue;
+      }
+      this.cutsceneQueue.push({ id, manual: false });
+      queued.push(id);
+    }
+    this.startNextCutsceneIfAllowed();
+    return queued;
+  }
+
+  /** 手动/调试触发指定剧情演出；可直接触发已播放过的一次性演出 */
+  playCutscene(cutsceneId: string): boolean {
+    if (!this.state) {
+      return false;
+    }
+    const def = this.content.cutscenes?.[cutsceneId];
+    if (!def || def.steps.length === 0) {
+      return false;
+    }
+    if (
+      this.activeCutscene?.id === cutsceneId ||
+      this.cutsceneQueue.some((entry) => entry.id === cutsceneId)
+    ) {
+      return true;
+    }
+    this.cutsceneQueue.push({ id: cutsceneId, manual: true });
+    this.startNextCutsceneIfAllowed();
+    return this.activeCutscene?.id === cutsceneId || this.cutsceneQueue.length > 0;
+  }
+
+  /** 推进当前剧情演出到下一步；最后一步后结束并恢复之前的模式 */
+  advanceCutscene(): void {
+    const active = this.activeCutscene;
+    if (!active) {
+      return;
+    }
+    const nextIndex = active.stepIndex + 1;
+    if (nextIndex >= active.def.steps.length) {
+      this.finishCutscene();
+      return;
+    }
+    active.stepIndex = nextIndex;
+    this.applyCutsceneEffects(active.def.steps[nextIndex]?.effects);
+  }
+
+  /** 跳过当前剧情演出；仍会顺序应用剩余步骤的状态效果 */
+  skipCutscene(): void {
+    const active = this.activeCutscene;
+    if (!active || !this.canSkipActiveCutscene()) {
+      return;
+    }
+    for (let index = active.stepIndex + 1; index < active.def.steps.length; index += 1) {
+      this.applyCutsceneEffects(active.def.steps[index]?.effects);
+    }
+    this.finishCutscene();
+  }
+
+  getCutsceneView(): CutsceneView | null {
+    const active = this.activeCutscene;
+    if (!active) {
+      return null;
+    }
+    const step = active.def.steps[active.stepIndex];
+    if (!step) {
+      return null;
+    }
+    return {
+      id: active.id,
+      ...(active.def.title ? { title: active.def.title } : {}),
+      step,
+      stepIndex: active.stepIndex,
+      totalSteps: active.def.steps.length,
+      skippable: this.canSkipActiveCutscene(),
+    };
+  }
+
+  private canSkipActiveCutscene(): boolean {
+    const active = this.activeCutscene;
+    if (!active || active.def.skippable === false) {
+      return false;
+    }
+    const step = active.def.steps[active.stepIndex];
+    return step?.skippable !== false;
+  }
+
+  private startNextCutsceneIfAllowed(): boolean {
+    if (!this.state || this.activeCutscene) {
+      return false;
+    }
+    if (this.mode !== 'explore' && this.mode !== 'dialogue') {
+      return false;
+    }
+    while (this.cutsceneQueue.length > 0) {
+      const next = this.cutsceneQueue.shift();
+      if (!next) {
+        continue;
+      }
+      const def = this.content.cutscenes?.[next.id];
+      if (!def || def.steps.length === 0) {
+        continue;
+      }
+      if (
+        !next.manual &&
+        def.once !== false &&
+        Boolean(this.state.playedCutscenes?.[next.id])
+      ) {
+        continue;
+      }
+      if (this.startCutsceneInternal(next.id, def)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private startCutsceneInternal(id: string, def: CutsceneDef): boolean {
+    if (!this.state) {
+      return false;
+    }
+    const returnMode = this.mode;
+    this.activeCutscene = { id, def, stepIndex: 0, returnMode };
+    this.mode = 'cutscene';
+    this.state.playedCutscenes = {
+      ...(this.state.playedCutscenes ?? {}),
+      [id]: { playedAt: this.now() },
+    };
+    this.state.updatedAt = this.now();
+    this.applyCutsceneEffects(def.steps[0]?.effects);
+    return true;
+  }
+
+  private applyCutsceneEffects(effects: GameEffect[] | undefined): void {
+    const active = this.activeCutscene;
+    if (!active || !effects || effects.length === 0) {
+      return;
+    }
+    this.mode = 'cutscene';
+    this.applyEffects(effects);
+    if (this.mode !== 'cutscene') {
+      // 步骤效果切换了战斗/商店/结局/传送等目标模式：记录为演出结束后的恢复模式
+      active.returnMode = this.mode;
+      this.mode = 'cutscene';
+    }
+  }
+
+  private finishCutscene(): void {
+    const active = this.activeCutscene;
+    if (!active) {
+      return;
+    }
+    const resumeMode = active.returnMode === 'cutscene' ? 'explore' : active.returnMode;
+    this.activeCutscene = null;
+    this.mode = resumeMode;
+    if (this.cutsceneQueue.length > 0 && this.startNextCutsceneIfAllowed()) {
+      return;
+    }
+    this.mode = resumeMode;
   }
 
   private getDialogue(id: string): DialogueDef | undefined {
@@ -1591,6 +1846,7 @@ export class RpgSession {
       hasSaves,
       shopId: this.shop?.id ?? null,
       dialogue: this.dialogueRunner,
+      cutscene: this.getCutsceneView(),
       battleView: this.battleSystem?.getView() ?? null,
     });
   }

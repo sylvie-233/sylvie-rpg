@@ -12,3 +12,4 @@ export * from '@sylvie/rpg-world';
 export * from '@sylvie/rpg-status';
 export * from '@sylvie/rpg-puzzle';
 export * from '@sylvie/rpg-combat';
+export * from '@sylvie/rpg-cutscene';

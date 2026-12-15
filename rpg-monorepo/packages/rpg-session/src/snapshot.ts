@@ -3,6 +3,7 @@ import type {
   BattleView,
   BestiaryView,
   CraftingRecipeView,
+  CutsceneView,
   DialogueView,
   EnhancementView,
   EndingView,
@@ -68,6 +69,7 @@ export interface SnapshotInput {
   hasSaves: boolean;
   shopId: string | null;
   dialogue: DialogueRunner;
+  cutscene?: CutsceneView | null;
   battleView: BattleView | null;
 }
 
@@ -153,6 +155,7 @@ export function buildUiSnapshot(input: SnapshotInput): UiState {
     weather: state ? weatherView(state.weather, content.rules.weather) : null,
     playtime: state?.playtime ?? 0,
     dialogue: buildDialogueView(input.dialogue, input.mode),
+    cutscene: input.cutscene ?? null,
     battle: input.battleView,
     shop: state ? buildShopView(content, state, input.mode, input.shopId) : null,
     saveSlots: input.saveSlots,

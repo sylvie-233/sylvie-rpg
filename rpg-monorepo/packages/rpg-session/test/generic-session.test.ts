@@ -155,6 +155,29 @@ const CONTENT: RpgContentPack = {
       condition: { type: 'custom', key: 'special_ready' },
     },
   ],
+  cutscenes: {
+    flag_story: {
+      id: 'flag_story',
+      title: '旗帜演出',
+      triggers: [{ type: 'flag', flag: 'story_trigger' }],
+      once: true,
+      steps: [
+        { type: 'text', text: '第一幕', duration: 100 },
+        {
+          type: 'command',
+          command: 'camera.shake',
+          args: { duration: 100 },
+          effects: [{ type: 'setFlag', flag: 'story_finished' }],
+        },
+      ],
+    },
+    achievement_story: {
+      id: 'achievement_story',
+      triggers: [{ type: 'achievement', achievementId: 'first_talk' }],
+      once: true,
+      steps: [{ type: 'wait', duration: 100 }],
+    },
+  },
   locales: [
     { id: 'zh-CN', name: '简体中文' },
     {
@@ -554,5 +577,76 @@ describe('通用会话引擎（不依赖月影物语内容）', () => {
     expect(session.getMode()).toBe('ending');
     const snapshot = session.buildSnapshot(true, [], false);
     expect(snapshot.ending?.title).toBe(CONTENT.rules.ending?.title);
+  });
+});
+
+describe('RpgSession 剧情演出', () => {
+  it('旗帜触发一次剧情演出，逐步应用步骤效果并恢复探索模式', () => {
+    const session = new RpgSession(CONTENT, { now: () => 1000 });
+    session.newGame();
+    expect(session.pollCutsceneTriggers()).toEqual([]);
+    expect(session.getMode()).toBe('explore');
+
+    session.debugSetFlag('story_trigger', true);
+    const queued = session.pollCutsceneTriggers();
+    expect(queued).toEqual(['flag_story']);
+    expect(session.getMode()).toBe('cutscene');
+    const first = session.buildSnapshot(true, [], false).cutscene;
+    expect(first?.id).toBe('flag_story');
+    expect(first?.step.type).toBe('text');
+    expect(first?.stepIndex).toBe(0);
+
+    session.advanceCutscene();
+    expect(session.getState()?.flags.story_finished).toBe(true);
+    expect(session.getCutsceneView()?.step.type).toBe('command');
+    session.advanceCutscene();
+    expect(session.getMode()).toBe('explore');
+    expect(session.buildSnapshot(true, [], false).cutscene).toBeNull();
+    expect(session.getState()?.playedCutscenes?.flag_story?.playedAt).toBe(1000);
+
+    // 一次性演出不会再次自动触发，但可手动重播
+    session.debugSetFlag('story_trigger', false);
+    session.pollCutsceneTriggers();
+    session.debugSetFlag('story_trigger', true);
+    expect(session.pollCutsceneTriggers()).toEqual([]);
+    expect(session.playCutscene('flag_story')).toBe(true);
+    expect(session.getMode()).toBe('cutscene');
+    session.skipCutscene();
+    expect(session.getMode()).toBe('explore');
+  });
+
+  it('成就解锁触发对应演出，读档时不会重复触发已播放演出', () => {
+    const session = new RpgSession(CONTENT, { now: () => 1000 });
+    session.newGame();
+    session.pollCutsceneTriggers();
+    session.startDialogue('intro');
+    session.advanceDialogue();
+    session.checkAchievements();
+    expect(session.getState()?.achievements.first_talk).toBeTruthy();
+    expect(session.pollCutsceneTriggers()).toEqual(['achievement_story']);
+    expect(session.getMode()).toBe('cutscene');
+    expect(session.getCutsceneView()?.step.type).toBe('wait');
+    session.advanceCutscene();
+    expect(session.getMode()).toBe('explore');
+
+    const raw = JSON.parse(JSON.stringify(session.getState())) as unknown;
+    const normalized = normalizeLoadedState(CONTENT, raw);
+    expect(normalized?.playedCutscenes?.achievement_story).toBeTruthy();
+    const loaded = new RpgSession(CONTENT, { now: () => 2000 });
+    loaded.loadState(normalized!);
+    expect(loaded.pollCutsceneTriggers()).toEqual([]);
+    expect(loaded.getMode()).toBe('explore');
+  });
+
+  it('跳过演出仍会应用剩余步骤的状态效果', () => {
+    const session = new RpgSession(CONTENT, { now: () => 1000 });
+    session.newGame();
+    session.pollCutsceneTriggers();
+    session.debugSetFlag('story_trigger', true);
+    session.pollCutsceneTriggers();
+    expect(session.getState()?.flags.story_finished).toBeUndefined();
+    session.skipCutscene();
+    expect(session.getMode()).toBe('explore');
+    expect(session.getState()?.flags.story_finished).toBe(true);
   });
 });

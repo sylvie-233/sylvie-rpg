@@ -12,7 +12,9 @@
       "import": "./src/index.ts"
     }
   },
-  "files": ["src"],
+  "files": [
+    "src"
+  ],
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
@@ -20,16 +22,17 @@
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
-    "@sylvie/types": "workspace:*",
-    "@sylvie/rpg-random": "workspace:*",
-    "@sylvie/rpg-save": "workspace:*",
+    "@sylvie/rpg-combat": "workspace:*",
+    "@sylvie/rpg-cutscene": "workspace:*",
     "@sylvie/rpg-items": "workspace:*",
     "@sylvie/rpg-narrative": "workspace:*",
     "@sylvie/rpg-progression": "workspace:*",
-    "@sylvie/rpg-world": "workspace:*",
-    "@sylvie/rpg-status": "workspace:*",
     "@sylvie/rpg-puzzle": "workspace:*",
-    "@sylvie/rpg-combat": "workspace:*"
+    "@sylvie/rpg-random": "workspace:*",
+    "@sylvie/rpg-save": "workspace:*",
+    "@sylvie/rpg-status": "workspace:*",
+    "@sylvie/rpg-world": "workspace:*",
+    "@sylvie/types": "workspace:*"
   },
   "devDependencies": {
     "@sylvie/eslint-config": "workspace:*",

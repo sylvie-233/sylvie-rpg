@@ -21,11 +21,12 @@
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
-    "@sylvie/types": "workspace:*",
-    "phaser": "^4.2.1",
-    "@sylvie/rpg-phaser-world": "workspace:*",
     "@sylvie/rpg-phaser-battle": "workspace:*",
-    "@sylvie/rpg-phaser-fx": "workspace:*"
+    "@sylvie/rpg-phaser-cutscene": "workspace:*",
+    "@sylvie/rpg-phaser-fx": "workspace:*",
+    "@sylvie/rpg-phaser-world": "workspace:*",
+    "@sylvie/types": "workspace:*",
+    "phaser": "^4.2.1"
   },
   "devDependencies": {
     "@sylvie/eslint-config": "workspace:*",

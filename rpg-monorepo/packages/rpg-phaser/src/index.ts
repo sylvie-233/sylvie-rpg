@@ -4,3 +4,4 @@ export * from './scene-router';
 export * from '@sylvie/rpg-phaser-world';
 export * from '@sylvie/rpg-phaser-battle';
 export * from '@sylvie/rpg-phaser-fx';
+export * from '@sylvie/rpg-phaser-cutscene';

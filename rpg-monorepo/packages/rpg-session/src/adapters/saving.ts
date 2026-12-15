@@ -252,6 +252,21 @@ export function normalizeLoadedState(
           count: Math.max(1, Math.floor(entry.count)),
         }))
     : [];
+  const playedCutscenes: GameState['playedCutscenes'] = {};
+  if (state.playedCutscenes && typeof state.playedCutscenes === 'object') {
+    for (const [cutsceneId, value] of Object.entries(state.playedCutscenes)) {
+      if (!cutsceneId.trim()) {
+        continue;
+      }
+      const playedAt =
+        value && typeof value === 'object' &&
+        typeof (value as { playedAt?: unknown }).playedAt === 'number' &&
+        Number.isFinite((value as { playedAt: number }).playedAt)
+          ? Math.max(0, Math.floor((value as { playedAt: number }).playedAt))
+          : 0;
+      playedCutscenes[cutsceneId] = { playedAt };
+    }
+  }
   return {
     version: content.rules.saveVersion,
     party,
@@ -266,6 +281,7 @@ export function normalizeLoadedState(
       state.custom && typeof state.custom === 'object' ? state.custom : {},
     achievements:
       state.achievements && typeof state.achievements === 'object' ? state.achievements : {},
+    playedCutscenes,
     bestiary: state.bestiary && typeof state.bestiary === 'object' ? state.bestiary : {},
     shopStocks:
       state.shopStocks && typeof state.shopStocks === 'object' ? state.shopStocks : {},

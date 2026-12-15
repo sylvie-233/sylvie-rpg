@@ -1,5 +1,8 @@
 import type {
   AchievementCondition,
+  CutsceneDef,
+  CutsceneStepDef,
+  CutsceneTriggerDef,
   DialogueCondition,
   GameEffect,
   QuestRequirement,
@@ -7,6 +10,8 @@ import type {
   ShopEntry,
   Stats,
 } from '@sylvie/types';
+
+import { buildContentReferences } from './references';
 
 export type ContentIssueSeverity = 'error' | 'warning';
 
@@ -24,6 +29,8 @@ export interface ContentAssetChecks {
   enemySpriteExists?: (name: string) => boolean;
   mapExists?: (mapId: string) => boolean;
   backgroundExists?: (name: string) => boolean;
+  cutsceneVideoExists?: (name: string) => boolean;
+  cutsceneImageExists?: (name: string) => boolean;
 }
 
 export interface ContentValidationOptions {
@@ -911,6 +918,204 @@ export function validateContentPack(
     ) {
       warn('asset.icon', `achievements[${index}].icon`, `缺少成就图标：${achievement.icon}`);
     }
+  }
+
+  // ---------------- 剧情演出（Cutscene） ----------------
+
+  const knownFlags = new Set(buildContentReferences(content).flags);
+  const checkCutsceneTrigger = (
+    trigger: CutsceneTriggerDef,
+    path: string,
+  ): void => {
+    if (!trigger || typeof trigger !== 'object') {
+      error('cutscene.trigger', path, '剧情演出触发器格式无效');
+      return;
+    }
+    switch (trigger.type) {
+      case 'flag':
+        if (!trigger.flag?.trim()) {
+          error('cutscene.trigger.flag', path, '旗帜触发器缺少 flag');
+        } else if (!knownFlags.has(trigger.flag)) {
+          warn(
+            'cutscene.trigger.flag',
+            path,
+            `旗帜触发器引用了未在内容包中出现的旗帜：${trigger.flag}`,
+          );
+        }
+        break;
+      case 'achievement':
+        if (!trigger.achievementId?.trim()) {
+          error('cutscene.trigger.achievement', path, '成就触发器缺少 achievementId');
+        } else if (
+          !content.achievements.some((entry) => entry.id === trigger.achievementId)
+        ) {
+          error(
+            'cutscene.trigger.achievement',
+            path,
+            `成就触发器引用了不存在的成就：${trigger.achievementId}`,
+          );
+        }
+        break;
+      case 'enter-map':
+        if (!trigger.mapId?.trim()) {
+          error('cutscene.trigger.map', path, '地图触发器缺少 mapId');
+        } else if (!hasMap(trigger.mapId)) {
+          error(
+            'cutscene.trigger.map',
+            path,
+            `地图触发器引用了不存在的地图：${trigger.mapId}`,
+          );
+        }
+        break;
+      case 'manual':
+        break;
+      default:
+        error('cutscene.trigger', path, '未知的剧情演出触发器类型');
+    }
+  };
+
+  const checkDuration = (
+    value: number | undefined,
+    path: string,
+    label: string,
+  ): void => {
+    if (
+      value !== undefined &&
+      (typeof value !== 'number' || !Number.isFinite(value) || value < 0)
+    ) {
+      error('cutscene.duration', path, `${label}必须是非负有限数字`);
+    }
+  };
+
+  const checkCutsceneStep = (
+    step: CutsceneStepDef,
+    path: string,
+  ): void => {
+    if (!step || typeof step !== 'object') {
+      error('cutscene.step', path, '剧情演出步骤格式无效');
+      return;
+    }
+    if (step.skippable !== undefined && typeof step.skippable !== 'boolean') {
+      error('cutscene.step', `${path}.skippable`, 'skippable 必须是布尔值');
+    }
+    for (const [effectIndex, effect] of (step.effects ?? []).entries()) {
+      checkEffect(effect, `${path}.effects[${effectIndex}]`);
+    }
+    switch (step.type) {
+      case 'video':
+        if (!step.src?.trim()) {
+          error('cutscene.video', `${path}.src`, '视频步骤缺少 src');
+        } else if (
+          options.assets?.cutsceneVideoExists &&
+          !options.assets.cutsceneVideoExists(step.src)
+        ) {
+          warn('asset.video', `${path}.src`, `缺少剧情视频资源：${step.src}`);
+        }
+        if (
+          step.volume !== undefined &&
+          (typeof step.volume !== 'number' ||
+            !Number.isFinite(step.volume) ||
+            step.volume < 0 ||
+            step.volume > 1)
+        ) {
+          error('cutscene.video', `${path}.volume`, '视频音量必须在 0-1 之间');
+        }
+        checkDuration(step.fallbackDuration, `${path}.fallbackDuration`, '兜底停留时间');
+        break;
+      case 'image':
+        if (!step.src?.trim()) {
+          error('cutscene.image', `${path}.src`, '图片步骤缺少 src');
+        } else if (
+          options.assets?.cutsceneImageExists &&
+          !options.assets.cutsceneImageExists(step.src)
+        ) {
+          warn('asset.image', `${path}.src`, `缺少剧情图片资源：${step.src}`);
+        }
+        if (step.fit !== undefined && step.fit !== 'cover' && step.fit !== 'contain') {
+          error('cutscene.image', `${path}.fit`, '图片 fit 只能是 cover 或 contain');
+        }
+        checkDuration(step.duration, `${path}.duration`, '图片时长');
+        break;
+      case 'text':
+        if (!step.text?.trim()) {
+          error('cutscene.text', `${path}.text`, '文本步骤内容不能为空');
+        }
+        checkDuration(step.duration, `${path}.duration`, '文本时长');
+        break;
+      case 'wait':
+        if (
+          typeof step.duration !== 'number' ||
+          !Number.isFinite(step.duration) ||
+          step.duration < 0
+        ) {
+          error('cutscene.wait', `${path}.duration`, '等待步骤需要非负有限 duration');
+        }
+        break;
+      case 'fade':
+        checkDuration(step.duration, `${path}.duration`, '淡入淡出时长');
+        if (
+          step.direction !== undefined &&
+          step.direction !== 'in' &&
+          step.direction !== 'out'
+        ) {
+          error('cutscene.fade', `${path}.direction`, 'fade.direction 只能是 in 或 out');
+        }
+        break;
+      case 'flash':
+        checkDuration(step.duration, `${path}.duration`, '闪光时长');
+        break;
+      case 'command':
+        if (!step.command?.trim()) {
+          error('cutscene.command', `${path}.command`, '命令步骤缺少 command');
+        }
+        if (
+          step.args !== undefined &&
+          (typeof step.args !== 'object' || step.args === null || Array.isArray(step.args))
+        ) {
+          error('cutscene.command', `${path}.args`, 'command.args 必须是对象');
+        }
+        break;
+      default:
+        error('cutscene.step', `${path}.type`, '未知的剧情演出步骤类型');
+    }
+  };
+
+  const checkCutscene = (cutsceneId: string, def: CutsceneDef): void => {
+    const path = `cutscenes.${cutsceneId}`;
+    if (!def || typeof def !== 'object') {
+      error('cutscene.def', path, '剧情演出定义格式无效');
+      return;
+    }
+    if (def.id !== cutsceneId) {
+      warn('cutscene.id', `${path}.id`, '键名与剧情演出 id 不一致');
+    }
+    if (def.title !== undefined && typeof def.title !== 'string') {
+      error('cutscene.title', `${path}.title`, 'title 必须是字符串');
+    }
+    if (def.once !== undefined && typeof def.once !== 'boolean') {
+      error('cutscene.once', `${path}.once`, 'once 必须是布尔值');
+    }
+    if (def.skippable !== undefined && typeof def.skippable !== 'boolean') {
+      error('cutscene.skippable', `${path}.skippable`, 'skippable 必须是布尔值');
+    }
+    if (!Array.isArray(def.steps) || def.steps.length === 0) {
+      error('cutscene.steps', `${path}.steps`, '剧情演出至少需要一个步骤');
+    } else {
+      def.steps.forEach((step, index) => checkCutsceneStep(step, `${path}.steps[${index}]`));
+    }
+    if (def.triggers !== undefined) {
+      if (!Array.isArray(def.triggers)) {
+        error('cutscene.triggers', `${path}.triggers`, 'triggers 必须是数组');
+      } else {
+        def.triggers.forEach((trigger, index) =>
+          checkCutsceneTrigger(trigger, `${path}.triggers[${index}]`),
+        );
+      }
+    }
+  };
+
+  for (const [cutsceneId, def] of Object.entries(content.cutscenes ?? {})) {
+    checkCutscene(cutsceneId, def);
   }
 
   return issues;
