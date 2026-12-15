@@ -4,6 +4,7 @@ export * from './i18n';
 export * from './data/achievements';
 export * from './data/characters';
 export * from './data/companions';
+export * from './data/cutscenes';
 export * from './data/dialogues';
 export * from './data/encounters';
 export * from './data/enemies';

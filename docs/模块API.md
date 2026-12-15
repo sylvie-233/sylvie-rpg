@@ -31,11 +31,12 @@ UI / 场景适配（contents/<game>/ui、contents/<game>/game）
 | `@sylvie/rpg-status` | `applyActiveStatus`、`statusEffectiveStats`、`tickActiveStatuses` | 状态效果 |
 | `@sylvie/rpg-puzzle` | `toggleSwitch`、`puzzleView` | 机关解谜 |
 | `@sylvie/rpg-combat` | `TurnBattle`、`chooseAutoBattleAction`、`BattleModifiers`、`PartyRow`、`SkillDef.cooldown` | 回合制战斗 |
+| `@sylvie/rpg-cutscene` | `diffCutsceneSignals`、`matchCutsceneTrigger`、`collectTriggeredCutscenes`、`CutsceneRunner`、`stepAutoAdvanceMs` | 剧情演出触发与步骤运行 |
 | `@sylvie/rpg-input` | `InputBindings`、`resolveGamepadActions`、`pickFocusTarget` | 键鼠 / 手柄 |
 | `@sylvie/rpg-audio` | `AudioService`、`createAudioManager`、`collectBgmPreloadAssets` | 文件音频 + 程序化回退 |
 | `@sylvie/rpg-i18n` | `createTranslator`、`createLocaleStore`、`localeFontFamily` | 文本 key、回退、复数与格式化 |
 | `@sylvie/rpg-core` | 转发以上运行时模块 | 兼容聚合 |
-| `@sylvie/rpg-session` | `RpgSession`、`createSaveCodec`、`createGameSaveService`、`memberStats`、`buildBattleParty` | 会话引擎 |
+| `@sylvie/rpg-session` | `RpgSession`（含 `pollCutsceneTriggers` / `advanceCutscene` / `skipCutscene` / `playCutscene`）、`createSaveCodec`、`createGameSaveService`、`memberStats`、`buildBattleParty` | 会话引擎 |
 
 ## 表现层包
 
@@ -44,6 +45,7 @@ UI / 场景适配（contents/<game>/ui、contents/<game>/game）
 | `@sylvie/rpg-phaser-world` | `GridWorldController`、`GridWorldConfig`、`GridWorldHooks`、`createWorldEntitySprite` |
 | `@sylvie/rpg-phaser-battle` | `BattleStage`、`createObjectPool` |
 | `@sylvie/rpg-phaser-fx` | `ShaderEffectLayer`、`AmbientLightLayer` |
+| `@sylvie/rpg-phaser-cutscene` | `PhaserCutsceneDirector`、`parseCutsceneColor`（镜头/等待/自定义命令） |
 | `@sylvie/rpg-phaser` | `AssetManifest`、`SceneRouter`（兼容聚合） |
 | `@sylvie/rpg-react` | `RpgAssetProvider`、`GameControllerProvider`、UI 原语、`useGameController` |
 | `@sylvie/rpg-react-dialogue` | `DialogueBox` |

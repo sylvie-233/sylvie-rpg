@@ -12,6 +12,40 @@ const minimapModules = import.meta.glob('../assets/minimaps/*.png', {
   eager: true,
   import: 'default',
 }) as Record<string, string>;
+const cutsceneVideoModules = {
+  ...(import.meta.glob('../assets/cutscenes/*.webm', {
+    eager: true,
+    query: '?url',
+    import: 'default',
+  }) as Record<string, string>),
+  ...(import.meta.glob('../assets/cutscenes/*.mp4', {
+    eager: true,
+    query: '?url',
+    import: 'default',
+  }) as Record<string, string>),
+};
+const cutsceneImageModules = {
+  ...(import.meta.glob('../assets/cutscenes/*.png', {
+    eager: true,
+    query: '?url',
+    import: 'default',
+  }) as Record<string, string>),
+  ...(import.meta.glob('../assets/cutscenes/*.jpg', {
+    eager: true,
+    query: '?url',
+    import: 'default',
+  }) as Record<string, string>),
+  ...(import.meta.glob('../assets/cutscenes/*.jpeg', {
+    eager: true,
+    query: '?url',
+    import: 'default',
+  }) as Record<string, string>),
+  ...(import.meta.glob('../assets/cutscenes/*.webp', {
+    eager: true,
+    query: '?url',
+    import: 'default',
+  }) as Record<string, string>),
+};
 
 function toMap(modules: Record<string, string>): Record<string, string> {
   const map: Record<string, string> = {};
@@ -22,9 +56,22 @@ function toMap(modules: Record<string, string>): Record<string, string> {
   return map;
 }
 
+function toMediaMap(modules: Record<string, string>): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const [path, url] of Object.entries(modules)) {
+    const file = path.split('/').pop() ?? path;
+    const key = file.replace(/\.[^.]+$/, '');
+    map[key] = url;
+    map[file] = url;
+  }
+  return map;
+}
+
 const ICONS = toMap(iconModules);
 const PORTRAITS = toMap(portraitModules);
 const MINIMAPS = toMap(minimapModules);
+const CUTSCENE_VIDEOS = toMediaMap(cutsceneVideoModules);
+const CUTSCENE_IMAGES = toMediaMap(cutsceneImageModules);
 
 export function iconUrl(name: string): string {
   return ICONS[name] ?? ICONS.herb ?? '';
@@ -39,4 +86,18 @@ export function portraitUrl(name: string | null | undefined): string {
 
 export function minimapUrl(mapId: string | null | undefined): string {
   return mapId ? (MINIMAPS[mapId] ?? '') : '';
+}
+
+export function cutsceneAssetUrl(kind: 'video' | 'image', src: string): string {
+  const value = src.trim();
+  if (!value) {
+    return '';
+  }
+  if (/^(data:|blob:|https?:|\/)/i.test(value)) {
+    return value;
+  }
+  const file = value.split('/').pop() ?? value;
+  const key = file.replace(/\.[^.]+$/, '');
+  const map = kind === 'video' ? CUTSCENE_VIDEOS : CUTSCENE_IMAGES;
+  return map[file] ?? map[key] ?? '';
 }

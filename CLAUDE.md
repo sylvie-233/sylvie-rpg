@@ -24,6 +24,7 @@
   - `packages/rpg-items`：**可复用**物品经济（背包、掉落、商店价格/库存、合成、快捷栏、装备套装加成）；
   - `packages/rpg-companion`：**可复用**伙伴/宠物（解锁条件、同行选择、好感喂食、主动技能、全队属性光环、战斗数据与菜单视图）；
   - `packages/rpg-narrative`：**可复用**叙事（任务状态机、对话运行器）；
+  - `packages/rpg-cutscene`：**可复用**剧情演出核心（触发信号差异/匹配/一次性规则、步骤运行器与计时摘要）；
   - `packages/rpg-progression`：**可复用**成长（属性、队伍、天赋树、羁绊、成就、图鉴）；
   - `packages/rpg-world`：**可复用**世界（游戏时钟、天气、事件总线）；
   - `packages/rpg-status`：**可复用**状态效果（DoT/HoT、属性倍率、行动/技能封锁、解除与场景结算）；
@@ -35,11 +36,12 @@
   - `packages/rpg-i18n`：**可复用**本地化模块（文本 key、语言回退、插值/复数、Intl 格式化、字体映射、语言注册表与 `translateDeep` 快照翻译）；`rpg-react` 的 `RpgI18nProvider` / `useTranslate` 提供 UI 词条上下文；
   - `packages/rpg-session`：**可复用**会话引擎（以 `RpgContentPack` 驱动探索/对话/任务/战斗/商店/存档/结局）；
   - `packages/rpg-phaser-world`：**可复用** Phaser 网格世界（移动/碰撞/实体贴图/对象属性/按键）；
+  - `packages/rpg-phaser-cutscene`：**可复用** Phaser 剧情演出导演（镜头平移/缩放/震动/闪光/淡入淡出/复位与自定义命令）；
   - `packages/rpg-phaser-battle`：**可复用** Phaser 战斗舞台；
   - `packages/rpg-phaser-fx`：**可复用** Phaser Shader 效果层与昼夜环境光；
   - `packages/rpg-phaser`：**兼容聚合包**（资源清单、场景路由，转发 world/battle/fx）；
   - `packages/rpg-react`：**可复用** React UI 基础包（资源注入、UI 原语、主题、`useGameController`）；
-  - `packages/rpg-react-dialogue` / `rpg-react-battle` / `rpg-react-save` / `rpg-react-settings` / `rpg-react-hud`：按功能拆分的 React 组件包（对话/战斗/存档/设置/HUD）；
+  - `packages/rpg-react-dialogue` / `rpg-react-battle` / `rpg-react-save` / `rpg-react-settings` / `rpg-react-hud` / `rpg-react-cutscene`：按功能拆分的 React 组件包（对话/战斗/存档/设置/HUD/剧情演出播放器）；
   - `packages/rpg-content-tools`：**内容工具**（引用/数值/资源校验、共享图集校验 `atlas`、线性对话 DSL；`@sylvie/rpg-content-tools/editor-io` 提供仅 Node 的版本指纹、乐观并发与原子写入）；
   - `packages/tsconfig` / `packages/eslint-config`：共享配置；
   - `contents/`：**游戏自定义层**，与可复用的 `packages/` 分离；每个游戏一个子目录：
@@ -123,7 +125,7 @@ python scripts/generate-icons.py
 
 ### 内容创作工具（`packages/rpg-content-tools/src/`）
 
-- `validateContentPack(content, options)`：引用完整性、数值范围、可选资源文件检查（含遭遇 `victoryEffects` 与成就图标/资源清单）；
+- `validateContentPack(content, options)`：引用完整性、数值范围、可选资源文件检查（含遭遇 `victoryEffects`、成就图标、剧情演出触发器/步骤/媒体资源）；
 - `atlas`：`validateAtlasDocument` / `readPngDimensions` / 名称清洗 / 动画参数归一化，供精灵表编辑器、API 与 `validate:content` 共用；
 - `@sylvie/rpg-content-tools/editor-io`（仅 Node）：内容版本 SHA-256 指纹、乐观并发冲突检测、临时文件 + rename 原子写入；
 - `schema/content-pack.schema.json` + `parseContentPack`：TypeScript 类型生成 JSON Schema，AJV 运行时校验；
@@ -144,6 +146,7 @@ python scripts/generate-icons.py
 - `quests.json` + `quests.ts`：主线与支线阶段、条件、奖励；任务编辑器直接读写 JSON；
 - `achievements.json` + `achievements.ts`：成就标题、描述、隐藏标记与 AND/OR 解锁条件树；成就编辑器直接读写 JSON；
 - `dialogues.json`：对话节点图唯一数据源（条件路由、选项、效果、编辑器 layout 坐标）；`dialogues.ts` 只负责导入并导出 `DIALOGUES`；
+- `cutscenes.json` + `cutscenes.ts`：剧情演出定义（视频/图片/文本/等待/淡入淡出/闪光/宿主命令步骤与旗帜/成就/进图触发）；
 - `shops.ts`：商店货单；
 - `maps.ts` + `maps.json`：地图名、尺寸、安全区与遭遇表（由脚本生成）；
 - `weathers.ts`：晴朗 / 细雨 / 薄雾 / 落雪 / 雷雨定义与轮换规则；
@@ -183,6 +186,7 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-save`：`save` 槽位、序列化、校验和与缩略图；
 - `@sylvie/rpg-items`：`inventory` / `loot` / `shop` / `crafting` / `quick-slots` / `sets`；
 - `@sylvie/rpg-narrative`：`quests` / `dialogue`；
+- `@sylvie/rpg-cutscene`：剧情演出触发差异/匹配/一次性规则、`CutsceneRunner` 与步骤计时摘要；
 - `@sylvie/rpg-progression`：`stats` / `party` / `skill-tree` / `affinity` / `achievements` / `bestiary`；
 - `@sylvie/rpg-world`：`clock` / `weather` / `events` / `schedule` / `lighting`；
 - `@sylvie/rpg-status`：`status` 状态定义、持续结算、属性倍率与封锁；
@@ -251,7 +255,9 @@ python scripts/generate-icons.py
 
 **精灵表编辑器**：`apps/sprite-editor` 的 `src/lib/sprite-model.ts` 提供网格切分、alpha 连通区域自动查找、固定列数打包、动画分组与 TexturePacker JSON Hash 生成；支持选区帧重排/编号、统一 `sourceSize` trim、动画成员/FPS/repeat/yoyo 编辑并写入顶层 `animationSettings`；`GET/POST /api/atlas` 提供已有图集资产库、打开重打包、引用扫描、覆盖确认与原子保存；切分可“送入制作器”；共享 `validateAtlasDocument` / `readPngDimensions` 同时用于编辑器、API 与 `validate:content`；`@sylvie/rpg-phaser` 的 `AssetManifest.atlases` / `AnimationAsset`（含 `frameRate`/`repeat`/`yoyo`）与 `contents/moonlit/game/src/assets.ts` 负责运行时加载；世界场景用 `GridWorldConfig.playerIdleFrames` 指定 atlas 字符串帧名，使用说明见 `docs/精灵表编辑器.md`。
 
-**编辑器闭环**：六个编辑器共享 `@sylvie/rpg-content-tools` 的引用/校验/图集/写入底座，地图 NPC ↔ 对话可双向跳转（`?dialogue=` / `?map=&object=`），物品/敌人/任务/成就可深链到对应编辑器；地图、对话、任务、数据表、成就保存均接入版本冲突保护；数据表与成就编辑器按请求从磁盘刷新 JSON 引用与资源；`pnpm validate:content` 同时校验内容包、地图对象、图集 PNG/JSON/尺寸/动画与地图 NPC 引用；详见 `docs/内容开发闭环.md`。
+**编辑器闭环**：六个编辑器共享 `@sylvie/rpg-content-tools` 的引用/校验/图集/写入底座，地图 NPC ↔ 对话可双向跳转（`?dialogue=` / `?map=&object=`），物品/敌人/任务/成就可深链到对应编辑器；地图、对话、任务、数据表、成就保存均接入版本冲突保护；数据表与成就编辑器按请求从磁盘刷新 JSON 引用与资源；`pnpm validate:content` 同时校验内容包、地图对象、图集 PNG/JSON/尺寸/动画、剧情演出与地图 NPC 引用；详见 `docs/内容开发闭环.md`。
+
+**剧情演出系统**：`@sylvie/rpg-cutscene` 负责旗帜/成就/进图触发差异与一次性规则；`RpgSession` 提供 `pollCutsceneTriggers` / `advanceCutscene` / `skipCutscene` / `playCutscene`，用 `UiMode='cutscene'` 锁定世界输入并在 `GameState.playedCutscenes` 记录已播放演出；`@sylvie/rpg-react-cutscene` 的 `CutscenePlayer` 渲染视频/图片/字幕/等待/淡入淡出/闪光/宿主命令；`WorldScene` 通过 `@sylvie/rpg-phaser-cutscene` 执行 `camera.*` 命令并额外提供 `world.refresh`（重载地图使旗帜控制的隐藏对象/地图变化生效）。内容位于 `contents/moonlit/content/src/data/cutscenes.json`，媒体位于 `contents/moonlit/ui/assets/cutscenes/`；详见 `docs/剧情演出.md`。
 
 **编辑器部署**：`scripts/docker-compose.yml` 用同一个镜像运行 `sylvie-map-editor`（5175）、`sylvie-dialogue-editor`（5176）、`sylvie-sprite-editor`（5177）、`sylvie-quest-editor`（5178）、`sylvie-data-editor`（5179）与 `sylvie-achievement-editor`（5180），将 `rpg-monorepo/contents` 挂载到 `/app/contents` 以便写回内容；根目录 `manage.ps1` 提供 up/down/build/logs/status/validate/backup/dev 等操作（`-Target sprite` / `-Target quest` / `-Target data` / `-Target achievement` 可单独操作对应编辑器）。Dockerfile 在 `rpg-monorepo/docker/editors.Dockerfile`，说明见 `scripts/README.md`。
 
@@ -304,8 +310,9 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-input`：10 项绑定/手柄/焦点导航测试；
 - `@sylvie/rpg-audio`：9 项混音/SFX/BGM/文件缓存/预加载/后端回退测试；
 - `@sylvie/rpg-i18n`：7 项回退/插值/复数/格式化/语言注册表/字体/深度翻译测试；
-- `@sylvie/rpg-content-tools`：34 项校验/Schema/DSL/内容引用/资源清单/PNG 占位图/图集共享校验/编辑文件原子写入与版本冲突测试；
-- `@sylvie/rpg-session`：12 项 vitest（通用会话、时间推进、天气推进、队伍互换、装备隔离与后备换装、天赋点与升级、状态机流转、旧档补全与净化、语言切换快照翻译、成就元数据透传与自定义键，不依赖本作内容）；
+- `@sylvie/rpg-content-tools`：36 项校验/Schema/DSL/内容引用/资源清单/PNG 占位图/图集共享校验/剧情演出校验/编辑文件原子写入与版本冲突测试；
+- `@sylvie/rpg-cutscene`：32 项触发差异/匹配/一次性规则、播放器步骤边界、运行器与计时摘要测试；
+- `@sylvie/rpg-session`：15 项 vitest（通用会话、时间推进、天气推进、队伍互换、装备隔离与后备换装、天赋点与升级、状态机流转、旧档补全与净化、语言切换快照翻译、成就元数据透传与自定义键、剧情演出触发/跳过/存档记录，不依赖本作内容）；
 - `@sylvie/game`：8 项 vitest（桥接存档/继续、战斗指令、商店、音频设置、无障碍设置、按键绑定、无 localStorage 存档失败、调试动作）；
 - `@sylvie/map-editor`：27 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象/锁定、尺寸调整、序列化、方形笔刷、对象复制、图层重排、矩形选区/剪贴板/快速补格、资源/图集引用与保存安全）；
 - `@sylvie/dialogue-editor`：29 项 vitest（节点改名/删除、端口连线、校验、自动布局、规范化、标签备注、节点搜索、统计、预览路径覆盖、羁绊/机关/任务语义、空文本效果与选项兜底、预览情景、任意节点起步）；
@@ -313,9 +320,11 @@ python scripts/generate-icons.py
 - `@sylvie/quest-editor`：39 项 vitest（新建/容错规范化/引用校验/阶段操作/条件类型、流程索引与诊断、任务沙盒状态机/HUD/奖励、撤销重做历史、服务端版本与校验）；
 - `@sylvie/data-editor`：64 项 vitest（默认值、规范化、引用/资源/阶段/解毒同步校验、CSV 往返/差异/合并、批量数值编辑、自动战斗结束状态、确定性种子、请求级上下文与服务端版本）；
 - `@sylvie/rpg-phaser-battle`：2 项对象池测试；
+- `@sylvie/rpg-phaser-cutscene`：25 项镜头/命令/颜色解析与参数回退测试；
+- `@sylvie/rpg-react-cutscene`：9 项播放器资源解析/音量/确认步骤/进度工具测试；
 - `@sylvie/achievement-editor`：29 项 vitest（默认值、规范化、嵌套条件/可选语义/形状容错校验、摘要、敌人旗帜引用索引、列表筛选重排、条件模拟器、服务端动态读取与版本）；
-- 全仓当前共 **452 项** vitest 测试；
-- `apps/desktop/scripts/e2e-smoke.mjs`：真实打包产物的 Electron Playwright E2E（标题 → 新游戏 → 中英切换 → 存档 → 回标题 → 读档 → 切换地图 → 隐藏圣所 → 对话 → 商店 → 战斗（按需纹理）→ 结局），使用临时 userData；
+- 全仓当前共 **523 项** vitest 测试；
+- `apps/desktop/scripts/e2e-smoke.mjs`：真实打包产物的 Electron Playwright E2E（标题 → 新游戏 → 中英切换 → 存档 → 回标题 → 读档 → 切换地图 → 隐藏圣所 → 剧情演出（视频/图片/跳过/镜头命令与地图刷新）→ 对话 → 商店 → 战斗（按需纹理）→ 结局），使用临时 userData；
 - 打包后的 Electron 已通过 Playwright `_electron` 验证窗口、资源与 IPC 存档文件。
 
 ## 代码约定
@@ -335,7 +344,7 @@ python scripts/generate-icons.py
 - 键盘按键重映射已接入设置与 Phaser 热更新；手柄方向键/A/B/Start 已接入 UI 焦点导航；设置支持界面文字缩放、减少动效、高对比度与简体中文/English 切换；内容词条以中文原文为 key，缺失回退中文；无官方云后端；
 - 成就/图鉴已接入菜单与存档；成就元数据（点数/分类/图标）已透传 UI 快照；`custom` 条件键可通过 `RpgSession.setCustomKey` 由游戏逻辑写入并随存档补全；内容包与通用会话已拆分；
 - 地图编辑器支持单 tileset、未压缩图块层与第一个对象层、1–3 格笔刷、对象复制、矩形选区/剪贴板粘贴盖章；服务端按真实资源校验 NPC 贴图/图集动画/帧，保存前拒绝 error 级内容问题并带版本冲突保护；不支持无限地图、自动图块与多对象层编辑；
-- 对话编辑器使用结构化条件（AND）与自由节点画布，支持节点标签/备注、跨对话节点搜索/统计、预览情景与任意节点起步；暂不支持 Yarn 任意表达式、OR 条件组、节点分组与本地化表；
+- 剧情演出：支持旗帜/成就/进入地图触发的一次性（可配置重播）演出，视频/图片/文本/等待/淡入淡出/闪光与 Phaser 镜头命令；步骤可携带 `effects`，`world.refresh` 可重新载入地图让隐藏对象/地图变化生效；支持跳过、存档记录与英文词条；当前内容以 `cutscenes.json` 维护，暂无独立可视化演出编辑器与逐帧动画/语音字幕；
 - 精灵表编辑器支持单图集、固定网格打包、动画成员/FPS/循环/往返与 `animationSettings` 运行时元数据、已有图集资产库/覆盖确认/切分送制作器；暂不支持九宫格、手动 Trim 边界、紧密装箱、旋转或多图集；
 - 世界时间/昼夜/天气已接入移动、旅店休息、存档、HUD、遇敌倍率、元素/命中战斗修正、NPC 日程与 GPU Shader 天气层；昼夜环境光已接入，动态逐光源与环境音钩子待接入；
 - 队伍编组已接入出战/后备、队长、前/后排站位与菜单；后排降低物理输出与承受，敌方单体攻击优先前排；当前剧情有 4 名角色，星光试炼后星见者加入；出战位 3 人，后备 UI 开始实际使用；
@@ -361,5 +370,6 @@ python scripts/generate-icons.py
 - `docs/数据表编辑器.md`：物品/技能/敌人 JSON、字段说明、CSV 列格式、自动战斗预览、校验与 API；
 - `docs/成就编辑器.md`：成就 JSON、AND/OR 条件树、图鉴预览、校验与 API；
 - `docs/内容开发闭环.md`：内容引用、双向跳转、地图/对话/对象校验与游戏联调流程；
+- `docs/剧情演出.md`：剧情演出内容格式、触发与存档、React 播放器、Phaser 镜头命令与复用接入；
 - `scripts/README.md`：六个编辑器的 Docker Compose 部署、内容挂载与运维说明；
 - 各框架包与内容包内 `README.md`：模块列表与最小用法。

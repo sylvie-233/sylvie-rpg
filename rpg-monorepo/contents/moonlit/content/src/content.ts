@@ -3,6 +3,7 @@ import type { RpgContentPack } from '@sylvie/types';
 import { ACHIEVEMENTS } from './data/achievements';
 import { CHARACTERS } from './data/characters';
 import { COMPANIONS } from './data/companions';
+import { CUTSCENES } from './data/cutscenes';
 import { DIALOGUES } from './data/dialogues';
 import { ENCOUNTERS } from './data/encounters';
 import { ENHANCEMENTS } from './data/enhancements';
@@ -38,6 +39,7 @@ export const MOONLIT_CONTENT: RpgContentPack = {
   shops: SHOPS,
   maps: MAPS,
   achievements: ACHIEVEMENTS,
+  cutscenes: CUTSCENES,
   recipes: RECIPES,
   enhancements: ENHANCEMENTS,
   puzzles: PUZZLES,

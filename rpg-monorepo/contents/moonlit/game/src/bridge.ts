@@ -46,6 +46,11 @@ const PLAYTIME_TICK_MS = 10000;
 
 export type ThumbnailProvider = () => Promise<string | null>;
 
+export type CutsceneCommandHandler = (
+  command: string,
+  args?: Record<string, unknown>,
+) => Promise<void> | void;
+
 export interface RpgBridgeOptions {
   storage?: SaveStorage;
   now?: () => number;
@@ -130,6 +135,8 @@ export class RpgBridge implements GameController {
   private thumbnailProvider?: ThumbnailProvider;
   private wasBattle = false;
   private autoBattle = false;
+  private cutsceneCommandHandler: CutsceneCommandHandler | null = null;
+  private cutsceneCommandWaiters: Array<() => void> = [];
   private autoTimer: ReturnType<typeof setTimeout> | null = null;
   private saveSlots: SaveSummary[] = SAVE_SLOTS.map((slot) => emptySaveSummary(slot));
   private state: UiState;
@@ -173,6 +180,10 @@ export class RpgBridge implements GameController {
 
   dispose(): void {
     this.clearAutoTimer();
+    this.setCutsceneCommandHandler(null);
+    for (const notify of this.cutsceneCommandWaiters.splice(0)) {
+      notify();
+    }
     if (this.playtimeTimer) {
       clearInterval(this.playtimeTimer);
       this.playtimeTimer = null;
@@ -302,6 +313,66 @@ export class RpgBridge implements GameController {
     this.engine.chooseDialogue(choiceIndex);
     this.playSfx('confirm');
     this.rebuild();
+  }
+
+  advanceCutscene(): void {
+    this.engine.advanceCutscene();
+    this.rebuild();
+  }
+
+  skipCutscene(): void {
+    this.engine.skipCutscene();
+    this.rebuild();
+  }
+
+  runCutsceneCommand(
+    command: string,
+    args?: Record<string, unknown>,
+  ): Promise<void> | void {
+    const handler = this.cutsceneCommandHandler;
+    if (handler) {
+      return handler(command, args);
+    }
+    // 场景切换（战斗结束回到世界或地图刷新）期间可能短暂没有处理器：
+    // 等待场景重新注册，超时后直接继续，避免演出卡死。
+    return new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const finish = (): void => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        clearTimeout(timer);
+        const index = this.cutsceneCommandWaiters.indexOf(finish);
+        if (index >= 0) {
+          this.cutsceneCommandWaiters.splice(index, 1);
+        }
+        try {
+          const next = this.cutsceneCommandHandler;
+          if (!next) {
+            resolve();
+            return;
+          }
+          Promise.resolve(next(command, args)).then(resolve, reject);
+        } catch (error) {
+          reject(error);
+        }
+      };
+      const timer = setTimeout(finish, 1600);
+      this.cutsceneCommandWaiters.push(finish);
+    });
+  }
+
+  /** 由世界场景注册/注销剧情演出的场景命令执行器 */
+  setCutsceneCommandHandler(handler: CutsceneCommandHandler | null): void {
+    this.cutsceneCommandHandler = handler;
+    if (!handler) {
+      return;
+    }
+    const waiters = this.cutsceneCommandWaiters.splice(0);
+    for (const notify of waiters) {
+      notify();
+    }
   }
 
   openMenu(tab: MenuTab = 'inventory'): void {
@@ -675,6 +746,12 @@ export class RpgBridge implements GameController {
     this.rebuild();
   }
 
+  /** 调试钩子：直接播放指定剧情演出（自动化冒烟/调试用） */
+  debugStartCutscene(cutsceneId: string): void {
+    this.engine.playCutscene(cutsceneId);
+    this.rebuild();
+  }
+
   /** 调试钩子：直接切换到指定地图与出生点（自动化冒烟测试用） */
   debugEnterMap(mapId: string, spawn: string): void {
     this.engine.debugWarp(mapId, spawn);
@@ -731,6 +808,7 @@ export class RpgBridge implements GameController {
 
   private rebuild(): void {
     this.engine.checkAchievements();
+    this.engine.pollCutsceneTriggers();
     const snapshot = this.engine.buildSnapshot(
       this.ready,
       this.saveSlots,

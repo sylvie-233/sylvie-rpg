@@ -168,4 +168,16 @@ export const EN_WORLD_MESSAGES: Record<string, string> = {
   '邀请星见者加入队伍。': 'Invite the Star Seer to join the party.',
   '铁匠的恩人': 'Benefactor of the Blacksmith',
   '骑士的誓言': 'Oath of the Knight',
+  '古树倒下': 'The Ancient Tree Falls',
+  '击败森林守护者后播放：视频回顾、镜头震动闪光，并刷新地图使守护者消失。':
+    'Plays after defeating the Forest Guardian: a video flashback, camera shake and flash, then a map refresh so the Guardian disappears.',
+  '古树缓缓倒下，林间的雾气随之散开。':
+    'The ancient tree falls slowly, and the forest mist begins to clear.',
+  '旁白': 'Narrator',
+  '达成「星见之间」成就后播放的图片剧情演出。':
+    'Image cutscene played after unlocking the "Star Seer Sanctum" achievement.',
+  '星光穿过穹顶，照亮了沉睡的星之祭坛。':
+    'Starlight pours through the dome and illuminates the sleeping Star Altar.',
+  '星见者留下的指引，正在此处等待来人。':
+    'The guidance left by the Star Seer waits here for the one who would come.',
 };

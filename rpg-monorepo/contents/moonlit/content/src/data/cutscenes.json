@@ -1,0 +1,80 @@
+{
+  "treant_falls": {
+    "id": "treant_falls",
+    "title": "古树倒下",
+    "description": "击败森林守护者后播放：视频回顾、镜头震动闪光，并刷新地图使守护者消失。",
+    "triggers": [
+      {
+        "type": "flag",
+        "flag": "treant_defeated"
+      }
+    ],
+    "once": true,
+    "skippable": true,
+    "steps": [
+      {
+        "type": "video",
+        "src": "forest-restored",
+        "volume": 0.8,
+        "fallbackDuration": 1200
+      },
+      {
+        "type": "text",
+        "speaker": "旁白",
+        "text": "古树缓缓倒下，林间的雾气随之散开。",
+        "duration": 1800
+      },
+      {
+        "type": "command",
+        "command": "camera.shake",
+        "args": {
+          "duration": 700,
+          "intensity": 0.01
+        }
+      },
+      {
+        "type": "command",
+        "command": "camera.flash",
+        "args": {
+          "duration": 320,
+          "color": "#e8ffd8"
+        }
+      },
+      {
+        "type": "command",
+        "command": "world.refresh",
+        "args": {
+          "reason": "cutscene"
+        }
+      }
+    ]
+  },
+  "star_sanctum_found": {
+    "id": "star_sanctum_found",
+    "title": "星见之间",
+    "description": "达成「星见之间」成就后播放的图片剧情演出。",
+    "triggers": [
+      {
+        "type": "achievement",
+        "achievementId": "star_sanctum_found"
+      }
+    ],
+    "once": true,
+    "skippable": true,
+    "steps": [
+      {
+        "type": "image",
+        "src": "star-sanctum",
+        "caption": "星光穿过穹顶，照亮了沉睡的星之祭坛。",
+        "duration": 2600,
+        "fit": "cover"
+      },
+      {
+        "type": "text",
+        "speaker": "旁白",
+        "text": "星见者留下的指引，正在此处等待来人。",
+        "duration": 1800
+      }
+    ]
+  }
+}

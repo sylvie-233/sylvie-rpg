@@ -9,7 +9,9 @@ import {
 import type { RpgAssetResolver } from '@sylvie/rpg-react';
 import type { GameController } from '@sylvie/types';
 
-import { iconUrl, portraitUrl } from './assets';
+import { CutscenePlayer } from '@sylvie/rpg-react-cutscene';
+
+import { cutsceneAssetUrl, iconUrl, portraitUrl } from './assets';
 import { FALLBACK_LOCALE, GAME_MESSAGES, localeFontFamily } from './i18n';
 import { BattleScreen } from './battle-screen';
 import { DebugPanel } from './debug-panel';
@@ -46,6 +48,9 @@ export function RpgOverlay({ controller }: { controller: GameController }) {
 
   useGamepadNavigation({
     onMenu: () => {
+      if (state.cutscene) {
+        return;
+      }
       if (state.mode === 'menu') {
         controller.closeMenu();
       } else if (state.mode === 'explore') {
@@ -73,25 +78,50 @@ export function RpgOverlay({ controller }: { controller: GameController }) {
           data-mode={state.mode}
           style={fontFamily ? { fontFamily } : undefined}
         >
-          {state.mode === 'title' ? <TitleScreen state={state} controller={controller} /> : null}
-          {state.mode === 'explore' ? <ExploreHud state={state} controller={controller} /> : null}
-          {state.mode === 'dialogue' ? <DialogueBox state={state} controller={controller} /> : null}
-          {state.mode === 'menu' ? <MainMenu state={state} controller={controller} /> : null}
-          {state.mode === 'shop' ? <ShopScreen state={state} controller={controller} /> : null}
-          {state.mode === 'battle' ? <BattleScreen state={state} controller={controller} /> : null}
-          {state.mode === 'gameover' ? (
-            <GameOverScreen state={state} controller={controller} />
-          ) : null}
-          {state.mode === 'ending' ? <EndingScreen state={state} controller={controller} /> : null}
-
-          {state.notification ? <Toast notification={state.notification} /> : null}
-          {debugOpen && state.ready && state.mode !== 'title' ? (
-            <DebugPanel
-              state={state}
-              controller={controller}
-              onClose={() => setDebugOpen(false)}
+          {state.cutscene ? (
+            <CutscenePlayer
+              view={state.cutscene}
+              onAdvance={() => controller.advanceCutscene()}
+              onSkip={() => controller.skipCutscene()}
+              onCommand={(command, args) => controller.runCutsceneCommand?.(command, args)}
+              resolveAsset={cutsceneAssetUrl}
+              muted={state.settings.muted}
+              volume={state.settings.masterVolume}
+              skipLabel="跳过 Esc"
             />
-          ) : null}
+          ) : (
+            <>
+              {state.mode === 'title' ? (
+                <TitleScreen state={state} controller={controller} />
+              ) : null}
+              {state.mode === 'explore' ? (
+                <ExploreHud state={state} controller={controller} />
+              ) : null}
+              {state.mode === 'dialogue' ? (
+                <DialogueBox state={state} controller={controller} />
+              ) : null}
+              {state.mode === 'menu' ? <MainMenu state={state} controller={controller} /> : null}
+              {state.mode === 'shop' ? <ShopScreen state={state} controller={controller} /> : null}
+              {state.mode === 'battle' ? (
+                <BattleScreen state={state} controller={controller} />
+              ) : null}
+              {state.mode === 'gameover' ? (
+                <GameOverScreen state={state} controller={controller} />
+              ) : null}
+              {state.mode === 'ending' ? (
+                <EndingScreen state={state} controller={controller} />
+              ) : null}
+
+              {state.notification ? <Toast notification={state.notification} /> : null}
+              {debugOpen && state.ready && state.mode !== 'title' ? (
+                <DebugPanel
+                  state={state}
+                  controller={controller}
+                  onClose={() => setDebugOpen(false)}
+                />
+              ) : null}
+            </>
+          )}
         </div>
       </RpgI18nProvider>
     </RpgAssetProvider>

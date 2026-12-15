@@ -112,6 +112,92 @@ try {
     '隐藏圣所地图应按需加载 Tiled JSON',
   );
 
+  // 剧情演出：旗帜触发视频演出，可跳过并恢复探索模式
+  await page.evaluate(() => window.__sylvieBridge.debugSetFlag('treant_defeated'));
+  await page.waitForSelector('[data-testid="rpg-cutscene"][data-step-type="video"]', {
+    timeout: 10000,
+  });
+  assert.equal(
+    await page.evaluate(() => window.__sylvieBridge.getState().mode),
+    'cutscene',
+    '旗帜触发后应进入剧情演出模式',
+  );
+  assert.equal(
+    await page.locator('[data-testid="cutscene-video"]').count(),
+    1,
+    '视频步骤应渲染 video 元素',
+  );
+  const videoInfo = await page.evaluate(() => {
+    const video = document.querySelector('[data-testid="cutscene-video"]');
+    return video
+      ? {
+          src: video.getAttribute('src') ?? '',
+          error: video.error?.code ?? null,
+        }
+      : null;
+  });
+  assert.match(videoInfo?.src ?? '', /\.webm/i, '剧情视频资源应由 Vite 解析为可播放 URL');
+  assert.equal(videoInfo?.error, null, '打包后的剧情视频应能正常加载');
+  await page.locator('[data-testid="cutscene-skip"]').click();
+  await page.waitForSelector('[data-testid="rpg-cutscene"]', {
+    state: 'detached',
+    timeout: 10000,
+  });
+  assert.equal(
+    await page.evaluate(() => window.__sylvieBridge.getState().mode),
+    'explore',
+    '跳过演出后应恢复探索模式',
+  );
+
+  // 成就解锁触发图片演出
+  await page.evaluate(() =>
+    window.__sylvieBridge.debugSetFlag('star_sanctum_entered'),
+  );
+  await page.waitForSelector('[data-testid="rpg-cutscene"][data-step-type="image"]', {
+    timeout: 10000,
+  });
+  assert.equal(
+    await page.evaluate(() =>
+      window.__sylvieBridge.getState().cutscene?.id,
+    ),
+    'star_sanctum_found',
+  );
+  await page.locator('[data-testid="cutscene-skip"]').click();
+  await page.waitForSelector('[data-testid="rpg-cutscene"]', {
+    state: 'detached',
+    timeout: 10000,
+  });
+
+  // 完整执行镜头命令与 world.refresh（通过手动推进代替等待视频时长）
+  await page.evaluate(() =>
+    window.__sylvieBridge.debugStartCutscene('treant_falls'),
+  );
+  await page.waitForSelector('[data-testid="rpg-cutscene"][data-step-type="video"]', {
+    timeout: 10000,
+  });
+  await page.evaluate(() => window.__sylvieBridge.advanceCutscene());
+  await page.waitForSelector('[data-testid="rpg-cutscene"][data-step-type="text"]', {
+    timeout: 10000,
+  });
+  await page.evaluate(() => window.__sylvieBridge.advanceCutscene());
+  await page.waitForSelector('[data-testid="rpg-cutscene"][data-step-type="command"]', {
+    timeout: 10000,
+  });
+  await page.waitForSelector('[data-testid="rpg-cutscene"]', {
+    state: 'detached',
+    timeout: 15000,
+  });
+  assert.equal(
+    await page.evaluate(() => window.__sylvieBridge.getState().mode),
+    'explore',
+    '镜头命令与地图刷新完成后应恢复探索模式',
+  );
+  assert.equal(
+    await page.evaluate(() => window.__sylvieBridge.getState().mapId),
+    'star_sanctum',
+    '剧情中的 world.refresh 应保留当前地图',
+  );
+
   await page.evaluate(() =>
     window.__sylvieBridge.debugStartDialogue('villager'),
   );
@@ -166,7 +252,7 @@ try {
   );
 
   console.log(
-    'E2E 冒烟通过：标题 → 新游戏 → 中英切换 → 存档 → 回标题 → 读档 → 切换地图 → 隐藏圣所 → 对话 → 商店 → 战斗（按需纹理）→ 结局',
+    'E2E 冒烟通过：标题 → 新游戏 → 中英切换 → 存档 → 回标题 → 读档 → 切换地图 → 隐藏圣所 → 剧情演出（视频/图片/跳过）→ 对话 → 商店 → 战斗（按需纹理）→ 结局',
   );
 } finally {
   await app?.close().catch(() => undefined);

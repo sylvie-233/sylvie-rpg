@@ -23,15 +23,16 @@
     "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
-    "@sylvie/types": "workspace:*",
+    "@sylvie/content-moonlit": "workspace:*",
+    "@sylvie/rpg-i18n": "workspace:*",
     "@sylvie/rpg-react": "workspace:*",
     "@sylvie/rpg-react-battle": "workspace:*",
+    "@sylvie/rpg-react-cutscene": "workspace:*",
     "@sylvie/rpg-react-dialogue": "workspace:*",
     "@sylvie/rpg-react-hud": "workspace:*",
     "@sylvie/rpg-react-save": "workspace:*",
     "@sylvie/rpg-react-settings": "workspace:*",
-    "@sylvie/rpg-i18n": "workspace:*",
-    "@sylvie/content-moonlit": "workspace:*"
+    "@sylvie/types": "workspace:*"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0"

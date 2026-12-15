@@ -4,6 +4,7 @@ import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
 import { GridWorldController } from '@sylvie/rpg-phaser-world';
 import type { GridWorldConfig, GridWorldHooks, WorldEntity } from '@sylvie/rpg-phaser-world';
 import { AmbientLightLayer, ShaderEffectLayer } from '@sylvie/rpg-phaser-fx';
+import { PhaserCutsceneDirector } from '@sylvie/rpg-phaser-cutscene';
 import type { Direction } from '@sylvie/types';
 
 import { MAP_ASSETS } from '../assets';
@@ -27,6 +28,7 @@ export class WorldScene extends Phaser.Scene {
   private unsubscribeWeather: (() => void) | null = null;
   private weatherShader: ShaderEffectLayer | null = null;
   private ambientLight: AmbientLightLayer | null = null;
+  private cutsceneDirector: PhaserCutsceneDirector | null = null;
 
   constructor() {
     super('world');
@@ -79,11 +81,18 @@ export class WorldScene extends Phaser.Scene {
       this.syncWeatherShader();
     });
 
+    this.cutsceneDirector = new PhaserCutsceneDirector(this);
+    this.bridge.setCutsceneCommandHandler((command, args) =>
+      this.runCutsceneCommand(command, args),
+    );
+
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unsubscribeBindings?.();
       this.unsubscribeBindings = null;
       this.unsubscribeWeather?.();
       this.unsubscribeWeather = null;
+      this.bridge?.setCutsceneCommandHandler(null);
+      this.cutsceneDirector = null;
       this.weatherShader?.destroy();
       this.weatherShader = null;
       this.ambientLight?.destroy();
@@ -97,6 +106,40 @@ export class WorldScene extends Phaser.Scene {
 
   override update(): void {
     this.controller?.update();
+  }
+
+  /** 执行剧情演出中的世界/镜头命令（通用镜头命令交给 PhaserCutsceneDirector） */
+  private async runCutsceneCommand(
+    command: string,
+    args?: Record<string, unknown>,
+  ): Promise<void> {
+    if (command === 'world.refresh') {
+      await this.refreshWorld();
+      return;
+    }
+    if (!this.cutsceneDirector) {
+      return;
+    }
+    await this.cutsceneDirector.run(command, args);
+  }
+
+  /** 重新载入当前地图，让旗帜控制的隐藏对象/地图变化生效 */
+  private refreshWorld(): Promise<void> {
+    return new Promise((resolve) => {
+      let finished = false;
+      const done = (): void => {
+        if (finished) {
+          return;
+        }
+        finished = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = window.setTimeout(done, 1400);
+      this.events.once(Phaser.Scenes.Events.CREATE, done);
+      const mapId = this.bridge.getPlayerMap();
+      this.scene.restart({ mapId });
+    });
   }
 
   private syncWeatherShader(): void {

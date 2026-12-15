@@ -3,6 +3,7 @@
 @import '@sylvie/rpg-react-save/styles.css';
 @import '@sylvie/rpg-react-settings/styles.css';
 @import '@sylvie/rpg-react-battle/styles.css';
+@import '@sylvie/rpg-react-cutscene/styles.css';
 @import '@sylvie/rpg-react-hud/styles.css';
 
 :root {

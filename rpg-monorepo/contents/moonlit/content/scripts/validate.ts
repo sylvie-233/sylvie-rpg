@@ -24,9 +24,30 @@ const monorepoRoot = path.resolve(here, '../../../..');
 const iconDir = path.join(monorepoRoot, 'contents/moonlit/ui/assets/icons');
 const portraitDir = path.join(monorepoRoot, 'contents/moonlit/ui/assets/portraits');
 const gameAssets = path.join(monorepoRoot, 'contents/moonlit/game/assets');
+const cutsceneAssets = path.join(monorepoRoot, 'contents/moonlit/ui/assets/cutscenes');
 
 function exists(file: string): boolean {
   return fs.existsSync(file);
+}
+
+function cutsceneMediaExists(
+  kind: 'video' | 'image',
+  name: string,
+): boolean {
+  if (/^(data:|blob:|https?:)/i.test(name)) {
+    return true;
+  }
+  const base = path.basename(name);
+  if (base !== name) {
+    return false;
+  }
+  const videoExts = ['.webm', '.mp4'];
+  const imageExts = ['.png', '.jpg', '.jpeg', '.webp'];
+  const extensions = kind === 'video' ? videoExts : imageExts;
+  if (extensions.some((extension) => base.toLowerCase().endsWith(extension))) {
+    return exists(path.join(cutsceneAssets, base));
+  }
+  return extensions.some((extension) => exists(path.join(cutsceneAssets, `${base}${extension}`)));
 }
 
 const assetChecks: NonNullable<ContentValidationOptions['assets']> = {
@@ -37,6 +58,8 @@ const assetChecks: NonNullable<ContentValidationOptions['assets']> = {
   enemySpriteExists: (name) => exists(path.join(gameAssets, 'enemies', `${name}.png`)),
   mapExists: (id) => exists(path.join(gameAssets, 'maps', `${id}.json`)),
   backgroundExists: (name) => exists(path.join(gameAssets, 'backgrounds', `${name}.png`)),
+  cutsceneVideoExists: (name) => cutsceneMediaExists('video', name),
+  cutsceneImageExists: (name) => cutsceneMediaExists('image', name),
 };
 
 function checkInitialSpawn(content: RpgContentPack): ContentIssue[] {
