@@ -2442,9 +2442,12 @@ export function SpriteEditorApp() {
         </div>
       </header>
 
-      {mode === 'studio' ? (
-        <SequenceStudio onSendToMaker={sendStudioToMaker} showNotice={showNotice} />
-      ) : (
+      <SequenceStudio
+        onSendToMaker={sendStudioToMaker}
+        showNotice={showNotice}
+        visible={mode === 'studio'}
+      />
+      {mode !== 'studio' ? (
       <main className="sprite-body">
         <aside className="sprite-panel sprite-left">
           <section className="sprite-section">
@@ -3393,7 +3396,7 @@ export function SpriteEditorApp() {
           </section>
         </aside>
       </main>
-      )}
+      ) : null}
     </div>
   );
 }

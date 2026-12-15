@@ -48,6 +48,13 @@ export interface GifDecodeResult {
   durationMs: number;
 }
 
+export interface GifDecodeOptions {
+  /** 最多允许解码的帧数（默认内部上限 10000） */
+  maxFrames?: number;
+  /** 预计 RGBA 内存上限（字节）；超出时在分配/合成下一帧前抛出错误 */
+  maxBytes?: number;
+}
+
 const GIF_SIGNATURE_87 = 'GIF87a';
 const GIF_SIGNATURE_89 = 'GIF89a';
 const MAX_GIF_DIMENSION = 65535;
@@ -496,7 +503,10 @@ export function isGifBytes(bytes: Uint8Array): boolean {
  * - delayCs 为 0 或缺失时 delayMs 回退为 100ms，否则 delayMs = delayCs * 10；
  * - 越界帧矩形按逻辑屏幕裁剪；缺少终止符 / 帧 / 色表、LZW 非法或截断均抛出带上下文的 Error。
  */
-export function decodeGif(bytes: Uint8Array): GifDecodeResult {
+export function decodeGif(
+  bytes: Uint8Array,
+  options: GifDecodeOptions = {},
+): GifDecodeResult {
   if (!(bytes instanceof Uint8Array)) {
     throw new Error('GIF 解码失败：输入必须是 Uint8Array');
   }
@@ -531,7 +541,21 @@ export function decodeGif(bytes: Uint8Array): GifDecodeResult {
     globalColorTable = reader.readColorTable(tableEntries, '全局色表');
   }
 
-  const canvas = new Uint8ClampedArray(width * height * 4);
+  const frameBytes = width * height * 4;
+  const maxFrames =
+    options.maxFrames !== undefined
+      ? Math.max(1, Math.min(MAX_GIF_FRAMES, Math.floor(options.maxFrames)))
+      : MAX_GIF_FRAMES;
+  const maxBytes =
+    options.maxBytes !== undefined && Number.isFinite(options.maxBytes)
+      ? Math.max(0, Math.floor(options.maxBytes))
+      : Number.POSITIVE_INFINITY;
+  if (frameBytes > maxBytes) {
+    throw new Error(
+      `GIF 内存预算不足：单帧 ${width}x${height} 需要 ${frameBytes} 字节，超过上限 ${maxBytes} 字节`,
+    );
+  }
+  const canvas = new Uint8ClampedArray(frameBytes);
   const frames: RGBAFrame[] = [];
   let loopCount = 1;
   let pendingGce = createGraphicControlState();
@@ -638,6 +662,16 @@ export function decodeGif(bytes: Uint8Array): GifDecodeResult {
       const indices = decodeLzw(compressed, minCodeSize, frameWidth * frameHeight);
 
       const disposal = pendingGce.disposal;
+      if (frames.length >= maxFrames) {
+        throw new Error(`GIF 帧数量超过上限 ${maxFrames}`);
+      }
+      const requiredBytes =
+        (frames.length + 1) * frameBytes + (disposal === 3 ? frameBytes : 0);
+      if (requiredBytes > maxBytes) {
+        throw new Error(
+          `GIF 解码超出内存预算：需要 ${requiredBytes} 字节，超过上限 ${maxBytes} 字节`,
+        );
+      }
       const previousCanvas =
         disposal === 3 ? new Uint8ClampedArray(canvas) : null;
       const rowOrder = interlaced ? buildInterlacedRowOrder(frameHeight) : null;
@@ -669,9 +703,6 @@ export function decodeGif(bytes: Uint8Array): GifDecodeResult {
       }
 
       const frameIndex = frames.length;
-      if (frameIndex >= MAX_GIF_FRAMES) {
-        throw new Error(`GIF 帧数量超过上限 ${MAX_GIF_FRAMES}`);
-      }
       const suffix = String(frameIndex).padStart(3, '0');
       frames.push({
         id: `gif-frame-${suffix}`,

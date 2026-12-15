@@ -1097,3 +1097,18 @@ describe('GIF 解码：畸形数据拒绝', () => {
     expect(() => decodeGif(noTrailer)).toThrow(/缺少结束标记/);
   });
 });
+
+describe('decodeGif 资源上限', () => {
+  it('按 maxFrames / maxBytes 提前拒绝超预算 GIF', () => {
+    const frames = [
+      solidFrame(4, 4, [255, 0, 0, 255], 100, 'a'),
+      solidFrame(4, 4, [0, 0, 255, 255], 100, 'b'),
+    ];
+    const bytes = encodeGif(frames, { loop: true });
+    expect(decodeGif(bytes).frames).toHaveLength(2);
+    expect(() => decodeGif(bytes, { maxFrames: 1 })).toThrow(/帧数量超过上限/);
+    expect(() => decodeGif(bytes, { maxBytes: 63 })).toThrow(/内存预算不足/);
+    expect(() => decodeGif(bytes, { maxBytes: 70 })).toThrow(/超出内存预算/);
+    expect(decodeGif(bytes, { maxFrames: 2, maxBytes: 128 }).frames).toHaveLength(2);
+  });
+});

@@ -1,7 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Dispatch, DragEvent, MouseEvent as ReactMouseEvent, SetStateAction } from 'react';
+import type {
+  Dispatch,
+  DragEvent,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+  SetStateAction,
+} from 'react';
 import { strToU8, zipSync } from 'fflate';
 
 import { encodeGif } from '@/lib/gif-codec';
@@ -29,6 +35,7 @@ import {
   applyAlphaCleanup,
   cloneFrame,
   computeAlphaBounds,
+  cropFrame,
   dedupeFrames,
   detectBackgroundColor,
   flattenFrameOnColor,
@@ -45,9 +52,18 @@ import {
   sequenceDurationMs,
   trimFrames,
   type AlphaCleanupOptions,
+  type RGBA,
   type RGBAFrame,
   type RGB,
 } from '@/lib/sequence-model';
+import {
+  applyBrushStroke,
+  magicWandErase,
+  stabilizeFrames,
+  type BrushOptions,
+  type BrushTool,
+  type Point2D,
+} from '@/lib/sequence-edit';
 import {
   buildAtlasJson,
   packFrames,
@@ -68,18 +84,50 @@ export interface StudioMakerPayload {
 interface SequenceStudioProps {
   onSendToMaker: (payload: StudioMakerPayload) => Promise<void> | void;
   showNotice: (message: string) => void;
+  /** 切换到其它顶部模式时保持组件挂载（隐藏），以保留序列帧与撤销历史 */
+  visible?: boolean;
 }
 
 type SourceKind = 'none' | 'video' | 'gif' | 'images';
 type ApplyScope = 'all' | 'current';
 type FitMode = 'contain' | 'stretch' | 'cover';
-type ResampleMode = 'nearest' | 'bilinear';
+type ResampleMode = 'nearest' | 'bilinear' | 'area';
+type EditTool = 'none' | BrushTool | 'wand';
+type PreviewBackground = 'checker' | 'dark' | 'light' | 'green' | 'magenta';
 
 const MAX_MEMORY_BYTES = 384 * 1024 * 1024;
 const MAX_FRAMES_HARD_LIMIT = 1200;
 const HISTORY_LIMIT = 10;
+const MAX_HISTORY_BYTES = 192 * 1024 * 1024;
+
+interface HistoryEntry {
+  frames: RGBAFrame[];
+  outWidth: string;
+  outHeight: string;
+  bytes: number;
+}
+
+function framesByteLength(frames: RGBAFrame[]): number {
+  let total = 0;
+  for (const frame of frames) total += frame.data.byteLength;
+  return total;
+}
+
+function trimHistoryStack(stack: HistoryEntry[]): void {
+  let total = 0;
+  for (const entry of stack) total += entry.bytes;
+  while (
+    stack.length > 0 &&
+    (stack.length > HISTORY_LIMIT || (stack.length > 1 && total > MAX_HISTORY_BYTES))
+  ) {
+    const removed = stack.shift();
+    if (!removed) break;
+    total -= removed.bytes;
+  }
+}
 
 function safeNumber(value: string, fallback: number): number {
+  if (value.trim() === '') return fallback;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
 }
@@ -93,6 +141,8 @@ function formatSeconds(ms: number): string {
 }
 
 function formatBytes(bytes: number): string {
+  if (bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${Math.round(bytes)} B`;
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
@@ -121,9 +171,12 @@ function composeExportFrames(
   flatten?: RGB,
 ): RGBAFrame[] {
   return frames.map((frame) => {
+    if (!flatten && frame.width === width && frame.height === height) {
+      return frame;
+    }
     const resized =
       frame.width === width && frame.height === height
-        ? cloneFrame(frame)
+        ? frame
         : resizeFrame(frame, { width, height, fit, resample });
     return flatten ? flattenFrameOnColor(resized, flatten) : resized;
   });
@@ -134,7 +187,11 @@ function memoryFrameLimit(width: number, height: number): number {
   return Math.max(1, Math.min(MAX_FRAMES_HARD_LIMIT, Math.floor(MAX_MEMORY_BYTES / bytesPerFrame)));
 }
 
-export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProps) {
+export function SequenceStudio({
+  onSendToMaker,
+  showNotice,
+  visible = true,
+}: SequenceStudioProps) {
   const [frames, setFrames] = useState<RGBAFrame[]>([]);
   const [selected, setSelected] = useState(0);
   const [name, setName] = useState('sequence');
@@ -146,8 +203,9 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
   const [progress, setProgress] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
   const gifSourceRef = useRef<RGBAFrame[] | null>(null);
+  const gifLoopRef = useRef(true);
   const originalFramesRef = useRef<RGBAFrame[] | null>(null);
-  const historyRef = useRef<{ past: RGBAFrame[][]; future: RGBAFrame[][] }>({
+  const historyRef = useRef<{ past: HistoryEntry[]; future: HistoryEntry[] }>({
     past: [],
     future: [],
   });
@@ -168,7 +226,24 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
   const [keyTolerance, setKeyTolerance] = useState('64');
   const [keySoftness, setKeySoftness] = useState('48');
   const [keySpill, setKeySpill] = useState('0.6');
+  const [keyConnected, setKeyConnected] = useState(false);
   const [eyedropper, setEyedropper] = useState(false);
+  const [editTool, setEditTool] = useState<EditTool>('none');
+  const [brushRadius, setBrushRadius] = useState('4');
+  const [brushOpacity, setBrushOpacity] = useState('1');
+  const [brushHardness, setBrushHardness] = useState('0.75');
+  const [brushColor, setBrushColor] = useState('#ffffff');
+  const [wandTolerance, setWandTolerance] = useState('32');
+  const [wandContiguous, setWandContiguous] = useState(true);
+  const [liveEditFrame, setLiveEditFrame] = useState<RGBAFrame | null>(null);
+  const [stabilizeMode, setStabilizeMode] = useState<'centroid' | 'bounds'>('centroid');
+  const [stabilizeExpand, setStabilizeExpand] = useState(true);
+  const [cropX, setCropX] = useState('0');
+  const [cropY, setCropY] = useState('0');
+  const [cropW, setCropW] = useState('');
+  const [cropH, setCropH] = useState('');
+  const [frameNameDraft, setFrameNameDraft] = useState('');
+  const [frameDelayDraft, setFrameDelayDraft] = useState('');
   const [alphaMode, setAlphaMode] = useState<AlphaCleanupOptions['mode']>('preserve');
   const [alphaLowCutoff, setAlphaLowCutoff] = useState('0');
   const [alphaThreshold, setAlphaThreshold] = useState('128');
@@ -191,6 +266,7 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
   const [playIndex, setPlayIndex] = useState(0);
   const [loop, setLoop] = useState(true);
   const [previewZoom, setPreviewZoom] = useState('auto');
+  const [previewBackground, setPreviewBackground] = useState<PreviewBackground>('checker');
   const [showOnion, setShowOnion] = useState(false);
   const [cursorPixel, setCursorPixel] = useState<string>('');
 
@@ -211,6 +287,16 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const timelineRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
   const previewFrameRef = useRef<RGBAFrame | null>(null);
+  const thumbnailCacheRef = useRef<WeakMap<RGBAFrame, string>>(new WeakMap());
+  const brushStrokeRef = useRef<{
+    frameIndex: number;
+    baseFrame: RGBAFrame;
+    source: RGBAFrame | null;
+    points: Point2D[];
+    lastPoint: Point2D;
+    liveFrame: RGBAFrame;
+    pointerId: number;
+  } | null>(null);
 
   const clearHistory = useCallback(() => {
     historyRef.current = { past: [], future: [] };
@@ -220,10 +306,13 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
     (next: RGBAFrame[], options: { history?: boolean } = {}) => {
       if (options.history !== false) {
         const history = historyRef.current;
-        history.past.push(frames);
-        if (history.past.length > HISTORY_LIMIT) {
-          history.past.shift();
-        }
+        history.past.push({
+          frames,
+          outWidth,
+          outHeight,
+          bytes: framesByteLength(frames),
+        });
+        trimHistoryStack(history.past);
         history.future = [];
       }
       setFrames(next);
@@ -232,35 +321,58 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
       );
       setPlayIndex(0);
       setPlaying(false);
+      setLiveEditFrame(null);
+      brushStrokeRef.current = null;
     },
-    [frames],
+    [frames, outHeight, outWidth],
   );
 
   const undo = useCallback(() => {
     const history = historyRef.current;
     const previous = history.past.pop();
     if (!previous) return;
-    history.future.push(frames);
-    setFrames(previous);
+    history.future.push({
+      frames,
+      outWidth,
+      outHeight,
+      bytes: framesByteLength(frames),
+    });
+    trimHistoryStack(history.future);
+    setFrames(previous.frames);
+    setOutWidth(previous.outWidth);
+    setOutHeight(previous.outHeight);
     setSelected((value) =>
-      previous.length === 0 ? 0 : Math.min(value, previous.length - 1),
+      previous.frames.length === 0 ? 0 : Math.min(value, previous.frames.length - 1),
     );
     setPlaying(false);
+    setLiveEditFrame(null);
+    brushStrokeRef.current = null;
     showNotice(`已撤销（剩余 ${history.past.length} 步）`);
-  }, [frames, showNotice]);
+  }, [frames, outHeight, outWidth, showNotice]);
 
   const redo = useCallback(() => {
     const history = historyRef.current;
     const next = history.future.pop();
     if (!next) return;
-    history.past.push(frames);
-    setFrames(next);
+    const current: HistoryEntry = {
+      frames,
+      outWidth,
+      outHeight,
+      bytes: framesByteLength(frames),
+    };
+    history.past.push(current);
+    trimHistoryStack(history.past);
+    setFrames(next.frames);
+    setOutWidth(next.outWidth);
+    setOutHeight(next.outHeight);
     setSelected((value) =>
-      next.length === 0 ? 0 : Math.min(value, next.length - 1),
+      next.frames.length === 0 ? 0 : Math.min(value, next.frames.length - 1),
     );
     setPlaying(false);
+    setLiveEditFrame(null);
+    brushStrokeRef.current = null;
     showNotice('已重做');
-  }, [frames, showNotice]);
+  }, [frames, outHeight, outWidth, showNotice]);
 
   const setLoadedFrames = useCallback(
     (next: RGBAFrame[], kind: SourceKind, label: string) => {
@@ -268,6 +380,9 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
       setSelected(0);
       setPlayIndex(0);
       setPlaying(false);
+      setLiveEditFrame(null);
+      brushStrokeRef.current = null;
+      setEditTool('none');
       setSourceKind(kind);
       setSourceLabel(label);
       originalFramesRef.current = next;
@@ -275,15 +390,45 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
       if (next[0]) {
         setOutWidth(String(next[0].width));
         setOutHeight(String(next[0].height));
+        setCropX('0');
+        setCropY('0');
+        setCropW(String(next[0].width));
+        setCropH(String(next[0].height));
       }
     },
     [clearHistory],
   );
 
+  useEffect(() => {
+    if (!visible) {
+      setPlaying(false);
+      setLiveEditFrame(null);
+      brushStrokeRef.current = null;
+    }
+  }, [visible]);
+
+  useEffect(() => {
+    setCursorPixel('');
+  }, [selected, sourceLabel]);
+
+
   const selectedFrame = frames[selected] ?? null;
+  const selectedFrameId = selectedFrame?.id ?? null;
+  const selectedFrameName = selectedFrame?.name ?? '';
+  const selectedFrameDelayMs = selectedFrame?.delayMs ?? 0;
   const displayedFrame = playing
     ? frames[playIndex % Math.max(1, frames.length)] ?? null
-    : selectedFrame;
+    : liveEditFrame ?? selectedFrame;
+
+  useEffect(() => {
+    if (!selectedFrameId) {
+      setFrameNameDraft('');
+      setFrameDelayDraft('');
+      return;
+    }
+    setFrameNameDraft(selectedFrameName);
+    setFrameDelayDraft(String(Math.round(selectedFrameDelayMs * 10) / 10));
+  }, [selected, selectedFrameDelayMs, selectedFrameId, selectedFrameName]);
 
   const durationMs = useMemo(() => sequenceDurationMs(frames), [frames]);
   const inferredFps = useMemo(() => inferSequenceFps(frames), [frames]);
@@ -300,10 +445,16 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
     [dupThreshold, frames, jumpThreshold],
   );
 
-  const thumbnails = useMemo(
-    () => frames.map((frame) => frameThumbnailUrl(frame, 92, 72)),
-    [frames],
-  );
+  const thumbnails = useMemo(() => {
+    const cache = thumbnailCacheRef.current;
+    return frames.map((frame) => {
+      const cached = cache.get(frame);
+      if (cached !== undefined) return cached;
+      const url = frameThumbnailUrl(frame, 92, 72);
+      cache.set(frame, url);
+      return url;
+    });
+  }, [frames]);
 
   const historyState = {
     canUndo: historyRef.current.past.length > 0,
@@ -317,20 +468,9 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
     [targetHeight, targetWidth],
   );
 
-  const exportFrames = useMemo(() => {
-    if (frames.length === 0) return [];
-    return composeExportFrames(
-      frames,
-      targetWidth,
-      targetHeight,
-      fitMode,
-      resampleMode,
-    );
-  }, [fitMode, frames, resampleMode, targetHeight, targetWidth]);
-
   const exportDurationMs = useMemo(
-    () => estimateExportDurationMs(exportFrames, inferredFps),
-    [exportFrames, inferredFps],
+    () => estimateExportDurationMs(frames, inferredFps),
+    [frames, inferredFps],
   );
 
   // 动画播放计时
@@ -374,24 +514,43 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
       return;
     }
     previewFrameRef.current = frame;
-    const zoom =
-      previewZoom === 'auto' ? 'auto' : Math.max(1, Math.round(safeNumber(previewZoom, 1)));
-    if (zoom === 'auto') {
+    const onionOptions = {
+      onionPrevious: showOnion && !playing ? frames[selected - 1] ?? null : null,
+      onionNext: showOnion && !playing ? frames[selected + 1] ?? null : null,
+      showOnion: showOnion && !playing,
+    };
+    if (previewZoom === 'auto') {
       previewFrameOnCanvas(canvas, frame, {
         maxWidth: 640,
         maxHeight: 360,
-        onionPrevious: showOnion && !playing ? frames[selected - 1] ?? null : null,
-        onionNext: showOnion && !playing ? frames[selected + 1] ?? null : null,
-        showOnion: showOnion && !playing,
+        ...onionOptions,
       });
-    } else {
-      previewFrameOnCanvas(canvas, frame, {
-        zoom,
-        onionPrevious: showOnion && !playing ? frames[selected - 1] ?? null : null,
-        onionNext: showOnion && !playing ? frames[selected + 1] ?? null : null,
-        showOnion: showOnion && !playing,
-      });
+      canvas.style.width = '';
+      canvas.style.height = '';
+      return;
     }
+    const zoomFactor = clampNumber(
+      Math.max(1, Math.round(safeNumber(previewZoom, 1))),
+      1,
+      8,
+    );
+    // 画布底层尺寸封顶在 1920×1080 内，固定倍率通过 CSS 尺寸在可滚动预览区呈现，
+    // 避免 1080p 素材 6× 时分配上亿像素的离屏画布。
+    const rendered = previewFrameOnCanvas(canvas, frame, {
+      zoom: 1,
+      maxWidth: 1920,
+      maxHeight: 1080,
+      ...onionOptions,
+    });
+    const rawWidth = Math.max(1, Math.round(rendered.width * zoomFactor));
+    const rawHeight = Math.max(1, Math.round(rendered.height * zoomFactor));
+    const maxDisplayDimension = 4096;
+    const shrink = Math.min(
+      1,
+      maxDisplayDimension / Math.max(rawWidth, rawHeight, 1),
+    );
+    canvas.style.width = `${Math.max(1, Math.round(rawWidth * shrink))}px`;
+    canvas.style.height = `${Math.max(1, Math.round(rawHeight * shrink))}px`;
   }, [displayedFrame, frames, playing, previewZoom, selected, showOnion]);
 
   const stopPlaying = useCallback(() => {
@@ -401,6 +560,8 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
 
   const selectFrame = useCallback((index: number) => {
     setPlaying(false);
+    setLiveEditFrame(null);
+    brushStrokeRef.current = null;
     setSelected(index);
     setPlayIndex(index);
   }, []);
@@ -426,8 +587,15 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
         setExtractMaxFrames('120');
         setOutWidth(String(info.width));
         setOutHeight(String(info.height));
+        setCropX('0');
+        setCropY('0');
+        setCropW(String(info.width));
+        setCropH(String(info.height));
         setName(sanitizeFrameName(file.name.replace(/\.[^.]+$/, '')) || 'sequence');
         setFrames([]);
+        setLiveEditFrame(null);
+        brushStrokeRef.current = null;
+        setEditTool('none');
         originalFramesRef.current = null;
         clearHistory();
         showNotice(
@@ -447,9 +615,21 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
       setBusy('decode-gif');
       setProgress(0);
       try {
-        const decoded = await loadGifFile(file);
+        const decoded = await loadGifFile(file, {
+          maxFrames: MAX_FRAMES_HARD_LIMIT,
+          maxBytes: MAX_MEMORY_BYTES,
+        });
         if (decoded.frames.length === 0) {
           throw new Error('GIF 中没有可解码的帧');
+        }
+        const decodedBytes = decoded.frames.reduce(
+          (sum, frame) => sum + frame.data.byteLength,
+          0,
+        );
+        if (decodedBytes > MAX_MEMORY_BYTES) {
+          throw new Error(
+            `GIF 超过内存上限（需要 ${formatBytes(decodedBytes)}，上限 ${formatBytes(MAX_MEMORY_BYTES)}）`,
+          );
         }
         const renamed = decoded.frames.map((frame, index) => ({
           ...frame,
@@ -465,7 +645,8 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
         const fps = inferSequenceFps(renamed);
         setExtractFps(String(fps));
         setExtractMaxFrames(String(Math.max(renamed.length, 12)));
-        setLoop(decoded.loopCount !== 1);
+        gifLoopRef.current = decoded.loopCount !== 1;
+        setLoop(gifLoopRef.current);
         setLoadedFrames(renamed, 'gif', file.name);
         setName(sanitizeFrameName(file.name.replace(/\.[^.]+$/, '')) || 'sequence');
         showNotice(
@@ -489,6 +670,20 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
       try {
         const width = outWidth.trim() ? targetWidth : undefined;
         const height = outHeight.trim() ? targetHeight : undefined;
+        const nextWidth = width ?? frames[0]?.width ?? 1;
+        const nextHeight = height ?? frames[0]?.height ?? 1;
+        const projectedFrames = frames.length + images.length;
+        const estimatedBytes = projectedFrames * nextWidth * nextHeight * 4;
+        if (projectedFrames > MAX_FRAMES_HARD_LIMIT) {
+          throw new Error(
+            `追加后将达到 ${projectedFrames} 帧，超过上限 ${MAX_FRAMES_HARD_LIMIT} 帧`,
+          );
+        }
+        if (estimatedBytes > MAX_MEMORY_BYTES) {
+          throw new Error(
+            `追加后预计占用 ${formatBytes(estimatedBytes)}，超过内存上限 ${formatBytes(MAX_MEMORY_BYTES)}`,
+          );
+        }
         const delayMs = 1000 / Math.max(1, safeNumber(extractFps, 8));
         const existing = frames;
         const added: RGBAFrame[] = [];
@@ -546,19 +741,31 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
   const handleSourceFiles = useCallback(
     (files: File[]) => {
       if (files.length === 0) return;
+      if (busy) {
+        showNotice('当前有任务正在进行，请等待完成或取消后再载入文件。');
+        return;
+      }
+      const replaceExisting = (label: string): boolean => {
+        if (frames.length === 0) return true;
+        return window.confirm(
+          `载入${label}会清空当前 ${frames.length} 帧和撤销历史，是否继续？`,
+        );
+      };
       const video = files.find(isVideoFile);
       if (video) {
+        if (!replaceExisting('新视频')) return;
         void handleVideoSource(video);
         return;
       }
       const gif = files.find(isGifFile);
       if (gif) {
+        if (!replaceExisting('新 GIF')) return;
         void handleGifSource(gif);
         return;
       }
       void addImageFiles(files);
     },
-    [addImageFiles, handleGifSource, handleVideoSource],
+    [addImageFiles, busy, frames.length, handleGifSource, handleVideoSource, showNotice],
   );
 
   const extractVideo = useCallback(async () => {
@@ -664,12 +871,26 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
       return;
     }
     const maxFrames = Math.max(1, Math.floor(safeNumber(extractMaxFrames, 120)));
-    const limit = Math.min(maxFrames, memoryLimit, MAX_FRAMES_HARD_LIMIT);
+    const sourceWidth = source[0]?.width ?? targetWidth;
+    const sourceHeight = source[0]?.height ?? targetHeight;
+    const sourceMemoryLimit = Math.max(
+      1,
+      Math.min(
+        MAX_FRAMES_HARD_LIMIT,
+        Math.floor(MAX_MEMORY_BYTES / Math.max(1, sourceWidth * sourceHeight * 4)),
+      ),
+    );
+    const limit = Math.min(maxFrames, sourceMemoryLimit, MAX_FRAMES_HARD_LIMIT);
+    const requested = Math.max(
+      1,
+      Math.ceil(((endMs - startMs) / 1000) * fps - 1e-9),
+    );
     const sampled = resampleSequenceAtFps(source, {
       fps,
       startMs,
       endMs,
-    }).slice(0, limit);
+      maxFrames: limit,
+    });
     if (sampled.length === 0) {
       showNotice('时间范围与帧率无法生成帧。');
       return;
@@ -682,15 +903,18 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
       { prefix: 'frame' },
     );
     commitFrames(renamed);
-    showNotice(`已按 ${fps} FPS 重采样为 ${renamed.length} 帧`);
+    showNotice(
+      `已按 ${fps} FPS 重采样为 ${renamed.length} 帧${requested > renamed.length ? `（已按上限 ${limit} 帧截断，原需 ${requested} 帧）` : ''}`,
+    );
   }, [
     commitFrames,
     extractEnd,
     extractFps,
     extractMaxFrames,
     extractStart,
-    memoryLimit,
     showNotice,
+    targetHeight,
+    targetWidth,
   ]);
 
   const unifyFrameDelay = useCallback(() => {
@@ -712,6 +936,7 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
       return;
     }
     commitFrames(source.map((frame) => cloneFrame(frame, { id: `${frame.id}-restore` })));
+    setLoop(gifLoopRef.current);
     showNotice(`已恢复 GIF 原始 ${source.length} 帧与时长`);
   }, [commitFrames, showNotice]);
 
@@ -739,7 +964,12 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
   );
 
   const applyKeyMatte = useCallback(() => {
-    const color = parseColorInput(keyColor) ?? [0, 255, 0];
+    const parsedColor = parseColorInput(keyColor);
+    if (!parsedColor) {
+      showNotice('背景色格式无效，请输入如 #00ff00 或 rgb(0, 255, 0)。');
+      return;
+    }
+    const color = parsedColor;
     const tolerance = clampNumber(safeNumber(keyTolerance, 64), 0, 255);
     const softness = clampNumber(safeNumber(keySoftness, 48), 0, 255);
     const spill = clampNumber(safeNumber(keySpill, 0.6), 0, 1);
@@ -750,15 +980,20 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
           tolerance,
           softness,
           spillSuppression: spill,
+          connected: keyConnected,
         }),
-      '已应用色键抠图（保留半透明）',
+      keyConnected
+        ? '已应用边缘连通抠图（保留内部同色与半透明）'
+        : '已应用色键抠图（保留半透明）',
     );
   }, [
     applyToScope,
     keyColor,
+    keyConnected,
     keySoftness,
     keySpill,
     keyTolerance,
+    showNotice,
   ]);
 
   const autoDetectBackground = useCallback(() => {
@@ -826,6 +1061,14 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
       showNotice('请先载入帧。');
       return;
     }
+    const targetCount = scope === 'all' ? frames.length : 1;
+    const targetBytes = targetCount * width * height * 4;
+    if (targetBytes > MAX_MEMORY_BYTES) {
+      showNotice(
+        `缩放后预计占用 ${formatBytes(targetBytes)}，超过内存上限 ${formatBytes(MAX_MEMORY_BYTES)}，请降低分辨率或减少帧数。`,
+      );
+      return;
+    }
     const next = frames.map((frame, index) =>
       scope === 'all' || index === selected
         ? resizeFrame(frame, {
@@ -873,8 +1116,18 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
       const trimmed = trimFrames(frames, { mode, threshold, padding });
       commitFrames(trimmed);
       if (trimmed[0]) {
-        setOutWidth(String(trimmed[0].width));
-        setOutHeight(String(trimmed[0].height));
+        const nextWidth = mode === 'each'
+          ? Math.max(...trimmed.map((frame) => frame.width))
+          : trimmed[0].width;
+        const nextHeight = mode === 'each'
+          ? Math.max(...trimmed.map((frame) => frame.height))
+          : trimmed[0].height;
+        setOutWidth(String(nextWidth));
+        setOutHeight(String(nextHeight));
+        setCropX('0');
+        setCropY('0');
+        setCropW(String(nextWidth));
+        setCropH(String(nextHeight));
       }
       showNotice(
         `已裁剪透明边：${trimmed[0]?.width ?? 0}×${trimmed[0]?.height ?? 0}（${
@@ -932,6 +1185,33 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
     );
   }, [applyToScope, nudgeWrap, nudgeX, nudgeY, showNotice]);
 
+  const clearSequence = useCallback(() => {
+    if (frames.length === 0) return;
+    if (!window.confirm(`清空当前 ${frames.length} 帧与撤销历史？`)) return;
+    setFrames([]);
+    setSelected(0);
+    setPlayIndex(0);
+    setPlaying(false);
+    setLiveEditFrame(null);
+    brushStrokeRef.current = null;
+    setEditTool('none');
+    setSourceKind('none');
+    setSourceLabel('');
+    setSourceFile(null);
+    setVideoInfo(null);
+    gifSourceRef.current = null;
+    gifLoopRef.current = true;
+    originalFramesRef.current = null;
+    clearHistory();
+    setOutWidth('');
+    setOutHeight('');
+    setCropX('0');
+    setCropY('0');
+    setCropW('');
+    setCropH('');
+    showNotice('已清空序列帧');
+  }, [clearHistory, frames.length, showNotice]);
+
   const resetOriginal = useCallback(() => {
     const original = originalFramesRef.current;
     if (!original) {
@@ -939,6 +1219,14 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
       return;
     }
     commitFrames(original.map((frame) => cloneFrame(frame)));
+    if (original[0]) {
+      setOutWidth(String(original[0].width));
+      setOutHeight(String(original[0].height));
+      setCropX('0');
+      setCropY('0');
+      setCropW(String(original[0].width));
+      setCropH(String(original[0].height));
+    }
     setPlaying(false);
     showNotice(`已恢复原始 ${original.length} 帧`);
   }, [commitFrames, showNotice]);
@@ -998,6 +1286,11 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
   const updateSelectedFrame = useCallback(
     (patch: Partial<Pick<RGBAFrame, 'name' | 'delayMs'>>) => {
       if (!selectedFrame) return;
+      const changed = Object.entries(patch).some(([key, value]) => {
+        const current = selectedFrame[key as 'name' | 'delayMs'];
+        return current !== value;
+      });
+      if (!changed) return;
       commitFrames(
         frames.map((frame, index) =>
           index === selected ? { ...frame, ...patch } : frame,
@@ -1006,6 +1299,28 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
     },
     [commitFrames, frames, selected, selectedFrame],
   );
+
+  const commitFrameNameDraft = useCallback(() => {
+    if (!selectedFrame) return;
+    if (frameNameDraft === selectedFrame.name) return;
+    updateSelectedFrame({ name: frameNameDraft });
+  }, [frameNameDraft, selectedFrame, updateSelectedFrame]);
+
+  const commitFrameDelayDraft = useCallback(() => {
+    if (!selectedFrame) return;
+    const parsed = Number(frameDelayDraft);
+    if (frameDelayDraft.trim() === '' || !Number.isFinite(parsed) || parsed <= 0) {
+      setFrameDelayDraft(String(Math.round(selectedFrame.delayMs * 10) / 10));
+      showNotice('帧时长必须为正数，已恢复当前值。');
+      return;
+    }
+    const next = Math.max(1, parsed);
+    if (next === selectedFrame.delayMs) {
+      setFrameDelayDraft(String(Math.round(selectedFrame.delayMs * 10) / 10));
+      return;
+    }
+    updateSelectedFrame({ delayMs: next });
+  }, [frameDelayDraft, selectedFrame, showNotice, updateSelectedFrame]);
 
   const duplicateSelected = useCallback(() => {
     if (!selectedFrame) return;
@@ -1028,7 +1343,7 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
     const next = frames.filter((_, index) => index !== selected);
     commitFrames(next);
     setSelected(Math.min(selected, next.length - 1));
-    showNotice('已删除当前帧');
+    showNotice(`已删除第 ${selected + 1} 帧`);
   }, [commitFrames, frames, selected, showNotice]);
 
   const moveSelected = useCallback(
@@ -1068,21 +1383,30 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
 
   const applyKeyToCurrent = useCallback(() => {
     if (!selectedFrame) return;
-    const color = parseColorInput(keyColor) ?? [0, 255, 0];
+    const parsedColor = parseColorInput(keyColor);
+    if (!parsedColor) {
+      showNotice('背景色格式无效，请输入如 #00ff00 或 rgb(0, 255, 0)。');
+      return;
+    }
+    const color = parsedColor;
     const keyed = keyOutBackground(selectedFrame, {
       color,
       tolerance: clampNumber(safeNumber(keyTolerance, 64), 0, 255),
       softness: clampNumber(safeNumber(keySoftness, 48), 0, 255),
       spillSuppression: clampNumber(safeNumber(keySpill, 0.6), 0, 1),
+      connected: keyConnected,
     });
     commitFrames(
       frames.map((frame, index) => (index === selected ? keyed : frame)),
     );
-    showNotice('已对当前帧应用色键抠图');
+    showNotice(
+      keyConnected ? '已对当前帧应用边缘连通抠图' : '已对当前帧应用色键抠图',
+    );
   }, [
     commitFrames,
     frames,
     keyColor,
+    keyConnected,
     keySoftness,
     keySpill,
     keyTolerance,
@@ -1090,6 +1414,389 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
     selectedFrame,
     showNotice,
   ]);
+
+  const findOriginalFrame = useCallback((frame: RGBAFrame): RGBAFrame | null => {
+    const original = originalFramesRef.current;
+    if (!original) return null;
+    return (
+      original.find(
+        (candidate) =>
+          candidate.id === frame.id &&
+          candidate.width === frame.width &&
+          candidate.height === frame.height,
+      ) ?? null
+    );
+  }, []);
+
+  const restoreSelectedFromOriginal = useCallback(() => {
+    if (!selectedFrame) return;
+    const source = findOriginalFrame(selectedFrame);
+    if (!source) {
+      showNotice('当前帧没有同尺寸的原始帧，可调整尺寸前还原或使用「还原原始帧」。');
+      return;
+    }
+    commitFrames(
+      frames.map((frame, index) =>
+        index === selected
+          ? cloneFrame(source, {
+              id: frame.id,
+              name: frame.name,
+              delayMs: frame.delayMs,
+            })
+          : frame,
+      ),
+    );
+    showNotice(`已还原第 ${selected + 1} 帧原始像素`);
+  }, [commitFrames, findOriginalFrame, frames, selected, selectedFrame, showNotice]);
+
+  const applyCropRect = useCallback(
+    (mode: 'all' | 'current') => {
+      if (frames.length === 0) {
+        showNotice('请先载入序列帧。');
+        return;
+      }
+      if (mode === 'current' && !selectedFrame) {
+        showNotice('请先选择一帧。');
+        return;
+      }
+      const reference = selectedFrame ?? frames[0]!;
+      const x = Math.round(safeNumber(cropX, 0));
+      const y = Math.round(safeNumber(cropY, 0));
+      const w = Math.round(safeNumber(cropW, reference.width));
+      const h = Math.round(safeNumber(cropH, reference.height));
+      if (w < 1 || h < 1) {
+        showNotice('裁剪宽高必须大于 0。');
+        return;
+      }
+      const limitWidth = mode === 'current'
+        ? reference.width
+        : Math.min(...frames.map((frame) => frame.width));
+      const limitHeight = mode === 'current'
+        ? reference.height
+        : Math.min(...frames.map((frame) => frame.height));
+      if (x < 0 || y < 0 || x + w > limitWidth || y + h > limitHeight) {
+        showNotice(
+          `裁剪区域超出范围：需位于 0..${limitWidth} × 0..${limitHeight} 内。`,
+        );
+        return;
+      }
+      if (mode === 'current' && selectedFrame) {
+        const cropped = cropFrame(selectedFrame, { x, y, w, h });
+        commitFrames(
+          frames.map((frame, index) => (index === selected ? cropped : frame)),
+        );
+        showNotice(`已裁剪当前帧区域 → ${cropped.width}×${cropped.height}`);
+        return;
+      }
+      const next = frames.map((frame) => cropFrame(frame, { x, y, w, h }));
+      commitFrames(next);
+      const first = next[0];
+      if (first) {
+        setOutWidth(String(first.width));
+        setOutHeight(String(first.height));
+        setCropX('0');
+        setCropY('0');
+        setCropW(String(first.width));
+        setCropH(String(first.height));
+      }
+      showNotice(
+        `已裁剪全部帧 (${x}, ${y}, ${w}×${h}) → ${next[0]?.width ?? 0}×${next[0]?.height ?? 0}`,
+      );
+    },
+    [
+      commitFrames,
+      cropH,
+      cropW,
+      cropX,
+      cropY,
+      frames,
+      selected,
+      selectedFrame,
+      showNotice,
+    ],
+  );
+
+  const fillCropFromBounds = useCallback(() => {
+    if (!selectedFrame) {
+      showNotice('请先选择一帧。');
+      return;
+    }
+    const bounds = computeAlphaBounds(selectedFrame, {
+      threshold: clampNumber(safeNumber(trimThreshold, 1), 1, 255),
+    });
+    if (bounds.empty) {
+      showNotice('当前帧完全透明，没有可裁剪内容。');
+      return;
+    }
+    setCropX(String(bounds.x));
+    setCropY(String(bounds.y));
+    setCropW(String(bounds.w));
+    setCropH(String(bounds.h));
+    showNotice(`已填入当前帧透明边界：${bounds.w}×${bounds.h}`);
+  }, [selectedFrame, showNotice, trimThreshold]);
+
+  const runStabilize = useCallback(() => {
+    if (frames.length < 2) {
+      showNotice('至少需要两帧才能对齐稳定。');
+      return;
+    }
+    const result = stabilizeFrames(frames, {
+      mode: stabilizeMode,
+      expand: stabilizeExpand,
+      alphaThreshold: clampNumber(safeNumber(trimThreshold, 1), 1, 255),
+    });
+    if (result.maxShift === 0 && !result.expanded) {
+      showNotice('所有帧已对齐，无需平移。');
+      return;
+    }
+    const expandedBytes = result.frames.length * result.width * result.height * 4;
+    if (expandedBytes > MAX_MEMORY_BYTES) {
+      showNotice(
+        `对齐后画布 ${result.width}×${result.height} 预计占用 ${formatBytes(expandedBytes)}，超过内存上限。`,
+      );
+      return;
+    }
+    commitFrames(result.frames);
+    if (result.expanded) {
+      setOutWidth(String(result.width));
+      setOutHeight(String(result.height));
+      setCropX('0');
+      setCropY('0');
+      setCropW(String(result.width));
+      setCropH(String(result.height));
+    }
+    showNotice(
+      `已对齐稳定 ${frames.length} 帧：最大平移 ${result.maxShift}px${
+        result.expanded ? `，画布扩展为 ${result.width}×${result.height}` : ''
+      }`,
+    );
+  }, [
+    commitFrames,
+    frames,
+    showNotice,
+    stabilizeExpand,
+    stabilizeMode,
+    trimThreshold,
+  ]);
+
+  const brushOptionsFromState = useCallback(
+    (tool: BrushTool): BrushOptions => {
+      const rgb = parseColorInput(brushColor) ?? ([255, 255, 255] as RGB);
+      return {
+        radius: clampNumber(safeNumber(brushRadius, 4), 0.5, 512),
+        tool,
+        color: [rgb[0], rgb[1], rgb[2], 255] as RGBA,
+        opacity: clampNumber(safeNumber(brushOpacity, 1), 0, 1),
+        hardness: clampNumber(safeNumber(brushHardness, 0.75), 0, 1),
+      };
+    },
+    [brushColor, brushHardness, brushOpacity, brushRadius],
+  );
+
+  const clientToFramePoint = useCallback(
+    (clientX: number, clientY: number, frame: RGBAFrame): Point2D | null => {
+      const canvas = previewCanvasRef.current;
+      if (!canvas) return null;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      const x = ((clientX - rect.left) / rect.width) * frame.width;
+      const y = ((clientY - rect.top) / rect.height) * frame.height;
+      return {
+        x: clampNumber(x, 0, frame.width),
+        y: clampNumber(y, 0, frame.height),
+      };
+    },
+    [],
+  );
+
+  const updateCursorReadout = useCallback(
+    (clientX: number, clientY: number, frame: RGBAFrame | null) => {
+      if (!frame) return;
+      const canvas = previewCanvasRef.current;
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const px = clampNumber(
+        Math.floor(((clientX - rect.left) / rect.width) * frame.width),
+        0,
+        frame.width - 1,
+      );
+      const py = clampNumber(
+        Math.floor(((clientY - rect.top) / rect.height) * frame.height),
+        0,
+        frame.height - 1,
+      );
+      const pixel = getFramePixel(frame, px, py);
+      if (pixel) {
+        setCursorPixel(
+          `${px},${py} · ${rgbToHex([pixel[0], pixel[1], pixel[2]])} · α${pixel[3]}`,
+        );
+      }
+    },
+    [],
+  );
+
+  const handleCanvasPointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLCanvasElement>) => {
+      if (busy || eyedropper || editTool === 'none' || !selectedFrame) return;
+      if (playing) {
+        setPlaying(false);
+        setPlayIndex(selected);
+      }
+      const point = clientToFramePoint(event.clientX, event.clientY, selectedFrame);
+      if (!point) return;
+      if (editTool === 'wand') {
+        event.preventDefault();
+        const x = clampNumber(Math.floor(point.x), 0, selectedFrame.width - 1);
+        const y = clampNumber(Math.floor(point.y), 0, selectedFrame.height - 1);
+        const result = magicWandErase(selectedFrame, x, y, {
+          tolerance: clampNumber(safeNumber(wandTolerance, 32), 0, 255),
+          contiguous: wandContiguous,
+        });
+        if (!result.mutated) {
+          showNotice('此处像素为透明，或没有可擦除的相近颜色。');
+          return;
+        }
+        commitFrames(
+          frames.map((frame, index) => (index === selected ? result.frame : frame)),
+        );
+        showNotice(
+          `魔术棒已擦除 ${result.erasedPixels} 像素（第 ${selected + 1} 帧）`,
+        );
+        return;
+      }
+      const source = editTool === 'restore' ? findOriginalFrame(selectedFrame) : null;
+      if (editTool === 'restore' && !source) {
+        showNotice('当前帧没有同尺寸原始帧（复制或改尺寸后无法逐帧恢复）。');
+        return;
+      }
+      event.preventDefault();
+      event.currentTarget.setPointerCapture(event.pointerId);
+      const options = brushOptionsFromState(editTool);
+      const preview = applyBrushStroke(selectedFrame, [point], options, source);
+      brushStrokeRef.current = {
+        frameIndex: selected,
+        baseFrame: selectedFrame,
+        source,
+        points: [point],
+        lastPoint: point,
+        liveFrame: preview,
+        pointerId: event.pointerId,
+      };
+      setLiveEditFrame(preview);
+    },
+    [
+      brushOptionsFromState,
+      busy,
+      clientToFramePoint,
+      commitFrames,
+      editTool,
+      eyedropper,
+      findOriginalFrame,
+      frames,
+      playing,
+      selected,
+      selectedFrame,
+      showNotice,
+      wandContiguous,
+      wandTolerance,
+    ],
+  );
+
+  const handleCanvasPointerMove = useCallback(
+    (event: ReactPointerEvent<HTMLCanvasElement>) => {
+      const stroke = brushStrokeRef.current;
+      if (!stroke) {
+        updateCursorReadout(event.clientX, event.clientY, previewFrameRef.current);
+        return;
+      }
+      if (editTool === 'none' || editTool === 'wand') return;
+      const point = clientToFramePoint(event.clientX, event.clientY, stroke.baseFrame);
+      if (!point) return;
+      const distance = Math.hypot(
+        point.x - stroke.lastPoint.x,
+        point.y - stroke.lastPoint.y,
+      );
+      if (distance < 0.25) {
+        updateCursorReadout(event.clientX, event.clientY, stroke.liveFrame);
+        return;
+      }
+      const options = brushOptionsFromState(editTool);
+      const nextLive = applyBrushStroke(
+        stroke.liveFrame,
+        [stroke.lastPoint, point],
+        options,
+        stroke.source,
+      );
+      stroke.points.push(point);
+      stroke.lastPoint = point;
+      stroke.liveFrame = nextLive;
+      setLiveEditFrame(nextLive);
+      updateCursorReadout(event.clientX, event.clientY, nextLive);
+    },
+    [brushOptionsFromState, clientToFramePoint, editTool, updateCursorReadout],
+  );
+
+  const handleCanvasPointerUp = useCallback(
+    (event: ReactPointerEvent<HTMLCanvasElement>) => {
+      const stroke = brushStrokeRef.current;
+      if (!stroke) return;
+      brushStrokeRef.current = null;
+      try {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+          event.currentTarget.releasePointerCapture(event.pointerId);
+        }
+      } catch {
+        // 指针捕获可能已由浏览器释放
+      }
+      if (editTool === 'none' || editTool === 'wand') {
+        setLiveEditFrame(null);
+        return;
+      }
+      const options = brushOptionsFromState(editTool);
+      const finalFrame = applyBrushStroke(
+        stroke.baseFrame,
+        stroke.points,
+        options,
+        stroke.source,
+      );
+      setLiveEditFrame(null);
+      commitFrames(
+        frames.map((frame, index) =>
+          index === stroke.frameIndex ? finalFrame : frame,
+        ),
+      );
+      const toolLabel =
+        editTool === 'erase' ? '擦除' : editTool === 'paint' ? '绘制' : '恢复';
+      showNotice(
+        `已${toolLabel}第 ${stroke.frameIndex + 1} 帧（${stroke.points.length} 个采样点）`,
+      );
+    },
+    [
+      brushOptionsFromState,
+      commitFrames,
+      editTool,
+      frames,
+      showNotice,
+    ],
+  );
+
+  const handleCanvasPointerCancel = useCallback(
+    (event: ReactPointerEvent<HTMLCanvasElement>) => {
+      const stroke = brushStrokeRef.current;
+      if (!stroke) return;
+      brushStrokeRef.current = null;
+      try {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+          event.currentTarget.releasePointerCapture(event.pointerId);
+        }
+      } catch {
+        // 忽略指针捕获异常
+      }
+      setLiveEditFrame(null);
+    },
+    [],
+  );
 
   /* ------------------------------------------------------------------ */
   /* 导出                                                                */
@@ -1109,17 +1816,31 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
       showNotice('输出尺寸必须在 1-8192 像素之间。');
       return null;
     }
+    const exportBytes = frames.length * targetWidth * targetHeight * 4;
+    if (frames.length > memoryFrameLimit(targetWidth, targetHeight) && exportBytes > MAX_MEMORY_BYTES) {
+      showNotice(
+        `导出预计占用 ${formatBytes(exportBytes)}，超过内存上限 ${formatBytes(MAX_MEMORY_BYTES)}，请降低输出分辨率或减少帧数。`,
+      );
+      return null;
+    }
     const baseName = sanitizeFrameName(name) || 'sequence';
     return {
       width: targetWidth,
       height: targetHeight,
       baseName,
-      prepared: exportFrames,
+      prepared: composeExportFrames(
+        frames,
+        targetWidth,
+        targetHeight,
+        fitMode,
+        resampleMode,
+      ),
     };
   }, [
-    exportFrames,
-    frames.length,
+    fitMode,
+    frames,
     name,
+    resampleMode,
     showNotice,
     targetHeight,
     targetWidth,
@@ -1266,11 +1987,9 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
         : parseColorInput(gifMatte) ?? ([0, 0, 0] as RGB);
       const bytes = encodeGif(ready.prepared, {
         loop,
-        transparentThreshold: clampNumber(
-          Math.round(safeNumber(gifAlphaThreshold, 128)),
-          0,
-          255,
-        ),
+        transparentThreshold: gifTransparent
+          ? clampNumber(Math.round(safeNumber(gifAlphaThreshold, 128)), 1, 255)
+          : 128,
         maxColors: clampNumber(Math.round(safeNumber(gifColors, 256)), 2, 256),
         matte,
         dither: gifDither,
@@ -1373,7 +2092,7 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
         `${ready.baseName}.svg`,
       );
       showNotice(
-        `已导出透明动画 SVG（${ready.prepared.length} 帧，${ready.width}×${ready.height}，可无损缩放）`,
+        `已导出透明动画 SVG（${ready.prepared.length} 帧，${ready.width}×${ready.height}，内嵌透明 PNG 帧）`,
       );
     } catch (error) {
       showNotice(error instanceof Error ? error.message : 'SVG 导出失败');
@@ -1389,23 +2108,31 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
     }
     setBusy('send-maker');
     try {
+      const ready = ensureExportReady();
+      if (!ready) return;
       await onSendToMaker({
-        frames: frames.map((frame) => cloneFrame(frame)),
+        frames: ready.prepared,
         fps: inferredFps,
         loop,
-        name: sanitizeFrameName(name) || 'sequence',
+        name: ready.baseName,
       });
-      showNotice(`已将 ${frames.length} 帧送入精灵表制作器`);
+      showNotice(
+        `已将 ${ready.prepared.length} 帧送入精灵表制作器（${ready.width}×${ready.height}）`,
+      );
     } catch (error) {
       showNotice(error instanceof Error ? error.message : '送入制作器失败');
     } finally {
       setBusy('');
     }
-  }, [frames, inferredFps, loop, name, onSendToMaker, showNotice]);
+  }, [ensureExportReady, frames.length, inferredFps, loop, onSendToMaker, showNotice]);
 
   const handleDrop = (event: DragEvent<HTMLDivElement>): void => {
     event.preventDefault();
     event.stopPropagation();
+    if (busy) {
+      showNotice('当前有任务正在进行，请等待完成或取消后再拖入文件。');
+      return;
+    }
     handleSourceFiles(Array.from(event.dataTransfer.files));
   };
 
@@ -1440,41 +2167,17 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
     [eyedropper, showNotice],
   );
 
-  const handlePreviewMove = useCallback(
-    (event: ReactMouseEvent<HTMLCanvasElement>) => {
-      const canvas = previewCanvasRef.current;
-      const frame = previewFrameRef.current;
-      if (!canvas || !frame) return;
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-      const px = clampNumber(
-        Math.floor(((event.clientX - rect.left) / rect.width) * frame.width),
-        0,
-        frame.width - 1,
-      );
-      const py = clampNumber(
-        Math.floor(((event.clientY - rect.top) / rect.height) * frame.height),
-        0,
-        frame.height - 1,
-      );
-      const pixel = getFramePixel(frame, px, py);
-      if (pixel) {
-        setCursorPixel(
-          `${px},${py} · ${rgbToHex([pixel[0], pixel[1], pixel[2]])} · α${pixel[3]}`,
-        );
-      }
-    },
-    [],
-  );
-
   const expectedExtractFrames = useMemo(() => {
     const fps = safeNumber(extractFps, 0);
     if (fps <= 0) return 0;
     if (sourceKind === 'video' && videoInfo) {
       const startMs = Math.max(0, safeNumber(extractStart, 0) * 1000);
-      const endMs = extractEnd.trim()
-        ? safeNumber(extractEnd, videoInfo.durationMs / 1000) * 1000
-        : videoInfo.durationMs;
+      const endMs = Math.min(
+        videoInfo.durationMs,
+        extractEnd.trim()
+          ? safeNumber(extractEnd, videoInfo.durationMs / 1000) * 1000
+          : videoInfo.durationMs,
+      );
       return Math.max(0, Math.floor(((endMs - startMs) / 1000) * fps + 1e-6));
     }
     const total = sourceKind === 'gif' ? sequenceDurationMs(gifSourceRef.current ?? []) : 0;
@@ -1495,14 +2198,105 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
     Math.max(1, Math.floor(safeNumber(extractMaxFrames, 120))),
     memoryLimit,
   );
-  const currentAnalysisItem = analysis.items[selected];
+  const displayedIndex = playing
+    ? frames.length === 0
+      ? 0
+      : playIndex % frames.length
+    : selected;
+  const currentAnalysisItem = analysis.items[displayedIndex];
   const previewBusy = Boolean(busy);
   const selectedDurationLabel =
     selectedFrame !== null ? `${selectedFrame.delayMs.toFixed(1)} ms` : '—';
+  const canRestoreSelected = selectedFrame ? findOriginalFrame(selectedFrame) !== null : false;
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent): void => {
+      if (!visible || busy) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.tagName === 'BUTTON' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const lower = event.key.toLowerCase();
+      if ((event.ctrlKey || event.metaKey) && lower === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) redo();
+        else undo();
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && lower === 'y') {
+        event.preventDefault();
+        redo();
+        return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === ' ') {
+        if (frames.length === 0) return;
+        event.preventDefault();
+        if (playing) {
+          stopPlaying();
+        } else {
+          setPlaying(true);
+          setPlayIndex(selected);
+        }
+        return;
+      }
+      if (event.key === 'ArrowLeft') {
+        if (frames.length === 0) return;
+        event.preventDefault();
+        selectFrame(Math.max(0, selected - 1));
+        return;
+      }
+      if (event.key === 'ArrowRight') {
+        if (frames.length === 0) return;
+        event.preventDefault();
+        selectFrame(Math.min(frames.length - 1, selected + 1));
+        return;
+      }
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        if (frames.length === 0) return;
+        event.preventDefault();
+        deleteSelected();
+        return;
+      }
+      if ((event.key === '[' || event.key === ']') && editTool !== 'none' && editTool !== 'wand') {
+        event.preventDefault();
+        const current = clampNumber(safeNumber(brushRadius, 4), 0.5, 512);
+        const next = clampNumber(
+          event.key === '[' ? current - 1 : current + 1,
+          1,
+          512,
+        );
+        setBrushRadius(String(next));
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [
+    brushRadius,
+    busy,
+    deleteSelected,
+    editTool,
+    frames.length,
+    playing,
+    redo,
+    selectFrame,
+    selected,
+    stopPlaying,
+    undo,
+    visible,
+  ]);
 
   return (
     <main
-      className="sprite-body studio-body"
+      className={`sprite-body studio-body${busy ? ' is-busy' : ''}`}
+      style={visible ? undefined : { display: 'none' }}
       onDrop={handleDrop}
       onDragOver={(event) => event.preventDefault()}
     >
@@ -1574,7 +2368,7 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
           <input
             ref={videoInputRef}
             type="file"
-            accept="video/*,image/gif,.gif,.mp4,.webm,.mov,.m4v"
+            accept="video/*,image/gif,.gif,.mp4,.webm,.mov,.m4v,.ogv,.mkv"
             hidden
             onChange={(event) => {
               const file = event.target.files?.[0];
@@ -1653,7 +2447,7 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
           <input
             ref={imageInputRef}
             type="file"
-            accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg,.png,.jpg,.jpeg,.webp"
+            accept="image/png,image/jpeg,image/webp,image/svg+xml,image/bmp,image/avif,.svg,.png,.jpg,.jpeg,.webp,.bmp,.avif"
             multiple
             hidden
             onChange={(event) => {
@@ -1715,6 +2509,14 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
               >
                 还原原始帧
               </button>
+              <button
+                type="button"
+                className="tiny-button"
+                disabled={frames.length === 0}
+                onClick={clearSequence}
+              >
+                清空序列
+              </button>
             </div>
           </div>
         </section>
@@ -1743,7 +2545,10 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
             <button
               type="button"
               className={`sprite-button${eyedropper ? ' primary' : ''}`}
-              onClick={() => setEyedropper((value) => !value)}
+              onClick={() => {
+                setEyedropper((value) => !value);
+                setEditTool('none');
+              }}
               title="点击后从预览画布吸取背景色"
             >
               {eyedropper ? '点击画面取色…' : '吸管取色'}
@@ -1762,8 +2567,16 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
               仅抠当前帧
             </button>
           </div>
+          <label className="sprite-check studio-mt">
+            <input
+              type="checkbox"
+              checked={keyConnected}
+              onChange={(event) => setKeyConnected(event.target.checked)}
+            />
+            <span>仅移除与边缘连通的背景（保留主体内部同色）</span>
+          </label>
           <p className="sprite-hint">
-            色键按 RGB 距离移除背景，羽化在阈值边缘平滑衰减 alpha；半透明特效（光晕/烟雾/阴影）默认保留渐变，不强制二值化。
+            色键按 RGB 距离移除背景，羽化在阈值边缘平滑衰减 alpha；半透明特效（光晕/烟雾/阴影）默认保留渐变，不强制二值化。开启边缘连通后只处理与画面边缘连通的背景区域，适合复杂背景中保留同色眼睛或装饰。
           </p>
           <div className="studio-divider" />
           <div className="studio-grid-2">
@@ -1830,9 +2643,16 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
               <select
                 value={resampleMode}
                 onChange={(event) =>
-                  setResampleMode(event.target.value === 'nearest' ? 'nearest' : 'bilinear')
+                  setResampleMode(
+                    event.target.value === 'nearest'
+                      ? 'nearest'
+                      : event.target.value === 'area'
+                        ? 'area'
+                        : 'bilinear',
+                  )
                 }
               >
+                <option value="area">区域平均（高质量缩小）</option>
                 <option value="bilinear">双线性（预乘 alpha，适合视频）</option>
                 <option value="nearest">最近邻（像素风）</option>
               </select>
@@ -1855,6 +2675,77 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
               逐帧裁透明边
             </button>
           </div>
+          <p className="sprite-hint">
+            动画序列建议使用「公共边界裁透明边」保持帧间对齐；逐帧裁剪会改变各帧尺寸，导出时按 contain 归一化到统一尺寸，可能出现缩放跳动。
+          </p>
+
+          <div className="studio-divider" />
+          <div className="studio-grid-2">
+            <StudioField label="裁剪 X px" value={cropX} onChange={setCropX} />
+            <StudioField label="裁剪 Y px" value={cropY} onChange={setCropY} />
+            <StudioField label="裁剪宽 px" value={cropW} onChange={setCropW} />
+            <StudioField label="裁剪高 px" value={cropH} onChange={setCropH} />
+          </div>
+          <div className="studio-button-row">
+            <button
+              type="button"
+              className="sprite-button"
+              disabled={!selectedFrame}
+              onClick={fillCropFromBounds}
+            >
+              填入透明边界
+            </button>
+            <button
+              type="button"
+              className="sprite-button"
+              disabled={previewBusy || !selectedFrame}
+              onClick={() => applyCropRect('current')}
+            >
+              裁当前帧
+            </button>
+            <button
+              type="button"
+              className="sprite-button"
+              disabled={previewBusy || frames.length === 0}
+              onClick={() => applyCropRect('all')}
+            >
+              裁全部帧
+            </button>
+          </div>
+
+          <div className="studio-divider" />
+          <div className="studio-grid-2">
+            <label className="sprite-field">
+              <span>对齐锚点</span>
+              <select
+                value={stabilizeMode}
+                onChange={(event) =>
+                  setStabilizeMode(
+                    event.target.value === 'bounds' ? 'bounds' : 'centroid',
+                  )
+                }
+              >
+                <option value="centroid">Alpha 加权质心</option>
+                <option value="bounds">透明边界中心</option>
+              </select>
+            </label>
+            <label className="sprite-check">
+              <input
+                type="checkbox"
+                checked={stabilizeExpand}
+                onChange={(event) => setStabilizeExpand(event.target.checked)}
+              />
+              <span>扩展画布防裁切</span>
+            </label>
+          </div>
+          <button
+            type="button"
+            className="sprite-button wide"
+            disabled={previewBusy || frames.length < 2}
+            onClick={runStabilize}
+          >
+            对齐稳定序列帧（以首帧为参考）
+          </button>
 
           <div className="studio-divider" />
           <div className="studio-grid-2">
@@ -1994,16 +2885,48 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
                     <option value="6">6×</option>
                   </select>
                 </label>
+                <label className="sprite-fps">
+                  <span>背景</span>
+                  <select
+                    value={previewBackground}
+                    onChange={(event) =>
+                      setPreviewBackground(event.target.value as PreviewBackground)
+                    }
+                  >
+                    <option value="checker">棋盘格</option>
+                    <option value="dark">深色</option>
+                    <option value="light">浅色</option>
+                    <option value="green">绿幕</option>
+                    <option value="magenta">品红幕</option>
+                  </select>
+                </label>
               </div>
             </div>
 
-            <div className="sprite-preview-wrap studio-preview-wrap">
+            <div
+              className={`sprite-preview-wrap studio-preview-wrap studio-bg-${previewBackground}${
+                previewZoom !== 'auto' ? ' is-zoomed' : ''
+              }`}
+            >
               <canvas
                 ref={previewCanvasRef}
-                className={`sprite-preview-canvas${eyedropper ? ' is-eyedropper' : ''}`}
+                tabIndex={0}
+                aria-label="序列帧预览与编辑画布"
+                className={`sprite-preview-canvas${
+                  eyedropper ? ' is-eyedropper' : ''
+                }${
+                  !eyedropper && editTool !== 'none'
+                    ? ` is-edit-${editTool}`
+                    : ''
+                }`}
                 onClick={handlePreviewClick}
-                onMouseMove={handlePreviewMove}
-                onMouseLeave={() => setCursorPixel('')}
+                onPointerDown={handleCanvasPointerDown}
+                onPointerMove={handleCanvasPointerMove}
+                onPointerUp={handleCanvasPointerUp}
+                onPointerCancel={handleCanvasPointerCancel}
+                onPointerLeave={() => {
+                  if (!brushStrokeRef.current) setCursorPixel('');
+                }}
               />
             </div>
             <div className="studio-stage-meta">
@@ -2095,8 +3018,12 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
                 <label className="sprite-field">
                   <span>帧名称</span>
                   <input
-                    value={selectedFrame.name}
-                    onChange={(event) => updateSelectedFrame({ name: event.target.value })}
+                    value={frameNameDraft}
+                    onChange={(event) => setFrameNameDraft(event.target.value)}
+                    onBlur={commitFrameNameDraft}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') event.currentTarget.blur();
+                    }}
                   />
                 </label>
                 <label className="sprite-field">
@@ -2105,12 +3032,12 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
                     type="number"
                     min={1}
                     step={10}
-                    value={Math.round(selectedFrame.delayMs * 10) / 10}
-                    onChange={(event) =>
-                      updateSelectedFrame({
-                        delayMs: Math.max(1, safeNumber(event.target.value, selectedFrame.delayMs)),
-                      })
-                    }
+                    value={frameDelayDraft}
+                    onChange={(event) => setFrameDelayDraft(event.target.value)}
+                    onBlur={commitFrameDelayDraft}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') event.currentTarget.blur();
+                    }}
                   />
                 </label>
               </div>
@@ -2156,6 +3083,149 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
             </>
           ) : (
             <p className="sprite-hint">载入或提取序列帧后，可在此逐帧精修。</p>
+          )}
+        </section>
+
+        <section className="sprite-section">
+          <div className="sprite-section-head">
+            <h2>像素精修 / 魔术棒</h2>
+            <span className="sprite-count">
+              {
+                {
+                  none: '查看',
+                  erase: '擦除画笔',
+                  paint: '绘制画笔',
+                  restore: '恢复画笔',
+                  wand: '魔术棒',
+                }[editTool]
+              }
+            </span>
+          </div>
+          <div className="studio-tool-grid">
+            <button
+              type="button"
+              className={`sprite-button${editTool === 'none' ? ' primary' : ''}`}
+              onClick={() => {
+                setEditTool('none');
+                setEyedropper(false);
+                setLiveEditFrame(null);
+                brushStrokeRef.current = null;
+              }}
+            >
+              查看
+            </button>
+            <button
+              type="button"
+              className={`sprite-button${editTool === 'erase' ? ' primary' : ''}`}
+              disabled={!selectedFrame}
+              onClick={() => {
+                setEditTool('erase');
+                setEyedropper(false);
+              }}
+            >
+              擦除
+            </button>
+            <button
+              type="button"
+              className={`sprite-button${editTool === 'paint' ? ' primary' : ''}`}
+              disabled={!selectedFrame}
+              onClick={() => {
+                setEditTool('paint');
+                setEyedropper(false);
+              }}
+            >
+              绘制
+            </button>
+            <button
+              type="button"
+              className={`sprite-button${editTool === 'restore' ? ' primary' : ''}`}
+              disabled={!selectedFrame}
+              onClick={() => {
+                setEditTool('restore');
+                setEyedropper(false);
+              }}
+            >
+              恢复
+            </button>
+            <button
+              type="button"
+              className={`sprite-button${editTool === 'wand' ? ' primary' : ''}`}
+              disabled={!selectedFrame}
+              onClick={() => {
+                setEditTool('wand');
+                setEyedropper(false);
+              }}
+            >
+              魔术棒
+            </button>
+          </div>
+          {editTool === 'wand' ? (
+            <>
+              <div className="studio-grid-2 studio-mt">
+                <StudioField
+                  label="魔术棒容差 0-255"
+                  value={wandTolerance}
+                  onChange={setWandTolerance}
+                />
+                <label className="sprite-check">
+                  <input
+                    type="checkbox"
+                    checked={wandContiguous}
+                    onChange={(event) => setWandContiguous(event.target.checked)}
+                  />
+                  <span>仅连通区域</span>
+                </label>
+              </div>
+              <p className="sprite-hint">
+                单击预览画布：擦除与点击像素颜色相近的连通区域；取消「仅连通区域」会擦除全图所有相近颜色。
+              </p>
+            </>
+          ) : editTool !== 'none' ? (
+            <>
+              <div className="studio-grid-2 studio-mt">
+                {editTool === 'paint' ? (
+                  <label className="sprite-field">
+                    <span>绘制颜色</span>
+                    <input
+                      type="color"
+                      value={
+                        parseColorInput(brushColor)
+                          ? rgbToHex(parseColorInput(brushColor)!)
+                          : '#ffffff'
+                      }
+                      onChange={(event) => setBrushColor(event.target.value)}
+                    />
+                  </label>
+                ) : null}
+                <StudioField label="笔刷半径 px" value={brushRadius} onChange={setBrushRadius} />
+                <StudioField
+                  label="不透明度 0-1"
+                  value={brushOpacity}
+                  onChange={setBrushOpacity}
+                />
+                <StudioField label="边缘硬度 0-1" value={brushHardness} onChange={setBrushHardness} />
+              </div>
+              <button
+                type="button"
+                className="sprite-button wide"
+                disabled={!canRestoreSelected}
+                onClick={restoreSelectedFromOriginal}
+              >
+                还原当前帧原始像素
+              </button>
+              <p className="sprite-hint">
+                {editTool === 'erase'
+                  ? '在预览画布按住拖动擦除像素；软边可自然过渡半透明边缘。'
+                  : editTool === 'paint'
+                    ? '在预览画布按住拖动绘制颜色，支持半透明与软边。'
+                    : '在预览画布按住拖动从初始原始帧恢复像素（需同尺寸且未被复制）。'}
+                快捷键：Space 播放/暂停，←/→ 切换帧，Delete 删除帧，Ctrl+Z / Ctrl+Y 撤销重做，[ / ] 调整笔刷半径。
+              </p>
+            </>
+          ) : (
+            <p className="sprite-hint">
+              选择擦除 / 绘制 / 恢复画笔或魔术棒后，直接在预览画布上操作；每次笔画作为一步撤销历史记录。
+            </p>
           )}
         </section>
 
@@ -2280,7 +3350,7 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
           <div className="sprite-section-head">
             <h2>导出</h2>
             <span className="sprite-count">
-              {exportFrames.length} 帧 · {exportDurationMs > 0 ? `${formatSeconds(exportDurationMs)}s` : '—'}
+              {frames.length} 帧 · {exportDurationMs > 0 ? `${formatSeconds(exportDurationMs)}s` : '—'}
             </span>
           </div>
           <div className="studio-grid-2">
@@ -2310,9 +3380,16 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
               <select
                 value={resampleMode}
                 onChange={(event) =>
-                  setResampleMode(event.target.value === 'nearest' ? 'nearest' : 'bilinear')
+                  setResampleMode(
+                    event.target.value === 'nearest'
+                      ? 'nearest'
+                      : event.target.value === 'area'
+                        ? 'area'
+                        : 'bilinear',
+                  )
                 }
               >
+                <option value="area">区域平均（高质量缩小）</option>
                 <option value="bilinear">双线性（预乘 alpha）</option>
                 <option value="nearest">最近邻（像素风）</option>
               </select>
@@ -2470,7 +3547,7 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
               导出透明动画 SVG
             </button>
             <p className="sprite-hint">
-              内嵌透明 PNG 帧并通过 SMIL 动画按每帧时长播放；矢量 viewBox 支持任意缩放，完整保留半透明通道。
+              内嵌透明 PNG 帧并通过 SMIL 动画按每帧时长播放；SVG 容器可通过 viewBox 缩放，完整保留半透明通道。
             </p>
           </div>
 
@@ -2480,7 +3557,7 @@ export function SequenceStudio({ onSendToMaker, showNotice }: SequenceStudioProp
             disabled={previewBusy || frames.length === 0}
             onClick={() => void sendToMaker()}
           >
-            送入精灵表制作器（打包 / 保存到项目）
+            送入精灵表制作器（可继续打包并保存到项目）
           </button>
         </section>
       </aside>

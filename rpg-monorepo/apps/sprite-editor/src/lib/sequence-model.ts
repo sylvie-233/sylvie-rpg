@@ -48,8 +48,8 @@ export interface ResizeOptions {
   height: number;
   /** stretch 拉伸；contain 等比完整放入；cover 等比铺满并居中裁切。默认 contain。 */
   fit?: 'stretch' | 'contain' | 'cover';
-  /** nearest 保持像素风；bilinear 预乘 alpha 双线性。默认 nearest。 */
-  resample?: 'nearest' | 'bilinear';
+  /** nearest 保持像素风；bilinear 预乘 alpha 双线性；area 区域平均（高质量缩小）。默认 nearest。 */
+  resample?: 'nearest' | 'bilinear' | 'area';
 }
 
 export interface ChromaKeyOptions {
@@ -60,6 +60,10 @@ export interface ChromaKeyOptions {
   softness?: number;
   /** 去溢色强度 0-1（适用于绿幕/蓝幕等主色背景） */
   spillSuppression?: number;
+  /** 仅移除与画面边缘连通的背景，保留主体内部与背景同色的区域。默认 false */
+  connected?: boolean;
+  /** connected 模式的连通判定是否包含对角邻居，默认 false */
+  diagonal?: boolean;
 }
 
 export interface AlphaCleanupOptions {
@@ -142,6 +146,8 @@ export interface SequenceResampleOptions {
   startMs?: number;
   /** 结束时间（毫秒，默认序列总时长） */
   endMs?: number;
+  /** 最大输出帧数；超出时在生成指定帧数后停止 */
+  maxFrames?: number;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -270,10 +276,11 @@ export function computeCommonAlphaBounds(
   if (frames.length === 0) {
     return { x: 0, y: 0, w: 0, h: 0, empty: true };
   }
-  const reference = frames[0]!;
+  const commonWidth = Math.max(...frames.map((frame) => frame.width));
+  const commonHeight = Math.max(...frames.map((frame) => frame.height));
   const padding = Math.max(0, Math.round(options.padding ?? 0));
-  let minX = reference.width;
-  let minY = reference.height;
+  let minX = commonWidth;
+  let minY = commonHeight;
   let maxX = -1;
   let maxY = -1;
   let any = false;
@@ -293,15 +300,15 @@ export function computeCommonAlphaBounds(
     return {
       x: 0,
       y: 0,
-      w: reference.width,
-      h: reference.height,
+      w: commonWidth,
+      h: commonHeight,
       empty: true,
     };
   }
   const x = Math.max(0, minX - padding);
   const y = Math.max(0, minY - padding);
-  const right = Math.min(reference.width, maxX + 1 + padding);
-  const bottom = Math.min(reference.height, maxY + 1 + padding);
+  const right = Math.min(commonWidth, maxX + 1 + padding);
+  const bottom = Math.min(commonHeight, maxY + 1 + padding);
   return {
     x,
     y,
@@ -362,7 +369,35 @@ export function padFrame(
   for (let y = 0; y < frame.height; y += 1) {
     const srcStart = y * frame.width * 4;
     const dstStart = ((y + top) * width + left) * 4;
-    out.set(frame.data.subarray(srcStart, srcStart + frame.width * 4), dstStart);
+    if (!options.fill) {
+      out.set(frame.data.subarray(srcStart, srcStart + frame.width * 4), dstStart);
+      continue;
+    }
+    const [fr, fg, fb, faByte] = options.fill.map(clampByte) as RGBA;
+    const fillA = faByte / 255;
+    for (let x = 0; x < frame.width; x += 1) {
+      const src = srcStart + x * 4;
+      const dst = dstStart + x * 4;
+      const srcA = (frame.data[src + 3] ?? 0) / 255;
+      const outA = srcA + fillA * (1 - srcA);
+      if (outA <= 1e-6) {
+        out[dst] = 0;
+        out[dst + 1] = 0;
+        out[dst + 2] = 0;
+        out[dst + 3] = 0;
+        continue;
+      }
+      out[dst] = clampByte(
+        ((frame.data[src] ?? 0) * srcA + fr * fillA * (1 - srcA)) / outA,
+      );
+      out[dst + 1] = clampByte(
+        ((frame.data[src + 1] ?? 0) * srcA + fg * fillA * (1 - srcA)) / outA,
+      );
+      out[dst + 2] = clampByte(
+        ((frame.data[src + 2] ?? 0) * srcA + fb * fillA * (1 - srcA)) / outA,
+      );
+      out[dst + 3] = clampByte(outA * 255);
+    }
   }
   return {
     id: frame.id,
@@ -389,19 +424,29 @@ export function trimFrames(
   const threshold = options.threshold ?? 1;
   const padding = Math.max(0, Math.round(options.padding ?? 0));
   if (mode === 'common') {
-    const bounds = computeCommonAlphaBounds(frames, { threshold, padding });
+    const commonWidth = Math.max(...frames.map((frame) => frame.width));
+    const commonHeight = Math.max(...frames.map((frame) => frame.height));
+    const normalized = frames.map((frame) =>
+      frame.width === commonWidth && frame.height === commonHeight
+        ? frame
+        : padFrame(frame, {
+            right: commonWidth - frame.width,
+            bottom: commonHeight - frame.height,
+          }),
+    );
+    const bounds = computeCommonAlphaBounds(normalized, { threshold, padding });
     if (bounds.empty) {
-      return frames.map((frame) => cloneFrame(frame));
+      return normalized.map((frame) => cloneFrame(frame));
     }
     if (
       bounds.x === 0 &&
       bounds.y === 0 &&
-      bounds.w === frames[0]!.width &&
-      bounds.h === frames[0]!.height
+      bounds.w === commonWidth &&
+      bounds.h === commonHeight
     ) {
-      return frames.map((frame) => cloneFrame(frame));
+      return normalized.map((frame) => cloneFrame(frame));
     }
-    return frames.map((frame) => cropFrame(frame, bounds));
+    return normalized.map((frame) => cropFrame(frame, bounds));
   }
   return frames.map((frame) => {
     const bounds = computeAlphaBounds(frame, { threshold });
@@ -616,6 +661,41 @@ function sampleNearest(
   ];
 }
 
+interface AreaWeight {
+  index: number;
+  weight: number;
+}
+
+function buildAreaWeights(
+  sourceStart: number,
+  sourceLength: number,
+  outputLength: number,
+  maxIndex: number,
+): AreaWeight[][] {
+  const scale = sourceLength / outputLength;
+  const result: AreaWeight[][] = [];
+  for (let out = 0; out < outputLength; out += 1) {
+    const start = sourceStart + out * scale;
+    const end = sourceStart + (out + 1) * scale;
+    const first = Math.floor(start);
+    const last = Math.ceil(end) - 1;
+    const list: AreaWeight[] = [];
+    let total = 0;
+    for (let index = first; index <= last; index += 1) {
+      if (index < 0 || index > maxIndex) continue;
+      const overlap = Math.min(index + 1, end) - Math.max(index, start);
+      if (overlap <= 0) continue;
+      list.push({ index, weight: overlap });
+      total += overlap;
+    }
+    if (total > 0) {
+      for (const entry of list) entry.weight /= total;
+    }
+    result.push(list);
+  }
+  return result;
+}
+
 export function resizeFrame(
   frame: RGBAFrame,
   options: ResizeOptions,
@@ -630,18 +710,62 @@ export function resizeFrame(
   const out = new Uint8ClampedArray(tw * th * 4);
   const { drawWidth, drawHeight, offsetX, offsetY, sourceRect } =
     fitDimensions(frame.width, frame.height, tw, th, fit);
+  const useArea = resample === 'area';
+  const xWeights = useArea
+    ? buildAreaWeights(sourceRect.x, sourceRect.w, drawWidth, frame.width - 1)
+    : null;
+  const yWeights = useArea
+    ? buildAreaWeights(sourceRect.y, sourceRect.h, drawHeight, frame.height - 1)
+    : null;
   const sample = resample === 'bilinear' ? sampleBilinear : sampleNearest;
   for (let dy = 0; dy < drawHeight; dy += 1) {
     const ty = offsetY + dy;
     if (ty < 0 || ty >= th) continue;
+    const rowY = yWeights?.[dy] ?? [];
     for (let dx = 0; dx < drawWidth; dx += 1) {
       const tx = offsetX + dx;
       if (tx < 0 || tx >= tw) continue;
-      const u = (dx + 0.5) / drawWidth;
-      const v = (dy + 0.5) / drawHeight;
-      const fx = sourceRect.x + u * sourceRect.w - 0.5;
-      const fy = sourceRect.y + v * sourceRect.h - 0.5;
-      const [r, g, b, a] = sample(frame.data, frame.width, frame.height, fx, fy);
+      let pixel: RGBA;
+      if (useArea) {
+        const rowX = xWeights?.[dx] ?? [];
+        let sumWeight = 0;
+        let sumAlphaWeight = 0;
+        let sumR = 0;
+        let sumG = 0;
+        let sumB = 0;
+        for (const yw of rowY) {
+          for (const xw of rowX) {
+            const weight = yw.weight * xw.weight;
+            if (weight <= 0) continue;
+            const srcIndex = (yw.index * frame.width + xw.index) * 4;
+            const alpha = (frame.data[srcIndex + 3] ?? 0) / 255;
+            const alphaWeight = weight * alpha;
+            sumWeight += weight;
+            sumAlphaWeight += alphaWeight;
+            if (alphaWeight <= 0) continue;
+            sumR += (frame.data[srcIndex] ?? 0) * alphaWeight;
+            sumG += (frame.data[srcIndex + 1] ?? 0) * alphaWeight;
+            sumB += (frame.data[srcIndex + 2] ?? 0) * alphaWeight;
+          }
+        }
+        if (sumWeight <= 0 || sumAlphaWeight <= 1e-9) {
+          pixel = [0, 0, 0, 0];
+        } else {
+          pixel = [
+            clampByte(sumR / sumAlphaWeight),
+            clampByte(sumG / sumAlphaWeight),
+            clampByte(sumB / sumAlphaWeight),
+            clampByte((sumAlphaWeight / sumWeight) * 255),
+          ];
+        }
+      } else {
+        const u = (dx + 0.5) / drawWidth;
+        const v = (dy + 0.5) / drawHeight;
+        const fx = sourceRect.x + u * sourceRect.w - 0.5;
+        const fy = sourceRect.y + v * sourceRect.h - 0.5;
+        pixel = sample(frame.data, frame.width, frame.height, fx, fy);
+      }
+      const [r, g, b, a] = pixel;
       const index = (ty * tw + tx) * 4;
       out[index] = r;
       out[index + 1] = g;
@@ -763,11 +887,12 @@ export function detectBackgroundColor(
   frame: RGBAFrame,
   options: { sampleInset?: number; alphaThreshold?: number } = {},
 ): RGB | null {
+  const minDimension = Math.min(frame.width, frame.height);
   const inset = Math.max(
     0,
     Math.min(
       options.sampleInset ?? 1,
-      Math.floor(Math.min(frame.width, frame.height) / 2),
+      Math.floor((minDimension - 2) / 2),
     ),
   );
   const alphaThreshold = clamp(Math.round(options.alphaThreshold ?? 1), 1, 255);
@@ -821,6 +946,7 @@ export function detectBackgroundColor(
 /**
  * 色键抠图：按 RGB 距离移除背景色，支持羽化软边与溢色抑制；
  * 半透明像素按比例保留 alpha，不破坏原有渐变。
+ * connected=true 时只处理与画面边缘连通的背景区域（可保留主体内部同色像素）。
  */
 export function keyOutBackground(
   frame: RGBAFrame,
@@ -848,33 +974,102 @@ export function keyOutBackground(
     }
   }
 
-  for (let index = 0; index < out.length; index += 4) {
+  let connectedMask: Uint8Array | null = null;
+  let connectedDistances: Float32Array | null = null;
+  if (options.connected) {
+    const { width, height } = frame;
+    const total = width * height;
+    const limit = tolerance + softness;
+    const distances = new Float32Array(total);
+    for (let pixel = 0; pixel < total; pixel += 1) {
+      const offset = pixel * 4;
+      if ((frame.data[offset + 3] ?? 0) === 0) continue;
+      const dr = (frame.data[offset] ?? 0) - kr;
+      const dg = (frame.data[offset + 1] ?? 0) - kg;
+      const db = (frame.data[offset + 2] ?? 0) - kb;
+      distances[pixel] = Math.sqrt((dr * dr + dg * dg + db * db) / 3);
+    }
+    const mask = new Uint8Array(total);
+    const queue = new Int32Array(total);
+    let head = 0;
+    let tail = 0;
+    const seed = (index: number): void => {
+      if (mask[index]) return;
+      if ((distances[index] ?? Number.POSITIVE_INFINITY) > limit) return;
+      mask[index] = 1;
+      queue[tail] = index;
+      tail += 1;
+    };
+    for (let x = 0; x < width; x += 1) {
+      seed(x);
+      seed((height - 1) * width + x);
+    }
+    for (let y = 0; y < height; y += 1) {
+      seed(y * width);
+      seed(y * width + width - 1);
+    }
+    const diagonal = options.diagonal === true;
+    const neighbors = diagonal
+      ? [-1, 1, -width, width, -width - 1, -width + 1, width - 1, width + 1]
+      : [-1, 1, -width, width];
+    while (head < tail) {
+      const index = queue[head]!;
+      head += 1;
+      const x = index % width;
+      const y = Math.floor(index / width);
+      for (const delta of neighbors) {
+        const next = index + delta;
+        if (next < 0 || next >= total) continue;
+        const nx = next % width;
+        const ny = Math.floor(next / width);
+        if (Math.abs(nx - x) > 1 || Math.abs(ny - y) > 1 || (nx === x && ny === y)) {
+          continue;
+        }
+        if (mask[next]) continue;
+        if ((distances[next] ?? Number.POSITIVE_INFINITY) > limit) continue;
+        mask[next] = 1;
+        queue[tail] = next;
+        tail += 1;
+      }
+    }
+    connectedMask = mask;
+    connectedDistances = distances;
+  }
+
+  for (let pixel = 0; pixel * 4 < out.length; pixel += 1) {
+    const index = pixel * 4;
     const alpha = frame.data[index + 3] ?? 0;
     if (alpha === 0) continue;
     const r = frame.data[index] ?? 0;
     const g = frame.data[index + 1] ?? 0;
     const b = frame.data[index + 2] ?? 0;
-    const dr = r - kr;
-    const dg = g - kg;
-    const db = b - kb;
-    const distance = Math.sqrt((dr * dr + dg * dg + db * db) / 3);
-    if (distance <= tolerance) {
-      out[index] = 0;
-      out[index + 1] = 0;
-      out[index + 2] = 0;
-      out[index + 3] = 0;
-      continue;
+    const connectedAllowed = !connectedMask || connectedMask[pixel] === 1;
+    let distance = connectedDistances?.[pixel];
+    if (distance === undefined) {
+      const dr = r - kr;
+      const dg = g - kg;
+      const db = b - kb;
+      distance = Math.sqrt((dr * dr + dg * dg + db * db) / 3);
     }
-    if (softness > 0 && distance < tolerance + softness) {
-      const t = (distance - tolerance) / softness;
-      const factor = t * t * (3 - 2 * t);
-      const nextAlpha = clampByte(alpha * factor);
-      out[index + 3] = nextAlpha;
-      if (nextAlpha === 0) {
+    if (connectedAllowed) {
+      if (distance <= tolerance) {
         out[index] = 0;
         out[index + 1] = 0;
         out[index + 2] = 0;
+        out[index + 3] = 0;
         continue;
+      }
+      if (softness > 0 && distance < tolerance + softness) {
+        const t = (distance - tolerance) / softness;
+        const factor = t * t * (3 - 2 * t);
+        const nextAlpha = clampByte(alpha * factor);
+        out[index + 3] = nextAlpha;
+        if (nextAlpha === 0) {
+          out[index] = 0;
+          out[index + 1] = 0;
+          out[index + 2] = 0;
+          continue;
+        }
       }
     }
     if (spillChannel) {
@@ -1029,10 +1224,25 @@ export function frameDifference(
   right: RGBAFrame,
   options: { alphaThreshold?: number } = {},
 ): number {
-  if (left.width !== right.width || left.height !== right.height) {
-    return 1;
-  }
   const threshold = clamp(Math.round(options.alphaThreshold ?? 1), 1, 255);
+  if (left.width !== right.width || left.height !== right.height) {
+    // 不同尺寸帧按导出 contain 的语义归一化到公共画布后再比较
+    const width = Math.max(left.width, right.width);
+    const height = Math.max(left.height, right.height);
+    const normalizedLeft = resizeFrame(left, {
+      width,
+      height,
+      fit: 'contain',
+      resample: 'nearest',
+    });
+    const normalizedRight = resizeFrame(right, {
+      width,
+      height,
+      fit: 'contain',
+      resample: 'nearest',
+    });
+    return frameDifference(normalizedLeft, normalizedRight, options);
+  }
   const totalPixels = left.width * left.height;
   if (totalPixels === 0) return 0;
   let sum = 0;
@@ -1044,10 +1254,12 @@ export function frameDifference(
       continue;
     }
     visiblePixels += 1;
+    const visibility = Math.max(a1, a2) / 255;
     sum +=
-      Math.abs((left.data[index] ?? 0) - (right.data[index] ?? 0)) +
-      Math.abs((left.data[index + 1] ?? 0) - (right.data[index + 1] ?? 0)) +
-      Math.abs((left.data[index + 2] ?? 0) - (right.data[index + 2] ?? 0)) +
+      (Math.abs((left.data[index] ?? 0) - (right.data[index] ?? 0)) +
+        Math.abs((left.data[index + 1] ?? 0) - (right.data[index + 1] ?? 0)) +
+        Math.abs((left.data[index + 2] ?? 0) - (right.data[index + 2] ?? 0))) *
+        visibility +
       Math.abs(a1 - a2);
   }
   // 差异按「至少一帧可见的像素」归一化：小尺寸精灵在透明画布上的移动/跳变更敏感，
@@ -1062,13 +1274,27 @@ export function framesWithinTolerance(
   tolerance: number,
   options: { alphaThreshold?: number } = {},
 ): boolean {
-  if (left.width !== right.width || left.height !== right.height) {
-    return false;
-  }
   const threshold = clamp(Math.round(options.alphaThreshold ?? 1), 1, 255);
+  const safeTolerance = Math.max(0, tolerance);
+  if (left.width !== right.width || left.height !== right.height) {
+    const width = Math.max(left.width, right.width);
+    const height = Math.max(left.height, right.height);
+    const normalizedLeft = resizeFrame(left, {
+      width,
+      height,
+      fit: 'contain',
+      resample: 'nearest',
+    });
+    const normalizedRight = resizeFrame(right, {
+      width,
+      height,
+      fit: 'contain',
+      resample: 'nearest',
+    });
+    return framesWithinTolerance(normalizedLeft, normalizedRight, tolerance, options);
+  }
   const totalPixels = left.width * left.height;
   if (totalPixels === 0) return true;
-  const safeTolerance = Math.max(0, tolerance);
   // 早期退出使用总像素上界（可见像素数 <= 总像素数，因此安全）
   const earlyLimit = safeTolerance * totalPixels * 1020;
   let sum = 0;
@@ -1078,10 +1304,12 @@ export function framesWithinTolerance(
     const a2 = right.data[index + 3] ?? 0;
     if (a1 < threshold && a2 < threshold) continue;
     visiblePixels += 1;
+    const visibility = Math.max(a1, a2) / 255;
     sum +=
-      Math.abs((left.data[index] ?? 0) - (right.data[index] ?? 0)) +
-      Math.abs((left.data[index + 1] ?? 0) - (right.data[index + 1] ?? 0)) +
-      Math.abs((left.data[index + 2] ?? 0) - (right.data[index + 2] ?? 0)) +
+      (Math.abs((left.data[index] ?? 0) - (right.data[index] ?? 0)) +
+        Math.abs((left.data[index + 1] ?? 0) - (right.data[index + 1] ?? 0)) +
+        Math.abs((left.data[index + 2] ?? 0) - (right.data[index + 2] ?? 0))) *
+        visibility +
       Math.abs(a1 - a2);
     if (sum > earlyLimit) {
       return false;
@@ -1106,33 +1334,54 @@ export function analyzeSequence(
   const flickerIndices: number[] = [];
   let maxDiff = 0;
 
+  const representativeOf: number[] = [];
+  const keptRepresentatives: number[] = [];
+  const resolveRepresentative = (index: number): number => {
+    let current = index;
+    let guard = 0;
+    while (
+      representativeOf[current] !== undefined &&
+      representativeOf[current] !== current &&
+      guard <= frames.length
+    ) {
+      current = representativeOf[current]!;
+      guard += 1;
+    }
+    return current;
+  };
+
   frames.forEach((frame, index) => {
     let diffFromPrevious: number | null = null;
     let duplicate = false;
     let duplicateOf: number | null = null;
     let jump = false;
     let flicker = false;
+    const fingerprint = fingerprints[index] ?? '';
 
     if (index > 0) {
       const previous = frames[index - 1]!;
       diffFromPrevious = frameDifference(previous, frame, { alphaThreshold });
       maxDiff = Math.max(maxDiff, diffFromPrevious);
-      const adjacentDuplicate = framesWithinTolerance(
-        previous,
-        frame,
-        duplicateThreshold,
-        { alphaThreshold },
-      );
-      const previousExact = fingerprints[index - 1] === fingerprints[index];
-      if (adjacentDuplicate || previousExact) {
-        duplicate = true;
-        duplicateOf = index - 1;
+      const earlier = firstByFingerprint.get(fingerprint);
+      let duplicateCandidate: number | null = null;
+      if (earlier !== undefined) {
+        duplicateCandidate = resolveRepresentative(earlier);
       } else {
-        const earlier = firstByFingerprint.get(fingerprints[index] ?? '');
-        if (earlier !== undefined) {
-          duplicate = true;
-          duplicateOf = earlier;
+        const lastRepIndex = keptRepresentatives[keptRepresentatives.length - 1];
+        if (lastRepIndex !== undefined) {
+          const lastRep = frames[lastRepIndex]!;
+          if (
+            framesWithinTolerance(lastRep, frame, duplicateThreshold, {
+              alphaThreshold,
+            })
+          ) {
+            duplicateCandidate = lastRepIndex;
+          }
         }
+      }
+      if (duplicateCandidate !== null && duplicateCandidate !== index) {
+        duplicate = true;
+        duplicateOf = duplicateCandidate;
       }
       if (!duplicate && diffFromPrevious >= jumpThreshold) {
         jump = true;
@@ -1148,15 +1397,18 @@ export function analyzeSequence(
       }
     }
 
-    const fingerprint = fingerprints[index] ?? '';
     if (!firstByFingerprint.has(fingerprint)) {
       firstByFingerprint.set(fingerprint, index);
     }
     if (duplicate && duplicateOf !== null) {
+      representativeOf[index] = duplicateOf;
       const group = duplicateGroups.get(duplicateOf) ?? [duplicateOf];
       group.push(index);
       duplicateGroups.set(duplicateOf, group);
       duplicateIndices.push(index);
+    } else {
+      representativeOf[index] = index;
+      keptRepresentatives.push(index);
     }
     if (jump) jumpIndices.push(index);
     if (flicker) flickerIndices.push(index);
@@ -1219,16 +1471,31 @@ export function dedupeFrames(
   }
 
   const kept: RGBAFrame[] = [];
-  const representatives: Array<{ index: number; frame: RGBAFrame; keptIndex: number }> = [];
+  type Representative = { index: number; frame: RGBAFrame; keptIndex: number };
+  const representativesByDims = new Map<string, Representative[]>();
+  const representativesByFingerprint = new Map<string, Representative>();
   frames.forEach((frame, index) => {
-    const match = representatives.find(
-      (entry) =>
-        entry.frame.width === frame.width &&
-        entry.frame.height === frame.height &&
+    const dimKey = `${frame.width}x${frame.height}`;
+    const bucket = representativesByDims.get(dimKey) ?? [];
+    const fingerprint = frameFingerprint(frame);
+    const exactCandidate = representativesByFingerprint.get(fingerprint);
+    let match: Representative | undefined;
+    if (
+      exactCandidate &&
+      exactCandidate.frame.width === frame.width &&
+      exactCandidate.frame.height === frame.height &&
+      framesWithinTolerance(exactCandidate.frame, frame, tolerance, {
+        alphaThreshold,
+      })
+    ) {
+      match = exactCandidate;
+    } else {
+      match = bucket.find((entry) =>
         framesWithinTolerance(entry.frame, frame, tolerance, { alphaThreshold }),
-    );
+      );
+    }
     if (match) {
-      removedMap.push([index, match.index]);
+      removedMap.push([index, match.keptIndex]);
       if (mergeDuration) {
         const current = kept[match.keptIndex]!;
         kept[match.keptIndex] = {
@@ -1241,7 +1508,12 @@ export function dedupeFrames(
     const clone = cloneFrame(frame);
     const keptIndex = kept.length;
     kept.push(clone);
-    representatives.push({ index, frame: clone, keptIndex });
+    const representative: Representative = { index, frame: clone, keptIndex };
+    bucket.push(representative);
+    representativesByDims.set(dimKey, bucket);
+    if (!representativesByFingerprint.has(fingerprint)) {
+      representativesByFingerprint.set(fingerprint, representative);
+    }
   });
   return { frames: kept, removed: removedMap.length, removedMap };
 }
@@ -1263,14 +1535,17 @@ export function inferSequenceFps(frames: RGBAFrame[]): number {
 
 function frameAtTime(frames: RGBAFrame[], timeMs: number): RGBAFrame {
   let cursor = 0;
+  let lastVisible: RGBAFrame | null = null;
   for (const frame of frames) {
-    const duration = Math.max(1, frame.delayMs);
+    const duration = Math.max(0, frame.delayMs);
+    if (duration <= 0) continue;
+    lastVisible = frame;
     if (timeMs < cursor + duration) {
       return frame;
     }
     cursor += duration;
   }
-  return frames[frames.length - 1]!;
+  return lastVisible ?? frames[frames.length - 1]!;
 }
 
 /**
@@ -1293,16 +1568,23 @@ export function resampleSequenceAtFps(
   const range = endMs - startMs;
   if (range <= 0) return [];
   const stepMs = 1000 / fps;
-  const count = Math.max(1, Math.floor(range / stepMs + 1e-9));
+  const fullCount = Math.max(1, Math.ceil(range / stepMs - 1e-9));
+  const maxFrames =
+    options.maxFrames !== undefined && Number.isFinite(options.maxFrames)
+      ? Math.max(1, Math.floor(options.maxFrames))
+      : Number.POSITIVE_INFINITY;
+  const count = Math.min(fullCount, maxFrames);
   const output: RGBAFrame[] = [];
   for (let index = 0; index < count; index += 1) {
     const sampleTime = startMs + index * stepMs;
     if (sampleTime >= endMs) break;
     const source = frameAtTime(frames, sampleTime);
+    const delayMs = Math.min(stepMs, endMs - sampleTime);
+    if (delayMs <= 0) break;
     output.push(
       cloneFrame(source, {
         id: `${source.id}-resample-${index}`,
-        delayMs: stepMs,
+        delayMs,
       }),
     );
   }

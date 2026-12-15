@@ -1025,6 +1025,13 @@ select:focus-visible {
   padding-bottom: 24px;
 }
 
+.studio-body.is-busy .sprite-left,
+.studio-body.is-busy .sprite-right,
+.studio-body.is-busy .studio-stage {
+  pointer-events: none;
+  opacity: 0.72;
+}
+
 .studio-busy-bar {
   position: absolute;
   top: 10px;
@@ -1265,11 +1272,64 @@ select:focus-visible {
   padding: 12px;
 }
 
+.studio-preview-wrap.is-zoomed {
+  align-items: flex-start;
+  justify-content: flex-start;
+  overflow: auto;
+}
+
+.studio-preview-wrap.is-zoomed .sprite-preview-canvas {
+  max-width: none;
+  max-height: none;
+  flex: none;
+}
+
 .studio-preview-wrap .sprite-preview-canvas {
   max-width: 100%;
   max-height: 100%;
   width: auto;
   height: auto;
+}
+
+.studio-preview-wrap .sprite-preview-canvas {
+  touch-action: none;
+}
+
+.studio-preview-wrap.studio-bg-dark {
+  background: #0b0f16;
+}
+
+.studio-preview-wrap.studio-bg-light {
+  background: #e7ebf0;
+}
+
+.studio-preview-wrap.studio-bg-green {
+  background: #00b140;
+}
+
+.studio-preview-wrap.studio-bg-magenta {
+  background: #ff00ff;
+}
+
+.studio-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.studio-tool-grid .sprite-button {
+  padding: 6px 2px;
+  font-size: 10px;
+}
+
+.sprite-preview-canvas.is-edit-erase,
+.sprite-preview-canvas.is-edit-paint,
+.sprite-preview-canvas.is-edit-restore,
+.sprite-preview-canvas.is-edit-wand {
+  outline: 2px dashed rgba(230, 180, 80, 0.6);
+  outline-offset: 2px;
+  cursor: crosshair;
 }
 
 .sprite-preview-canvas.is-eyedropper {

@@ -7,6 +7,7 @@ import { decodeGif } from './gif-codec';
 import {
   createFrameFromData,
   fitDimensions,
+  resizeFrame,
   type RGBAFrame,
   type RGB,
 } from './sequence-model';
@@ -30,7 +31,7 @@ export interface VideoExtractOptions {
   width?: number;
   height?: number;
   fit?: 'stretch' | 'contain' | 'cover';
-  resample?: 'nearest' | 'bilinear';
+  resample?: 'nearest' | 'bilinear' | 'area';
   onProgress?: (done: number, total: number) => void;
   signal?: AbortSignal;
 }
@@ -51,7 +52,7 @@ export interface RasterizeImageOptions {
   width?: number;
   height?: number;
   fit?: 'stretch' | 'contain' | 'cover';
-  resample?: 'nearest' | 'bilinear';
+  resample?: 'nearest' | 'bilinear' | 'area';
   name?: string;
   id?: string;
   delayMs?: number;
@@ -136,8 +137,37 @@ function drawSourceToCanvas(
   targetWidth: number,
   targetHeight: number,
   fit: 'stretch' | 'contain' | 'cover',
-  resample: 'nearest' | 'bilinear',
+  resample: 'nearest' | 'bilinear' | 'area',
 ): void {
+  context.clearRect(0, 0, targetWidth, targetHeight);
+  if (resample === 'area') {
+    const temp = document.createElement('canvas');
+    temp.width = Math.max(1, Math.round(sourceWidth));
+    temp.height = Math.max(1, Math.round(sourceHeight));
+    const tempContext = temp.getContext('2d', { willReadFrequently: true });
+    if (!tempContext) {
+      throw new Error('无法创建源画布上下文');
+    }
+    tempContext.drawImage(source, 0, 0, temp.width, temp.height);
+    const imageData = tempContext.getImageData(0, 0, temp.width, temp.height);
+    const frame = createFrameFromData(
+      new Uint8ClampedArray(imageData.data),
+      temp.width,
+      temp.height,
+    );
+    const resized = resizeFrame(frame, {
+      width: targetWidth,
+      height: targetHeight,
+      fit,
+      resample: 'area',
+    });
+    context.putImageData(
+      new ImageData(new Uint8ClampedArray(resized.data), targetWidth, targetHeight),
+      0,
+      0,
+    );
+    return;
+  }
   const { drawWidth, drawHeight, offsetX, offsetY, sourceRect } = fitDimensions(
     sourceWidth,
     sourceHeight,
@@ -145,7 +175,6 @@ function drawSourceToCanvas(
     targetHeight,
     fit,
   );
-  context.clearRect(0, 0, targetWidth, targetHeight);
   context.imageSmoothingEnabled = resample === 'bilinear';
   if (fit === 'cover') {
     context.drawImage(
@@ -413,9 +442,12 @@ export async function extractVideoFrames(
 /* GIF / 图片 / SVG 读取                                               */
 /* ------------------------------------------------------------------ */
 
-export async function loadGifFile(file: File): Promise<LoadedGifResult> {
+export async function loadGifFile(
+  file: File,
+  limits: { maxFrames?: number; maxBytes?: number } = {},
+): Promise<LoadedGifResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const decoded = decodeGif(bytes);
+  const decoded = decodeGif(bytes, limits);
   return {
     width: decoded.width,
     height: decoded.height,
@@ -581,22 +613,25 @@ export function previewFrameOnCanvas(
     return { scale, width: displayW, height: displayH };
   }
   context.clearRect(0, 0, displayW, displayH);
-  if (options.showOnion && options.onionPrevious) {
-    context.globalAlpha = 0.35;
+  context.imageSmoothingEnabled = false;
+  const drawOnion = (onion: RGBAFrame, alpha: number): void => {
+    const fit = fitDimensions(onion.width, onion.height, displayW, displayH, 'contain');
+    context.globalAlpha = alpha;
     context.drawImage(
-      frameToCanvas(options.onionPrevious),
-      0,
-      0,
-      displayW,
-      displayH,
+      frameToCanvas(onion),
+      fit.offsetX,
+      fit.offsetY,
+      fit.drawWidth,
+      fit.drawHeight,
     );
+  };
+  if (options.showOnion && options.onionPrevious) {
+    drawOnion(options.onionPrevious, 0.35);
   }
   if (options.showOnion && options.onionNext) {
-    context.globalAlpha = 0.25;
-    context.drawImage(frameToCanvas(options.onionNext), 0, 0, displayW, displayH);
+    drawOnion(options.onionNext, 0.25);
   }
   context.globalAlpha = 1;
-  context.imageSmoothingEnabled = false;
   context.drawImage(frameToCanvas(frame), 0, 0, displayW, displayH);
   return { scale, width: displayW, height: displayH };
 }

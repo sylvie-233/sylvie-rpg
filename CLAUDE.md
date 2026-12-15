@@ -14,7 +14,7 @@
   - `apps/desktop`：Electron Forge 8 + Vite 8 + React 19 桌面端；按 `SYLVIE_GAME=<slug>` 通过 Vite 别名加载 `contents/<game>/game` 与 `ui`，标题与打包元数据来自 `contents/<game>/game.config.json`；
   - `apps/map-editor`：Next.js 16 Web 端地图编辑器（Tiled 风格，图块矩形选区/剪贴板、可达性分析与跨地图连接图谱、运行时贴图/图集/动画/帧引用校验、对象属性与锁定保护、乐观并发原子保存；直接读写内容包地图与元数据）；
   - `apps/dialogue-editor`：Next.js 16 + React Flow Web 端对话编辑器（Yarn Spinner 风格节点图、递归 OR 条件组 anyOf、与运行时对齐的条件/效果预览、羁绊与机关模拟、可保存预览情景与任意节点起步、版本化保存，读写 `dialogues.json`）；
-  - `apps/sprite-editor`：Next.js 16 Web 端精灵表与序列帧编辑器（网格/连通区域切分、固定网格与紧凑装箱、洋葱皮预览、统一帧画布/trim 对齐、动画成员/FPS/循环/往返编辑、`animationSettings` 运行时元数据、已有图集资产库与覆盖保护、切分送入制作器、TexturePacker JSON Hash，写入 `game/assets/atlases`；「视频 / 序列帧工坊」支持视频/GIF 抽帧重采样、SVG/图片序列导入、批量色键抠图与半透明保留、批量缩放/调色/翻转旋转/裁透明边、逐帧精修、异常帧检测与一键去重、撤销重做，导出透明 PNG 序列 ZIP/图集、GIF、WebM 与透明动画 SVG）；
+  - `apps/sprite-editor`：Next.js 16 Web 端精灵表与序列帧编辑器（网格/连通区域切分、固定网格与紧凑装箱、洋葱皮预览、统一帧画布/trim 对齐、动画成员/FPS/循环/往返编辑、`animationSettings` 运行时元数据、已有图集资产库与覆盖保护、切分送入制作器、TexturePacker JSON Hash，写入 `game/assets/atlases`；「视频 / 序列帧工坊」支持视频/GIF 抽帧重采样、SVG/图片序列导入、批量色键与边缘连通抠图、半透明保留、批量缩放（最近邻/双线性/区域平均）/调色/翻转旋转/裁透明边/手动裁剪区域、帧对齐稳定（质心/边界 + 扩展画布）、像素画笔（擦除/绘制/恢复）、魔术棒擦除、异常帧检测与一键去重、撤销重做（含输出尺寸与字节上限）、预览背景/快捷键、导出透明 PNG 序列 ZIP/图集、GIF、WebM 与透明动画 SVG，并保持切页状态与导出尺寸送入制作器）；
   - `apps/quest-editor`：Next.js 16 Web 端任务编辑器（阶段、条件、奖励、完整流程触发图谱与诊断、剧情演出触发来源、任务依赖/时间线分析、任务试玩沙盒、撤销重做、乐观并发保存，读写 `quests.json`）；
   - `apps/data-editor`：Next.js 16 Web 端数据表编辑器（物品 / 技能 / 敌人 / 商店 / 配方属性与效果、批量数值编辑、CSV 差异预览与合并/替换、请求级引用与使用索引、自动战斗预览与最终队伍状态，读写 `items.json` / `skills.json` / `enemies.json` / `shops.json` / `recipes.json`）；
   - `apps/achievement-editor`：Next.js 16 Web 端图鉴/成就编辑器（AND/OR 条件树、与运行时同语义的条件试算模拟器、条件来源/可达性分析与演出关联、撤销重做、JSON 导入导出、图鉴与敌人胜利旗帜成就关联、请求级引用刷新、乐观并发保存，读写 `achievements.json`）；
@@ -292,7 +292,7 @@ python scripts/generate-icons.py
 
 **对话编辑器**：`apps/dialogue-editor` 以 React Flow 编辑 `contents/<game>/content/src/data/dialogues.json`；支持羁绊条件往返、空文本节点效果、选项 `next` 兜底、任务阶段严格匹配、任务奖励/完成旗帜、`takeItem`/`takeGold`/`rest` 拒绝语义、`startMiniGame` / `openCustomScreen` 效果、羁绊/机关模拟与校验；支持命名预览情景（localStorage + JSON 导入导出）和从选中节点开始预览；使用 `editor-io` 原子写 + `baseVersion` 409 冲突保护，使用说明见 `docs/对话编辑器.md`。
 
-**精灵表编辑器**：`apps/sprite-editor` 的 `src/lib/sprite-model.ts` 提供网格切分、alpha 连通区域自动查找、固定列数打包、动画分组与 TexturePacker JSON Hash 生成；支持选区帧重排/编号、统一 `sourceSize` trim、动画成员/FPS/repeat/yoyo 编辑并写入顶层 `animationSettings`；`GET/POST /api/atlas` 提供已有图集资产库、打开重打包、引用扫描、覆盖确认与原子保存；切分可“送入制作器”；共享 `validateAtlasDocument` / `readPngDimensions` 同时用于编辑器、API 与 `validate:content`；`@sylvie/rpg-phaser` 的 `AssetManifest.atlases` / `AnimationAsset`（含 `frameRate`/`repeat`/`yoyo`）与 `contents/moonlit/game/src/assets.ts` 负责运行时加载；世界场景用 `GridWorldConfig.playerIdleFrames` 指定 atlas 字符串帧名，使用说明见 `docs/精灵表编辑器.md`。「视频 / 序列帧工坊」（`src/components/SequenceStudio.tsx` + `src/lib/sequence-model.ts` / `media-extract.ts` / `gif-codec.ts` / `webm-export.ts` / `svg-export.ts`）以纯 RGBA 帧缓冲流水线提供视频时间范围 + FPS 一键抽帧、GIF 解码/按 FPS 重采样/恢复原始时长、SVG/图片追加、色键抠图（容差/羽化/溢出抑制并保留半透明渐变）、透明清理（保留/增强/二值化）、任意分辨率缩放（contain/cover/stretch + 最近邻/预乘 alpha 双线性）、透明边裁剪、亮度/对比度/饱和度、翻转/旋转/偏移、逐帧名称时长排序增删、重复/跳变/闪回检测与定位、相邻/全局去重（可合并时长）及撤销重做；导出透明 PNG 序列 ZIP（附 `sequence.json`，可选精灵表 + atlas JSON）、GIF（1-bit 透明/铺底、量化与抖动）、WebM（浏览器 WebCodecs VP8/VP9 + 无依赖 EBML 封装，受编码器限制为不透明背景）、透明动画 SVG（内嵌 PNG + SMIL），并可送入制作器；含内存/帧数上限保护；说明见 `docs/精灵表编辑器.md`。
+**精灵表编辑器**：`apps/sprite-editor` 的 `src/lib/sprite-model.ts` 提供网格切分、alpha 连通区域自动查找、固定列数打包、动画分组与 TexturePacker JSON Hash 生成；支持选区帧重排/编号、统一 `sourceSize` trim、动画成员/FPS/repeat/yoyo 编辑并写入顶层 `animationSettings`；`GET/POST /api/atlas` 提供已有图集资产库、打开重打包、引用扫描、覆盖确认与原子保存；切分可“送入制作器”；共享 `validateAtlasDocument` / `readPngDimensions` 同时用于编辑器、API 与 `validate:content`；`@sylvie/rpg-phaser` 的 `AssetManifest.atlases` / `AnimationAsset`（含 `frameRate`/`repeat`/`yoyo`）与 `contents/moonlit/game/src/assets.ts` 负责运行时加载；世界场景用 `GridWorldConfig.playerIdleFrames` 指定 atlas 字符串帧名，使用说明见 `docs/精灵表编辑器.md`。「视频 / 序列帧工坊」（`src/components/SequenceStudio.tsx` + `src/lib/sequence-model.ts` / `sequence-edit.ts` / `media-extract.ts` / `gif-codec.ts` / `webm-export.ts` / `svg-export.ts`）以纯 RGBA 帧缓冲流水线提供视频时间范围 + FPS 一键抽帧、GIF 解码（`maxFrames`/`maxBytes` 预算）与按 FPS 重采样/恢复原始帧与循环、SVG/图片追加、色键抠图（容差/羽化/溢出抑制并保留半透明渐变，可选仅边缘连通背景且保留主体内部同色，前景仍去溢色）、透明清理（保留/增强/二值化）、任意分辨率缩放（contain/cover/stretch + 最近邻/预乘 alpha 双线性/区域平均）、公共/逐帧透明边裁剪、手动裁剪区域、Alpha 质心/边界中心对齐稳定（可扩展画布防裁切）、亮度/对比度/饱和度、翻转/旋转/偏移、像素画笔（擦除/绘制/恢复，软边与透明度）、魔术棒擦除（连通/全局）、逐帧名称时长草稿提交与排序增删、重复/跳变/闪回检测与定位（根代表、透明度加权、混合尺寸 contain 比较）、相邻/全局去重（指纹去重与合并时长、`removedMap` 保留下标）、撤销重做（快照输出尺寸、192MB 字节上限、最多 10 步）、预览背景/固定倍率 CSS 缩放/洋葱皮/像素 RGBA、键盘快捷键与切页保留状态；导出透明 PNG 序列 ZIP（附 `sequence.json`，可选精灵表 + atlas JSON）、GIF（1-bit 透明/铺底、量化与抖动）、WebM（浏览器 WebCodecs VP8/VP9 + 无依赖 EBML 封装，受编码器限制为不透明背景）、透明动画 SVG（内嵌 PNG + SMIL、首帧静态回退），并可按输出尺寸送入制作器；导入与导出含统一内存/帧数预算保护；说明见 `docs/精灵表编辑器.md`。
 
 **编辑器闭环**：八个编辑器共享 `@sylvie/rpg-content-tools` 的引用/校验/图集/写入底座与 `editor-project` 多游戏项目解析（`SYLVIE_GAME`，页面显示当前项目名/路径；模板/新游戏无需修改编辑器代码），地图 NPC ↔ 对话可双向跳转（`?dialogue=` / `?map=&object=`），物品/敌人/任务/成就可深链到对应编辑器；地图、对话、任务、数据表、成就保存均接入版本冲突保护；数据表与成就编辑器按请求从磁盘刷新 JSON 引用与资源；`pnpm validate:content` 同时校验内容包、地图对象、图集 PNG/JSON/尺寸/动画、剧情演出、小游戏/钓鱼配置与地图 NPC 引用；详见 `docs/内容开发闭环.md`。
 
@@ -364,7 +364,7 @@ python scripts/generate-icons.py
 - `@sylvie/game`：8 项 vitest（桥接存档/继续、战斗指令、商店、音频设置、无障碍设置、按键绑定、无 localStorage 存档失败、调试动作）；
 - `@sylvie/map-editor`：44 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象/锁定、尺寸调整、序列化、方形笔刷、对象复制、图层重排、矩形选区/剪贴板/快速补格、资源/图集引用与保存安全、可达性 BFS、跨地图连接图谱与断链/孤儿检测）；
 - `@sylvie/dialogue-editor`：36 项 vitest（节点改名/删除、端口连线、校验、自动布局、规范化、标签备注、节点搜索、统计、预览路径覆盖、羁绊/机关/任务语义、空文本效果与选项兜底、`playCutscene`/`startMiniGame`/`openCustomScreen` 引用与预览中断、递归 OR 条件组 anyOf、预览情景、任意节点起步、项目解析/新游戏 JSON 叠加）；
-- `@sylvie/sprite-editor`：92 项 vitest（原有 27 项网格切分/连通区域/紧凑装箱/洋葱皮/打包 JSON/图集校验/引用扫描，另 65 项序列帧工坊：变换/抠图/半透明/去重/重采样、GIF 编解码、WebM EBML 封装、动画 SVG、媒体尺寸与文件类型辅助）；
+- `@sylvie/sprite-editor`：112 项 vitest（原有 27 项网格切分/连通区域/紧凑装箱/洋葱皮/打包 JSON/图集校验/引用扫描，另 85 项序列帧工坊：变换/区域平均/连通抠图/半透明/去重/重采样、像素画笔/魔术棒/对齐、GIF 编解码与预算、WebM EBML 封装、动画 SVG、媒体尺寸与文件类型辅助）；
 - `@sylvie/quest-editor`：50 项 vitest（新建/容错规范化/引用校验/阶段操作/条件类型、流程索引与诊断、剧情演出触发来源、任务依赖/时间线/环检测、任务沙盒状态机/HUD/奖励、撤销重做历史、服务端版本与校验/项目解析）；
 - `@sylvie/data-editor`：81 项 vitest（五表物品/技能/敌人/商店/配方模型与校验、CSV 往返/差异/合并、批量数值编辑、自动战斗结束状态、确定性种子、请求级上下文与服务端版本）；
 - `@sylvie/rpg-phaser-battle`：2 项对象池测试；
@@ -373,7 +373,7 @@ python scripts/generate-icons.py
 - `@sylvie/achievement-editor`：35 项 vitest（默认值、规范化、嵌套条件/可选语义/形状容错校验、摘要、敌人旗帜引用索引、列表筛选重排、条件模拟器、条件来源/可达性与演出关联、服务端动态读取与版本）；
 - `@sylvie/cutscene-editor`：63 项 vitest（剧情演出模型/触发器/步骤/媒体校验、引用与旗帜来源索引、触发器试算、媒体 HTTP Range 与路径安全、版本化读取与保存）；
 - `@sylvie/minigame-editor`：20 项 vitest（模型规范化/概率与收购价/验证、临时项目加载保存/冲突/缺失回退）；
-- 全仓当前共 **782 项** vitest 测试；
+- 全仓当前共 **802 项** vitest 测试；
 - `apps/desktop/scripts/e2e-smoke.mjs`：真实打包产物的 Electron Playwright E2E（标题 → 新游戏 → 中英切换 → 存档 → 回标题 → 读档 → 切换地图 → 隐藏圣所 → 剧情演出（视频/图片/跳过/镜头命令与地图刷新）→ 对话 → 钓鱼小游戏（抛竿/咬钩/收线/结算）→ 商店出售鱼类 → 战斗（按需纹理）→ 结局），使用临时 userData；另外已验证脚手架新游戏可打包、以品牌标题启动并进入钓鱼小游戏；
 - 打包后的 Electron 已通过 Playwright `_electron` 验证窗口、资源与 IPC 存档文件。
 
@@ -396,7 +396,7 @@ python scripts/generate-icons.py
 - 地图编辑器支持单 tileset、未压缩图块层与第一个对象层、1–3 格笔刷、对象复制、矩形选区/剪贴板粘贴盖章、spawn 多源 BFS 可达性分析（不可达对象/出生点/传送区域警告）与跨地图连接图谱（transition + 对话 warp、断链/孤儿/重复检测）；服务端按真实资源校验 NPC 贴图/图集动画/帧，保存前拒绝 error 级内容问题并带版本冲突保护；不支持无限地图、自动图块与多对象层编辑；
 - 小游戏：`@sylvie/rpg-minigame` + `@sylvie/rpg-minigame-fishing` 可插拔框架与湖边钓鱼；支持抛竿/咬钩/收线时机、权重与旗帜鱼种、难度/尺寸、提前离开保留渔获、结果入背包与商店出售；当前仅内置钓鱼插件，后续小游戏按插件契约扩展（需在 UI `MINIGAME_RENDERERS` 登记渲染器）；
 - 剧情演出：支持旗帜/成就/进入地图/手动/`playCutscene` 效果触发的一次性（可配置重播）演出，视频/图片/文本/等待/淡入淡出/闪光与 Phaser 镜头命令（`world.focus` / `world.refresh`）；步骤可携带 `effects`，`world.refresh` 可重新载入地图让隐藏对象/地图变化生效；支持跳过、存档记录与英文词条；可在 `apps/cutscene-editor`（5181）中可视化编辑触发器/步骤/effects JSON、用 `CutscenePlayer` 预览并版本化保存；暂无逐帧动画/语音字幕与本地化覆盖编辑；
-- 精灵表编辑器支持单图集、固定网格与紧凑装箱（高度降序 shelf）、洋葱皮预览、动画成员/FPS/循环/往返与 `animationSettings` 运行时元数据、已有图集资产库/覆盖确认/切分送制作器；「视频 / 序列帧工坊」支持 MP4/WebM 抽帧（浏览器 `<video>` 可解码格式，不内置 ffmpeg）、GIF 解码与按 FPS 重采样、PNG/JPG/WebP/SVG 帧追加、色键抠图与半透明保留、透明清理、任意分辨率重采样、透明边裁剪、调色/翻转/旋转/偏移、逐帧精修、重复/跳变/闪回检测与定位、相邻/全局去重、撤销重做与 PNG 序列/GIF/WebM/SVG 导出；GIF 仅 1-bit 透明，WebM 受浏览器 WebCodecs VP8/VP9 编码限制为不透明铺底（PNG/SVG 保留完整 alpha）；暂不支持九宫格、手动 Trim 边界、MaxRects/旋转或多图集；
+- 精灵表编辑器支持单图集、固定网格与紧凑装箱（高度降序 shelf）、洋葱皮预览、动画成员/FPS/循环/往返与 `animationSettings` 运行时元数据、已有图集资产库/覆盖确认/切分送制作器；「视频 / 序列帧工坊」支持 MP4/WebM 抽帧（浏览器 `<video>` 可解码格式，不内置 ffmpeg）、GIF 解码（预算限制）与按 FPS 重采样、PNG/JPG/WebP/BMP/AVIF/SVG 帧追加、色键与边缘连通抠图、透明清理、任意分辨率重采样（含区域平均）、透明边/手动裁剪、帧对齐稳定、像素画笔（擦除/绘制/恢复）、魔术棒、调色/翻转/旋转/偏移、逐帧精修、重复/跳变/闪回检测与定位、相邻/全局去重、撤销重做与 PNG 序列/GIF/WebM/SVG 导出，切换顶部模式保留工坊状态；GIF 仅 1-bit 透明且不保留有限循环次数，WebM 受浏览器 WebCodecs VP8/VP9 编码限制为不透明铺底（PNG/SVG 保留完整 alpha），逐帧像素编辑不含图层/套索/克隆图章，对齐仅平移；暂不支持九宫格、手动 Trim 边界、MaxRects/旋转或多图集；
 - 世界时间/昼夜/天气已接入移动、旅店休息、存档、HUD、遇敌倍率、元素/命中战斗修正、NPC 日程与 GPU Shader 天气层；昼夜环境光已接入，动态逐光源与环境音钩子待接入；
 - 队伍编组已接入出战/后备、队长、前/后排站位与菜单；后排降低物理输出与承受，敌方单体攻击优先前排；当前剧情有 4 名角色，星光试炼后星见者加入；出战位 3 人，后备 UI 开始实际使用；
 - 状态效果已支持通用定义、DoT/HoT、属性倍率、行动/技能封锁、战斗 UI、场景时间结算与 HUD 图标；状态动画待扩展；
@@ -418,7 +418,7 @@ python scripts/generate-icons.py
 - `docs/内容创作指南.md`：内容包、对话 DSL、校验 CLI 与脚手架使用说明；
 - `docs/地图编辑器.md`：Web 地图编辑器的功能、快捷键、保存 API 与代码结构；
 - `docs/对话编辑器.md`：Yarn Spinner 风格节点图、条件/效果、校验、模拟预览与数据格式；
-- `docs/精灵表编辑器.md`：切分/自动查找/打包、视频/GIF 序列帧工坊与多格式导出、TexturePacker JSON 格式、动画与游戏运行时接入；
+- `docs/精灵表编辑器.md`：切分/自动查找/打包、视频/GIF 序列帧工坊（抽帧、抠图、像素精修、对齐稳定、多格式导出）、TexturePacker JSON 格式、动画与游戏运行时接入；
 - `docs/任务编辑器.md`：任务 JSON、阶段/条件/奖励编辑、校验与 API；
 - `docs/数据表编辑器.md`：物品/技能/敌人 JSON、字段说明、CSV 列格式、自动战斗预览、校验与 API；
 - `docs/成就编辑器.md`：成就 JSON、AND/OR 条件树、图鉴预览、校验与 API；

@@ -41,6 +41,14 @@ function normalizeDelay(delayMs: number): number {
 }
 
 export function buildAnimatedSvg(options: SvgExportOptions): string {
+  if (
+    !Number.isFinite(options.width) ||
+    !Number.isFinite(options.height) ||
+    options.width <= 0 ||
+    options.height <= 0
+  ) {
+    throw new Error('导出 SVG 的画布宽高必须为正数');
+  }
   const width = Math.max(1, Math.round(options.width));
   const height = Math.max(1, Math.round(options.height));
   if (options.frames.length === 0) {
@@ -78,7 +86,8 @@ export function buildAnimatedSvg(options: SvgExportOptions): string {
       values = '0;0;1;1;0;0';
       keyTimes = `0;${formatNumber(s)};${formatNumber(s)};${formatNumber(e)};${formatNumber(e)};1`;
     }
-    return `    <image href="${image}" x="0" y="0" width="${width}" height="${height}" opacity="0">
+    // 首帧静态 opacity=1 作为不支持 SMIL 的渲染器回退，SMIL 动画仍从 keyTime 0 的 1 开始
+    return `    <image href="${image}" x="0" y="0" width="${width}" height="${height}" opacity="${index === 0 ? '1' : '0'}">
       <animate attributeName="opacity" values="${values}" keyTimes="${keyTimes}" dur="${total}ms" begin="0s" repeatCount="${repeatCount}" calcMode="linear"${fillMode} />
     </image>`;
   });

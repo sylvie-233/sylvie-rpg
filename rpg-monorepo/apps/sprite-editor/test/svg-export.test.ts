@@ -22,6 +22,8 @@ describe('svg-export', () => {
     expect(svg).toContain('dur="300ms"');
     expect(svg).toContain('repeatCount="indefinite"');
     expect(svg).toContain('image-rendering: pixelated');
+    expect(svg).toContain('opacity="1">');
+    expect(svg).toContain('opacity="0">');
     expect(svg).toContain('values="1;1;0;0"');
     expect(svg).toContain('keyTimes="0;0.333333;0.333333;1"');
     expect(svg).toContain('values="0;0;1;1"');
@@ -61,6 +63,20 @@ describe('svg-export', () => {
     expect(() =>
       buildAnimatedSvg({ width: 8, height: 8, frames: [] }),
     ).toThrow(/至少需要一帧/);
+    expect(() =>
+      buildAnimatedSvg({
+        width: Number.NaN,
+        height: 8,
+        frames: [{ image: PNG_A, delayMs: 100 }],
+      }),
+    ).toThrow(/正数/);
+    expect(() =>
+      buildAnimatedSvg({
+        width: 8,
+        height: 0,
+        frames: [{ image: PNG_A, delayMs: 100 }],
+      }),
+    ).toThrow(/正数/);
     const svg = buildAnimatedSvg({
       width: 4,
       height: 4,
