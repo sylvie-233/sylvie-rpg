@@ -11,6 +11,7 @@ import { ENEMIES } from './data/enemies';
 import { ITEMS } from './data/items';
 import { ITEM_SETS } from './data/itemSets';
 import { MAPS } from './data/maps';
+import { MINIGAMES } from './data/minigames';
 import { MOONLIT_LOCALES } from './i18n';
 import { PUZZLES } from './data/puzzles';
 import { QUESTS } from './data/quests';
@@ -40,6 +41,7 @@ export const MOONLIT_CONTENT: RpgContentPack = {
   maps: MAPS,
   achievements: ACHIEVEMENTS,
   cutscenes: CUTSCENES,
+  miniGames: MINIGAMES,
   recipes: RECIPES,
   enhancements: ENHANCEMENTS,
   puzzles: PUZZLES,

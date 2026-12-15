@@ -261,6 +261,7 @@ export async function loadDialogueBootstrap(): Promise<DialogueBootstrap> {
     members: index.characters.map((entry) => entry.id),
     puzzles: index.puzzles.map((entry) => entry.id),
     cutscenes: index.cutscenes.map((entry) => entry.id),
+    miniGames: index.miniGames.map((entry) => entry.id),
     puzzleSwitches: Object.entries(index.puzzleSwitches)
       .flatMap(([puzzleId, switches]) =>
         switches.map((switchId) => `${puzzleId}:${switchId}`),

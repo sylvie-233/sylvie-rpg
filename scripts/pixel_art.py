@@ -1500,6 +1500,85 @@ def build_title_background() -> Image.Image:
     return img
 
 
+
+def build_fishing_background() -> Image.Image:
+    """钓鱼小游戏夜景背景：月夜湖面、远山与木栈桥。"""
+    width, height = 960, 540
+    img = _vertical_gradient((width, height), '#0c1430', '#24325c')
+    draw = ImageDraw.Draw(img)
+    rng = random.Random(401)
+    for _ in range(170):
+        x, y = rng.randrange(width), rng.randrange(0, 290)
+        size = rng.choice([1, 1, 1, 2])
+        color = rng.choice(['#f4f7fa', '#b7c8f0', '#f5e6a8'])
+        rect(draw, x, y, size, size, rgba(color))
+    # 月亮与月晕
+    draw.ellipse((690, 50, 850, 210), fill=(245, 230, 168, 30))
+    draw.ellipse((720, 78, 820, 178), fill=rgba('#f5e6a8'), outline=rgba('#e0d0ff'), width=2)
+    draw.ellipse((742, 92, 798, 148), fill=rgba('#f8f4dc'), outline=None)
+    draw.ellipse((760, 104, 782, 126), fill=rgba('#e8e2c0'), outline=None)
+    # 远山
+    draw.polygon([(0, 300), (160, 190), (330, 300)], fill=rgba('#131a36'))
+    draw.polygon([(240, 310), (470, 150), (710, 310)], fill=rgba('#0f1530'))
+    draw.polygon([(600, 310), (800, 210), (960, 300)], fill=rgba('#131a36'))
+    # 岸边树影
+    for x, s in [(40, 1.0), (120, 0.7), (860, 0.9), (930, 0.6)]:
+        rect(draw, int(x - 5 * s), 250, int(10 * s), 90, rgba('#0b1024'))
+        draw.ellipse((x - 42 * s, 200, x + 42 * s, 285), fill=rgba('#0e1a2a'))
+    # 湖面
+    draw.rectangle((0, 300, width, height), fill=rgba('#16284a'))
+    for y in range(310, height, 18):
+        draw.rectangle((0, y, width, y + 6), fill=(30, 52, 92, 120))
+    # 月光倒影
+    rng = random.Random(402)
+    for _ in range(120):
+        y = rng.randrange(310, height - 10)
+        x = 770 - int((y - 300) * 0.35) + rng.randrange(-70, 70)
+        w = rng.randrange(12, 44)
+        draw.rectangle((x, y, x + w, y + 2), fill=rgba('#f5e6a8'))
+    # 近岸与芦苇
+    draw.polygon([(0, 380), (210, 360), (330, 400), (0, 470)], fill=rgba('#1d2b2a'))
+    draw.polygon([(960, 390), (760, 370), (640, 420), (960, 500)], fill=rgba('#1d2b2a'))
+    for x in range(20, 280, 26):
+        draw.line((x, 400, x + rng.randrange(-6, 7), 340), fill=rgba('#2f4a3a'), width=2)
+    # 木栈桥
+    draw.polygon([(300, 540), (390, 540), (530, 400), (470, 390)], fill=rgba('#4a3428'))
+    for i in range(6):
+        t = i / 6
+        x1 = 390 - t * 80
+        x2 = 470 + t * 60
+        y = 540 - t * 150
+        draw.line((x1, y, x2, y - 6), fill=rgba('#2b1e18'), width=3)
+    for x in (360, 430):
+        draw.rectangle((x, 470, x + 8, 528), fill=rgba('#2b1e18'))
+    return img
+
+
+def build_fishing_spot_sheet(output: Path) -> None:
+    """生成地图上的垂钓点精灵：128x128 行走图布局，仅首帧绘制钓竿与浮漂。"""
+    sheet = canvas(128, 128)
+    frame = canvas(32, 32)
+    draw = ImageDraw.Draw(frame)
+    # 木栈桥一角
+    rect(draw, 4, 24, 24, 5, rgba('#7a4f2f'))
+    rect(draw, 6, 27, 20, 2, rgba('#4a3020'))
+    rect(draw, 8, 28, 3, 4, rgba('#4a3020'))
+    rect(draw, 21, 28, 3, 4, rgba('#4a3020'))
+    # 钓竿
+    draw.line((10, 24, 25, 6), fill=rgba('#d8c08a'), width=2)
+    draw.line((25, 6, 28, 14), fill=rgba('#d8c08a'), width=1)
+    # 鱼线与红白浮漂
+    draw.line((28, 14, 27, 23), fill=rgba('#c8d2e0'), width=1)
+    draw.ellipse((24, 21, 29, 27), fill=rgba('#f4f7fa'), outline=INK)
+    rect(draw, 25, 22, 4, 2, rgba('#c74a4a'))
+    # 水桶
+    rect(draw, 15, 17, 6, 7, rgba('#6c7a8a'))
+    rect(draw, 15, 17, 6, 2, rgba('#9fb0c0'))
+    sheet.alpha_composite(frame, (0, 0))
+    output.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(output)
+
+
 # ---------------------------------------------------------------------------
 # UI icons
 # ---------------------------------------------------------------------------
@@ -1690,6 +1769,44 @@ def draw_icon(name: str) -> Image.Image:
         draw.rounded_rectangle((5, 5, 27, 27), radius=3, fill=rgba('#4f7db8'), outline=INK)
         rect(draw, 10, 6, 12, 8, rgba('#d8e4ef'))
         rect(draw, 9, 18, 14, 9, rgba('#e8ecf2'))
+        return img
+    if name in ('fish-minnow', 'fish-trout', 'fish-carp', 'fish-moon', 'fish-koi'):
+        body_color = {
+            'fish-minnow': '#a9c8d8',
+            'fish-trout': '#7fa8c8',
+            'fish-carp': '#e8b04a',
+            'fish-moon': '#7f8fd0',
+            'fish-koi': '#e88932',
+        }[name]
+        accent = {
+            'fish-minnow': '#e8f4ff',
+            'fish-trout': '#c94f6a',
+            'fish-carp': '#f5d06f',
+            'fish-moon': '#c4a7ff',
+            'fish-koi': '#f5e6a8',
+        }[name]
+        # 鱼身与尾鳍
+        draw.ellipse((8, 11, 25, 22), fill=rgba(body_color), outline=INK)
+        draw.polygon([(8, 16), (2, 9), (3, 23)], fill=rgba(body_color), outline=INK)
+        draw.polygon([(14, 11), (17, 6), (20, 11)], fill=rgba(body_color), outline=INK)
+        draw.polygon([(17, 22), (20, 26), (22, 22)], fill=rgba(body_color), outline=INK)
+        # 鱼眼与鳞片高光
+        draw.ellipse((21, 14, 24, 17), fill=rgba('#f4f7fa'), outline=INK)
+        px(draw, 22, 15, rgba('#1a1624'))
+        draw.arc((11, 12, 19, 20), 250, 70, fill=rgba(accent), width=2)
+        if name == 'fish-trout':
+            draw.line((11, 16, 22, 16), fill=rgba(accent), width=2)
+        elif name == 'fish-carp':
+            for x, y in [(12, 14), (16, 18), (20, 14)]:
+                px(draw, x, y, rgba(accent))
+        elif name == 'fish-moon':
+            draw.ellipse((14, 14, 18, 18), fill=rgba(accent), outline=None)
+        elif name == 'fish-koi':
+            px(draw, 13, 14, rgba(accent))
+            px(draw, 18, 18, rgba(accent))
+            px(draw, 21, 13, rgba(accent))
+        else:
+            px(draw, 15, 15, rgba(accent))
         return img
     # 默认：彩色宝珠
     draw.ellipse((6, 6, 26, 26), fill=rgba('#8465bd'), outline=INK)

@@ -6,6 +6,7 @@ import type {
   CutsceneTriggerDef,
   DialogueCondition,
   GameEffect,
+  MiniGameConfigIssue,
   QuestRequirement,
   RpgContentPack,
   ShopEntry,
@@ -34,8 +35,15 @@ export interface ContentAssetChecks {
   cutsceneImageExists?: (name: string) => boolean;
 }
 
+export type MiniGameConfigValidator = (
+  config: unknown,
+  context: { hasItem: (itemId: string) => boolean },
+) => MiniGameConfigIssue[];
+
 export interface ContentValidationOptions {
   assets?: ContentAssetChecks;
+  /** 按小游戏 kind 注入插件配置校验器（内容包保持对具体插件的解耦） */
+  miniGameConfigValidators?: Record<string, MiniGameConfigValidator>;
 }
 
 const STAT_KEYS: (keyof Stats)[] = [
@@ -215,6 +223,17 @@ export function validateContentPack(
             'effect.cutscene',
             path,
             `播放剧情演出效果引用了不存在的演出：${effect.cutsceneId}`,
+          );
+        }
+        break;
+      case 'startMiniGame':
+        if (!effect.miniGameId?.trim()) {
+          error('effect.minigame', path, '打开小游戏效果缺少 miniGameId');
+        } else if (!content.miniGames?.[effect.miniGameId]) {
+          error(
+            'effect.minigame',
+            path,
+            `打开小游戏效果引用了不存在的小游戏：${effect.miniGameId}`,
           );
         }
         break;
@@ -1174,6 +1193,84 @@ export function validateContentPack(
 
   for (const [cutsceneId, def] of Object.entries(content.cutscenes ?? {})) {
     checkCutscene(cutsceneId, def);
+  }
+
+  for (const [miniGameId, def] of Object.entries(content.miniGames ?? {})) {
+    const path = `miniGames.${miniGameId}`;
+    if (!def || typeof def !== 'object') {
+      error('miniGame.def', path, '小游戏定义格式无效');
+      continue;
+    }
+    if (def.id !== miniGameId) {
+      warn('miniGame.id', `${path}.id`, '键名与小游戏 id 不一致');
+    }
+    if (typeof def.name !== 'string' || !def.name.trim()) {
+      error('miniGame.name', `${path}.name`, '小游戏名称不能为空');
+    }
+    if (typeof def.kind !== 'string' || !def.kind.trim()) {
+      error('miniGame.kind', `${path}.kind`, '小游戏类型不能为空');
+    }
+    if (
+      !def.config ||
+      typeof def.config !== 'object' ||
+      Array.isArray(def.config)
+    ) {
+      error('miniGame.config', `${path}.config`, '小游戏 config 必须是对象');
+    }
+    if (
+      def.requiresFlag !== undefined &&
+      (typeof def.requiresFlag !== 'string' || !def.requiresFlag.trim())
+    ) {
+      error('miniGame.flag', `${path}.requiresFlag`, 'requiresFlag 必须是非空字符串');
+    }
+    if (def.cost) {
+      if (
+        def.cost.gold !== undefined &&
+        (typeof def.cost.gold !== 'number' ||
+          !Number.isFinite(def.cost.gold) ||
+          def.cost.gold < 0)
+      ) {
+        error('miniGame.cost', `${path}.cost.gold`, '小游戏金币消耗不能为负数');
+      }
+      if (def.cost.itemId !== undefined) {
+        if (typeof def.cost.itemId !== 'string' || !def.cost.itemId.trim()) {
+          error('miniGame.cost', `${path}.cost.itemId`, '小游戏消耗物品不能为空');
+        } else if (!hasItem(def.cost.itemId)) {
+          error(
+            'miniGame.cost',
+            `${path}.cost.itemId`,
+            `小游戏消耗物品不存在：${def.cost.itemId}`,
+          );
+        }
+        if (
+          def.cost.count !== undefined &&
+          (!Number.isInteger(def.cost.count) || def.cost.count <= 0)
+        ) {
+          error('miniGame.cost', `${path}.cost.count`, '小游戏消耗物品数量必须是正整数');
+        }
+      }
+    }
+    const validator =
+      typeof def.kind === 'string'
+        ? options.miniGameConfigValidators?.[def.kind]
+        : undefined;
+    if (
+      validator &&
+      def.config &&
+      typeof def.config === 'object' &&
+      !Array.isArray(def.config)
+    ) {
+      for (const issue of validator(def.config, { hasItem })) {
+        const issuePath = issue.path
+          ? `${path}.config.${issue.path}`
+          : `${path}.config`;
+        if (issue.severity === 'error') {
+          error('miniGame.config', issuePath, issue.message);
+        } else {
+          warn('miniGame.config', issuePath, issue.message);
+        }
+      }
+    }
   }
 
   return issues;

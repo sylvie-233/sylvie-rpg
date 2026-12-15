@@ -9,6 +9,7 @@ import type {
   EndingView,
   GameState,
   MenuTab,
+  MiniGameView,
   NotificationView,
   PartyMemberState,
   PartyMemberView,
@@ -70,6 +71,7 @@ export interface SnapshotInput {
   shopId: string | null;
   dialogue: DialogueRunner;
   cutscene?: CutsceneView | null;
+  miniGame?: MiniGameView | null;
   battleView: BattleView | null;
 }
 
@@ -156,6 +158,7 @@ export function buildUiSnapshot(input: SnapshotInput): UiState {
     playtime: state?.playtime ?? 0,
     dialogue: buildDialogueView(input.dialogue, input.mode),
     cutscene: input.cutscene ?? null,
+    minigame: input.miniGame ?? null,
     battle: input.battleView,
     shop: state ? buildShopView(content, state, input.mode, input.shopId) : null,
     saveSlots: input.saveSlots,

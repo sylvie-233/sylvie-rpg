@@ -22,6 +22,7 @@ const KIND_ORDER: Record<ItemDef['kind'], number> = {
   accessory: 3,
   key: 4,
   material: 5,
+  fish: 6,
 };
 
 export function countItem(state: GameState, itemId: string): number {

@@ -22,6 +22,8 @@ export interface DialogueReferences {
   puzzleSwitches: string[];
   /** 剧情演出 ID（由 playCutscene 效果收集） */
   cutscenes: string[];
+  /** 小游戏 ID（由 startMiniGame 效果收集） */
+  miniGames: string[];
   speakers: string[];
   portraits: string[];
 }
@@ -943,6 +945,7 @@ export function collectReferences(
   const puzzles = new Set<string>();
   const puzzleSwitches = new Set<string>();
   const cutscenes = new Set<string>();
+  const miniGames = new Set<string>();
   const speakers = new Set<string>();
   const portraits = new Set<string>();
 
@@ -997,6 +1000,9 @@ export function collectReferences(
         case 'playCutscene':
           cutscenes.add(effect.cutsceneId);
           break;
+        case 'startMiniGame':
+          miniGames.add(effect.miniGameId);
+          break;
         default:
           break;
       }
@@ -1030,6 +1036,7 @@ export function collectReferences(
     puzzles: [...puzzles].sort(),
     puzzleSwitches: [...puzzleSwitches].sort(),
     cutscenes: [...cutscenes].sort(),
+    miniGames: [...miniGames].sort(),
     speakers: [...speakers].sort(),
     portraits: [...portraits].sort(),
   };
@@ -1050,6 +1057,7 @@ export function mergeReferences(
     puzzles: new Set<string>(),
     puzzleSwitches: new Set<string>(),
     cutscenes: new Set<string>(),
+    miniGames: new Set<string>(),
     speakers: new Set<string>(),
     portraits: new Set<string>(),
   };
@@ -1072,6 +1080,7 @@ export function mergeReferences(
     puzzles: [...result.puzzles].sort(),
     puzzleSwitches: [...result.puzzleSwitches].sort(),
     cutscenes: [...result.cutscenes].sort(),
+    miniGames: [...result.miniGames].sort(),
     speakers: [...result.speakers].sort(),
     portraits: [...result.portraits].sort(),
   };
@@ -1455,6 +1464,10 @@ export function applyPreviewEffects(
         stopped = `播放剧情演出：${effect.cutsceneId}`;
         logs.push(stopped);
         break;
+      case 'startMiniGame':
+        stopped = `开始小游戏：${effect.miniGameId}`;
+        logs.push(stopped);
+        break;
       case 'notify':
         logs.push(`提示：${effect.text}`);
         break;
@@ -1756,6 +1769,8 @@ export function effectSummary(effect: GameEffect): string {
       return '结局';
     case 'playCutscene':
       return `播放剧情演出 ${effect.cutsceneId}`;
+    case 'startMiniGame':
+      return `开始小游戏 ${effect.miniGameId}`;
     case 'notify':
       return `提示：${effect.text}`;
     case 'affinity':

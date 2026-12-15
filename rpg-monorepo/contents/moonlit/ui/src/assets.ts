@@ -24,6 +24,11 @@ const cutsceneVideoModules = {
     import: 'default',
   }) as Record<string, string>),
 };
+const minigameModules = import.meta.glob('../assets/minigames/*.png', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+}) as Record<string, string>;
 const cutsceneImageModules = {
   ...(import.meta.glob('../assets/cutscenes/*.png', {
     eager: true,
@@ -72,6 +77,7 @@ const PORTRAITS = toMap(portraitModules);
 const MINIMAPS = toMap(minimapModules);
 const CUTSCENE_VIDEOS = toMediaMap(cutsceneVideoModules);
 const CUTSCENE_IMAGES = toMediaMap(cutsceneImageModules);
+const MINIGAME_ASSETS = toMediaMap(minigameModules);
 
 export function iconUrl(name: string): string {
   return ICONS[name] ?? ICONS.herb ?? '';
@@ -86,6 +92,11 @@ export function portraitUrl(name: string | null | undefined): string {
 
 export function minimapUrl(mapId: string | null | undefined): string {
   return mapId ? (MINIMAPS[mapId] ?? '') : '';
+}
+
+export function minigameAssetUrl(name: string): string {
+  const key = name.replace(/\.[^.]+$/, '');
+  return MINIGAME_ASSETS[name] ?? MINIGAME_ASSETS[key] ?? '';
 }
 
 export function cutsceneAssetUrl(kind: 'video' | 'image', src: string): string {

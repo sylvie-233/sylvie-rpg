@@ -32,11 +32,13 @@ UI / 场景适配（contents/<game>/ui、contents/<game>/game）
 | `@sylvie/rpg-puzzle` | `toggleSwitch`、`puzzleView` | 机关解谜 |
 | `@sylvie/rpg-combat` | `TurnBattle`、`chooseAutoBattleAction`、`BattleModifiers`、`PartyRow`、`SkillDef.cooldown` | 回合制战斗 |
 | `@sylvie/rpg-cutscene` | `diffCutsceneSignals`、`matchCutsceneTrigger`、`collectTriggeredCutscenes`、`CutsceneRunner`、`stepAutoAdvanceMs` | 剧情演出触发与步骤运行 |
+| `@sylvie/rpg-minigame` | `MiniGameRuntime`、`MiniGameRegistry`、`MiniGamePlugin` | 可插拔小游戏插件契约与纯状态运行时 |
+| `@sylvie/rpg-minigame-fishing` | `FISHING_MINI_GAME_PLUGIN`、`normalizeFishingConfig`、`validateFishingConfig`、`selectFishingFish`、`fishingReelParams` | 钓鱼小游戏插件（抛竿/咬钩/收线） |
 | `@sylvie/rpg-input` | `InputBindings`、`resolveGamepadActions`、`pickFocusTarget` | 键鼠 / 手柄 |
 | `@sylvie/rpg-audio` | `AudioService`、`createAudioManager`、`collectBgmPreloadAssets` | 文件音频 + 程序化回退 |
 | `@sylvie/rpg-i18n` | `createTranslator`、`createLocaleStore`、`localeFontFamily` | 文本 key、回退、复数与格式化 |
 | `@sylvie/rpg-core` | 转发以上运行时模块 | 兼容聚合 |
-| `@sylvie/rpg-session` | `RpgSession`（含 `pollCutsceneTriggers` / `advanceCutscene` / `skipCutscene` / `playCutscene`）、`createSaveCodec`、`createGameSaveService`、`memberStats`、`buildBattleParty` | 会话引擎 |
+| `@sylvie/rpg-session` | `RpgSession`（含 `pollCutsceneTriggers` / `advanceCutscene` / `skipCutscene` / `playCutscene`、`startMiniGame` / `finishMiniGame` / `getMiniGameView`）、`createSaveCodec`、`createGameSaveService`、`memberStats`、`buildBattleParty` | 会话引擎 |
 
 ## 表现层包
 
@@ -65,7 +67,7 @@ const session = new RpgSession(content);
 session.newGame();
 ```
 
-内容包包含角色、技能、物品、敌人、遭遇、任务、对话、商店、地图、成就、伙伴、套装、规则与初始状态。可选字段包括 `companions`、`itemSets`、`difficulties`、`recipes`、`enhancements`、`puzzles`、`statusEffects`、`skillTrees`。
+内容包包含角色、技能、物品、敌人、遭遇、任务、对话、商店、地图、成就、伙伴、套装、规则与初始状态。可选字段包括 `companions`、`itemSets`、`difficulties`、`recipes`、`enhancements`、`puzzles`、`statusEffects`、`skillTrees`、`cutscenes`、`miniGames`。
 
 ### 战斗注入
 
@@ -106,11 +108,12 @@ React 只依赖 `GameController` 与 `UiState`。新增交互时扩展 `@sylvie/
 | --- | --- |
 | `@sylvie/rpg-content-tools` | 引用/数值/资源校验、JSON Schema、对话/任务 DSL、资源清单与占位图、图集共享校验、`editor-io` 原子写与版本并发 |
 | `apps/map-editor` | 地图与对象编辑、矩形选区/剪贴板、资源/图集引用校验、版本化保存 |
-| `apps/dialogue-editor` | 对话节点图、运行时对齐预览、羁绊/机关模拟、命名情景、版本化保存 |
+| `apps/dialogue-editor` | 对话节点图、运行时对齐预览、羁绊/机关模拟、命名情景、`startMiniGame` 效果、版本化保存 |
 | `apps/sprite-editor` | 精灵表切分 / 打包、动画元数据、已有图集资产库、覆盖保护 |
 | `apps/quest-editor` | 任务 JSON、流程图谱、试玩沙盒、撤销重做、版本化保存 |
 | `apps/data-editor` | 物品 / 技能 / 敌人 JSON、CSV 差异合并、批量数值、战斗预览 |
 | `apps/achievement-editor` | 成就条件树、条件试算模拟器、图鉴预览、版本化保存 |
+| `apps/cutscene-editor` | 剧情演出触发器/步骤/媒体、引用与旗帜来源、触发器试算、播放器预览 |
 
 ## 新项目接入
 

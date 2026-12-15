@@ -20,6 +20,7 @@ import { EndingScreen } from './ending-screen';
 import { ExploreHud } from './explore-hud';
 import { GameOverScreen } from './game-over-screen';
 import { MainMenu } from './main-menu';
+import { MiniGameScreen } from './minigame-screen';
 import { ShopScreen } from './shop-screen';
 import { TitleScreen } from './title-screen';
 import { useGameController } from './use-game-controller';
@@ -48,7 +49,7 @@ export function RpgOverlay({ controller }: { controller: GameController }) {
 
   useGamepadNavigation({
     onMenu: () => {
-      if (state.cutscene) {
+      if (state.cutscene || state.mode === 'minigame') {
         return;
       }
       if (state.mode === 'menu') {
@@ -107,6 +108,9 @@ export function RpgOverlay({ controller }: { controller: GameController }) {
                 <DialogueBox state={state} controller={controller} />
               ) : null}
               {state.mode === 'menu' ? <MainMenu state={state} controller={controller} /> : null}
+              {state.mode === 'minigame' ? (
+                <MiniGameScreen state={state} controller={controller} />
+              ) : null}
               {state.mode === 'shop' ? <ShopScreen state={state} controller={controller} /> : null}
               {state.mode === 'battle' ? (
                 <BattleScreen state={state} controller={controller} />
@@ -119,7 +123,7 @@ export function RpgOverlay({ controller }: { controller: GameController }) {
               ) : null}
 
               {state.notification ? <Toast notification={state.notification} /> : null}
-              {debugOpen && state.ready && state.mode !== 'title' ? (
+              {debugOpen && state.ready && state.mode !== 'title' && state.mode !== 'minigame' ? (
                 <DebugPanel
                   state={state}
                   controller={controller}

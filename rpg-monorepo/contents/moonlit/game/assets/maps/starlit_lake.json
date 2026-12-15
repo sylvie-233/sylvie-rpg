@@ -11,7 +11,7 @@
   "tilewidth": 32,
   "tileheight": 32,
   "nextlayerid": 5,
-  "nextobjectid": 10,
+  "nextobjectid": 11,
   "layers": [
     {
       "id": 1,
@@ -3219,7 +3219,7 @@
             {
               "name": "text",
               "type": "string",
-              "value": "星落湖畔。\n湖心的倒影里，似乎有一道不属于这个时代的裂痕。"
+              "value": "星落湖畔。\n湖心的倒影里，似乎有一道不属于这个时代的裂痕。\n岸边放着钓具，可以在这里垂钓。"
             }
           ]
         },
@@ -3291,6 +3291,39 @@
               "name": "blockedText",
               "type": "string",
               "value": "星门沉在湖光里，还没有回应你。"
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "name": "minigame_lake_fishing",
+          "type": "minigame",
+          "x": 400,
+          "y": 720,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "星落湖钓点"
+            },
+            {
+              "name": "minigameId",
+              "type": "string",
+              "value": "lake_fishing"
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "fishing_spot"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
             }
           ]
         }

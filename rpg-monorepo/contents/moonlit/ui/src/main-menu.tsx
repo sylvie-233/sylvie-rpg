@@ -352,8 +352,12 @@ function ItemDetail({
         </div>
       ) : null}
 
-      {item.kind === 'key' || item.kind === 'material' ? (
-        <p className="rpg-muted">{t('这是重要的冒险物资，无法直接使用。')}</p>
+      {item.kind === 'key' || item.kind === 'material' || item.kind === 'fish' ? (
+        <p className="rpg-muted">
+          {item.kind === 'fish'
+            ? t('新鲜的渔获，可以带到商店出售。')
+            : t('这是重要的冒险物资，无法直接使用。')}
+        </p>
       ) : null}
     </div>
   );

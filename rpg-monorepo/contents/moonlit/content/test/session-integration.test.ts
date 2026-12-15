@@ -658,6 +658,38 @@ describe('对话、任务与商店', () => {
     expect(countItem(engine.getState()!, 'herb')).toBe(4);
   });
 
+  it('星落湖钓到的鱼可在商店按不同价格出售', () => {
+    const engine = new RpgSession(CONTENT, { now: () => 1000 });
+    engine.newGame();
+    const fishIds = [
+      'lake_minnow',
+      'river_trout',
+      'golden_carp',
+      'moon_carp',
+      'starlight_koi',
+    ];
+    for (const id of fishIds) {
+      expect(CONTENT.items[id]?.kind).toBe('fish');
+      expect(CONTENT.items[id]?.sellable).not.toBe(false);
+      engine.debugGiveItem(id, 1);
+    }
+    engine.openShopById('village_shop');
+    const view = engine.buildSnapshot(true, [], false).shop!;
+    const sellPrices = fishIds.map((id) => {
+      const entry = view.sell.find((item) => item.item.id === id);
+      expect(entry).toBeDefined();
+      return entry!.price;
+    });
+    expect(sellPrices.every((price) => price > 0)).toBe(true);
+    expect(new Set(sellPrices).size).toBe(fishIds.length);
+    expect(sellPrices).toEqual([20, 45, 90, 210, 600]);
+
+    const beforeGold = engine.getState()!.gold;
+    engine.shopSell('starlight_koi', 1);
+    expect(engine.getState()!.gold).toBe(beforeGold + 600);
+    expect(engine.hasItem('starlight_koi', 1)).toBe(false);
+  });
+
   it('商店限购、每日补货与铁匠铺价格倍率', () => {
     const engine = new RpgSession(CONTENT, { now: () => 1000 });
     engine.newGame();

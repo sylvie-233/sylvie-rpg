@@ -306,7 +306,8 @@
                   "armor",
                   "accessory",
                   "key",
-                  "material"
+                  "material",
+                  "fish"
                 ]
               },
               "icon": {
@@ -1005,6 +1006,23 @@
                       "properties": {
                         "type": {
                           "type": "string",
+                          "const": "startMiniGame"
+                        },
+                        "miniGameId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "miniGameId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
                           "const": "notify"
                         },
                         "text": {
@@ -1603,6 +1621,23 @@
                             "properties": {
                               "type": {
                                 "type": "string",
+                                "const": "startMiniGame"
+                              },
+                              "miniGameId": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "miniGameId"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
                                 "const": "notify"
                               },
                               "text": {
@@ -2002,6 +2037,23 @@
                                   "required": [
                                     "type",
                                     "cutsceneId"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "startMiniGame"
+                                    },
+                                    "miniGameId": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "miniGameId"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -3280,6 +3332,23 @@
                                 "properties": {
                                   "type": {
                                     "type": "string",
+                                    "const": "startMiniGame"
+                                  },
+                                  "miniGameId": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "miniGameId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
                                     "const": "notify"
                                   },
                                   "text": {
@@ -3660,6 +3729,23 @@
                                 "required": [
                                   "type",
                                   "cutsceneId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "const": "startMiniGame"
+                                  },
+                                  "miniGameId": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "miniGameId"
                                 ],
                                 "additionalProperties": false
                               },
@@ -4049,6 +4135,23 @@
                                 "properties": {
                                   "type": {
                                     "type": "string",
+                                    "const": "startMiniGame"
+                                  },
+                                  "miniGameId": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "miniGameId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
                                     "const": "notify"
                                   },
                                   "text": {
@@ -4412,6 +4515,23 @@
                                 "required": [
                                   "type",
                                   "cutsceneId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "const": "startMiniGame"
+                                  },
+                                  "miniGameId": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "miniGameId"
                                 ],
                                 "additionalProperties": false
                               },
@@ -4801,6 +4921,23 @@
                                 "properties": {
                                   "type": {
                                     "type": "string",
+                                    "const": "startMiniGame"
+                                  },
+                                  "miniGameId": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "miniGameId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
                                     "const": "notify"
                                   },
                                   "text": {
@@ -5169,6 +5306,23 @@
                                 "required": [
                                   "type",
                                   "cutsceneId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "const": "startMiniGame"
+                                  },
+                                  "miniGameId": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "miniGameId"
                                 ],
                                 "additionalProperties": false
                               },
@@ -5556,6 +5710,23 @@
                                 "properties": {
                                   "type": {
                                     "type": "string",
+                                    "const": "startMiniGame"
+                                  },
+                                  "miniGameId": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "miniGameId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
                                     "const": "notify"
                                   },
                                   "text": {
@@ -5597,6 +5768,61 @@
             "additionalProperties": false
           },
           "description": "可选剧情演出：视频、地图动画/镜头与状态切换"
+        },
+        "miniGames": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "description": "插件类型，例如 fishing"
+              },
+              "config": {
+                "type": "object",
+                "additionalProperties": {},
+                "description": "插件专属配置（可序列化 JSON）"
+              },
+              "requiresFlag": {
+                "type": "string",
+                "description": "进入前需要的旗帜"
+              },
+              "cost": {
+                "type": "object",
+                "properties": {
+                  "gold": {
+                    "type": "number"
+                  },
+                  "itemId": {
+                    "type": "string"
+                  },
+                  "count": {
+                    "type": "number"
+                  }
+                },
+                "additionalProperties": false,
+                "description": "进入消耗（金币/物品）"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "kind",
+              "config"
+            ],
+            "additionalProperties": false,
+            "description": "小游戏定义：kind 对应插件类型，config 由插件自行解释与校验"
+          },
+          "description": "可选小游戏定义：由可插拔小游戏插件运行"
         },
         "companions": {
           "type": "object",

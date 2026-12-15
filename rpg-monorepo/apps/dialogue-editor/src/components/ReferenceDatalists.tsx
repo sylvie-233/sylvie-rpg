@@ -13,6 +13,7 @@ const LISTS: { id: string; values: keyof DialogueReferences }[] = [
   { id: 'ref-members', values: 'members' },
   { id: 'ref-puzzles', values: 'puzzles' },
   { id: 'ref-cutscenes', values: 'cutscenes' },
+  { id: 'ref-minigames', values: 'miniGames' },
   { id: 'ref-speakers', values: 'speakers' },
   { id: 'ref-portraits', values: 'portraits' },
 ];

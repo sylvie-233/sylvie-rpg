@@ -455,6 +455,85 @@ describe('编辑器共享内容引用', () => {
   });
 });
 
+describe('小游戏内容校验', () => {
+  it('校验小游戏定义、引用、旗帜收集与对话 startMiniGame', () => {
+    const content = makeContent();
+    content.miniGames = {
+      demo: {
+        id: 'demo',
+        name: '小游戏',
+        description: '测试定义',
+        kind: 'custom',
+        config: { level: 1 },
+        requiresFlag: 'game_flag',
+        cost: { gold: 5, itemId: 'herb', count: 1 },
+      },
+    };
+    content.dialogues.hello!.nodes.start!.effects = [
+      { type: 'startMiniGame', miniGameId: 'demo' },
+    ];
+    expect(
+      validateContentPack(content).filter((issue) => issue.severity === 'error'),
+    ).toEqual([]);
+    const references = buildContentReferences(content);
+    expect(references.miniGames).toEqual([
+      { id: 'demo', name: '小游戏', detail: '类型：custom' },
+    ]);
+    expect(references.flags).toContain('game_flag');
+    expect(
+      validateDialogueReferences(
+        content.dialogues,
+        referenceSetsFromIndex(references),
+      ),
+    ).toEqual([]);
+
+    const broken = structuredClone(content.dialogues);
+    broken.hello!.nodes.start!.effects = [
+      { type: 'startMiniGame', miniGameId: 'missing-game' },
+    ];
+    const issues = validateDialogueReferences(
+      broken,
+      referenceSetsFromIndex(references),
+    );
+    expect(issues.some((issue) => issue.message.includes('missing-game'))).toBe(true);
+  });
+
+  it('报告小游戏字段与插件配置错误', () => {
+    const content = makeContent();
+    content.miniGames = {
+      bad: {
+        id: 'other',
+        name: '',
+        kind: 'custom',
+        config: { wrong: true },
+        requiresFlag: '',
+        cost: { gold: -1, itemId: 'missing', count: 0 },
+      },
+    };
+    content.dialogues.hello!.nodes.start!.effects = [
+      { type: 'startMiniGame', miniGameId: 'missing-game' },
+    ];
+    const issues = validateContentPack(content, {
+      miniGameConfigValidators: {
+        custom: () => [
+          { severity: 'error', path: 'level', message: '缺少等级' },
+          { severity: 'warning', path: '', message: '配置提示' },
+        ],
+      },
+    });
+    const paths = issues.map((issue) => issue.path);
+    expect(paths).toContain('miniGames.bad.id');
+    expect(paths).toContain('miniGames.bad.name');
+    expect(paths).toContain('miniGames.bad.requiresFlag');
+    expect(paths).toContain('miniGames.bad.cost.gold');
+    expect(paths).toContain('miniGames.bad.cost.itemId');
+    expect(paths).toContain('miniGames.bad.cost.count');
+    expect(paths).toContain('miniGames.bad.config.level');
+    expect(paths).toContain('miniGames.bad.config');
+    expect(paths).toContain('dialogues.hello.nodes.start.effects[0]');
+  });
+});
+
 describe('JSON Schema 内容校验', () => {
   it('合法内容包通过 JSON Schema 与引用校验', () => {
     const content = makeContent();

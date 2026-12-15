@@ -219,6 +219,8 @@ export interface MapEditorReferences {
   animations?: string[];
   /** 图集 key → 有效帧名列表 */
   atlasFrames?: Record<string, string[]>;
+  /** 可选小游戏定义 */
+  miniGames?: MapReferenceOption[];
 }
 
 export type MapIssueSeverity = 'error' | 'warning';

@@ -476,5 +476,50 @@
       "spirit": 10,
       "luck": 8
     }
+  },
+  "lake_minnow": {
+    "id": "lake_minnow",
+    "name": "湖畔银鱼",
+    "description": "星落湖常见的小银鱼，成群结队地游动。可以卖给商店换钱。",
+    "kind": "fish",
+    "icon": "fish-minnow",
+    "price": 40,
+    "sellable": true
+  },
+  "river_trout": {
+    "id": "river_trout",
+    "name": "月纹鳟",
+    "description": "鳞片映着月光的河鳟，肉质鲜美。可以卖给商店换钱。",
+    "kind": "fish",
+    "icon": "fish-trout",
+    "price": 90,
+    "sellable": true
+  },
+  "golden_carp": {
+    "id": "golden_carp",
+    "name": "金鳞鲤",
+    "description": "金色鳞片在阳光下闪闪发亮，颇受收藏家欢迎。可以卖给商店换钱。",
+    "kind": "fish",
+    "icon": "fish-carp",
+    "price": 180,
+    "sellable": true
+  },
+  "moon_carp": {
+    "id": "moon_carp",
+    "name": "月影鲤",
+    "description": "只在月夜浮上浅滩的稀有鲤鱼，通体泛着幽蓝月辉。可以卖给商店换钱。",
+    "kind": "fish",
+    "icon": "fish-moon",
+    "price": 420,
+    "sellable": true
+  },
+  "starlight_koi": {
+    "id": "starlight_koi",
+    "name": "星辉锦鲤",
+    "description": "吸收了星见之间余晖的梦幻锦鲤，尾鳍仿佛缀满星辰。可以卖给商店换钱。",
+    "kind": "fish",
+    "icon": "fish-koi",
+    "price": 1200,
+    "sellable": true
   }
 }

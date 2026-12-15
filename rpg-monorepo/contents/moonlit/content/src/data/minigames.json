@@ -1,0 +1,53 @@
+{
+  "lake_fishing": {
+    "id": "lake_fishing",
+    "name": "星落湖垂钓",
+    "description": "在星落湖畔抛竿垂钓。看准咬钩时机收竿、让指针落入判定区收线；不同鱼类售价各不相同。",
+    "kind": "fishing",
+    "config": {
+      "maxCasts": 3,
+      "waitMinMs": 700,
+      "waitMaxMs": 1800,
+      "biteWindowMs": 1200,
+      "reelDurationMs": 10000,
+      "fish": [
+        {
+          "itemId": "lake_minnow",
+          "weight": 48,
+          "difficulty": 1,
+          "minSize": 8,
+          "maxSize": 18
+        },
+        {
+          "itemId": "river_trout",
+          "weight": 30,
+          "difficulty": 2,
+          "minSize": 22,
+          "maxSize": 48
+        },
+        {
+          "itemId": "golden_carp",
+          "weight": 15,
+          "difficulty": 3,
+          "minSize": 35,
+          "maxSize": 70
+        },
+        {
+          "itemId": "moon_carp",
+          "weight": 6,
+          "difficulty": 4,
+          "minSize": 55,
+          "maxSize": 110
+        },
+        {
+          "itemId": "starlight_koi",
+          "weight": 2,
+          "difficulty": 5,
+          "minSize": 70,
+          "maxSize": 140,
+          "requiresFlag": "star_echo_cleared"
+        }
+      ]
+    }
+  }
+}

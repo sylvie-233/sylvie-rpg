@@ -25,6 +25,8 @@
   "dependencies": {
     "@sylvie/content-moonlit": "workspace:*",
     "@sylvie/rpg-i18n": "workspace:*",
+    "@sylvie/rpg-minigame": "workspace:*",
+    "@sylvie/rpg-minigame-fishing": "workspace:*",
     "@sylvie/rpg-react": "workspace:*",
     "@sylvie/rpg-react-battle": "workspace:*",
     "@sylvie/rpg-react-cutscene": "workspace:*",

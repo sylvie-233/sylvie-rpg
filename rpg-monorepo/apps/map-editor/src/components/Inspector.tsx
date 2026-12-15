@@ -109,6 +109,23 @@ function ObjectField({
     );
   }
 
+  if (field.key === 'minigameId') {
+    return (
+      <label className="field">
+        <span>{field.label}</span>
+        <input
+          className={commonClass}
+          list="map-ref-minigames"
+          placeholder={field.placeholder}
+          value={getObjectString(object, field.key, '')}
+          onChange={(event) =>
+            editor.setObjectField(object.id, field.key, event.target.value)
+          }
+        />
+      </label>
+    );
+  }
+
   if (field.key === 'sprite') {
     return (
       <label className="field">

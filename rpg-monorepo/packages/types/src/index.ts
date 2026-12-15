@@ -180,7 +180,7 @@ export interface SkillTreeRules {
   initialPoints?: number;
 }
 
-export type ItemKind = 'consumable' | 'weapon' | 'armor' | 'accessory' | 'key' | 'material';
+export type ItemKind = 'consumable' | 'weapon' | 'armor' | 'accessory' | 'key' | 'material' | 'fish';
 
 /** 物品定义（同时用于背包展示、商店与战斗道具） */
 export interface ItemDef {
@@ -377,6 +377,7 @@ export type GameEffect =
   | { type: 'affinity'; memberId: string; amount: number }
   | { type: 'puzzleSwitch'; puzzleId: string; switchId: string }
   | { type: 'playCutscene'; cutsceneId: string }
+  | { type: 'startMiniGame'; miniGameId: string }
   | { type: 'notify'; text: string };
 
 /* ------------------------------------------------------------------ */
@@ -559,6 +560,66 @@ export interface PuzzleDef {
 export interface PuzzleState {
   switches: Record<string, boolean>;
   solved: boolean;
+}
+
+
+/* ------------------------------------------------------------------ */
+/* 小游戏（MiniGame）                                                  */
+/* ------------------------------------------------------------------ */
+
+/** 小游戏定义：kind 对应插件类型，config 由插件自行解释与校验 */
+export interface MiniGameDef {
+  id: string;
+  name: string;
+  description?: string;
+  /** 插件类型，例如 fishing */
+  kind: string;
+  /** 插件专属配置（可序列化 JSON） */
+  config: Record<string, unknown>;
+  /** 进入前需要的旗帜 */
+  requiresFlag?: string;
+  /** 进入消耗（金币/物品） */
+  cost?: {
+    gold?: number;
+    itemId?: string;
+    count?: number;
+  };
+}
+
+export interface MiniGameRewardDef {
+  itemId: string;
+  count: number;
+  label?: string;
+}
+
+/** 小游戏结束结果：由插件生成，交由会话统一发放奖励与旗帜 */
+export interface MiniGameResult {
+  outcome: 'completed' | 'abandoned';
+  rewards: MiniGameRewardDef[];
+  gold?: number;
+  flags?: Record<string, boolean>;
+  message?: string;
+  metadata?: Record<string, unknown>;
+}
+
+/** 插件配置校验结果（供内容工具与编辑器复用） */
+export interface MiniGameConfigIssue {
+  severity: 'error' | 'warning';
+  path?: string;
+  message: string;
+}
+
+/** UI 快照中的当前小游戏视图 */
+export interface MiniGameView {
+  id: string;
+  name: string;
+  description?: string;
+  kind: string;
+  config: Record<string, unknown>;
+  /** 小游戏引用的物品定义，便于 UI 展示图标/名称/售价 */
+  items: Record<string, ItemDef>;
+  /** 当前世界旗帜快照，供插件条件（例如稀有鱼解锁）使用 */
+  flags?: Record<string, boolean>;
 }
 
 export interface EnhancementDef {
@@ -1055,6 +1116,8 @@ export interface RpgContentPack {
   skillTrees?: Record<string, SkillTreeDef>;
   /** 可选剧情演出：视频、地图动画/镜头与状态切换 */
   cutscenes?: Record<string, CutsceneDef>;
+  /** 可选小游戏定义：由可插拔小游戏插件运行 */
+  miniGames?: Record<string, MiniGameDef>;
   /** 可选伙伴/宠物 */
   companions?: Record<string, CompanionDef>;
   /** 可选装备套装：按已装备件数提供累计属性加成 */
@@ -1074,6 +1137,7 @@ export type UiMode =
   | 'explore'
   | 'dialogue'
   | 'cutscene'
+  | 'minigame'
   | 'menu'
   | 'battle'
   | 'shop'
@@ -1363,6 +1427,8 @@ export interface UiState {
   dialogue: DialogueView | null;
   /** 当前播放的剧情演出；未播放时缺省/为 null */
   cutscene?: CutsceneView | null;
+  /** 当前打开的小游戏；未打开时缺省/为 null */
+  minigame?: MiniGameView | null;
   battle: BattleView | null;
   /** 自动战斗开关；由桥接层维护 */
   autoBattle?: boolean;
@@ -1427,7 +1493,8 @@ export type InteractionTarget =
   | { kind: 'chest'; objectId: string; itemId: string; count: number }
   | { kind: 'sign'; objectId: string; text: string }
   | { kind: 'savepoint'; objectId: string }
-  | { kind: 'spring'; objectId: string };
+  | { kind: 'spring'; objectId: string }
+  | { kind: 'minigame'; objectId: string; minigameId: string; name?: string };
 
 /** React UI 依赖的唯一控制器契约；由 @sylvie/game 的 RpgBridge 实现 */
 export interface GameController {
@@ -1456,6 +1523,9 @@ export interface GameController {
     command: string,
     args?: Record<string, unknown>,
   ): Promise<void> | void;
+
+  /** 结束当前小游戏并结算结果（物品/金币/旗帜） */
+  finishMiniGame(result: MiniGameResult): void;
 
   openMenu(tab?: MenuTab): void;
   closeMenu(): void;
@@ -1509,6 +1579,7 @@ export interface GameController {
   debugStartBattle(encounterId: string): void;
   debugStartDialogue(dialogueId: string): void;
   debugStartCutscene(cutsceneId: string): void;
+  debugStartMiniGame(miniGameId: string): void;
   debugOpenShop(shopId: string): void;
   debugTriggerEnding(): void;
 }

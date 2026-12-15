@@ -119,6 +119,11 @@ ICONS = [
     'buff',
     'quest',
     'save',
+    'fish-minnow',
+    'fish-trout',
+    'fish-carp',
+    'fish-moon',
+    'fish-koi',
 ]
 
 
@@ -243,6 +248,11 @@ def main() -> None:
     title = pixel_art.build_title_background()
     (GAME_ASSETS / 'backgrounds').mkdir(parents=True, exist_ok=True)
     title.save(GAME_ASSETS / 'backgrounds' / 'title.png')
+    fishing_bg = pixel_art.build_fishing_background()
+    fishing_bg_dir = UI_ASSETS / 'minigames'
+    fishing_bg_dir.mkdir(parents=True, exist_ok=True)
+    fishing_bg.save(fishing_bg_dir / 'fishing-lake.png')
+    pixel_art.build_fishing_spot_sheet(GAME_ASSETS / 'characters' / 'fishing_spot.png')
 
     print('生成 UI 图标 ...')
     pixel_art.build_icons(UI_ASSETS / 'icons', ICONS)

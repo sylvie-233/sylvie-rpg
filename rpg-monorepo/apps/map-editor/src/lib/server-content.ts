@@ -378,6 +378,7 @@ async function buildMapReferences(
     encounters: content.encounters,
     maps: [...mapById.values()].sort((left, right) => left.id.localeCompare(right.id)),
     flags: [...flags].sort(),
+    miniGames: content.miniGames,
     enemies: content.enemies,
     characters: content.characters,
     sprites: catalog.sprites,

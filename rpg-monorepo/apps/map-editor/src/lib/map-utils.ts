@@ -192,6 +192,14 @@ const NPC_FIELDS: ObjectFieldDef[] = [
   { key: 'depth', label: '深度（depth）', kind: 'number', min: -10000, max: 10000, step: 1 },
 ];
 
+const MINIGAME_FIELDS: ObjectFieldDef[] = [
+  { key: 'name', label: '显示名', kind: 'text', placeholder: '星落湖钓点' },
+  { key: 'minigameId', label: '小游戏 ID', kind: 'text', placeholder: 'lake_fishing' },
+  { key: 'sprite', label: '贴图', kind: 'text', placeholder: 'fishing_spot（可选）' },
+  { key: 'solid', label: '阻挡玩家', kind: 'bool' },
+  { key: 'hideFlag', label: '隐藏旗帜', kind: 'text', placeholder: '可选' },
+];
+
 const TRANSITION_FIELDS: ObjectFieldDef[] = [
   { key: 'targetMap', label: '目标地图', kind: 'text', placeholder: 'forest' },
   { key: 'targetSpawn', label: '目标出生点', kind: 'text', placeholder: 'from_village' },
@@ -250,6 +258,20 @@ export const OBJECT_TYPES: ObjectTypeDef[] = [
     point: true,
     defaults: {},
     fields: [],
+  },
+  {
+    type: 'minigame',
+    label: '小游戏',
+    color: '#f778ba',
+    point: true,
+    defaults: {
+      name: '小游戏',
+      minigameId: '',
+      sprite: '',
+      solid: true,
+      hideFlag: '',
+    },
+    fields: MINIGAME_FIELDS,
   },
   {
     type: 'transition',
@@ -1615,6 +1637,9 @@ export function validateMapContent(
   }
   const dialogueIds = new Set(references.dialogues.map((entry) => entry.id));
   const itemIds = new Set(references.items.map((entry) => entry.id));
+  const miniGameIds = references.miniGames
+    ? new Set(references.miniGames.map((entry) => entry.id))
+    : null;
   const flags = new Set(references.flags);
   const sprites = new Set(references.sprites);
   const spriteTextures = references.spriteTextures
@@ -1735,6 +1760,21 @@ export function validateMapContent(
     } else if (object.type === 'sign') {
       if (!getObjectString(object, 'text').trim()) {
         add('warning', '告示牌文本为空');
+      }
+    } else if (object.type === 'minigame') {
+      const minigameId = getObjectString(object, 'minigameId').trim();
+      if (!minigameId) {
+        add('error', '小游戏对象未设置 minigameId');
+      } else if (miniGameIds && !miniGameIds.has(minigameId)) {
+        add('error', `小游戏不存在：${minigameId}`);
+      }
+      const hideFlag = getObjectString(object, 'hideFlag');
+      if (hideFlag && !flags.has(hideFlag)) {
+        add('warning', `hideFlag 未在内容包中出现：${hideFlag}`);
+      }
+      const sprite = getObjectString(object, 'sprite').trim();
+      if (sprite && spriteTextures && !spriteTextures.has(sprite)) {
+        add('warning', `小游戏贴图资源不存在：${sprite}`);
       }
     } else if (object.type === 'transition') {
       const targetMap = getObjectString(object, 'targetMap');

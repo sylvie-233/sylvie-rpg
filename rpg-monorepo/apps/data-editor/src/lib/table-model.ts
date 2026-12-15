@@ -74,7 +74,7 @@ export const TABLE_FILES: Record<TableKind, string> = {
 };
 
 export const ELEMENTS = ['physical', 'fire', 'ice', 'thunder', 'holy', 'dark'] as const;
-export const ITEM_KINDS = ['consumable', 'weapon', 'armor', 'accessory', 'key', 'material'] as const;
+export const ITEM_KINDS = ['consumable', 'weapon', 'armor', 'accessory', 'key', 'material', 'fish'] as const;
 export const SKILL_TARGETS = ['enemy', 'all-enemies', 'ally', 'all-allies', 'self'] as const;
 export const SKILL_KINDS = ['physical', 'magic', 'heal', 'revive', 'guard'] as const;
 
@@ -118,6 +118,7 @@ export const ITEM_KIND_LABELS: Record<(typeof ITEM_KINDS)[number], string> = {
   accessory: '饰品',
   key: '关键道具',
   material: '素材',
+  fish: '鱼类',
 };
 
 export const SKILL_KIND_LABELS: Record<(typeof SKILL_KINDS)[number], string> = {

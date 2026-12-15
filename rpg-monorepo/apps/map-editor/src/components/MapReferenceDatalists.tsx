@@ -42,6 +42,13 @@ export function MapReferenceDatalists({
           <option key={flag} value={flag} />
         ))}
       </datalist>
+      <datalist id="map-ref-minigames">
+        {(references.miniGames ?? []).map((entry) => (
+          <option key={entry.id} value={entry.id}>
+            {entry.name}
+          </option>
+        ))}
+      </datalist>
       <datalist id="map-ref-encounters">
         {references.encounters.map((encounter) => (
           <option key={encounter.id} value={encounter.id}>

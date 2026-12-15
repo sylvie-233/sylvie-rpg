@@ -132,6 +132,33 @@ export function parseGameWorldObjects(objects: RawWorldObject[]): ParsedWorld {
           } satisfies GameWorldPayload,
         });
         break;
+      case 'minigame': {
+        const minigameId = getStringProperty(object, 'minigameId');
+        if (!minigameId) {
+          break;
+        }
+        const sprite = getStringProperty(object, 'sprite');
+        entities.push({
+          id: object.name,
+          tileX,
+          tileY,
+          solid: getBooleanProperty(object, 'solid', true),
+          hideFlag: getStringProperty(object, 'hideFlag') || undefined,
+          ...(sprite
+            ? { visual: readWorldVisual(object, { textureProperty: 'sprite' }) }
+            : {}),
+          payload: {
+            ...(sprite ? { sprite } : {}),
+            interaction: {
+              kind: 'minigame',
+              objectId: object.name,
+              minigameId,
+              name: getStringProperty(object, 'name', object.name),
+            },
+          } satisfies GameWorldPayload,
+        });
+        break;
+      }
       default:
         break;
     }

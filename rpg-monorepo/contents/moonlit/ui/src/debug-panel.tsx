@@ -24,6 +24,7 @@ export function DebugPanel({
   const [mapId, setMapId] = useState(state.mapId ?? 'village');
   const [spawn, setSpawn] = useState('start');
   const [encounterId, setEncounterId] = useState('plains_slimes');
+  const [miniGameId, setMiniGameId] = useState('lake_fishing');
 
   return (
     <aside className="rpg-debug-panel" aria-label="调试面板">
@@ -185,6 +186,18 @@ export function DebugPanel({
           </label>
           <Button variant="ghost" onClick={() => controller.debugStartBattle(encounterId)}>
             开战
+          </Button>
+        </div>
+        <div className="rpg-debug-row">
+          <label>
+            小游戏 ID
+            <input
+              value={miniGameId}
+              onChange={(event) => setMiniGameId(event.target.value)}
+            />
+          </label>
+          <Button variant="ghost" onClick={() => controller.debugStartMiniGame(miniGameId)}>
+            开始小游戏
           </Button>
         </div>
       </section>

@@ -195,4 +195,19 @@ export const EN_ITEM_MESSAGES: Record<string, string> = {
   '重击地面，对所有敌人造成 1.1 倍物理伤害。':
     'Slam the ground, dealing 1.1x physical damage to all enemies.',
   '重压': 'Crushing Weight',
+  '湖畔银鱼': 'Lakeside Minnow',
+  '星落湖常见的小银鱼，成群结队地游动。可以卖给商店换钱。':
+    'A tiny silver fish common to the Starlit Lakeshore. It swims in schools and can be sold at shops.',
+  '月纹鳟': 'Moonstripe Trout',
+  '鳞片映着月光的河鳟，肉质鲜美。可以卖给商店换钱。':
+    'A trout whose scales shimmer in moonlight. Its flesh is delicious, and it sells well at shops.',
+  '金鳞鲤': 'Golden Carp',
+  '金色鳞片在阳光下闪闪发亮，颇受收藏家欢迎。可以卖给商店换钱。':
+    'Golden scales gleam in the sun, making it a favorite among collectors. It can be sold at shops.',
+  '月影鲤': 'Moonshade Carp',
+  '只在月夜浮上浅滩的稀有鲤鱼，通体泛着幽蓝月辉。可以卖给商店换钱。':
+    'A rare carp that rises to the shallows only on moonlit nights, glowing with soft blue light. It can be sold at shops.',
+  '星辉锦鲤': 'Starlight Koi',
+  '吸收了星见之间余晖的梦幻锦鲤，尾鳍仿佛缀满星辰。可以卖给商店换钱。':
+    'A dreamlike koi that absorbed the afterglow of the Star Seer Sanctum, its tail fin dusted with stars. It can be sold at shops.',
 };

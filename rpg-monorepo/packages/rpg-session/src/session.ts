@@ -14,6 +14,9 @@ import type {
   GameState,
   InteractionTarget,
   MenuTab,
+  MiniGameDef,
+  MiniGameResult,
+  MiniGameView,
   NotificationView,
   PartyMemberState,
   PartyRow,
@@ -179,6 +182,7 @@ export class RpgSession {
   private gameEvents: GameEvent[] = [];
   private battleEvents: BattleEvent[] = [];
   private activeCutscene: ActiveCutscene | null = null;
+  private activeMiniGame: MiniGameDef | null = null;
   private cutsceneQueue: QueuedCutscene[] = [];
   private cutsceneBaseline: CutsceneTriggerState | null = null;
   private globalSettings: Settings;
@@ -263,6 +267,7 @@ export class RpgSession {
     this.globalSettings = { ...state.settings };
     this.mode = 'explore';
     this.activeCutscene = null;
+    this.activeMiniGame = null;
     this.cutsceneQueue = [];
     this.cutsceneBaseline = null;
     this.dialogueRunner.end();
@@ -288,6 +293,7 @@ export class RpgSession {
     this.globalSettings = { ...this.state.settings };
     this.mode = 'explore';
     this.activeCutscene = null;
+    this.activeMiniGame = null;
     this.cutsceneQueue = [];
     this.cutsceneBaseline = cutsceneTriggerState(this.state);
     this.dialogueRunner.end();
@@ -318,6 +324,7 @@ export class RpgSession {
     this.globalSettings = { ...state.settings };
     this.mode = 'explore';
     this.activeCutscene = null;
+    this.activeMiniGame = null;
     this.cutsceneQueue = [];
     this.cutsceneBaseline = cutsceneTriggerState(state);
     this.dialogueRunner.end();
@@ -337,6 +344,7 @@ export class RpgSession {
     this.state = null;
     this.mode = 'title';
     this.activeCutscene = null;
+    this.activeMiniGame = null;
     this.cutsceneQueue = [];
     this.cutsceneBaseline = null;
     this.dialogueRunner.end();
@@ -624,7 +632,136 @@ export class RpgSession {
         this.clearFieldStatuses(this.state.party);
         this.startMessage('回复之泉', '清澈的泉水映着月光。\n队伍完全恢复了。');
         return;
+      case 'minigame':
+        this.startMiniGame(target.minigameId);
+        return;
     }
+  }
+
+  // ------------------------------------------------------------------
+  // 小游戏
+  // ------------------------------------------------------------------
+
+  /** 开始指定小游戏；需要旗帜或消耗时先检查并扣除。 */
+  startMiniGame(miniGameId: string): boolean {
+    if (!this.state) {
+      return false;
+    }
+    if (this.mode !== 'explore' && this.mode !== 'dialogue') {
+      return false;
+    }
+    const def = this.content.miniGames?.[miniGameId];
+    if (!def) {
+      this.notify('小游戏不存在。', 'warning');
+      return false;
+    }
+    if (def.requiresFlag && !this.state.flags[def.requiresFlag]) {
+      this.notify('现在还不能开始这个小游戏。', 'warning');
+      return false;
+    }
+    const costGold = Math.max(0, Math.floor(def.cost?.gold ?? 0));
+    const costItemId = def.cost?.itemId;
+    const costCount = Math.max(1, Math.floor(def.cost?.count ?? 1));
+    if (costGold > 0 && this.state.gold < costGold) {
+      this.notify('金币不足。', 'warning');
+      return false;
+    }
+    if (costItemId && !removeItem(this.state, costItemId, costCount)) {
+      this.notify('所需道具不足。', 'warning');
+      return false;
+    }
+    if (costGold > 0) {
+      this.state.gold -= costGold;
+    }
+    this.activeMiniGame = def;
+    this.mode = 'minigame';
+    this.dialogueRunner.end();
+    this.state.updatedAt = this.now();
+    return true;
+  }
+
+  /** 结束当前小游戏并结算奖励（物品、金币与可选旗帜）。 */
+  finishMiniGame(result: MiniGameResult): void {
+    if (!this.state || !this.activeMiniGame || this.mode !== 'minigame') {
+      return;
+    }
+    const def = this.activeMiniGame;
+    const gained: string[] = [];
+    for (const reward of result.rewards ?? []) {
+      const item = this.content.items[reward.itemId];
+      const count = Math.floor(reward.count);
+      if (!item || !Number.isFinite(count) || count <= 0) {
+        continue;
+      }
+      addItem(this.state, this.content, item.id, count);
+      gained.push(`「${item.name}」×${count}`);
+    }
+    const gold = Math.floor(result.gold ?? 0);
+    if (Number.isFinite(gold) && gold > 0) {
+      this.state.gold += gold;
+      gained.push(`金币 +${gold}`);
+    }
+    if (result.flags) {
+      for (const [flag, value] of Object.entries(result.flags)) {
+        this.state.flags[flag] = value !== false;
+      }
+    }
+    this.activeMiniGame = null;
+    this.mode = 'explore';
+    this.dialogueRunner.end();
+    this.state.updatedAt = this.now();
+    if (gained.length > 0) {
+      this.notify(
+        `${def.name}结束：获得${gained.join('、')}。`,
+        result.outcome === 'abandoned' ? 'info' : 'success',
+      );
+    } else {
+      this.notify(`${def.name}结束，没有获得奖励。`, 'info');
+    }
+  }
+
+  getMiniGameView(): MiniGameView | null {
+    const def = this.activeMiniGame;
+    if (!def || this.mode !== 'minigame' || !this.state) {
+      return null;
+    }
+    const itemIds = new Set<string>();
+    const collect = (value: unknown): void => {
+      if (typeof value === 'string') {
+        if (this.content.items[value]) {
+          itemIds.add(value);
+        }
+        return;
+      }
+      if (Array.isArray(value)) {
+        for (const entry of value) {
+          collect(entry);
+        }
+        return;
+      }
+      if (value && typeof value === 'object') {
+        for (const entry of Object.values(value as Record<string, unknown>)) {
+          collect(entry);
+        }
+      }
+    };
+    collect(def.config);
+    const items: MiniGameView['items'] = {};
+    for (const id of itemIds) {
+      const item = this.content.items[id];
+      if (item) {
+        items[id] = item;
+      }
+    }
+    return {
+      id: def.id,
+      name: def.name,
+      ...(def.description ? { description: def.description } : {}),
+      kind: def.kind,
+      config: def.config,
+      items,
+      flags: { ...this.state.flags },
+    };
   }
 
   private openChest(objectId: string, itemId: string, count: number): void {
@@ -1089,6 +1226,11 @@ export class RpgSession {
         }
         case 'playCutscene':
           this.queueCutsceneRequest(effect.cutsceneId);
+          break;
+        case 'startMiniGame':
+          if (this.startMiniGame(effect.miniGameId)) {
+            return;
+          }
           break;
         case 'notify':
           this.notify(effect.text, 'info');
@@ -1878,6 +2020,7 @@ export class RpgSession {
       shopId: this.shop?.id ?? null,
       dialogue: this.dialogueRunner,
       cutscene: this.getCutsceneView(),
+      miniGame: this.getMiniGameView(),
       battleView: this.battleSystem?.getView() ?? null,
     });
   }

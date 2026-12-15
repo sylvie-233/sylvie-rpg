@@ -1,4 +1,4 @@
-/* global window, document */
+/* global window, document, KeyboardEvent */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -206,7 +206,133 @@ try {
     await page.evaluate(() => window.__sylvieBridge.getState().mode),
     'dialogue',
   );
+  // 结束对话，回到探索模式
+  await page.evaluate(() => {
+    const bridge = window.__sylvieBridge;
+    for (let i = 0; i < 12 && bridge.getState().mode === 'dialogue'; i += 1) {
+      const view = bridge.getState().dialogue;
+      if (view && view.choices.length > 0) {
+        bridge.chooseDialogue(view.choices.length - 1);
+      } else {
+        bridge.advanceDialogue();
+      }
+    }
+  });
+  await page.waitForFunction(
+    () => {
+      const bridge = window.__sylvieBridge;
+      if (bridge.getState().mode === 'shop') {
+        bridge.closeShop();
+      }
+      return bridge.getState().mode === 'explore';
+    },
+    null,
+    { timeout: 5000 },
+  );
 
+  // 小游戏：地图交互进入垂钓 → 抛竿 → 咬钩 → 收线 → 结算入背包
+  assert.equal(
+    await page.evaluate(() => window.__sylvieGame?.textures.exists('fishing_spot')),
+    true,
+    '垂钓点精灵资源应已加载',
+  );
+  await page.evaluate(() =>
+    window.__sylvieBridge.interact({
+      kind: 'minigame',
+      objectId: 'minigame_lake_fishing',
+      minigameId: 'lake_fishing',
+      name: '星落湖钓点',
+    }),
+  );
+  await page.waitForSelector('.rpg-minigame-layer[data-phase="ready"]', {
+    timeout: 10000,
+  });
+  assert.equal(
+    await page.evaluate(() => window.__sylvieBridge.getState().mode),
+    'minigame',
+    '地图交互应进入小游戏模式',
+  );
+  assert.equal(
+    await page.evaluate(() => window.__sylvieBridge.getState().minigame?.id),
+    'lake_fishing',
+  );
+  assert.match(
+    (await page.locator('.rpg-fishing-layer').getAttribute('style')) ?? '',
+    /minigames\/fishing-lake|fishing-lake/,
+    '垂钓界面应加载钓鱼背景图',
+  );
+  await page.getByRole('button', { name: /抛竿/ }).click();
+  await page.waitForSelector('.rpg-fishing-layer[data-phase="bite"]', {
+    timeout: 6000,
+  });
+  await page.getByRole('button', { name: /收竿！/ }).click();
+  await page.waitForSelector('.rpg-fishing-layer[data-phase="reeling"]', {
+    timeout: 4000,
+  });
+  const fishPhase = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const start = Date.now();
+        let lockedUntil = 0;
+        const timer = setInterval(() => {
+          const layer = document.querySelector('.rpg-fishing-layer');
+          const phase = layer?.getAttribute('data-phase') ?? '';
+          if (phase === 'caught' || phase === 'escaped' || phase === 'finished') {
+            clearInterval(timer);
+            resolve(phase);
+            return;
+          }
+          if (phase === 'reeling' && Date.now() >= lockedUntil) {
+            const marker = document.querySelector('.rpg-fishing-marker');
+            const zone = document.querySelector('.rpg-fishing-zone');
+            if (marker && zone) {
+              const m = marker.getBoundingClientRect();
+              const z = zone.getBoundingClientRect();
+              const center = m.left + m.width / 2;
+              if (center >= z.left && center <= z.right) {
+                lockedUntil = Date.now() + 45;
+                window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+              }
+            }
+          }
+          if (Date.now() - start > 15000) {
+            clearInterval(timer);
+            resolve('timeout');
+          }
+        }, 12);
+      }),
+  );
+  assert.ok(
+    fishPhase === 'caught' || fishPhase === 'finished',
+    `自动收线应钓到鱼，实际状态：${fishPhase}`,
+  );
+  await page.getByRole('button', { name: /收竿离开/ }).click();
+  await page.waitForSelector('.rpg-fishing-result', { timeout: 5000 });
+  assert.ok(
+    (await page.locator('.rpg-fishing-result-list').count()) > 0,
+    '结算页面应展示本次渔获',
+  );
+  await page.locator('.rpg-fishing-result .rpg-button').click();
+  await page.waitForSelector('.rpg-minigame-layer', {
+    state: 'detached',
+    timeout: 10000,
+  });
+  assert.equal(
+    await page.evaluate(() => window.__sylvieBridge.getState().mode),
+    'explore',
+    '小游戏结算后应返回探索模式',
+  );
+  const fishCount = await page.evaluate(() =>
+    window.__sylvieBridge
+      .getState()
+      .inventory.filter((entry) => entry.item.kind === 'fish')
+      .reduce((sum, entry) => sum + entry.count, 0),
+  );
+  assert.ok(fishCount > 0, '钓到的鱼应结算进入背包');
+
+  // 商店出售不同种类的鱼，售价各不相同
+  await page.evaluate(() => window.__sylvieBridge.debugGiveItem('lake_minnow', 1));
+  await page.evaluate(() => window.__sylvieBridge.debugGiveItem('starlight_koi', 1));
   await page.evaluate(() =>
     window.__sylvieBridge.debugOpenShop('village_shop'),
   );
@@ -214,6 +340,37 @@ try {
   assert.equal(
     await page.evaluate(() => window.__sylvieBridge.getState().mode),
     'shop',
+  );
+  const shopFish = await page.evaluate(() =>
+    (window.__sylvieBridge.getState().shop?.sell ?? [])
+      .filter((entry) => entry.item.kind === 'fish')
+      .map((entry) => ({ id: entry.item.id, price: entry.price })),
+  );
+  assert.ok(shopFish.length >= 2, '商店出售列表应包含钓到的鱼');
+  assert.ok(
+    new Set(shopFish.map((entry) => entry.price)).size >= 2,
+    '不同鱼类的出售价格应不同',
+  );
+  await page.locator('.rpg-segmented button', { hasText: '出售' }).click();
+  await page.waitForSelector('.rpg-shop-item:has-text("星辉锦鲤")', {
+    timeout: 5000,
+  });
+  assert.match(
+    (await page.locator('.rpg-shop-layer').textContent()) ?? '',
+    /湖畔银鱼/,
+    '商店出售页应显示鱼类渔获',
+  );
+  const beforeFishGold = await page.evaluate(
+    () => window.__sylvieBridge.getState().gold,
+  );
+  await page
+    .locator('.rpg-shop-item', { hasText: '星辉锦鲤' })
+    .getByRole('button', { name: /出售/ })
+    .click();
+  assert.equal(
+    await page.evaluate(() => window.__sylvieBridge.getState().gold),
+    beforeFishGold + 600,
+    '出售星辉锦鲤应获得 600 G',
   );
   await page.evaluate(() => window.__sylvieBridge.closeShop());
   assert.equal(
@@ -252,7 +409,7 @@ try {
   );
 
   console.log(
-    'E2E 冒烟通过：标题 → 新游戏 → 中英切换 → 存档 → 回标题 → 读档 → 切换地图 → 隐藏圣所 → 剧情演出（视频/图片/跳过）→ 对话 → 商店 → 战斗（按需纹理）→ 结局',
+    'E2E 冒烟通过：标题 → 新游戏 → 中英切换 → 存档 → 回标题 → 读档 → 切换地图 → 隐藏圣所 → 剧情演出（视频/图片/跳过）→ 对话 → 钓鱼小游戏（抛竿/咬钩/收线/结算）→ 商店出售鱼类 → 战斗（按需纹理）→ 结局',
   );
 } finally {
   await app?.close().catch(() => undefined);

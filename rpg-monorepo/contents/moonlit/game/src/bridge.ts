@@ -13,6 +13,7 @@ import type {
   GameState,
   InteractionTarget,
   MenuTab,
+  MiniGameResult,
   NotificationView,
   PartyRow,
   SaveSummary,
@@ -317,6 +318,12 @@ export class RpgBridge implements GameController {
 
   advanceCutscene(): void {
     this.engine.advanceCutscene();
+    this.rebuild();
+  }
+
+  finishMiniGame(result: MiniGameResult): void {
+    this.engine.finishMiniGame(result);
+    this.playSfx(result.rewards.length > 0 ? 'coin' : 'cursor');
     this.rebuild();
   }
 
@@ -749,6 +756,12 @@ export class RpgBridge implements GameController {
   /** 调试钩子：直接播放指定剧情演出（自动化冒烟/调试用） */
   debugStartCutscene(cutsceneId: string): void {
     this.engine.playCutscene(cutsceneId);
+    this.rebuild();
+  }
+
+  /** 调试钩子：直接开始指定小游戏（自动化冒烟/调试用） */
+  debugStartMiniGame(miniGameId: string): void {
+    this.engine.startMiniGame(miniGameId);
     this.rebuild();
   }
 

@@ -32,6 +32,7 @@ export const KIND_LABEL: Record<ItemKind, string> = {
   accessory: '饰品',
   key: '关键道具',
   material: '素材',
+  fish: '鱼类',
 };
 
 export function Icon({

@@ -15,6 +15,7 @@ import type {
   ContentValidationOptions,
 } from '@sylvie/rpg-content-tools';
 import { parseContentPack } from '@sylvie/rpg-content-tools/schema';
+import { validateFishingConfig } from '@sylvie/rpg-minigame-fishing';
 import type { RpgContentPack } from '@sylvie/types';
 
 import { MOONLIT_CONTENT } from '../src';
@@ -116,6 +117,7 @@ function checkMapObjects(content: RpgContentPack): ContentIssue[] {
   const flags = new Set(references.flags);
   const dialogueIds = new Set(Object.keys(content.dialogues));
   const itemIds = new Set(Object.keys(content.items));
+  const miniGameIds = new Set(Object.keys(content.miniGames ?? {}));
   const spawnsByMap = new Map<string, Set<string>>();
   const maps = new Map<string, { layers?: { type?: string; objects?: TiledObjectLike[] }[] }>();
 
@@ -199,6 +201,29 @@ function checkMapObjects(content: RpgContentPack): ContentIssue[] {
             add('error', 'map.chest.item', mapId, objectName, '宝箱未设置 itemId');
           } else if (!itemIds.has(itemId)) {
             add('error', 'map.chest.item', mapId, objectName, `宝箱物品不存在：${itemId}`);
+          }
+        } else if (object.type === 'minigame') {
+          const minigameId = propertyValue(object, 'minigameId');
+          if (!minigameId) {
+            add('error', 'map.minigame.id', mapId, objectName, '小游戏对象未设置 minigameId');
+          } else if (!miniGameIds.has(minigameId)) {
+            add(
+              'error',
+              'map.minigame.id',
+              mapId,
+              objectName,
+              `小游戏不存在：${minigameId}`,
+            );
+          }
+          const hideFlag = propertyValue(object, 'hideFlag');
+          if (hideFlag && !flags.has(hideFlag)) {
+            add(
+              'warning',
+              'map.minigame.flag',
+              mapId,
+              objectName,
+              `hideFlag 未在内容包中出现：${hideFlag}`,
+            );
           }
         } else if (object.type === 'transition') {
           const targetMap = propertyValue(object, 'targetMap');
@@ -510,7 +535,12 @@ if (jsonFile) {
 } else {
   content = MOONLIT_CONTENT;
   label = MOONLIT_CONTENT.name;
-  issues = validateContentPack(MOONLIT_CONTENT, { assets: assetChecks });
+  issues = validateContentPack(MOONLIT_CONTENT, {
+    assets: assetChecks,
+    miniGameConfigValidators: {
+      fishing: (config, context) => validateFishingConfig(config, context),
+    },
+  });
 }
 
 if (content) {

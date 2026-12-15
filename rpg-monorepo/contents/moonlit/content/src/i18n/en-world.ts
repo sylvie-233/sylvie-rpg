@@ -180,4 +180,7 @@ export const EN_WORLD_MESSAGES: Record<string, string> = {
     'Starlight pours through the dome and illuminates the sleeping Star Altar.',
   '星见者留下的指引，正在此处等待来人。':
     'The guidance left by the Star Seer waits here for the one who would come.',
+  '星落湖垂钓': 'Starlit Lake Fishing',
+  '在星落湖畔抛竿垂钓。看准咬钩时机收竿、让指针落入判定区收线；不同鱼类售价各不相同。':
+    'Cast a line at the Starlit Lakeshore. Reel in when the fish bites and strike when the marker crosses the zone; each fish sells for a different price.',
 };

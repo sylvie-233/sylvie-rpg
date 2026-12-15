@@ -31,6 +31,7 @@ const EFFECT_LABELS = {
   affinity: '羁绊变化',
   puzzleSwitch: '机关开关',
   playCutscene: '播放剧情演出',
+  startMiniGame: '开启小游戏',
   notify: '提示文本',
 } as const;
 
@@ -72,6 +73,8 @@ function defaultEffect(type: EffectType): GameEffect {
       return { type, puzzleId: '', switchId: '' };
     case 'playCutscene':
       return { type, cutsceneId: '' };
+    case 'startMiniGame':
+      return { type, miniGameId: '' };
     case 'notify':
       return { type, text: '' };
   }
@@ -307,6 +310,15 @@ export function EffectsEditor({ effects, references, onChange }: EffectsEditorPr
                   (value) => update(index, { cutsceneId: value }),
                   'cutsceneId',
                   effect.cutsceneId ? cutsceneHref(effect.cutsceneId) : undefined,
+                )
+              : null}
+            {effect.type === 'startMiniGame'
+              ? textField(
+                  '小游戏',
+                  effect.miniGameId,
+                  'ref-minigames',
+                  (value) => update(index, { miniGameId: value }),
+                  'miniGameId',
                 )
               : null}
             {effect.type === 'notify' ? (

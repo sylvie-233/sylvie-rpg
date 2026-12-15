@@ -29,6 +29,8 @@ export interface ContentReferenceIndex {
   puzzleSwitches: Record<string, string[]>;
   /** 内容包中的剧情演出 */
   cutscenes: ReferenceOption[];
+  /** 内容包中的小游戏定义 */
+  miniGames: ReferenceOption[];
   portraits: string[];
   speakers: string[];
   /** 内容包中可推导出的旗帜名，供编辑器自动补全 */
@@ -147,6 +149,11 @@ function collectFlags(content: RpgContentPack): string[] {
       flags.add(recipe.unlockFlag);
     }
   }
+  for (const miniGame of Object.values(content.miniGames ?? {})) {
+    if (miniGame.requiresFlag) {
+      flags.add(miniGame.requiresFlag);
+    }
+  }
   return [...flags].sort();
 }
 
@@ -177,6 +184,9 @@ export function buildContentReferences(
   ) as unknown as Record<string, unknown>[];
   const cutsceneValues = Object.values(
     content.cutscenes ?? {},
+  ) as unknown as Record<string, unknown>[];
+  const miniGameValues = Object.values(
+    content.miniGames ?? {},
   ) as unknown as Record<string, unknown>[];
   const puzzleSwitches: Record<string, string[]> = {};
   for (const [puzzleId, puzzle] of Object.entries(content.puzzles ?? {})) {
@@ -264,6 +274,13 @@ export function buildContentReferences(
       (cutscene) => String(cutscene.id),
       (cutscene) => String(cutscene.title ?? cutscene.id),
     ),
+    miniGames: options(
+      miniGameValues,
+      (miniGame) => String(miniGame.id),
+      (miniGame) => String(miniGame.name ?? miniGame.id),
+      (miniGame) =>
+        typeof miniGame.kind === 'string' ? `类型：${miniGame.kind}` : undefined,
+    ),
     portraits: [...portraits].sort(),
     speakers: [...speakers].sort(),
     flags: collectFlags(content),
@@ -293,6 +310,8 @@ export interface DialogueReferenceSets {
   mapSpawns?: Record<string, string[]>;
   /** 可选：剧情演出 ID，提供时校验 playCutscene */
   cutscenes?: string[];
+  /** 可选：小游戏 ID，提供时校验 startMiniGame */
+  miniGames?: string[];
 }
 
 export function referenceSetsFromIndex(
@@ -309,6 +328,7 @@ export function referenceSetsFromIndex(
     puzzles: index.puzzles.map((entry) => entry.id),
     puzzleSwitches: { ...index.puzzleSwitches },
     cutscenes: index.cutscenes.map((entry) => entry.id),
+    miniGames: index.miniGames.map((entry) => entry.id),
   };
 }
 
@@ -327,6 +347,7 @@ export function validateDialogueReferences(
     maps: new Set(sets.maps),
     puzzles: sets.puzzles ? new Set(sets.puzzles) : undefined,
     cutscenes: sets.cutscenes ? new Set(sets.cutscenes) : undefined,
+    miniGames: sets.miniGames ? new Set(sets.miniGames) : undefined,
   };
   const issues: DialogueReferenceIssue[] = [];
   const pushError = (
@@ -466,6 +487,12 @@ export function validateDialogueReferences(
               check(dialogueId, nodeId, 'cutscenes', effect.cutsceneId, {
                 required: true,
                 label: '剧情演出',
+              });
+              break;
+            case 'startMiniGame':
+              check(dialogueId, nodeId, 'miniGames', effect.miniGameId, {
+                required: true,
+                label: '小游戏',
               });
               break;
             case 'notify':

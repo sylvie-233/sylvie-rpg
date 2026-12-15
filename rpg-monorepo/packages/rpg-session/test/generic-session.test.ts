@@ -5,6 +5,7 @@ import type {
   DialogueCondition,
   DialogueDef,
   EnemyDef,
+  GameState,
   ItemDef,
   MapMeta,
   QuestDef,
@@ -81,6 +82,16 @@ const item: ItemDef = {
   usableInField: true,
 };
 
+const trout: ItemDef = {
+  id: 'trout',
+  name: '月纹鳟',
+  description: '',
+  kind: 'fish',
+  icon: 'fish-trout',
+  price: 100,
+  sellable: true,
+};
+
 const enemy: EnemyDef = {
   id: 'slime',
   name: '测试史莱姆',
@@ -127,6 +138,17 @@ const cutsceneDialogue: DialogueDef = {
   },
 };
 
+const miniDialogue: DialogueDef = {
+  id: 'mini_intro',
+  entry: 'start',
+  nodes: {
+    start: {
+      text: '去湖边试试手气吧。',
+      effects: [{ type: 'startMiniGame', miniGameId: 'demo_fishing' }],
+    },
+  },
+};
+
 const village: MapMeta = {
   id: 'village',
   name: '测试村',
@@ -142,13 +164,13 @@ const CONTENT: RpgContentPack = {
   name: '测试内容包',
   characters: { hero },
   skills: { slash: skill },
-  items: { herb: item },
+  items: { herb: item, trout },
   enemies: { slime: enemy },
   encounters: {
     slime1: { id: 'slime1', enemies: ['slime'], background: 'plains' },
   },
   quests: { quest1: quest },
-  dialogues: { intro: dialogue, cutscene_intro: cutsceneDialogue },
+  dialogues: { intro: dialogue, cutscene_intro: cutsceneDialogue, mini_intro: miniDialogue },
   shops: { shop1: { id: 'shop1', name: '测试商店', itemIds: ['herb'] } },
   maps: { village },
   achievements: [
@@ -167,6 +189,26 @@ const CONTENT: RpgContentPack = {
       condition: { type: 'custom', key: 'special_ready' },
     },
   ],
+  miniGames: {
+    demo_fishing: {
+      id: 'demo_fishing',
+      name: '测试垂钓',
+      description: '在测试湖边钓鱼。',
+      kind: 'fishing',
+      config: {
+        maxCasts: 1,
+        fish: [{ itemId: 'trout', weight: 1 }],
+      },
+    },
+    paid_fishing: {
+      id: 'paid_fishing',
+      name: '付费垂钓',
+      kind: 'fishing',
+      requiresFlag: 'fishing_unlocked',
+      cost: { gold: 5, itemId: 'herb', count: 1 },
+      config: { fish: [{ itemId: 'trout', weight: 1 }] },
+    },
+  },
   cutscenes: {
     flag_story: {
       id: 'flag_story',
@@ -765,5 +807,92 @@ describe('RpgSession 剧情演出', () => {
     expect(session.getCutsceneView()?.id).toBe('flag_story');
     session.skipCutscene();
     expect(session.getMode()).toBe('explore');
+  });
+});
+
+describe('RpgSession 小游戏', () => {
+  it('通过地图交互进入小游戏，快照包含配置与物品，结算发放奖励', () => {
+    const session = new RpgSession(CONTENT, { now: () => 1000 });
+    session.newGame();
+    session.interact({
+      kind: 'minigame',
+      objectId: 'spot',
+      minigameId: 'demo_fishing',
+      name: '钓点',
+    });
+    expect(session.getMode()).toBe('minigame');
+    const snapshot = session.buildSnapshot(true, [], false);
+    expect(snapshot.minigame).toMatchObject({
+      id: 'demo_fishing',
+      name: '测试垂钓',
+      description: '在测试湖边钓鱼。',
+      kind: 'fishing',
+    });
+    expect(snapshot.minigame?.items.trout?.name).toBe('月纹鳟');
+    expect(snapshot.minigame?.config.maxCasts).toBe(1);
+    expect(snapshot.minigame?.flags).toEqual(session.getState()?.flags);
+
+    // 小游戏期间地图交互被忽略
+    session.interact({
+      kind: 'minigame',
+      objectId: 'spot',
+      minigameId: 'demo_fishing',
+    });
+    expect(session.getMode()).toBe('minigame');
+
+    session.finishMiniGame({
+      outcome: 'completed',
+      rewards: [
+        { itemId: 'trout', count: 2 },
+        { itemId: 'unknown', count: 5 },
+      ],
+      gold: 7,
+      flags: { caught_fish: true },
+    });
+    expect(session.getMode()).toBe('explore');
+    expect(session.buildSnapshot(true, [], false).minigame).toBeNull();
+    const state = session.getState()!;
+    expect(session.hasItem('trout', 2)).toBe(true);
+    expect(session.hasItem('unknown', 1)).toBe(false);
+    expect(state.gold).toBe(17);
+    expect(state.flags.caught_fish).toBe(true);
+    expect(session.buildSnapshot(true, [], false).notification?.text).toContain(
+      '月纹鳟',
+    );
+  });
+
+  it('小游戏需要旗帜并扣除进入消耗，结算为空时不发放奖励', () => {
+    const session = new RpgSession(CONTENT, { now: () => 1000 });
+    session.newGame();
+    expect(session.startMiniGame('demo_fishing')).toBe(true);
+    session.finishMiniGame({ outcome: 'abandoned', rewards: [] });
+    expect(session.getMode()).toBe('explore');
+
+    expect(session.startMiniGame('missing')).toBe(false);
+    expect(session.startMiniGame('paid_fishing')).toBe(false);
+    expect(session.getMode()).toBe('explore');
+    session.debugSetFlag('fishing_unlocked', true);
+    expect(session.startMiniGame('paid_fishing')).toBe(true);
+    expect(session.getState()?.gold).toBe(5);
+    expect(session.hasItem('herb', 1)).toBe(false);
+    // 非探索/对话模式不能重复启动
+    expect(session.startMiniGame('demo_fishing')).toBe(false);
+    session.finishMiniGame({ outcome: 'completed', rewards: [], gold: -10 });
+    expect(session.getState()?.gold).toBe(5);
+    expect(session.getMode()).toBe('explore');
+  });
+
+  it('对话效果 startMiniGame 结束对话并进入小游戏，读档会清理活动小游戏', () => {
+    const session = new RpgSession(CONTENT, { now: () => 1000 });
+    session.newGame();
+    session.startDialogue('mini_intro');
+    session.advanceDialogue();
+    expect(session.getMode()).toBe('minigame');
+    expect(session.buildSnapshot(true, [], false).dialogue).toBeNull();
+    const saved = JSON.parse(JSON.stringify(session.getState())) as GameState;
+    const loaded = new RpgSession(CONTENT, { now: () => 2000 });
+    loaded.loadState(saved);
+    expect(loaded.getMode()).toBe('explore');
+    expect(loaded.buildSnapshot(true, [], false).minigame).toBeNull();
   });
 });
