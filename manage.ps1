@@ -1,10 +1,10 @@
 <#
 .SYNOPSIS
-    月影物语内容编辑器运维脚本（地图 + 对话 + 精灵表 + 任务 + 数据表 + 成就编辑器）。
+    月影物语内容编辑器运维脚本（地图 + 对话 + 精灵表 + 任务 + 数据表 + 成就 + 剧情演出编辑器）。
 
 .DESCRIPTION
     封装 scripts/docker-compose.yml 的常用操作：构建、启动、停止、重启、日志、状态、
-    打开页面、进入容器、内容校验与内容备份。六个 Next.js 编辑器共用一个 Docker 镜像，
+    打开页面、进入容器、内容校验与内容备份。七个 Next.js 编辑器共用一个 Docker 镜像，
     并将宿主 rpg-monorepo/contents 挂载到容器内 /app/contents。
 
 .PARAMETER Action
@@ -17,13 +17,13 @@
       status    查看容器健康状态与访问地址
       dev       在本机启动目标 Next.js dev server（热更新，不经过 Docker）
       validate  执行 pnpm validate:content
-      backup    打包对话、任务、地图元数据、Tiled 地图、精灵图集、数据表与成就到 backups/
+      backup    打包对话、任务、地图元数据、Tiled 地图、精灵图集、数据表、成就与剧情演出到 backups/
       open      在浏览器打开目标编辑器
       shell     进入目标编辑器容器
       pull      拉取 Node 基础镜像
 
 .PARAMETER Target
-    map / dialogue / sprite / quest / data / achievement / all，默认 all。
+    map / dialogue / sprite / quest / data / achievement / cutscene / all，默认 all。
 
 .PARAMETER Force
     build 时禁用 Docker 构建缓存。
@@ -62,6 +62,9 @@
     pwsh ./manage.ps1 up -Target achievement
 
 .EXAMPLE
+    pwsh ./manage.ps1 up -Target cutscene
+
+.EXAMPLE
     pwsh ./manage.ps1 status
 
 .EXAMPLE
@@ -83,7 +86,7 @@ param(
     [ValidateSet('up', 'down', 'restart', 'build', 'logs', 'status', 'dev', 'validate', 'backup', 'open', 'shell', 'pull')]
     [string]$Action = 'status',
 
-    [ValidateSet('map', 'dialogue', 'sprite', 'quest', 'data', 'achievement', 'all')]
+    [ValidateSet('map', 'dialogue', 'sprite', 'quest', 'data', 'achievement', 'cutscene', 'all')]
     [string]$Target = 'all',
 
     [switch]$Force,
@@ -118,6 +121,7 @@ $ContainerNames = @{
     'quest-editor'    = 'sylvie-quest-editor'
     'data-editor'     = 'sylvie-data-editor'
     'achievement-editor' = 'sylvie-achievement-editor'
+    'cutscene-editor' = 'sylvie-cutscene-editor'
 }
 
 $ServiceLabels = @{
@@ -127,6 +131,7 @@ $ServiceLabels = @{
     'quest-editor'    = '任务编辑器'
     'data-editor'     = '数据表编辑器'
     'achievement-editor' = '图鉴/成就编辑器'
+    'cutscene-editor' = '剧情演出编辑器'
 }
 
 function Assert-Prerequisites {
@@ -178,7 +183,8 @@ function Get-TargetServices {
         'quest' { return @('quest-editor') }
         'data' { return @('data-editor') }
         'achievement' { return @('achievement-editor') }
-        default { return @('map-editor', 'dialogue-editor', 'sprite-editor', 'quest-editor', 'data-editor', 'achievement-editor') }
+        'cutscene' { return @('cutscene-editor') }
+        default { return @('map-editor', 'dialogue-editor', 'sprite-editor', 'quest-editor', 'data-editor', 'achievement-editor', 'cutscene-editor') }
     }
 }
 
@@ -206,6 +212,7 @@ function Get-AccessUrls {
     $questPort = Get-EnvValue -Name 'QUEST_EDITOR_PORT' -Default '5178'
     $dataPort = Get-EnvValue -Name 'DATA_EDITOR_PORT' -Default '5179'
     $achievementPort = Get-EnvValue -Name 'ACHIEVEMENT_EDITOR_PORT' -Default '5180'
+    $cutscenePort = Get-EnvValue -Name 'CUTSCENE_EDITOR_PORT' -Default '5181'
     return @{
         'map-editor'      = "http://localhost:$mapPort"
         'dialogue-editor' = "http://localhost:$dialoguePort"
@@ -213,6 +220,7 @@ function Get-AccessUrls {
         'quest-editor'    = "http://localhost:$questPort"
         'data-editor'     = "http://localhost:$dataPort"
         'achievement-editor' = "http://localhost:$achievementPort"
+        'cutscene-editor' = "http://localhost:$cutscenePort"
     }
 }
 
@@ -237,6 +245,9 @@ function Write-AccessUrls {
     }
     if ($Target -in @('achievement', 'all')) {
         Write-Host "  图鉴/成就编辑器 $($urls['achievement-editor'])"
+    }
+    if ($Target -in @('cutscene', 'all')) {
+        Write-Host "  剧情演出编辑器 $($urls['cutscene-editor'])"
     }
     Write-Host "  内容目录     $ContentRoot"
 }
@@ -289,7 +300,7 @@ function Write-Status {
 
     Write-Host ''
     Write-Host '容器健康状态：' -ForegroundColor Cyan
-    foreach ($service in @('map-editor', 'dialogue-editor', 'sprite-editor', 'quest-editor', 'data-editor', 'achievement-editor')) {
+    foreach ($service in @('map-editor', 'dialogue-editor', 'sprite-editor', 'quest-editor', 'data-editor', 'achievement-editor', 'cutscene-editor')) {
         $container = $ContainerNames[$service]
         $health = Get-ContainerHealth -ContainerName $container
         $label = $ServiceLabels[$service]
@@ -331,6 +342,7 @@ function Invoke-DevMode {
         'quest-editor'    = '@sylvie/quest-editor'
         'data-editor'     = '@sylvie/data-editor'
         'achievement-editor' = '@sylvie/achievement-editor'
+        'cutscene-editor' = '@sylvie/cutscene-editor'
     }
     foreach ($service in $services) {
         $package = $packageNames[$service]
@@ -361,6 +373,7 @@ function Invoke-Backup {
     Copy-Item -LiteralPath (Join-Path $sourceData 'skills.json') -Destination $dataDir -Force
     Copy-Item -LiteralPath (Join-Path $sourceData 'enemies.json') -Destination $dataDir -Force
     Copy-Item -LiteralPath (Join-Path $sourceData 'achievements.json') -Destination $dataDir -Force
+    Copy-Item -LiteralPath (Join-Path $sourceData 'cutscenes.json') -Destination $dataDir -Force
     Copy-Item -Path (Join-Path $ContentRoot 'moonlit/game/assets/maps/*.json') -Destination $mapsDir -Force
     $sourceAtlases = Join-Path $ContentRoot 'moonlit/game/assets/atlases'
     if (Test-Path -LiteralPath $sourceAtlases) {
@@ -453,7 +466,7 @@ switch ($Action) {
 
     'shell' {
         if ($Target -eq 'all') {
-            throw 'shell 需要 -Target map、dialogue、sprite、quest、data 或 achievement。'
+            throw 'shell 需要 -Target map、dialogue、sprite、quest、data、achievement 或 cutscene。'
         }
         $service = (Get-TargetServices)[0]
         Invoke-Compose -ComposeArgs @('exec', $service, 'sh')

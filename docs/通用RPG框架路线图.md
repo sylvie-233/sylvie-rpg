@@ -12,7 +12,7 @@
 - [x] React 子包：`rpg-react-dialogue` / `rpg-react-battle` / `rpg-react-save` / `rpg-react-settings` / `rpg-react-hud`
 - [x] 本作内容/配接层与框架层分离
 - [x] 成就、魔物图鉴实际接入
-- [x] 523 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
+- [x] 556 项单元测试、Playwright 冒烟、Electron 打包与 IPC 存档验证
 
 ---
 
@@ -108,7 +108,7 @@
 - [x] 调试面板：F2 开关，传送/开战、给物品、金币、等级、旗帜、回满、遇敌开关
 - [x] 资源缺失检查与占位图：内容资源清单、`assets:check`、`assets:placeholders` 生成带网格占位 PNG；详见 `docs/内容创作指南.md`
 
-**进度**：六个编辑器均已接入共享内容目录、`editor-io` 安全写入与统一校验，形成地图/对话/图集/任务/数据表/成就内容闭环；`pnpm validate:content` 同时校验内容包、地图对象、图集成对/尺寸/动画、剧情演出与 NPC 资源引用。剧情演出采用「通用模块 + 内容契约」：`cutscenes.json` 驱动视频/图片/字幕与 Phaser 镜头命令，`world.refresh` 可在动画后刷新地图状态；详见 `docs/剧情演出.md`、`docs/内容开发闭环.md`、`docs/数据表编辑器.md`、`docs/成就编辑器.md` 与 `docs/精灵表编辑器.md`。
+**进度**：七个编辑器均已接入共享内容目录、`editor-io` 安全写入与统一校验，形成地图/对话/图集/任务/数据表/成就/剧情演出内容闭环；`pnpm validate:content` 同时校验内容包、地图对象、图集成对/尺寸/动画、剧情演出与 NPC 资源引用。剧情演出采用「通用模块 + 内容契约」：`cutscenes.json` 驱动视频/图片/字幕与 Phaser 镜头命令，`world.refresh` 可在动画后刷新地图状态；独立 `apps/cutscene-editor` 提供触发器/步骤时间线、媒体与播放器预览及版本化保存；详见 `docs/剧情演出.md`、`docs/剧情演出编辑器.md`、`docs/内容开发闭环.md`、`docs/数据表编辑器.md`、`docs/成就编辑器.md` 与 `docs/精灵表编辑器.md`。
 
 **验收**：策划可在不打开 IDE 的情况下完成一轮内容迭代。
 

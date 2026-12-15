@@ -1,6 +1,6 @@
 # 月影物语 · Moonlit Tale
 
-> 日系回合制 RPG 桌面游戏。Electron + React + Phaser 4 + TypeScript 构建，框架层与游戏内容分离，附带 6 个 Next.js Web 内容编辑器。
+> 日系回合制 RPG 桌面游戏。Electron + React + Phaser 4 + TypeScript 构建，框架层与游戏内容分离，附带 7 个 Next.js Web 内容编辑器。
 
 ![标题画面](docs/screenshots/title.png)
 
@@ -19,7 +19,7 @@
 - **音频**：7 个 BGM 与 20 个外部 SFX 文件按场景播放，缺失时回退程序化 WebAudio；音量分组与静音；解锁后预加载当前地图、战斗与 BOSS BGM。
 - **存档**：3 个手动槽 + 自动槽，缩略图、校验和、版本迁移、Electron safeStorage 加密与 HTTP 云存档适配。
 - **像素风 UI**：对话、HUD、菜单、商店、战斗全部 React 覆盖层；快捷栏、小地图、手柄导航、字号缩放、减少动效与高对比度。
-- **内容开发闭环**：地图 / 对话 / 精灵表 / 任务 / 数据表 / 图鉴成就 6 个 Web 编辑器共享内容目录与 `editor-io` 原子写/版本冲突保护，支持引用与图集校验、跨编辑器深链、地图选区剪贴板、对话情景预览、精灵动画元数据与资产库、任务流程图谱与试玩沙盒、数据表批量编辑/CSV 差异合并、成就条件试算模拟器与自动战斗预览。
+- **内容开发闭环**：地图 / 对话 / 精灵表 / 任务 / 数据表 / 图鉴成就 / 剧情演出 7 个 Web 编辑器共享内容目录与 `editor-io` 原子写/版本冲突保护，支持引用与图集校验、跨编辑器深链、地图选区剪贴板、对话情景预览、精灵动画元数据与资产库、任务流程图谱与试玩沙盒、数据表批量编辑/CSV 差异合并、成就条件试算模拟器与自动战斗预览。
 - **剧情演出**：通用 `@sylvie/rpg-cutscene` 触发引擎、`@sylvie/rpg-react-cutscene` 视频/图片/字幕播放器与 `@sylvie/rpg-phaser-cutscene` 镜头导演；支持旗帜/机关、成就或进入地图触发，步骤效果与 `world.refresh` 可在动画后改变地图状态，支持跳过与存档记录。
 - **可复用框架**：战斗、背包、任务、对话、存档、伙伴、世界、音频、本地化、Phaser 与 React UI 均拆为独立 `rpg-*` 包，新 RPG 只需提供内容包与场景适配。
 
@@ -92,11 +92,12 @@ pnpm make            # 生成 NSIS 中文安装包
 | 任务编辑器 | `pnpm dev:quest-editor` | <http://localhost:5178> |
 | 数据表编辑器 | `pnpm dev:data-editor` | <http://localhost:5179> |
 | 图鉴/成就编辑器 | `pnpm dev:achievement-editor` | <http://localhost:5180> |
+| 剧情演出编辑器 | `pnpm dev:cutscene-editor` | <http://localhost:5181> |
 
 编辑器直接读写 `rpg-monorepo/contents/moonlit/` 下的内容与资源。Docker 部署：
 
 ```bash
-pwsh ./manage.ps1 up        # 构建并启动 6 个编辑器容器
+pwsh ./manage.ps1 up        # 构建并启动 7 个编辑器容器
 pwsh ./manage.ps1 status    # 容器状态与访问地址
 pwsh ./manage.ps1 validate  # 内容校验
 ```
@@ -118,7 +119,7 @@ pnpm assets:placeholders
 ```text
 sylvie-rpg/
 ├── rpg-monorepo/
-│   ├── apps/                 desktop + 6 个 Next.js 编辑器
+│   ├── apps/                 desktop + 7 个 Next.js 编辑器
 │   ├── packages/             可复用 rpg-* 框架、types、共享配置
 │   ├── contents/moonlit/     本作 content / game / ui 自定义层
 │   └── templates/            content-pack 与地图 DSL 模板
@@ -135,10 +136,10 @@ sylvie-rpg/
 - [功能清单](docs/功能清单.md)：完整玩法、系统与当前边界
 - [架构与复用](docs/架构与复用.md)：分层、依赖方向与新 RPG 接入
 - [内容创作指南](docs/内容创作指南.md)：内容包、对话 DSL、任务 DSL、资源与校验
-- [内容开发闭环](docs/内容开发闭环.md)：6 个编辑器协作、深链与游戏联调
+- [内容开发闭环](docs/内容开发闭环.md)：7 个编辑器协作、深链与游戏联调
 - [通用 RPG 框架路线图](docs/通用RPG框架路线图.md)：阶段规划与完成度
 - [地图编辑器](docs/地图编辑器.md) / [对话编辑器](docs/对话编辑器.md) / [精灵表编辑器](docs/精灵表编辑器.md)
-- [任务编辑器](docs/任务编辑器.md) / [数据表编辑器](docs/数据表编辑器.md) / [成就编辑器](docs/成就编辑器.md)
+- [任务编辑器](docs/任务编辑器.md) / [数据表编辑器](docs/数据表编辑器.md) / [成就编辑器](docs/成就编辑器.md) / [剧情演出编辑器](docs/剧情演出编辑器.md)
 - [模块 API 速查](docs/模块API.md) / [音频系统](docs/音频系统.md) / [打包与发布](docs/打包与发布.md) / [贡献指南](CONTRIBUTING.md)
 - CI：[.github/workflows/ci.yml](.github/workflows/ci.yml)
 - [编辑器部署与运维](scripts/README.md)
