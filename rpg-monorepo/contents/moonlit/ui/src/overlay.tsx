@@ -61,6 +61,7 @@ export function RpgOverlay({ controller }: { controller: GameController }) {
 
   const localeId = state.settings.localeId || FALLBACK_LOCALE;
   const fontFamily = localeFontFamily(localeId);
+  const isEnglish = localeId === 'en';
 
   useEffect(() => {
     document.documentElement.lang = localeId;
@@ -87,7 +88,12 @@ export function RpgOverlay({ controller }: { controller: GameController }) {
               resolveAsset={cutsceneAssetUrl}
               muted={state.settings.muted}
               volume={state.settings.masterVolume}
-              skipLabel="跳过 Esc"
+              skipLabel={isEnglish ? 'Skip (Esc)' : '跳过 Esc'}
+              continueHint={
+                isEnglish
+                  ? 'Click or press Enter / Space to continue'
+                  : '点击或按 Enter / Space 继续'
+              }
             />
           ) : (
             <>

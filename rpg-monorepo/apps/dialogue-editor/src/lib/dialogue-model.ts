@@ -19,6 +19,8 @@ export interface DialogueReferences {
   puzzles: string[];
   /** `puzzleId:switchId` 形式的机关开关引用 */
   puzzleSwitches: string[];
+  /** 剧情演出 ID（由 playCutscene 效果收集） */
+  cutscenes: string[];
   speakers: string[];
   portraits: string[];
 }
@@ -838,6 +840,7 @@ export function collectReferences(
   const members = new Set<string>();
   const puzzles = new Set<string>();
   const puzzleSwitches = new Set<string>();
+  const cutscenes = new Set<string>();
   const speakers = new Set<string>();
   const portraits = new Set<string>();
 
@@ -884,6 +887,9 @@ export function collectReferences(
           puzzles.add(effect.puzzleId);
           puzzleSwitches.add(`${effect.puzzleId}:${effect.switchId}`);
           break;
+        case 'playCutscene':
+          cutscenes.add(effect.cutsceneId);
+          break;
         default:
           break;
       }
@@ -916,6 +922,7 @@ export function collectReferences(
     members: [...members].sort(),
     puzzles: [...puzzles].sort(),
     puzzleSwitches: [...puzzleSwitches].sort(),
+    cutscenes: [...cutscenes].sort(),
     speakers: [...speakers].sort(),
     portraits: [...portraits].sort(),
   };
@@ -935,6 +942,7 @@ export function mergeReferences(
     members: new Set<string>(),
     puzzles: new Set<string>(),
     puzzleSwitches: new Set<string>(),
+    cutscenes: new Set<string>(),
     speakers: new Set<string>(),
     portraits: new Set<string>(),
   };
@@ -956,6 +964,7 @@ export function mergeReferences(
     members: [...result.members].sort(),
     puzzles: [...result.puzzles].sort(),
     puzzleSwitches: [...result.puzzleSwitches].sort(),
+    cutscenes: [...result.cutscenes].sort(),
     speakers: [...result.speakers].sort(),
     portraits: [...result.portraits].sort(),
   };
@@ -1326,6 +1335,10 @@ export function applyPreviewEffects(
         }
         break;
       }
+      case 'playCutscene':
+        stopped = `播放剧情演出：${effect.cutsceneId}`;
+        logs.push(stopped);
+        break;
       case 'notify':
         logs.push(`提示：${effect.text}`);
         break;
@@ -1617,6 +1630,8 @@ export function effectSummary(effect: GameEffect): string {
       return `传送到 ${effect.mapId}/${effect.spawn}`;
     case 'ending':
       return '结局';
+    case 'playCutscene':
+      return `播放剧情演出 ${effect.cutsceneId}`;
     case 'notify':
       return `提示：${effect.text}`;
     case 'affinity':

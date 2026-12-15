@@ -115,6 +115,17 @@ const dialogue: DialogueDef = {
   },
 };
 
+const cutsceneDialogue: DialogueDef = {
+  id: 'cutscene_intro',
+  entry: 'start',
+  nodes: {
+    start: {
+      text: '准备开演。',
+      effects: [{ type: 'playCutscene', cutsceneId: 'flag_story' }],
+    },
+  },
+};
+
 const village: MapMeta = {
   id: 'village',
   name: '测试村',
@@ -136,7 +147,7 @@ const CONTENT: RpgContentPack = {
     slime1: { id: 'slime1', enemies: ['slime'], background: 'plains' },
   },
   quests: { quest1: quest },
-  dialogues: { intro: dialogue },
+  dialogues: { intro: dialogue, cutscene_intro: cutsceneDialogue },
   shops: { shop1: { id: 'shop1', name: '测试商店', itemIds: ['herb'] } },
   maps: { village },
   achievements: [
@@ -648,5 +659,20 @@ describe('RpgSession 剧情演出', () => {
     session.skipCutscene();
     expect(session.getMode()).toBe('explore');
     expect(session.getState()?.flags.story_finished).toBe(true);
+  });
+
+  it('对话效果 playCutscene 会排队并在刷新周期启动演出', () => {
+    const session = new RpgSession(CONTENT, { now: () => 1000 });
+    session.newGame();
+    session.pollCutsceneTriggers();
+    session.startDialogue('cutscene_intro');
+    expect(session.getCutsceneView()).toBeNull();
+    session.advanceDialogue();
+    expect(session.getMode()).toBe('explore');
+    expect(session.pollCutsceneTriggers()).toEqual([]);
+    expect(session.getMode()).toBe('cutscene');
+    expect(session.getCutsceneView()?.id).toBe('flag_story');
+    session.skipCutscene();
+    expect(session.getMode()).toBe('explore');
   });
 });

@@ -26,6 +26,16 @@
       },
       {
         "type": "command",
+        "command": "world.focus",
+        "args": {
+          "x": 34,
+          "y": 16,
+          "duration": 700,
+          "zoom": 1.15
+        }
+      },
+      {
+        "type": "command",
         "command": "camera.shake",
         "args": {
           "duration": 700,

@@ -583,4 +583,20 @@ describe('剧情演出内容校验', () => {
     });
     expect(issues.filter((issue) => issue.severity === 'error')).toEqual([]);
   });
+
+  it('playCutscene 效果引用不存在的演出时会报错', () => {
+    const content = makeContent();
+    content.dialogues.hello!.nodes.start!.effects = [
+      { type: 'playCutscene', cutsceneId: 'missing_cutscene' },
+    ];
+    const issues = validateContentPack(content);
+    expect(
+      issues.some(
+        (issue) =>
+          issue.severity === 'error' &&
+          issue.code === 'effect.cutscene' &&
+          issue.path.includes('effects[0]'),
+      ),
+    ).toBe(true);
+  });
 });

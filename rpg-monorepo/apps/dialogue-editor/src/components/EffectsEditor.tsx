@@ -2,7 +2,7 @@
 
 import type { GameEffect } from '@sylvie/types';
 
-import { itemHref, questHref } from '@/lib/editor-links';
+import { cutsceneHref, itemHref, questHref } from '@/lib/editor-links';
 
 import type { DialogueReferences } from '@/lib/dialogue-model';
 
@@ -30,6 +30,7 @@ const EFFECT_LABELS = {
   ending: '进入结局',
   affinity: '羁绊变化',
   puzzleSwitch: '机关开关',
+  playCutscene: '播放剧情演出',
   notify: '提示文本',
 } as const;
 
@@ -69,6 +70,8 @@ function defaultEffect(type: EffectType): GameEffect {
       return { type, memberId: '', amount: 10 };
     case 'puzzleSwitch':
       return { type, puzzleId: '', switchId: '' };
+    case 'playCutscene':
+      return { type, cutsceneId: '' };
     case 'notify':
       return { type, text: '' };
   }
@@ -296,6 +299,16 @@ export function EffectsEditor({ effects, references, onChange }: EffectsEditorPr
                 )}
               </>
             ) : null}
+            {effect.type === 'playCutscene'
+              ? textField(
+                  '剧情演出',
+                  effect.cutsceneId,
+                  'ref-cutscenes',
+                  (value) => update(index, { cutsceneId: value }),
+                  'cutsceneId',
+                  effect.cutsceneId ? cutsceneHref(effect.cutsceneId) : undefined,
+                )
+              : null}
             {effect.type === 'notify' ? (
               <label className="effect-field full">
                 <span>文本</span>

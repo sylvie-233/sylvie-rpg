@@ -26,6 +26,8 @@ export interface ContentReferenceIndex {
   puzzles: ReferenceOption[];
   /** 谜题 ID -> 开关 ID 列表 */
   puzzleSwitches: Record<string, string[]>;
+  /** 内容包中的剧情演出 */
+  cutscenes: ReferenceOption[];
   portraits: string[];
   speakers: string[];
   /** 内容包中可推导出的旗帜名，供编辑器自动补全 */
@@ -167,6 +169,9 @@ export function buildContentReferences(
   const puzzleValues = Object.values(
     content.puzzles ?? {},
   ) as unknown as Record<string, unknown>[];
+  const cutsceneValues = Object.values(
+    content.cutscenes ?? {},
+  ) as unknown as Record<string, unknown>[];
   const puzzleSwitches: Record<string, string[]> = {};
   for (const [puzzleId, puzzle] of Object.entries(content.puzzles ?? {})) {
     puzzleSwitches[puzzleId] = puzzle.switches.map((entry) => entry.id);
@@ -248,6 +253,11 @@ export function buildContentReferences(
       (puzzle) => String(puzzle.name ?? ''),
     ),
     puzzleSwitches,
+    cutscenes: options(
+      cutsceneValues,
+      (cutscene) => String(cutscene.id),
+      (cutscene) => String(cutscene.title ?? cutscene.id),
+    ),
     portraits: [...portraits].sort(),
     speakers: [...speakers].sort(),
     flags: collectFlags(content),
@@ -275,6 +285,8 @@ export interface DialogueReferenceSets {
   puzzleSwitches?: Record<string, string[]>;
   /** 可选：地图 ID -> 出生点名称，提供时校验 warp.spawn */
   mapSpawns?: Record<string, string[]>;
+  /** 可选：剧情演出 ID，提供时校验 playCutscene */
+  cutscenes?: string[];
 }
 
 export function referenceSetsFromIndex(
@@ -290,6 +302,7 @@ export function referenceSetsFromIndex(
     maps: index.maps.map((entry) => entry.id),
     puzzles: index.puzzles.map((entry) => entry.id),
     puzzleSwitches: { ...index.puzzleSwitches },
+    cutscenes: index.cutscenes.map((entry) => entry.id),
   };
 }
 
@@ -307,6 +320,7 @@ export function validateDialogueReferences(
     characters: new Set(sets.characters),
     maps: new Set(sets.maps),
     puzzles: sets.puzzles ? new Set(sets.puzzles) : undefined,
+    cutscenes: sets.cutscenes ? new Set(sets.cutscenes) : undefined,
   };
   const issues: DialogueReferenceIssue[] = [];
   const pushError = (
@@ -435,6 +449,12 @@ export function validateDialogueReferences(
               }
               break;
             }
+            case 'playCutscene':
+              check(dialogueId, nodeId, 'cutscenes', effect.cutsceneId, {
+                required: true,
+                label: '剧情演出',
+              });
+              break;
             case 'notify':
               checkText(dialogueId, nodeId, '提示文本', effect.text, true);
               break;

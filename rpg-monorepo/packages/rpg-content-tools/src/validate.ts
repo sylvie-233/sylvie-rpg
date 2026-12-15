@@ -160,6 +160,17 @@ export function validateContentPack(
         }
         break;
       }
+      case 'playCutscene':
+        if (!effect.cutsceneId?.trim()) {
+          error('effect.cutscene', path, '播放剧情演出效果缺少 cutsceneId');
+        } else if (!content.cutscenes?.[effect.cutsceneId]) {
+          error(
+            'effect.cutscene',
+            path,
+            `播放剧情演出效果引用了不存在的演出：${effect.cutsceneId}`,
+          );
+        }
+        break;
       default:
         break;
     }

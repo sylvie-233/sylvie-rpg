@@ -117,10 +117,54 @@ export class WorldScene extends Phaser.Scene {
       await this.refreshWorld();
       return;
     }
+    if (command === 'world.focus') {
+      await this.focusTile(args);
+      return;
+    }
     if (!this.cutsceneDirector) {
       return;
     }
     await this.cutsceneDirector.run(command, args);
+  }
+
+  /** world.focus：按地图格坐标居中镜头，可同时缩放；args: { x, y, duration?, zoom?, ease? } */
+  private async focusTile(args?: Record<string, unknown>): Promise<void> {
+    if (!this.cutsceneDirector) {
+      return;
+    }
+    const tileX = Number(args?.x);
+    const tileY = Number(args?.y);
+    if (!Number.isFinite(tileX) || !Number.isFinite(tileY)) {
+      return;
+    }
+    const tile = MOONLIT_CONTENT.rules.display.tileSize || 32;
+    const mapId = this.bridge.getPlayerMap();
+    const meta = MOONLIT_CONTENT.maps[mapId];
+    const mapWidth = (meta?.width ?? 0) * tile;
+    const mapHeight = (meta?.height ?? 0) * tile;
+    const viewWidth = this.scale.width;
+    const viewHeight = this.scale.height;
+    const centered = mapWidth < viewWidth || mapHeight < viewHeight;
+    const offsetX = centered ? Math.floor((viewWidth - mapWidth) / 2) : 0;
+    const offsetY = centered ? Math.floor((viewHeight - mapHeight) / 2) : 0;
+    const worldX = offsetX + (Math.floor(tileX) + 0.5) * tile;
+    const worldY = offsetY + (Math.floor(tileY) + 0.5) * tile;
+    const rawZoom = args?.zoom;
+    const zoom =
+      typeof rawZoom === 'number' && Number.isFinite(rawZoom) && rawZoom > 0
+        ? rawZoom
+        : undefined;
+    const rawDuration = args?.duration;
+    const duration =
+      typeof rawDuration === 'number' && Number.isFinite(rawDuration) && rawDuration >= 0
+        ? rawDuration
+        : undefined;
+    const ease = typeof args?.ease === 'string' ? args.ease : undefined;
+    await this.cutsceneDirector.focus(worldX, worldY, {
+      ...(duration !== undefined ? { duration } : {}),
+      ...(ease ? { ease } : {}),
+      ...(zoom !== undefined ? { zoom } : {}),
+    });
   }
 
   /** 重新载入当前地图，让旗帜控制的隐藏对象/地图变化生效 */

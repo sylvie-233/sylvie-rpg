@@ -988,6 +988,23 @@
                       "properties": {
                         "type": {
                           "type": "string",
+                          "const": "playCutscene"
+                        },
+                        "cutsceneId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "cutsceneId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
                           "const": "notify"
                         },
                         "text": {
@@ -1562,6 +1579,23 @@
                             "properties": {
                               "type": {
                                 "type": "string",
+                                "const": "playCutscene"
+                              },
+                              "cutsceneId": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "cutsceneId"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
                                 "const": "notify"
                               },
                               "text": {
@@ -1937,6 +1971,23 @@
                                     "type",
                                     "puzzleId",
                                     "switchId"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "const": "playCutscene"
+                                    },
+                                    "cutsceneId": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "cutsceneId"
                                   ],
                                   "additionalProperties": false
                                 },
@@ -3198,6 +3249,23 @@
                                 "properties": {
                                   "type": {
                                     "type": "string",
+                                    "const": "playCutscene"
+                                  },
+                                  "cutsceneId": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "cutsceneId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
                                     "const": "notify"
                                   },
                                   "text": {
@@ -3561,6 +3629,23 @@
                                   "type",
                                   "puzzleId",
                                   "switchId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "const": "playCutscene"
+                                  },
+                                  "cutsceneId": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "cutsceneId"
                                 ],
                                 "additionalProperties": false
                               },
@@ -3933,6 +4018,23 @@
                                 "properties": {
                                   "type": {
                                     "type": "string",
+                                    "const": "playCutscene"
+                                  },
+                                  "cutsceneId": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "cutsceneId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
                                     "const": "notify"
                                   },
                                   "text": {
@@ -4279,6 +4381,23 @@
                                   "type",
                                   "puzzleId",
                                   "switchId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "const": "playCutscene"
+                                  },
+                                  "cutsceneId": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "cutsceneId"
                                 ],
                                 "additionalProperties": false
                               },
@@ -4651,6 +4770,23 @@
                                 "properties": {
                                   "type": {
                                     "type": "string",
+                                    "const": "playCutscene"
+                                  },
+                                  "cutsceneId": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "cutsceneId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
                                     "const": "notify"
                                   },
                                   "text": {
@@ -5002,6 +5138,23 @@
                                   "type",
                                   "puzzleId",
                                   "switchId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "const": "playCutscene"
+                                  },
+                                  "cutsceneId": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "cutsceneId"
                                 ],
                                 "additionalProperties": false
                               },
@@ -5364,6 +5517,23 @@
                                   "type",
                                   "puzzleId",
                                   "switchId"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "type": {
+                                    "type": "string",
+                                    "const": "playCutscene"
+                                  },
+                                  "cutsceneId": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "cutsceneId"
                                 ],
                                 "additionalProperties": false
                               },

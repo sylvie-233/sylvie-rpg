@@ -619,4 +619,28 @@ describe('预览情景模型', () => {
     ]);
     expect(parseTags('   ')).toEqual([]);
   });
+
+  it('playCutscene 效果收集剧情演出引用、生成摘要并在预览中停止', () => {
+    const dialogue: DialogueDef = {
+      id: 'show',
+      entry: 'start',
+      nodes: {
+        start: {
+          text: '准备观看演出。',
+          effects: [{ type: 'playCutscene', cutsceneId: 'intro_cutscene' }],
+        },
+        after: { text: '不应到达' },
+      },
+    };
+    const refs = collectReferences({ show: dialogue });
+    expect(refs.cutscenes).toEqual(['intro_cutscene']);
+    expect(
+      effectSummary({ type: 'playCutscene', cutsceneId: 'intro_cutscene' }),
+    ).toContain('intro_cutscene');
+    const started = startPreview(dialogue, resources());
+    expect(started.nodeId).toBe('start');
+    const preview = advancePreview(dialogue, started);
+    expect(preview.ended).toBe(true);
+    expect(preview.logs.join(' ')).toContain('播放剧情演出：intro_cutscene');
+  });
 });

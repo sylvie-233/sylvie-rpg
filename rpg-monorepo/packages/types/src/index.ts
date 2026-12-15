@@ -368,6 +368,7 @@ export type GameEffect =
   | { type: 'ending' }
   | { type: 'affinity'; memberId: string; amount: number }
   | { type: 'puzzleSwitch'; puzzleId: string; switchId: string }
+  | { type: 'playCutscene'; cutsceneId: string }
   | { type: 'notify'; text: string };
 
 /* ------------------------------------------------------------------ */

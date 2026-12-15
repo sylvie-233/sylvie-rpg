@@ -819,6 +819,24 @@ export class RpgSession {
     return step?.skippable !== false;
   }
 
+  /** 加入队列但不立即开始，等待当前动作/对话完成后由 pollCutsceneTriggers 启动 */
+  private queueCutsceneRequest(cutsceneId: string): void {
+    if (!this.state) {
+      return;
+    }
+    const def = this.content.cutscenes?.[cutsceneId];
+    if (!def || def.steps.length === 0) {
+      return;
+    }
+    if (
+      this.activeCutscene?.id === cutsceneId ||
+      this.cutsceneQueue.some((entry) => entry.id === cutsceneId)
+    ) {
+      return;
+    }
+    this.cutsceneQueue.push({ id: cutsceneId, manual: false });
+  }
+
   private startNextCutsceneIfAllowed(): boolean {
     if (!this.state || this.activeCutscene) {
       return false;
@@ -1059,6 +1077,9 @@ export class RpgSession {
           }
           break;
         }
+        case 'playCutscene':
+          this.queueCutsceneRequest(effect.cutsceneId);
+          break;
         case 'notify':
           this.notify(effect.text, 'info');
           break;
