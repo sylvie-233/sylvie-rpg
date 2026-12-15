@@ -412,6 +412,7 @@ export async function loadEditorBootstrap(): Promise<EditorBootstrap> {
     tilesetMeta,
     references,
     versions,
+    dialogues,
   };
 }
 

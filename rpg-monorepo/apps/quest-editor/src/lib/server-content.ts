@@ -22,6 +22,8 @@ import {
 import type { QuestIssue, QuestReferences } from './quest-model';
 import { buildQuestFlowReport } from './quest-flow';
 import type { QuestFlowReport } from './quest-flow';
+import { buildQuestTimelineReport } from './quest-timeline';
+import type { QuestTimelineReport } from './quest-timeline';
 
 function findRepoRoot(): string {
   const candidates = [
@@ -114,7 +116,25 @@ export function buildQuestFlow(
     MOONLIT_CONTENT.achievements,
     {
       encounters: MOONLIT_CONTENT.encounters,
+      cutscenes: MOONLIT_CONTENT.cutscenes,
       companions: MOONLIT_CONTENT.companions,
+      initialQuests: MOONLIT_CONTENT.initial.quests,
+      mainQuestId: MOONLIT_CONTENT.rules.mainQuestId,
+    },
+  );
+}
+
+/** 基于当前内容包生成任务依赖与剧情时间线分析 */
+export function buildQuestTimeline(
+  quests: Record<string, QuestDef>,
+): QuestTimelineReport {
+  return buildQuestTimelineReport(
+    quests,
+    MOONLIT_CONTENT.dialogues,
+    MOONLIT_CONTENT.achievements,
+    {
+      encounters: MOONLIT_CONTENT.encounters,
+      cutscenes: MOONLIT_CONTENT.cutscenes,
       initialQuests: MOONLIT_CONTENT.initial.quests,
       mainQuestId: MOONLIT_CONTENT.rules.mainQuestId,
     },

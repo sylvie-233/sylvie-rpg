@@ -9,7 +9,9 @@ import type {
 } from '@sylvie/types';
 
 import { CutscenePreview } from '@/components/CutscenePreview';
+import { ReferencePanel } from '@/components/ReferencePanel';
 import { StepEditorCard } from '@/components/StepEditorCard';
+import { TriggerSimulator } from '@/components/TriggerSimulator';
 import { useCutscenePreview } from '@/components/use-cutscene-preview';
 import {
   createCutscene,
@@ -39,6 +41,22 @@ import type {
   StepType,
   TriggerType,
 } from '@/lib/cutscene-model';
+import type { EditorLinks } from '@/lib/editor-links';
+import {
+  augmentCutsceneReferences,
+  buildTriggerProvenance,
+  buildUnresolvedUsageIssues,
+  collectTriggerProvenanceIssues,
+  dedupeCutsceneIssues,
+  mergeLocalCutsceneFlagSources,
+  mergeLocalCutsceneUsages,
+} from '@/lib/reference-index';
+import type {
+  AchievementInfoIndex,
+  CutsceneUsageIndex,
+  FlagSourceIndex,
+  TriggerProvenance,
+} from '@/lib/reference-index';
 
 interface CutsceneEditorProps {
   initialCutscenes: Record<string, CutsceneDef>;
@@ -47,6 +65,10 @@ interface CutsceneEditorProps {
   initialSelectedId?: string;
   references: CutsceneReferences;
   media: CutsceneMediaItem[];
+  links: EditorLinks;
+  usages: CutsceneUsageIndex;
+  flagSources: FlagSourceIndex;
+  achievementInfo: AchievementInfoIndex;
 }
 
 const UNDO_LIMIT = 50;
@@ -121,6 +143,10 @@ export function CutsceneEditor({
   initialSelectedId,
   references,
   media,
+  links,
+  usages,
+  flagSources,
+  achievementInfo,
 }: CutsceneEditorProps) {
   const initialList = useMemo(() => cutsceneListFromMap(initialCutscenes), [initialCutscenes]);
   const initialMapJson = useMemo(
@@ -194,6 +220,35 @@ export function CutsceneEditor({
     [references],
   );
 
+  const liveReferences = useMemo(
+    () => augmentCutsceneReferences(references, cutscenes),
+    [cutscenes, references],
+  );
+  const liveFlagSources = useMemo(
+    () => mergeLocalCutsceneFlagSources(flagSources, cutscenes, links),
+    [cutscenes, flagSources, links],
+  );
+  const liveUsages = useMemo(
+    () => mergeLocalCutsceneUsages(usages, cutscenes, links),
+    [cutscenes, links, usages],
+  );
+  const knownCutsceneIds = useMemo(
+    () =>
+      cutscenes
+        .map((def) => def.id.trim())
+        .filter((id) => id.length > 0),
+    [cutscenes],
+  );
+  const provenanceContext = useMemo(
+    () => ({
+      flagSources: liveFlagSources,
+      achievementInfo,
+      maps: liveReferences.maps,
+      links,
+    }),
+    [achievementInfo, links, liveFlagSources, liveReferences.maps],
+  );
+
   const draftIssues = useMemo<CutsceneIssue[]>(() => {
     const issues: CutsceneIssue[] = [];
     const currentDef = cutscenes[selected];
@@ -234,11 +289,39 @@ export function CutsceneEditor({
         }
       }
       issues.push(
-        ...validateCutscene({ ...def, id }, references, { media }),
+        ...validateCutscene({ ...def, id }, liveReferences, { media }),
+      );
+      issues.push(
+        ...collectTriggerProvenanceIssues(
+          buildTriggerProvenance(def, provenanceContext, {
+            cutsceneKey: id || '(未命名)',
+          }),
+        ),
       );
     });
-    return [...issues, ...draftIssues];
-  }, [cutscenes, draftIssues, media, references]);
+    issues.push(
+      ...buildUnresolvedUsageIssues(liveUsages, knownCutsceneIds),
+    );
+    return dedupeCutsceneIssues([...issues, ...draftIssues]);
+  }, [
+    cutscenes,
+    draftIssues,
+    knownCutsceneIds,
+    liveReferences,
+    liveUsages,
+    media,
+    provenanceContext,
+  ]);
+
+  const entryProvenance = useMemo<TriggerProvenance[]>(() => {
+    if (!entry) {
+      return [];
+    }
+    const id = entry.id.trim();
+    return buildTriggerProvenance(entry, provenanceContext, {
+      cutsceneKey: id || '(未命名)',
+    });
+  }, [entry, provenanceContext]);
 
   const shownIssues = useMemo(() => {
     const seen = new Set<string>();
@@ -912,7 +995,7 @@ export function CutsceneEditor({
   return (
     <div className="editor-shell">
       <datalist id="cutscene-flag-options">
-        {references.flags.map((flag) => (
+        {liveReferences.flags.map((flag) => (
           <option key={flag} value={flag} />
         ))}
       </datalist>
@@ -945,8 +1028,9 @@ export function CutsceneEditor({
           <p className="editor-kicker">CUTSCENE EDITOR</p>
           <h1>剧情演出编辑器</h1>
           <p className="editor-muted">
-            直接读写 cutscenes.json · 触发条件 / 步骤时间线 / 播放器预览 / 引用与媒体校验 · Ctrl+Z
-            撤销 · Ctrl+S 保存 · 内容版本 {baseVersion.slice(0, 8) || '未知'} · 媒体 {media.length} 个
+            直接读写 cutscenes.json · 触发条件 / 步骤时间线 / 播放器预览 / 引用与来源分析 /
+            触发器试算 · Ctrl+Z 撤销 · Ctrl+S 保存 · 内容版本 {baseVersion.slice(0, 8) || '未知'} ·
+            媒体 {media.length} 个
           </p>
         </div>
         <div className="editor-actions">
@@ -1349,7 +1433,7 @@ export function CutsceneEditor({
                           >
                             <option value="">请选择成就…</option>
                             {trigger.achievementId &&
-                            !references.achievements.some(
+                            !liveReferences.achievements.some(
                               (achievement) =>
                                 achievement.id === trigger.achievementId,
                             ) ? (
@@ -1357,14 +1441,14 @@ export function CutsceneEditor({
                                 {trigger.achievementId}（不存在）
                               </option>
                             ) : null}
-                            {references.achievements.map((achievement) => (
+                            {liveReferences.achievements.map((achievement) => (
                               <option key={achievement.id} value={achievement.id}>
                                 {achievement.name}（{achievement.id}）
                               </option>
                             ))}
                           </select>
                           <small className="editor-hint">
-                            共 {references.achievements.length} 个成就可选
+                            共 {liveReferences.achievements.length} 个成就可选
                           </small>
                         </label>
                       ) : null}
@@ -1383,21 +1467,21 @@ export function CutsceneEditor({
                           >
                             <option value="">请选择地图…</option>
                             {trigger.mapId &&
-                            !references.maps.some(
+                            !liveReferences.maps.some(
                               (map) => map.id === trigger.mapId,
                             ) ? (
                               <option value={trigger.mapId}>
                                 {trigger.mapId}（不存在）
                               </option>
                             ) : null}
-                            {references.maps.map((map) => (
+                            {liveReferences.maps.map((map) => (
                               <option key={map.id} value={map.id}>
                                 {map.name}（{map.id}）
                               </option>
                             ))}
                           </select>
                           <small className="editor-hint">
-                            共 {references.maps.length} 张地图可选；进入地图后触发
+                            共 {liveReferences.maps.length} 张地图可选；进入地图后触发
                           </small>
                         </label>
                       ) : null}
@@ -1468,7 +1552,7 @@ export function CutsceneEditor({
                       step={step}
                       index={stepIndex}
                       total={entry.steps.length}
-                      references={references}
+                      references={liveReferences}
                       media={media}
                       argsDraft={
                         jsonDrafts[`${shownStepIndex}:${stepIndex}:args`]
@@ -1500,16 +1584,42 @@ export function CutsceneEditor({
           )}
         </section>
 
-        <CutscenePreview
-          run={previewRun}
-          entry={entry}
-          media={media}
-          onStart={startPreview}
-          onStop={stopPreview}
-          onAdvance={advancePreview}
-          onSkip={skipPreview}
-          onCommand={runPreviewCommand}
-        />
+        <div className="editor-side">
+          <CutscenePreview
+            run={previewRun}
+            entry={entry}
+            media={media}
+            onStart={startPreview}
+            onStop={stopPreview}
+            onAdvance={advancePreview}
+            onSkip={skipPreview}
+            onCommand={runPreviewCommand}
+          />
+          {entry ? (
+            <>
+              <TriggerSimulator
+                key={selected}
+                def={entry}
+                references={liveReferences}
+                links={links}
+              />
+              <ReferencePanel
+                entry={entry}
+                provenance={entryProvenance}
+                references={liveReferences}
+                usages={liveUsages}
+                knownCutsceneIds={knownCutsceneIds}
+                links={links}
+              />
+            </>
+          ) : (
+            <div className="editor-card">
+              <p className="editor-empty-inline">
+                选择或新建一个剧情演出后，可查看引用来源与触发器试算。
+              </p>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

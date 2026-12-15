@@ -17,6 +17,12 @@ export interface CutsceneReferences {
   maps: ReferenceOption[];
   speakers: string[];
   characters: ReferenceOption[];
+  items: ReferenceOption[];
+  quests: ReferenceOption[];
+  encounters: ReferenceOption[];
+  shops: ReferenceOption[];
+  puzzles: ReferenceOption[];
+  cutscenes: ReferenceOption[];
 }
 
 export interface CutsceneMediaItem {

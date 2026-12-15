@@ -1,3 +1,8 @@
+import {
+  analyzeMapReachability,
+  validateMapReachability,
+} from './map-analysis';
+import type { MapReachabilityResult } from './map-analysis';
 import type {
   MapMeta,
   ObjectFieldDef,
@@ -17,6 +22,27 @@ import type {
   TilesetMeta,
   ToolDef,
 } from './types';
+
+export {
+  analyzeMapReachability,
+  buildMapGraph,
+  isReachableCell,
+  validateMapReachability,
+} from './map-analysis';
+export type {
+  BuildMapGraphOptions,
+  MapGraph,
+  MapGraphBrokenReason,
+  MapGraphDuplicateGroup,
+  MapGraphEdge,
+  MapGraphEdgeKind,
+  MapGraphIssue,
+  MapGraphNode,
+  MapGraphStats,
+  MapObjectReachability,
+  MapReachabilityResult,
+  MapSpawnReachability,
+} from './map-analysis';
 
 export const MIN_ZOOM = 0.15;
 export const MAX_ZOOM = 6;
@@ -1543,6 +1569,7 @@ export function validateMapContent(
   map: TiledMap,
   references: MapEditorReferences,
   mapMeta?: MapMeta,
+  precomputedReachability?: MapReachabilityResult,
 ): MapValidationIssue[] {
   const issues: MapValidationIssue[] = [];
   const layer = objectLayer(map);
@@ -1566,6 +1593,25 @@ export function validateMapContent(
   if (!layer) {
     issues.push({ severity: 'error', message: '缺少对象图层 objects' });
     return issues;
+  }
+  if (layer.name !== 'objects') {
+    issues.push({
+      severity: 'warning',
+      message: `对象图层名称为 “${layer.name || '(空)'}”，运行时仅读取名为 objects 的对象层，当前对象不会在游戏中生效`,
+    });
+  }
+  for (const other of map.layers) {
+    if (
+      other === layer ||
+      other.type !== 'objectgroup' ||
+      other.objects.length === 0
+    ) {
+      continue;
+    }
+    issues.push({
+      severity: 'warning',
+      message: `对象图层 “${other.name || '(空)'}” 包含 ${other.objects.length} 个对象，运行时仅读取 “${layer.name}” 对象层，这些对象不会生效`,
+    });
   }
   const dialogueIds = new Set(references.dialogues.map((entry) => entry.id));
   const itemIds = new Set(references.items.map((entry) => entry.id));
@@ -1730,5 +1776,9 @@ export function validateMapContent(
       });
     }
   }
+  // 可达性仅为 warning：不阻塞已有合法地图保存。
+  const reachability =
+    precomputedReachability ?? analyzeMapReachability(map);
+  issues.push(...validateMapReachability(map, reachability));
   return issues;
 }

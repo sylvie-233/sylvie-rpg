@@ -1,5 +1,5 @@
 import { normalizeEntries } from './table-model';
-import type { TableEntry, TableKind } from './table-model';
+import type { CsvTableKind, TableEntry } from './table-model';
 
 export type CsvDiffStatus = 'added' | 'updated' | 'removed' | 'unchanged';
 
@@ -77,7 +77,7 @@ export function changedFields(before: TableEntry, after: TableEntry): string[] {
 
 /** 比较当前表与 CSV 解析结果，生成干跑差异预览 */
 export function diffCsvImport(
-  kind: TableKind,
+  kind: CsvTableKind,
   current: Record<string, TableEntry>,
   incoming: Record<string, TableEntry>,
   issues: readonly string[] = [],
@@ -137,7 +137,7 @@ export function diffCsvImport(
  * - replace：整表替换为 CSV 记录，缺失条目会被删除。
  */
 export function applyCsvImport(
-  kind: TableKind,
+  kind: CsvTableKind,
   current: Record<string, TableEntry>,
   incoming: Record<string, TableEntry>,
   mode: CsvImportMode,

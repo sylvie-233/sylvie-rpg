@@ -1,8 +1,8 @@
 /** Tiled JSON 与编辑器状态的共享类型。 */
 
-import type { MapMeta } from '@sylvie/types';
+import type { DialogueDef, MapMeta } from '@sylvie/types';
 
-export type { MapMeta };
+export type { DialogueDef, MapMeta };
 
 export type TiledPropertyValue = string | number | boolean;
 
@@ -244,4 +244,6 @@ export interface EditorBootstrap {
   tilesetMeta: TilesetMeta;
   references: MapEditorReferences;
   versions: EditorVersions;
+  /** 当前 dialogues.json 内容，供客户端实时构建跨地图连接图谱 */
+  dialogues: Record<string, DialogueDef>;
 }

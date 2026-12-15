@@ -13,6 +13,7 @@ interface ToolbarProps {
   saving: boolean;
   onNew: () => void;
   onOpenFile: (file: MapFile) => boolean;
+  onOpenGraph: () => void;
   onImport: () => void;
   onSave: () => void;
   onSaveAs: () => void;
@@ -24,6 +25,7 @@ export function Toolbar({
   saving,
   onNew,
   onOpenFile,
+  onOpenGraph,
   onImport,
   onSave,
   onSaveAs,
@@ -52,6 +54,11 @@ export function Toolbar({
         <span className={errors > 0 ? 'danger-text' : ''}>
           {errors > 0 ? `${errors} 错误` : '无错误'}
         </span>
+        {editor.mapGraph.stats.brokenEdgeCount > 0 ? (
+          <span className="danger-text">
+            连接断链 {editor.mapGraph.stats.brokenEdgeCount}
+          </span>
+        ) : null}
       </div>
 
       <div className="header-actions">
@@ -86,6 +93,25 @@ export function Toolbar({
             })}
           </select>
         </label>
+        <button
+          type="button"
+          className="header-button"
+          onClick={onOpenGraph}
+          title="查看跨地图传送与对话 warp 连接图谱"
+        >
+          地图连接
+          {editor.mapGraph.stats.brokenEdgeCount > 0 ? (
+            <span className="header-badge danger">
+              {editor.mapGraph.stats.brokenEdgeCount}
+            </span>
+          ) : editor.mapGraph.stats.orphanMapCount > 0 ||
+            editor.mapGraph.stats.duplicateGroupCount > 0 ? (
+            <span className="header-badge warning">
+              {editor.mapGraph.stats.orphanMapCount +
+                editor.mapGraph.stats.duplicateGroupCount}
+            </span>
+          ) : null}
+        </button>
         <span className="header-separator" />
         <button
           type="button"

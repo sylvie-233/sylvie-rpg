@@ -1,3 +1,4 @@
+import { DIALOGUE_CONDITION_MAX_DEPTH } from '@sylvie/types';
 import type {
   DialogueChoiceDef,
   DialogueCondition,
@@ -147,6 +148,26 @@ export interface DialogueStats {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
+
+function isConditionRecord(value: unknown): value is DialogueCondition {
+  return isRecord(value);
+}
+
+/** 条件基础字段（不含 anyOf），用于判断子条件是否为空 */
+const CONDITION_BASE_KEYS: (keyof DialogueCondition)[] = [
+  'flag',
+  'notFlag',
+  'itemId',
+  'minItem',
+  'questId',
+  'questStage',
+  'questStatus',
+  'killEnemyId',
+  'minKills',
+  'minGold',
+  'affinityMemberId',
+  'minAffinity',
+];
 
 export function cloneDialogues(
   dialogues: Record<string, DialogueDef>,
@@ -497,7 +518,10 @@ function normalizeInteger(value: unknown, min: number): number | undefined {
   return rounded >= min ? rounded : undefined;
 }
 
-function normalizeCondition(value: unknown): DialogueCondition | undefined {
+function normalizeCondition(
+  value: unknown,
+  depth = 0,
+): DialogueCondition | undefined {
   if (!isRecord(value)) {
     return undefined;
   }
@@ -542,6 +566,20 @@ function normalizeCondition(value: unknown): DialogueCondition | undefined {
   const minAffinity = normalizeInteger(value.minAffinity, 0);
   if (minAffinity !== undefined) {
     condition.minAffinity = minAffinity;
+  }
+  // 递归规范化 OR 分组；达到最大深度后忽略更深的 anyOf，避免无限嵌套
+  if (Array.isArray(value.anyOf) && depth < DIALOGUE_CONDITION_MAX_DEPTH) {
+    const children: DialogueCondition[] = [];
+    for (const child of value.anyOf) {
+      const normalized = normalizeCondition(child, depth + 1);
+      if (normalized) {
+        children.push(normalized);
+      }
+    }
+    // 保留原本为空的 anyOf，交给校验报告 warning；非空但全部无效时清理掉
+    if (children.length > 0 || value.anyOf.length === 0) {
+      condition.anyOf = children;
+    }
   }
   return Object.keys(condition).length > 0 ? condition : undefined;
 }
@@ -741,8 +779,18 @@ export function validateDialogues(
       const checkConditionNumbers = (
         condition: DialogueCondition | undefined,
         label: string,
+        depth: number,
       ): void => {
         if (!condition) {
+          return;
+        }
+        if (!isConditionRecord(condition)) {
+          issues.push({
+            severity: 'error',
+            dialogueId,
+            nodeId,
+            message: `${label.trim()}必须是条件对象`,
+          });
           return;
         }
         const fields: [string, number | undefined, number][] = [
@@ -765,8 +813,62 @@ export function validateDialogues(
             });
           }
         }
+        if (condition.anyOf === undefined) {
+          return;
+        }
+        if (!Array.isArray(condition.anyOf)) {
+          issues.push({
+            severity: 'error',
+            dialogueId,
+            nodeId,
+            message: `${label}的 anyOf 必须是条件数组`,
+          });
+          return;
+        }
+        if (depth >= DIALOGUE_CONDITION_MAX_DEPTH) {
+          issues.push({
+            severity: 'error',
+            dialogueId,
+            nodeId,
+            message: `${label}的 anyOf 嵌套超过最大深度 ${DIALOGUE_CONDITION_MAX_DEPTH}`,
+          });
+          return;
+        }
+        if (condition.anyOf.length === 0) {
+          issues.push({
+            severity: 'warning',
+            dialogueId,
+            nodeId,
+            message: `${label}的 anyOf（任一满足）条件组为空，运行时按无额外约束处理`,
+          });
+          return;
+        }
+        condition.anyOf.forEach((child, index) => {
+          const childLabel = `${label}的任一满足（OR）子条件 ${index + 1} `;
+          if (!isConditionRecord(child)) {
+            issues.push({
+              severity: 'error',
+              dialogueId,
+              nodeId,
+              message: `${childLabel.trim()}必须是条件对象`,
+            });
+            return;
+          }
+          const hasBaseField = CONDITION_BASE_KEYS.some(
+            (key) => child[key] !== undefined,
+          );
+          if (!hasBaseField && child.anyOf === undefined) {
+            issues.push({
+              severity: 'warning',
+              dialogueId,
+              nodeId,
+              message: `${childLabel.trim()}为空条件（恒成立）`,
+            });
+          }
+          checkConditionNumbers(child, childLabel, depth + 1);
+        });
       };
-      checkConditionNumbers(node.condition, '条件');
+      checkConditionNumbers(node.condition, '条件', 0);
       const seenTags = new Set<string>();
       for (const rawTag of node.tags ?? []) {
         const tag = rawTag.trim();
@@ -819,7 +921,7 @@ export function validateDialogues(
           });
         }
         checkTarget(choice.next, `选项 ${index + 1} `);
-        checkConditionNumbers(choice.condition, `选项 ${index + 1} `);
+        checkConditionNumbers(choice.condition, `选项 ${index + 1} `, 0);
       });
     }
   }
@@ -854,6 +956,11 @@ export function collectReferences(
     if (condition.questId) quests.add(condition.questId);
     if (condition.killEnemyId) kills.add(condition.killEnemyId);
     if (condition.affinityMemberId) members.add(condition.affinityMemberId);
+    if (Array.isArray(condition.anyOf)) {
+      for (const child of condition.anyOf) {
+        addCondition(child);
+      }
+    }
   };
   const addEffects = (effects: GameEffect[] | undefined): void => {
     for (const effect of effects ?? []) {
@@ -1111,6 +1218,15 @@ export function checkCondition(
   if (condition.affinityMemberId) {
     const value = state.affinity?.[condition.affinityMemberId] ?? 0;
     if (value < normalizedMin(condition.minAffinity, 1, 0)) {
+      return false;
+    }
+  }
+  // anyOf 为空数组或非数组时按无额外约束处理；非空时至少一个子条件成立
+  if (Array.isArray(condition.anyOf) && condition.anyOf.length > 0) {
+    const satisfied = condition.anyOf.some((child) =>
+      isConditionRecord(child) ? checkCondition(child, state) : false,
+    );
+    if (!satisfied) {
       return false;
     }
   }
@@ -1594,6 +1710,14 @@ export function conditionSummary(condition: DialogueCondition): string {
     parts.push(
       `羁绊 ${condition.affinityMemberId} ≥ ${condition.minAffinity ?? 1}`,
     );
+  }
+  if (Array.isArray(condition.anyOf) && condition.anyOf.length > 0) {
+    const children = condition.anyOf
+      .filter(isConditionRecord)
+      .map((child) => conditionSummary(child));
+    if (children.length > 0) {
+      parts.push(`任一满足：[${children.join('；')}]`);
+    }
   }
   return parts.join(' 且 ') || '空条件';
 }

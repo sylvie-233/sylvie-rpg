@@ -7,16 +7,19 @@ import type { MapMeta } from '@sylvie/types';
 
 import {
   combineVersions,
+  getObjectString,
   objectLayer,
   serializeMap,
   splitVersions,
 } from '@/lib/map-utils';
 import type {
+  DialogueDef,
   EditorTool,
   EditorVersions,
   MapEditorReferences,
   MapFile,
   TiledMap,
+  TiledObject,
   TilesetMeta,
 } from '@/lib/types';
 import { useEditor } from '@/lib/use-editor';
@@ -24,6 +27,8 @@ import { useEditor } from '@/lib/use-editor';
 import { Inspector } from './Inspector';
 import { LayersPanel } from './LayersPanel';
 import { MapCanvas } from './MapCanvas';
+import { MapGraphDialog } from './MapGraphDialog';
+import type { MapGraphOpenRequest } from './MapGraphDialog';
 import { MapIssuesPanel } from './MapIssuesPanel';
 import { MapReferenceDatalists } from './MapReferenceDatalists';
 import { NewMapDialog, SaveAsDialog } from './MapDialogs';
@@ -37,7 +42,12 @@ interface EditorAppProps {
   tilesetMeta: TilesetMeta;
   initialReferences: MapEditorReferences;
   initialVersions: EditorVersions;
+  initialDialogues?: Record<string, DialogueDef>;
   tilesetImageUrl: string;
+}
+
+function fileId(fileName: string): string {
+  return fileName.replace(/\.json$/i, '');
 }
 
 interface SaveResponse {
@@ -89,6 +99,7 @@ export function EditorApp({
   tilesetMeta,
   initialReferences,
   initialVersions,
+  initialDialogues,
   tilesetImageUrl,
 }: EditorAppProps) {
   const editor = useEditor(
@@ -96,12 +107,14 @@ export function EditorApp({
     initialMetaList,
     tilesetMeta,
     initialReferences,
+    initialDialogues,
   );
   const [, setVersions] = useState<EditorVersions>(initialVersions);
   const versionsRef = useRef<EditorVersions>(initialVersions);
   const [saving, setSaving] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
   const [saveAsOpen, setSaveAsOpen] = useState(false);
+  const [graphOpen, setGraphOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const queryHandled = useRef(false);
 
@@ -254,6 +267,79 @@ export function EditorApp({
     [confirmDiscard, editor],
   );
 
+  const findGraphTarget = useCallback(
+    (mapToInspect: TiledMap, request?: MapGraphOpenRequest): TiledObject | null => {
+      if (!request) {
+        return null;
+      }
+      const objects = objectLayer(mapToInspect)?.objects ?? [];
+      if (request.objectId !== undefined) {
+        const byId = objects.find((object) => object.id === request.objectId);
+        if (byId) {
+          return byId;
+        }
+      }
+      if (request.objectName !== undefined) {
+        return objects.find((object) => object.name === request.objectName) ?? null;
+      }
+      if (request.returnFromMapId) {
+        const sourceSpawns = new Set(
+          editor.mapGraph.nodes.find(
+            (node) => node.mapId === request.returnFromMapId,
+          )?.spawnNames ?? [],
+        );
+        const candidates = objects.filter(
+          (object) =>
+            object.type === 'transition' &&
+            getObjectString(object, 'targetMap') === request.returnFromMapId,
+        );
+        return (
+          candidates.find((object) =>
+            sourceSpawns.has(getObjectString(object, 'targetSpawn')),
+          ) ??
+          candidates[0] ??
+          null
+        );
+      }
+      return null;
+    },
+    [editor.mapGraph],
+  );
+
+  const openGraphMap = useCallback(
+    (mapId: string, request?: MapGraphOpenRequest): boolean => {
+      const currentId = fileId(editor.fileName);
+      if (mapId === currentId) {
+        const target = findGraphTarget(editor.map, request);
+        if (target) {
+          editor.selectObject(target.id);
+          editor.notify(`已选中 ${target.name || '(未命名)'}`);
+        }
+        setGraphOpen(false);
+        return true;
+      }
+      const file = editor.maps.find((entry) => fileId(entry.fileName) === mapId);
+      if (!file) {
+        editor.notify(`未找到地图：${mapId}`);
+        return false;
+      }
+      if (!confirmDiscard()) {
+        return false;
+      }
+      editor.loadFile(file);
+      const target = findGraphTarget(file.map, request);
+      if (target) {
+        editor.selectObject(target.id);
+        editor.notify(
+          `已打开 ${file.fileName} 并选中 ${target.name || '(未命名)'}`,
+        );
+      }
+      setGraphOpen(false);
+      return true;
+    },
+    [confirmDiscard, editor, findGraphTarget],
+  );
+
   const requestNew = useCallback(() => {
     if (!confirmDiscard()) {
       return;
@@ -283,6 +369,14 @@ export function EditorApp({
     const handler = (event: KeyboardEvent): void => {
       const modifier = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
+      // 地图连接弹窗打开时只响应 Esc 关闭，避免快捷键穿透到画布
+      if (graphOpen) {
+        if (key === 'escape') {
+          event.preventDefault();
+          setGraphOpen(false);
+        }
+        return;
+      }
       // 工具内保存：即使焦点在输入框中也拦截并保存
       if (modifier && key === 's') {
         event.preventDefault();
@@ -387,7 +481,7 @@ export function EditorApp({
     return () => {
       window.removeEventListener('keydown', handler);
     };
-  }, [editor, requestNew, saveToRepo]);
+  }, [editor, graphOpen, requestNew, saveToRepo]);
 
   const download = (): void => {
     const blob = new Blob([serializeMap(editor.map)], {
@@ -423,6 +517,7 @@ export function EditorApp({
         saving={saving}
         onNew={requestNew}
         onOpenFile={openFile}
+        onOpenGraph={() => setGraphOpen(true)}
         onImport={() => fileInputRef.current?.click()}
         onSave={() => void saveToRepo(editor.fileName)}
         onSaveAs={() => setSaveAsOpen(true)}
@@ -475,6 +570,13 @@ export function EditorApp({
             setSaveAsOpen(false);
             void saveToRepo(name);
           }}
+        />
+      ) : null}
+      {graphOpen ? (
+        <MapGraphDialog
+          editor={editor}
+          onClose={() => setGraphOpen(false)}
+          onOpenMap={openGraphMap}
         />
       ) : null}
     </div>

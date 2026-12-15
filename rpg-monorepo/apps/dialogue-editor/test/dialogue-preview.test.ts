@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { DialogueDef } from '@sylvie/types';
+import type { DialogueCondition, DialogueDef } from '@sylvie/types';
 
 import {
   advancePreview,
@@ -642,5 +642,329 @@ describe('预览情景模型', () => {
     const preview = advancePreview(dialogue, started);
     expect(preview.ended).toBe(true);
     expect(preview.logs.join(' ')).toContain('播放剧情演出：intro_cutscene');
+  });
+});
+
+describe('对话条件 OR 分组（anyOf）', () => {
+  const wrap = (depth: number): DialogueCondition => {
+    let condition: DialogueCondition = { flag: 'leaf' };
+    for (let index = 0; index < depth; index += 1) {
+      condition = { anyOf: [condition] };
+    }
+    return condition;
+  };
+
+  it('规范化往返保留嵌套 anyOf、清理无效项并保留空数组', () => {
+    const normalized = normalizeDialogues({
+      demo: {
+        entry: 'a',
+        nodes: {
+          a: {
+            text: 'x',
+            condition: {
+              flag: 'gate',
+              anyOf: [
+                null,
+                {},
+                { flag: 'a', notFlag: 'b' },
+                {
+                  anyOf: [
+                    { itemId: 'herb', minItem: 2 },
+                    { minGold: -5 },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      },
+    });
+    const expected: DialogueCondition = {
+      flag: 'gate',
+      anyOf: [
+        { flag: 'a', notFlag: 'b' },
+        { anyOf: [{ itemId: 'herb', minItem: 2 }] },
+      ],
+    };
+    expect(normalized.demo?.nodes.a?.condition).toEqual(expected);
+    expect(
+      normalizeDialogues(structuredClone(normalized)).demo?.nodes.a?.condition,
+    ).toEqual(expected);
+
+    const empty = normalizeDialogues({
+      demo: {
+        entry: 'a',
+        nodes: { a: { text: 'x', condition: { anyOf: [] } } },
+      },
+    });
+    expect(empty.demo?.nodes.a?.condition).toEqual({ anyOf: [] });
+
+    const allowed = normalizeDialogues({
+      demo: { entry: 'a', nodes: { a: { text: 'x', condition: wrap(4) } } },
+    });
+    expect(allowed.demo?.nodes.a?.condition).toEqual(wrap(4));
+
+    const truncated = normalizeDialogues({
+      demo: { entry: 'a', nodes: { a: { text: 'x', condition: wrap(5) } } },
+    });
+    expect(truncated.demo?.nodes.a?.condition).toBeUndefined();
+    const withBase = normalizeDialogues({
+      demo: {
+        entry: 'a',
+        nodes: {
+          a: {
+            text: 'x',
+            condition: { flag: 'root', anyOf: [wrap(5)] },
+          },
+        },
+      },
+    });
+    expect(withBase.demo?.nodes.a?.condition).toEqual({ flag: 'root' });
+  });
+
+  it('校验 anyOf 非空、非数组、嵌套深度与子条件数值', () => {
+    const issues = validateDialogues({
+      demo: {
+        id: 'demo',
+        entry: 'a',
+        nodes: {
+          a: {
+            text: 'x',
+            condition: {
+              anyOf: [
+                { minItem: 0 },
+                { anyOf: [{ minAffinity: -1 }, { minGold: 1.5 }] },
+              ],
+            },
+          },
+        },
+      },
+    });
+    expect(issues.some((issue) => issue.message.includes('minItem'))).toBe(true);
+    expect(issues.some((issue) => issue.message.includes('minAffinity'))).toBe(true);
+    expect(issues.some((issue) => issue.message.includes('minGold'))).toBe(true);
+
+    const emptyIssues = validateDialogues({
+      demo: {
+        id: 'demo',
+        entry: 'a',
+        nodes: { a: { text: 'x', condition: { anyOf: [] } } },
+      },
+    });
+    expect(
+      emptyIssues.some(
+        (issue) =>
+          issue.severity === 'warning' && issue.message.includes('anyOf（任一满足）条件组为空'),
+      ),
+    ).toBe(true);
+
+    const nonArrayIssues = validateDialogues({
+      demo: {
+        id: 'demo',
+        entry: 'a',
+        nodes: {
+          a: {
+            text: 'x',
+            condition: { anyOf: 'bad' } as unknown as DialogueCondition,
+          },
+        },
+      },
+    });
+    expect(
+      nonArrayIssues.some((issue) => issue.message.includes('anyOf 必须是条件数组')),
+    ).toBe(true);
+
+    const depthIssues = validateDialogues({
+      demo: {
+        id: 'demo',
+        entry: 'a',
+        nodes: { a: { text: 'x', condition: wrap(5) } },
+      },
+    });
+    expect(
+      depthIssues.some((issue) => issue.message.includes('最大深度 4')),
+    ).toBe(true);
+    const withinDepth = validateDialogues({
+      demo: {
+        id: 'demo',
+        entry: 'a',
+        nodes: { a: { text: 'x', condition: wrap(4) } },
+      },
+    });
+    expect(withinDepth.some((issue) => issue.message.includes('最大深度'))).toBe(false);
+
+    const emptyChildIssues = validateDialogues({
+      demo: {
+        id: 'demo',
+        entry: 'a',
+        nodes: { a: { text: 'x', condition: { anyOf: [{}] } } },
+      },
+    });
+    expect(
+      emptyChildIssues.some(
+        (issue) =>
+          issue.severity === 'warning' && issue.message.includes('为空条件（恒成立）'),
+      ),
+    ).toBe(true);
+  });
+
+  it('摘要可读展示 OR 分组且递归收集引用', () => {
+    const condition: DialogueCondition = {
+      flag: 'gate',
+      anyOf: [
+        { flag: 'a' },
+        { anyOf: [{ minGold: 10 }, { itemId: 'herb', minItem: 2 }] },
+      ],
+    };
+    expect(conditionSummary(condition)).toBe(
+      '有旗帜 gate 且 任一满足：[有旗帜 a；任一满足：[金币 ≥ 10；herb ≥ 2]]',
+    );
+    expect(conditionSummary({ anyOf: [] })).toBe('空条件');
+
+    const refs = collectReferences({
+      demo: {
+        id: 'demo',
+        entry: 'a',
+        nodes: {
+          a: {
+            text: 'x',
+            condition: {
+              anyOf: [
+                { flag: 'a', itemId: 'herb', questId: 'q1' },
+                { anyOf: [{ killEnemyId: 'slime', affinityMemberId: 'selene' }] },
+              ],
+            },
+            choices: [
+              {
+                label: '选项',
+                condition: { anyOf: [{ itemId: 'potion' }, { flag: 'choice_or' }] },
+              },
+            ],
+          },
+        },
+      },
+    });
+    expect(refs.flags).toEqual(['a', 'choice_or']);
+    expect(refs.items).toEqual(['herb', 'potion']);
+    expect(refs.quests).toEqual(['q1']);
+    expect(refs.kills).toEqual(['slime']);
+    expect(refs.members).toEqual(['selene']);
+  });
+
+  it('预览与选项条件递归支持 anyOf 与空数组语义', () => {
+    const state = resources();
+    state.flags.a = true;
+    expect(
+      checkCondition(
+        { flag: 'gate', anyOf: [{ flag: 'a' }, { flag: 'b' }] },
+        state,
+      ),
+    ).toBe(false);
+    state.flags.gate = true;
+    expect(
+      checkCondition(
+        { flag: 'gate', anyOf: [{ flag: 'a' }, { flag: 'b' }] },
+        state,
+      ),
+    ).toBe(true);
+    state.flags.a = false;
+    state.flags.b = true;
+    expect(
+      checkCondition(
+        { flag: 'gate', anyOf: [{ flag: 'a' }, { flag: 'b' }] },
+        state,
+      ),
+    ).toBe(true);
+    expect(
+      checkCondition(
+        {
+          anyOf: [
+            { flag: 'a' },
+            { anyOf: [{ flag: 'b' }, { minGold: 20 }] },
+          ],
+        },
+        state,
+      ),
+    ).toBe(true);
+    expect(checkCondition({ anyOf: [] }, state)).toBe(true);
+    expect(checkCondition({ flag: 'gate', anyOf: [] }, state)).toBe(true);
+    expect(
+      checkCondition(
+        { anyOf: [{ minGold: 10 }, { itemId: 'herb', minItem: 2 }] },
+        state,
+      ),
+    ).toBe(false);
+    state.gold = 10;
+    expect(
+      checkCondition(
+        { anyOf: [{ minGold: 10 }, { itemId: 'herb', minItem: 2 }] },
+        state,
+      ),
+    ).toBe(true);
+
+    const rawDialogue = {
+      demo: {
+        entry: 'start',
+        nodes: {
+          start: { text: '开始', next: 'route' },
+          route: {
+            text: '',
+            condition: {
+              anyOf: [
+                { flag: 'a' },
+                { anyOf: [{ flag: 'b' }, { minGold: 20 }] },
+              ],
+            },
+            next: 'yes',
+            fallback: 'no',
+          },
+          yes: { text: '满足' },
+          no: { text: '不满足' },
+          choices: {
+            text: '请选择',
+            choices: [
+              {
+                label: '条件 A',
+                condition: {
+                  flag: 'gate',
+                  anyOf: [{ flag: 'a' }, { flag: 'b' }],
+                },
+                next: 'yes',
+              },
+              {
+                label: '空 OR 组',
+                condition: { anyOf: [] },
+                next: 'no',
+              },
+            ],
+          },
+        },
+      },
+    };
+    const normalized = normalizeDialogues(rawDialogue);
+    const start = startPreview(normalized.demo!, resources());
+    expect(start.nodeId).toBe('start');
+    const route = advancePreview(normalized.demo!, start);
+    // 默认无旗帜且金币为 0：route 条件不满足，落到 fallback
+    expect(route.nodeId).toBe('no');
+
+    const satisfied = resources();
+    satisfied.flags.b = true;
+    const matchedStart = startPreview(normalized.demo!, satisfied);
+    const matched = advancePreview(normalized.demo!, matchedStart);
+    expect(matched.nodeId).toBe('yes');
+
+    const choiceNode = normalized.demo!.nodes.choices!;
+    const choiceState = resources();
+    choiceState.flags.gate = true;
+    choiceState.flags.b = true;
+    expect(visibleChoices(choiceNode, choiceState).map((choice) => choice.label)).toEqual([
+      '条件 A',
+      '空 OR 组',
+    ]);
+    choiceState.flags.gate = false;
+    expect(visibleChoices(choiceNode, choiceState).map((choice) => choice.label)).toEqual([
+      '空 OR 组',
+    ]);
   });
 });

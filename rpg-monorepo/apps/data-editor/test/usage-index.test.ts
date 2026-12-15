@@ -147,6 +147,14 @@ describe('buildDataUsageIndex', () => {
     }
   });
 
+  it('汇总对话 openShop 的商店引用', () => {
+    const index = buildDataUsageIndex(MOONLIT_CONTENT);
+    const shopUsage = index.shops.blacksmith_shop?.find((usage) => usage.editor === 'dialogue');
+    expect(shopUsage).toMatchObject({ targetId: 'blacksmith' });
+    expect(shopUsage?.nodeId).toBeTruthy();
+    expect(index.recipes).toEqual({});
+  });
+
   it('加入地图宝箱引用并携带地图跳转参数', () => {
     const index = buildDataUsageIndex(MOONLIT_CONTENT, [
       { mapId: 'village', mapName: '风见村', objectName: 'chest_1', itemId: 'herb' },
@@ -185,5 +193,64 @@ describe('usageHref', () => {
       }),
     ).toContain('/?map=village&object=chest_1');
     expect(usageHref({ label: '初始背包' })).toBeUndefined();
+  });
+});
+
+describe('anyOf 条件与剧情演出引用', () => {
+  it('递归收集对话 anyOf 子条件与演出步骤效果并支持演出深链', () => {
+    const content = structuredClone(MOONLIT_CONTENT);
+    content.dialogues.test_any = {
+      id: 'test_any',
+      entry: 'start',
+      nodes: {
+        start: {
+          text: '任意条件',
+          condition: {
+            anyOf: [{ itemId: 'herb' }, { killEnemyId: 'wolf' }],
+          },
+        },
+      },
+    };
+    content.cutscenes = {
+      ...(content.cutscenes ?? {}),
+      test_cut: {
+        id: 'test_cut',
+        triggers: [{ type: 'manual' }],
+        steps: [
+          {
+            type: 'command',
+            command: 'world.refresh',
+            effects: [
+              { type: 'giveItem', itemId: 'herb', count: 1 },
+              { type: 'openShop', shopId: 'village_shop' },
+            ],
+          },
+        ],
+      },
+    };
+    const index = buildDataUsageIndex(content);
+    expect(
+      index.items.herb?.some(
+        (usage) => usage.editor === 'dialogue' && usage.targetId === 'test_any',
+      ),
+    ).toBe(true);
+    expect(
+      index.enemies.wolf?.some(
+        (usage) => usage.editor === 'dialogue' && usage.targetId === 'test_any',
+      ),
+    ).toBe(true);
+    expect(
+      index.items.herb?.some(
+        (usage) => usage.editor === 'cutscene' && usage.targetId === 'test_cut',
+      ),
+    ).toBe(true);
+    expect(
+      index.shops.village_shop?.some(
+        (usage) => usage.editor === 'cutscene' && usage.targetId === 'test_cut',
+      ),
+    ).toBe(true);
+    expect(
+      usageHref({ label: '演出', editor: 'cutscene', targetId: 'test_cut' }),
+    ).toContain('/?id=test_cut');
   });
 });

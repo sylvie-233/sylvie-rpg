@@ -318,9 +318,10 @@ export function buildRequirementStatus(
 export interface QuestSimTrigger {
   id: string;
   kind: 'start' | 'advance' | 'complete';
-  source: 'dialogue' | 'encounter';
+  source: 'dialogue' | 'encounter' | 'cutscene';
   sourceId: string;
   nodeId?: string;
+  stepIndex?: number;
   detail: string;
   label: string;
   eventType: 'startQuest' | 'advanceQuest' | 'completeQuest';
@@ -367,6 +368,21 @@ export function questTriggersFromFlow(
       sourceId: link.encounterId,
       detail: link.detail,
       label: `遭遇 ${link.encounterId}（${link.detail}）`,
+      eventType: TRIGGER_EVENT_TYPES[link.kind],
+    });
+  });
+  (links.cutscenes ?? []).forEach((link, index) => {
+    if (!isTriggerKind(link.kind)) {
+      return;
+    }
+    triggers.push({
+      id: `cutscene-${index}-${link.cutsceneId}-${link.stepIndex}-${link.kind}`,
+      kind: link.kind,
+      source: 'cutscene',
+      sourceId: link.cutsceneId,
+      stepIndex: link.stepIndex,
+      detail: link.detail,
+      label: `演出 ${link.cutsceneId}（${link.detail}）`,
       eventType: TRIGGER_EVENT_TYPES[link.kind],
     });
   });

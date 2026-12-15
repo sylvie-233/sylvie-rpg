@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type {
+  CraftingRecipeDef,
   DropDef,
   EnemyActionDef,
   EnemyDef,
@@ -10,6 +11,8 @@ import type {
   ItemDef,
   ItemKind,
   SkillDef,
+  ShopDef,
+  ShopEntry,
   Stats,
   StatKey,
   StatusApplicationDef,
@@ -30,6 +33,7 @@ import {
   FIELDS,
   fieldValue,
   fromCsv,
+  isCsvTableKind,
   ITEM_KIND_LABELS,
   nextPhaseId,
   normalizeEntries,
@@ -50,12 +54,19 @@ import {
 import { BattlePreviewPanel } from '@/components/BattlePreviewPanel';
 import { BatchEditPanel } from '@/components/BatchEditPanel';
 import { CsvImportPreview } from '@/components/CsvImportPreview';
+import {
+  RecipeMaterialsEditor,
+  RecipeOutputEditor,
+  ShopItemsEditor,
+} from '@/components/ShopRecipeEditors';
 import { usageHref } from '@/lib/editor-links';
 import type {
+  CsvTableKind,
   DataReferences,
   DataResources,
   DataTables,
   FieldDef,
+  ReferenceOption,
   TableEntry,
   TableKind,
 } from '@/lib/table-model';
@@ -74,7 +85,7 @@ interface DataEditorProps {
 type MutableTables = Record<TableKind, Record<string, TableEntry>>;
 
 interface PendingCsvImport {
-  kind: TableKind;
+  kind: CsvTableKind;
   fileName: string;
   incoming: Record<string, TableEntry>;
   diff: CsvDiff;
@@ -93,8 +104,16 @@ function emptyStats(): Stats {
   return { maxHp: 0, maxMp: 0, attack: 0, defense: 0, magic: 0, spirit: 0, speed: 0, luck: 0 };
 }
 
+const NEW_ID_BASE: Record<TableKind, string> = {
+  items: 'new_item',
+  skills: 'new_skill',
+  enemies: 'new_enemy',
+  shops: 'new_shop',
+  recipes: 'new_recipe',
+};
+
 function defaultNewId(tables: MutableTables, kind: TableKind): string {
-  const base = kind === 'items' ? 'new_item' : kind === 'skills' ? 'new_skill' : 'new_enemy';
+  const base = NEW_ID_BASE[kind];
   let id = base;
   let suffix = 2;
   while (tables[kind][id]) {
@@ -113,7 +132,16 @@ function entryKindLabel(kind: TableKind, entry: TableEntry): string {
     const skill = entry as SkillDef;
     return `${SKILL_KIND_LABELS[skill.kind] ?? skill.kind} · ${SKILL_TARGET_LABELS[skill.target] ?? skill.target}`;
   }
-  return (entry as EnemyDef).boss ? 'BOSS' : '普通';
+  if (kind === 'enemies') {
+    return (entry as EnemyDef).boss ? 'BOSS' : '普通';
+  }
+  if (kind === 'shops') {
+    const shop = entry as ShopDef;
+    const restock = shop.restock === 'daily' ? '每日补货' : '不补货';
+    return shop.currencyItemId ? `${restock} · 特殊货币` : restock;
+  }
+  const recipe = entry as CraftingRecipeDef;
+  return recipe.category || '配方';
 }
 
 const ELEMENT_LABELS: Record<string, string> = {
@@ -445,18 +473,32 @@ export function DataEditor({
   const entry = entries[selected];
   const usages = usageIndex[kind][selected] ?? [];
   const fields = FIELDS[kind];
+  const csvKind = isCsvTableKind(kind);
   const effectiveReferences = useMemo<DataReferences>(() => {
     const toOptions = (record: Record<string, TableEntry>) =>
       Object.entries(record)
         .map(([id, item]) => ({ id: id.trim(), name: item?.name ?? id }))
         .filter((option) => option.id.length > 0);
+    const flagMap = new Map<string, ReferenceOption>();
+    for (const flag of references.flags ?? []) {
+      if (flag.id) {
+        flagMap.set(flag.id, flag);
+      }
+    }
+    for (const recipe of Object.values(tables.recipes)) {
+      const flag = (recipe as CraftingRecipeDef).unlockFlag?.trim();
+      if (flag && !flagMap.has(flag)) {
+        flagMap.set(flag, { id: flag, name: flag });
+      }
+    }
     return {
       items: toOptions(tables.items),
       skills: toOptions(tables.skills),
       enemies: toOptions(tables.enemies),
       statuses: references.statuses,
+      flags: [...flagMap.values()].sort((left, right) => left.id.localeCompare(right.id)),
     };
-  }, [references.statuses, tables]);
+  }, [references.flags, references.statuses, tables]);
   const clientIssues = useMemo(
     () => validateTables(tables as unknown as DataTables, effectiveReferences, resources),
     [tables, effectiveReferences, resources],
@@ -538,7 +580,18 @@ export function DataEditor({
 
   const addEntry = (): void => {
     const id = defaultNewId(tables, kind);
-    const next = createEntry(kind, id);
+    let next = createEntry(kind, id);
+    const firstItemId = effectiveReferences.items[0]?.id ?? '';
+    if (kind === 'shops' && firstItemId) {
+      next = { ...(next as ShopDef), items: [{ itemId: firstItemId }] } as ShopDef;
+    }
+    if (kind === 'recipes' && firstItemId) {
+      next = {
+        ...(next as CraftingRecipeDef),
+        output: { itemId: firstItemId, count: 1 },
+        materials: [{ itemId: firstItemId, count: 1 }],
+      } as CraftingRecipeDef;
+    }
     commitTables((current) => ({
       ...current,
       [kind]: { ...current[kind], [id]: next },
@@ -698,6 +751,39 @@ export function DataEditor({
   const inflicts = (entry as SkillDef | undefined)?.inflicts ?? [];
   const actions = (entry as EnemyDef | undefined)?.actions ?? [];
   const drops = (entry as EnemyDef | undefined)?.drops ?? [];
+  const shop = kind === 'shops' ? (entry as ShopDef | undefined) : undefined;
+  const shopLegacyItemIds = Array.isArray(shop?.itemIds) ? shop?.itemIds ?? [] : [];
+  const shopItems: ShopEntry[] =
+    shop && (shop.items?.length ?? 0) > 0
+      ? shop.items ?? []
+      : shopLegacyItemIds.map((itemId) => ({ itemId }));
+  const recipe = kind === 'recipes' ? (entry as CraftingRecipeDef | undefined) : undefined;
+  const recipeOutput = recipe?.output ?? { itemId: '', count: 1 };
+  const recipeMaterials = recipe?.materials ?? [];
+
+  const updateShopItems = (nextItems: ShopEntry[]): void => {
+    if (!entry || kind !== 'shops') {
+      return;
+    }
+    const record = { ...(entry as unknown as Record<string, unknown>) };
+    delete record.itemIds;
+    record.items = nextItems;
+    replaceEntry(record as unknown as TableEntry);
+  };
+
+  const updateRecipeOutput = (output: { itemId: string; count: number }): void => {
+    if (!entry || kind !== 'recipes') {
+      return;
+    }
+    replaceEntry(withFieldValue(entry, 'output', output));
+  };
+
+  const updateRecipeMaterials = (materials: CraftingRecipeDef['materials']): void => {
+    if (!entry || kind !== 'recipes') {
+      return;
+    }
+    replaceEntry(withFieldValue(entry, 'materials', materials));
+  };
 
   const updateInflict = (index: number, patch: Partial<StatusApplicationDef>): void => {
     if (!entry) {
@@ -807,6 +893,9 @@ export function DataEditor({
   };
 
   const applyBatch = (config: BatchEditConfig): void => {
+    if (!isCsvTableKind(kind)) {
+      return;
+    }
     const currentEntries = tablesRef.current[kind];
     const result = applyBatchEdit(kind, currentEntries, checkedEntries, config);
     if (!result.changed) {
@@ -818,14 +907,18 @@ export function DataEditor({
   };
 
   const prepareCsvImport = async (file: File): Promise<void> => {
+    if (!isCsvTableKind(kind)) {
+      return;
+    }
+    const csvTableKind = kind;
     try {
       setIssues([]);
       const text = await file.text();
-      const result = fromCsv(kind, text);
-      const current = tablesRef.current[kind];
-      const diff = diffCsvImport(kind, current, result.entries, result.issues);
+      const result = fromCsv(csvTableKind, text);
+      const current = tablesRef.current[csvTableKind];
+      const diff = diffCsvImport(csvTableKind, current, result.entries, result.issues);
       setPendingCsv({
-        kind,
+        kind: csvTableKind,
         fileName: file.name,
         incoming: result.entries,
         diff,
@@ -872,15 +965,18 @@ export function DataEditor({
     setSaving(true);
     setNotice('');
     const currentAtStart = tablesRef.current;
-    const rawSnapshot: Record<TableKind, string> = {
-      items: JSON.stringify(currentAtStart.items),
-      skills: JSON.stringify(currentAtStart.skills),
-      enemies: JSON.stringify(currentAtStart.enemies),
-    };
-    const normalized = {
-      items: normalizeEntries('items', currentAtStart.items),
-      skills: normalizeEntries('skills', currentAtStart.skills),
-      enemies: normalizeEntries('enemies', currentAtStart.enemies),
+    const rawSnapshot = Object.fromEntries(
+      TABLE_KINDS.map((tableKind) => [tableKind, JSON.stringify(currentAtStart[tableKind])]),
+    ) as Record<TableKind, string>;
+    const normalized: DataTables = {
+      items: normalizeEntries('items', currentAtStart.items) as Record<string, ItemDef>,
+      skills: normalizeEntries('skills', currentAtStart.skills) as Record<string, SkillDef>,
+      enemies: normalizeEntries('enemies', currentAtStart.enemies) as Record<string, EnemyDef>,
+      shops: normalizeEntries('shops', currentAtStart.shops) as Record<string, ShopDef>,
+      recipes: normalizeEntries(
+        'recipes',
+        currentAtStart.recipes,
+      ) as Record<string, CraftingRecipeDef>,
     };
     const normalizedSnapshot = JSON.stringify(normalized);
     try {
@@ -896,7 +992,7 @@ export function DataEditor({
         const merged: MutableTables = { ...latest };
         for (const tableKind of TABLE_KINDS) {
           if (JSON.stringify(latest[tableKind]) === rawSnapshot[tableKind]) {
-            merged[tableKind] = normalized[tableKind];
+            merged[tableKind] = normalized[tableKind] as Record<string, TableEntry>;
           } else {
             editedDuringSave = true;
           }
@@ -910,7 +1006,9 @@ export function DataEditor({
         } else {
           setUndoStack([]);
           setRedoStack([]);
-          setNotice('已保存 items.json / skills.json / enemies.json');
+          setNotice(
+            `已保存 ${TABLE_KINDS.map((tableKind) => TABLE_FILES[tableKind]).join(' / ')}`,
+          );
         }
         setIssues([]);
         if (result.version) {
@@ -1016,6 +1114,9 @@ export function DataEditor({
   }, [clientIssues.length, redo, save, saving, undo]);
 
   const exportCsv = (): void => {
+    if (!isCsvTableKind(kind)) {
+      return;
+    }
     const content = '\uFEFF' + toCsv(kind, entries);
     const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -1061,7 +1162,9 @@ export function DataEditor({
             value={typeof value === 'string' ? value : ''}
             onChange={(event) => updateField(field, event.target.value)}
           >
-            {field.optional ? <option value="">（无）</option> : null}
+            {field.optional ? (
+              <option value="">{field.key === 'restock' ? '（默认 never）' : '（无）'}</option>
+            ) : null}
             {field.options?.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -1099,7 +1202,13 @@ export function DataEditor({
               ? 'data-icon-options'
               : field.key === 'sprite'
                 ? 'data-sprite-options'
-                : undefined
+                : field.key === 'currencyItemId'
+                  ? 'data-item-options'
+                  : field.key === 'unlockFlag'
+                    ? 'data-flag-options'
+                    : field.key === 'stockGroup'
+                      ? 'data-stock-group-options'
+                      : undefined
           }
           value={value === undefined || value === null ? '' : String(value)}
           onChange={(event) => updateField(field, event.target.value)}
@@ -1109,6 +1218,13 @@ export function DataEditor({
   };
 
   const stats = ((entry as EnemyDef | ItemDef | undefined)?.stats ?? {}) as Partial<Stats>;
+  const stockGroupOptions = [
+    ...new Set(
+      Object.values(tables.shops)
+        .map((shopEntry) => (shopEntry as ShopDef).stockGroup?.trim())
+        .filter((value): value is string => Boolean(value)),
+    ),
+  ].sort();
 
   return (
     <div className="editor-shell">
@@ -1117,7 +1233,7 @@ export function DataEditor({
           <p className="editor-kicker">DATA TABLE EDITOR</p>
           <h1>数据表编辑器</h1>
           <p className="editor-muted">
-            直接读写 items.json / skills.json / enemies.json · 批量数值编辑 · CSV 差异合并 · 引用分析 · 战斗预览 · Ctrl+Z/Ctrl+Y 撤销重做 · Ctrl+S 保存
+            直接读写 items.json / skills.json / enemies.json / shops.json / recipes.json · 批量数值编辑 · CSV 差异合并 · 商店与配方编辑 · 引用分析 · 战斗预览 · Ctrl+Z/Ctrl+Y 撤销重做 · Ctrl+S 保存
           </p>
         </div>
         <div className="editor-actions">
@@ -1157,24 +1273,28 @@ export function DataEditor({
               <button type="button" className="editor-button" onClick={addEntry}>
                 新建{TABLE_LABELS[kind]}
               </button>
-              <button type="button" className="editor-button" onClick={exportCsv}>
-                导出 CSV
-              </button>
-              <label className="editor-button editor-file">
-                导入 CSV
-                <input
-                  ref={fileInput}
-                  type="file"
-                  accept=".csv,text/csv"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = '';
-                    if (file) {
-                      void prepareCsvImport(file);
-                    }
-                  }}
-                />
-              </label>
+              {csvKind ? (
+                <>
+                  <button type="button" className="editor-button" onClick={exportCsv}>
+                    导出 CSV
+                  </button>
+                  <label className="editor-button editor-file">
+                    导入 CSV
+                    <input
+                      ref={fileInput}
+                      type="file"
+                      accept=".csv,text/csv"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        event.target.value = '';
+                        if (file) {
+                          void prepareCsvImport(file);
+                        }
+                      }}
+                    />
+                  </label>
+                </>
+              ) : null}
             </>
           ) : null}
           <button
@@ -1256,38 +1376,42 @@ export function DataEditor({
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
-            <div className="editor-list-tools">
-              <span>已选 {checkedEntries.length}</span>
-              <button
-                type="button"
-                className="editor-mini-button"
-                disabled={visibleEntries.length === 0}
-                onClick={selectVisible}
-              >
-                勾选筛选
-              </button>
-              <button
-                type="button"
-                className="editor-mini-button"
-                disabled={checkedEntries.length === 0}
-                onClick={() => setCheckedIds([])}
-              >
-                清空
-              </button>
-            </div>
+            {csvKind ? (
+              <div className="editor-list-tools">
+                <span>已选 {checkedEntries.length}</span>
+                <button
+                  type="button"
+                  className="editor-mini-button"
+                  disabled={visibleEntries.length === 0}
+                  onClick={selectVisible}
+                >
+                  勾选筛选
+                </button>
+                <button
+                  type="button"
+                  className="editor-mini-button"
+                  disabled={checkedEntries.length === 0}
+                  onClick={() => setCheckedIds([])}
+                >
+                  清空
+                </button>
+              </div>
+            ) : null}
           </div>
           {visibleEntries.map(([id, candidate]) => (
             <div
               key={id}
               className={`editor-list-item${id === selected ? ' is-active' : ''}`}
             >
-              <input
-                type="checkbox"
-                className="editor-list-check"
-                checked={checkedSet.has(id)}
-                aria-label={`选择 ${id}`}
-                onChange={() => toggleChecked(id)}
-              />
+              {csvKind ? (
+                <input
+                  type="checkbox"
+                  className="editor-list-check"
+                  checked={checkedSet.has(id)}
+                  aria-label={`选择 ${id}`}
+                  onChange={() => toggleChecked(id)}
+                />
+              ) : null}
               <button
                 type="button"
                 className="editor-list-main"
@@ -1307,7 +1431,7 @@ export function DataEditor({
         </aside>
 
         <section className="editor-panel">
-          {checkedEntries.length > 0 ? (
+          {csvKind && checkedEntries.length > 0 ? (
             <BatchEditPanel
               kind={kind}
               entries={entries}
@@ -1364,7 +1488,7 @@ export function DataEditor({
                     </button>
                   </div>
                   <small className="editor-hint">
-                    ID 是数据键；改名不会自动更新任务、商店、遭遇等数据表中的引用
+                    ID 是数据键；改名不会自动更新任务、成就、对话、商店、遭遇等数据表中的引用
                   </small>
                 </label>
                 <div className="editor-row">
@@ -1666,6 +1790,58 @@ export function DataEditor({
                   </div>
                 </>
               ) : null}
+
+              {kind === 'shops' ? (
+                <>
+                  {shopLegacyItemIds.length > 0 ? (
+                    <div className="editor-notice">
+                      检测到旧版 itemIds 字段，已按商品列表显示；保存时会自动转换为 items 列表并移除 itemIds。
+                    </div>
+                  ) : null}
+                  <div className="editor-card">
+                    <div className="editor-card-head">
+                      <h2>商品列表</h2>
+                      <span className="editor-hint">{shopItems.length} 项</span>
+                    </div>
+                    <ShopItemsEditor
+                      items={shopItems}
+                      references={effectiveReferences.items}
+                      onChange={updateShopItems}
+                    />
+                    {shop?.stockGroup ? (
+                      <p className="editor-hint">
+                        共享库存组：{shop.stockGroup}（同组商店共用库存）
+                      </p>
+                    ) : null}
+                  </div>
+                </>
+              ) : null}
+
+              {kind === 'recipes' ? (
+                <>
+                  <div className="editor-card">
+                    <div className="editor-card-head">
+                      <h2>配方产物</h2>
+                    </div>
+                    <RecipeOutputEditor
+                      output={recipeOutput}
+                      references={effectiveReferences.items}
+                      onChange={updateRecipeOutput}
+                    />
+                  </div>
+                  <div className="editor-card">
+                    <div className="editor-card-head">
+                      <h2>所需材料</h2>
+                      <span className="editor-hint">{recipeMaterials.length} 项</span>
+                    </div>
+                    <RecipeMaterialsEditor
+                      materials={recipeMaterials}
+                      references={effectiveReferences.items}
+                      onChange={updateRecipeMaterials}
+                    />
+                  </div>
+                </>
+              ) : null}
             </>
           )}
         </section>
@@ -1679,6 +1855,21 @@ export function DataEditor({
       <datalist id="data-sprite-options">
         {resources.enemySprites.map((sprite) => (
           <option key={sprite} value={sprite} />
+        ))}
+      </datalist>
+      <datalist id="data-item-options">
+        {effectiveReferences.items.map((item) => (
+          <option key={item.id} value={item.id} label={item.name} />
+        ))}
+      </datalist>
+      <datalist id="data-flag-options">
+        {(effectiveReferences.flags ?? []).map((flag) => (
+          <option key={flag.id} value={flag.id} />
+        ))}
+      </datalist>
+      <datalist id="data-stock-group-options">
+        {stockGroupOptions.map((group) => (
+          <option key={group} value={group} />
         ))}
       </datalist>
     </div>

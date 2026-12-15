@@ -1,32 +1,18 @@
 import { NextResponse } from 'next/server';
 
-import {
-  isRecord,
-  issueToString,
-  validateCutsceneMap,
-} from '@/lib/cutscene-model';
-import {
-  loadCutsceneReferences,
-  loadCutscenesState,
-  saveCutscenes,
-  scanCutsceneMedia,
-} from '@/lib/server-content';
+import { isRecord, issueToString } from '@/lib/cutscene-model';
+import { loadEditorData, saveCutscenes } from '@/lib/server-content';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(): Promise<NextResponse> {
   try {
-    const state = await loadCutscenesState();
-    const media = scanCutsceneMedia();
-    const references = loadCutsceneReferences(state.cutscenes);
-    const validationIssues = validateCutsceneMap(state.cutscenes, references, {
-      media,
-    });
-    const issues = [...state.issues, ...validationIssues.map(issueToString)];
+    const data = await loadEditorData();
+    const issues = data.issues.map(issueToString);
     return NextResponse.json({
       ok: true,
-      cutscenes: state.cutscenes,
-      version: state.version,
+      cutscenes: data.cutscenes,
+      version: data.version,
       ...(issues.length > 0 ? { issues } : {}),
     });
   } catch (error) {

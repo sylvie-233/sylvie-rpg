@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type {
   AchievementDef,
   CompanionDef,
+  CutsceneDef,
   DialogueDef,
   EncounterDef,
 } from '@sylvie/types';
@@ -347,6 +348,137 @@ describe('任务流程索引与诊断', () => {
     expect(formatQuestReferenceImpact(getQuestReferenceImpact('missing', report.index))).toContain(
       '未被',
     );
+  });
+
+  it('汇总剧情演出步骤效果并参与开始/完成诊断', () => {
+    const quests = { q: questWithStages('q', 2) };
+    const cutscenes: Record<string, CutsceneDef> = {
+      intro: {
+        id: 'intro',
+        title: '开场演出',
+        steps: [
+          { type: 'text', text: '舞台准备' },
+          {
+            type: 'wait',
+            duration: 100,
+            effects: [
+              { type: 'startQuest', questId: 'q' },
+              { type: 'advanceQuest', questId: 'q' },
+            ],
+          },
+          {
+            type: 'command',
+            command: 'world.refresh',
+            effects: [{ type: 'completeQuest', questId: 'q' }],
+          },
+        ],
+      },
+    };
+    const report = buildQuestFlowReport(quests, {}, [], { cutscenes });
+    expect(report.index.q?.cutscenes).toEqual([
+      {
+        cutsceneId: 'intro',
+        stepIndex: 1,
+        kind: 'start',
+        detail: '步骤 2：开始任务',
+      },
+      {
+        cutsceneId: 'intro',
+        stepIndex: 1,
+        kind: 'advance',
+        detail: '步骤 2：推进阶段',
+      },
+      {
+        cutsceneId: 'intro',
+        stepIndex: 2,
+        kind: 'complete',
+        detail: '步骤 3：完成任务',
+      },
+    ]);
+    // 仅由演出启动/推进/完成的任务不应误报无开始来源或无完成触发
+    expect(
+      report.diagnostics.some(
+        (item) => item.questId === 'q' && item.message.includes('没有开始来源'),
+      ),
+    ).toBe(false);
+    expect(
+      report.diagnostics.some(
+        (item) => item.questId === 'q' && item.message.includes('没有完成触发'),
+      ),
+    ).toBe(false);
+    // 兼容第 5 个参数传入演出表
+    const index = buildQuestFlowIndex(quests, {}, [], {}, cutscenes);
+    expect(index.q?.cutscenes).toHaveLength(3);
+  });
+
+  it('对悬空演出效果与畸形演出数据容错', () => {
+    const quests = { q: questWithStages('q', 1) };
+    const cutscenes: Record<string, CutsceneDef> = {
+      broken: {
+        id: 'broken',
+        steps: [
+          {
+            type: 'text',
+            text: '',
+            effects: [{ type: 'startQuest', questId: 'ghost' }],
+          },
+        ],
+      },
+      malformed: { id: 'malformed', steps: null } as unknown as CutsceneDef,
+    };
+    const report = buildQuestFlowReport(quests, {}, [], { cutscenes });
+    expect(report.index.ghost?.cutscenes).toEqual([
+      {
+        cutsceneId: 'broken',
+        stepIndex: 0,
+        kind: 'start',
+        detail: '步骤 1：开始任务',
+      },
+    ]);
+    expect(
+      report.diagnostics.some(
+        (item) =>
+          item.severity === 'error' &&
+          item.source === 'cutscene' &&
+          item.message.includes('演出「broken」步骤 1') &&
+          item.message.includes('ghost'),
+      ),
+    ).toBe(true);
+    expect(
+      report.diagnostics.some((item) => item.message.includes('malformed')),
+    ).toBe(false);
+  });
+
+  it('将演出引用纳入引用影响、格式化与当前任务集检查', () => {
+    const quests = { q: questWithStages('q', 1) };
+    const cutscenes: Record<string, CutsceneDef> = {
+      finale: {
+        id: 'finale',
+        steps: [
+          {
+            type: 'text',
+            text: '',
+            effects: [{ type: 'completeQuest', questId: 'q' }],
+          },
+        ],
+      },
+    };
+    const report = buildQuestFlowReport(quests, {}, [], { cutscenes });
+    const impact = getQuestReferenceImpact('q', report.index);
+    expect(impact.cutscenes).toHaveLength(1);
+    expect(impact.total).toBe(1);
+    const text = formatQuestReferenceImpact(impact);
+    expect(text).toContain('演出：finale');
+    expect(text).toContain('步骤 1');
+    const issues = collectFlowReferenceIssues({}, report.index);
+    expect(
+      issues.some(
+        (issue) =>
+          issue.severity === 'error' &&
+          issue.questId === 'q' &&
+          issue.message.includes('演出 finale'),
+      ),
+    ).toBe(true);
   });
 
   it('按当前任务集合检查悬空引用与越界阶段', () => {

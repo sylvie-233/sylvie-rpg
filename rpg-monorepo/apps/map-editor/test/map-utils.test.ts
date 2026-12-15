@@ -583,6 +583,7 @@ describe('地图数据工具', () => {
       atlasFrames: catalog.atlasFrames,
     };
     const map = createTestMap();
+    createObject(map, 'spawn', 0, 0);
     const npc = createObject(map, 'npc', 1, 1)!;
     setObjectProperty(npc, 'dialogue', 'star_seer');
     setObjectProperty(npc, 'sprite', 'star-seer-atlas');

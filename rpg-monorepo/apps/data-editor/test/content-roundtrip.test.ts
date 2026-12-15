@@ -3,13 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
 import type { EnemyDef, ItemDef, SkillDef } from '@sylvie/types';
 
-import { fromCsv, toCsv, validateTables } from '../src/lib/table-model';
+import { fromCsv, normalizeEntries, toCsv, validateTables } from '../src/lib/table-model';
 import type { DataReferences, DataTables } from '../src/lib/table-model';
 
 const tables: DataTables = {
   items: MOONLIT_CONTENT.items,
   skills: MOONLIT_CONTENT.skills,
   enemies: MOONLIT_CONTENT.enemies,
+  shops: MOONLIT_CONTENT.shops,
+  recipes: MOONLIT_CONTENT.recipes ?? {},
 };
 
 const references: DataReferences = {
@@ -25,6 +27,19 @@ const references: DataReferences = {
 describe('当前内容包数据', () => {
   it('通过数据表编辑器的校验规则', () => {
     expect(validateTables(tables, references)).toEqual([]);
+  });
+
+  it('商店与配方 JSON 迁移后与规范化结果等价', () => {
+    expect(normalizeEntries('shops', tables.shops)).toEqual(tables.shops);
+    expect(normalizeEntries('recipes', tables.recipes)).toEqual(tables.recipes);
+    const villageShop = tables.shops.village_shop;
+    const marketStall = tables.shops.village_market_stall;
+    expect(villageShop?.items).toHaveLength(10);
+    expect(marketStall?.items).toEqual(villageShop?.items);
+    expect(marketStall?.buyMultiplier).toBe(1.05);
+    expect(tables.shops.blacksmith_shop?.sellMultiplier).toBe(0.5);
+    expect(tables.shops.traveler_shop?.currencyItemId).toBe('silver-coin');
+    expect(tables.recipes.ether?.unlockFlag).toBe('treant_defeated');
   });
 
   it('技能 CSV 往返保留 heal_all / royal_guard / crystal_beam / life_drain 的 cooldown', () => {

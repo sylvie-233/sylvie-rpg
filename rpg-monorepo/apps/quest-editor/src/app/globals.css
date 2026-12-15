@@ -1120,3 +1120,325 @@ textarea {
 .editor-stage-head {
   align-items: center;
 }
+
+.quest-timeline-card {
+  margin-top: 16px;
+}
+
+.quest-timeline-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.quest-timeline-tab {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.4);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.quest-timeline-tab small {
+  font-size: 0.72em;
+  opacity: 0.8;
+}
+
+.quest-timeline-tab.is-active {
+  border-color: rgba(229, 192, 106, 0.65);
+  background: rgba(229, 192, 106, 0.14);
+  color: var(--gold-bright);
+}
+
+.quest-relation-note {
+  margin: 0 0 12px;
+  font-size: 0.82em;
+  line-height: 1.7;
+}
+
+.quest-relation-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.quest-relation-column h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: #cbd5e1;
+}
+
+.quest-relation-edge {
+  padding: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.4);
+}
+
+.quest-relation-edge + .quest-relation-edge {
+  margin-top: 8px;
+}
+
+.quest-relation-edge-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.quest-relation-arrow {
+  color: var(--gold);
+  font-size: 0.9em;
+}
+
+.quest-relation-task {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  max-width: 100%;
+  padding: 5px 9px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 8px;
+  background: rgba(18, 26, 48, 0.8);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+}
+
+.quest-relation-task:hover {
+  border-color: rgba(229, 192, 106, 0.65);
+}
+
+.quest-relation-task.is-current {
+  border-color: rgba(229, 192, 106, 0.75);
+  background: rgba(229, 192, 106, 0.12);
+  color: var(--gold-bright);
+}
+
+.quest-relation-task small {
+  font-size: 0.72em;
+  color: var(--muted);
+}
+
+.quest-relation-reasons {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: #cbd5e1;
+  font-size: 0.78em;
+  line-height: 1.55;
+}
+
+.quest-dependency-kind {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.quest-dependency-kind.is-completed-flag {
+  background: rgba(230, 180, 80, 0.18);
+  color: #f5e6a8;
+}
+
+.quest-dependency-kind.is-same-event {
+  background: rgba(126, 231, 135, 0.16);
+  color: #7ee787;
+}
+
+.quest-dependency-kind.is-dialogue-flow {
+  background: rgba(121, 192, 255, 0.16);
+  color: #9ecbff;
+}
+
+.quest-dependency-kind.is-condition {
+  background: rgba(154, 123, 209, 0.22);
+  color: #c9b4f2;
+}
+
+.quest-relation-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.quest-relation-summary-item {
+  padding: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.32);
+}
+
+.quest-relation-summary-item h4 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.quest-relation-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quest-relation-chip {
+  padding: 3px 9px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 999px;
+  background: rgba(18, 26, 48, 0.7);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.quest-relation-chip:hover,
+.quest-relation-chip.is-active {
+  border-color: rgba(229, 192, 106, 0.65);
+  color: var(--gold-bright);
+}
+
+.quest-relation-all {
+  margin-top: 14px;
+  font-size: 0.82em;
+  color: #cbd5e1;
+}
+
+.quest-relation-all summary {
+  cursor: pointer;
+  color: var(--gold-bright);
+}
+
+.quest-relation-all .quest-flow-list {
+  margin-top: 8px;
+}
+
+.quest-relation-all-row {
+  flex-wrap: wrap;
+}
+
+.quest-relation-inline-task {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--gold-bright);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+  font-size: inherit;
+}
+
+.quest-relation-all-reason {
+  flex: 1 1 240px;
+  color: #94a3b8;
+  font-size: 0.92em;
+}
+
+.quest-timeline-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.quest-timeline-toolbar .editor-muted {
+  font-size: 0.78em;
+}
+
+.quest-timeline-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.quest-timeline-event {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.4);
+  flex-wrap: wrap;
+}
+
+.quest-timeline-order {
+  min-width: 34px;
+  color: #94a3b8;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.quest-timeline-source {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.quest-timeline-source.is-initial,
+.quest-timeline-source.is-rules {
+  background: rgba(230, 180, 80, 0.16);
+  color: #f5e6a8;
+}
+
+.quest-timeline-source.is-dialogue {
+  background: rgba(121, 192, 255, 0.16);
+  color: #9ecbff;
+}
+
+.quest-timeline-source.is-encounter {
+  background: rgba(214, 106, 106, 0.18);
+  color: #f0b4b4;
+}
+
+.quest-timeline-source.is-cutscene {
+  background: rgba(126, 231, 135, 0.16);
+  color: #7ee787;
+}
+
+.quest-timeline-source.is-achievement {
+  background: rgba(154, 123, 209, 0.22);
+  color: #c9b4f2;
+}
+
+.quest-timeline-main {
+  min-width: 180px;
+}
+
+.quest-timeline-location {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.quest-timeline-location strong {
+  font-weight: 600;
+}
+
+@media (max-width: 1100px) {
+  .quest-relation-columns,
+  .quest-relation-summary {
+    grid-template-columns: 1fr;
+  }
+}

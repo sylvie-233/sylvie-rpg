@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
+import { buildContentReferences } from '@sylvie/rpg-content-tools';
 import {
   VersionConflictError,
   getFileVersion,
@@ -11,6 +12,8 @@ import {
 } from '@sylvie/rpg-content-tools/editor-io';
 import type {
   AchievementDef,
+  CraftingRecipeDef,
+  CutsceneDef,
   DialogueDef,
   EnemyDef,
   ItemDef,
@@ -18,6 +21,7 @@ import type {
   QuestDef,
   RpgContentPack,
   SkillDef,
+  ShopDef,
 } from '@sylvie/types';
 
 import { normalizeEntries, TABLE_KINDS, validateTables } from './table-model';
@@ -54,12 +58,15 @@ export const TABLE_PATHS: Record<TableKind, string> = {
   items: path.join(DATA_DIR, 'items.json'),
   skills: path.join(DATA_DIR, 'skills.json'),
   enemies: path.join(DATA_DIR, 'enemies.json'),
+  shops: path.join(DATA_DIR, 'shops.json'),
+  recipes: path.join(DATA_DIR, 'recipes.json'),
 };
 
 const EXTRA_TABLE_PATHS = {
   dialogues: path.join(DATA_DIR, 'dialogues.json'),
   quests: path.join(DATA_DIR, 'quests.json'),
   achievements: path.join(DATA_DIR, 'achievements.json'),
+  cutscenes: path.join(DATA_DIR, 'cutscenes.json'),
   maps: path.join(DATA_DIR, 'maps.json'),
 };
 
@@ -110,7 +117,10 @@ function referenceOptions<T extends { id: string; name: string }>(
   }));
 }
 
-export function buildDataReferences(tables: DataTables): DataReferences {
+export function buildDataReferences(
+  tables: DataTables,
+  flags: readonly string[] = [],
+): DataReferences {
   return {
     items: referenceOptions(tables.items),
     skills: referenceOptions(tables.skills),
@@ -119,6 +129,7 @@ export function buildDataReferences(tables: DataTables): DataReferences {
       id: status.id,
       name: status.name,
     })),
+    flags: flags.map((flag) => ({ id: flag, name: flag })),
   };
 }
 
@@ -135,15 +146,16 @@ async function readJsonOrNull(file: string): Promise<unknown> {
 }
 
 /**
- * 从磁盘读取当前三张表，并合并其它 JSON 表（对话/任务/成就/地图）为内容包快照。
+ * 从磁盘读取当前五张表，并合并其它 JSON 表（对话/任务/成就/地图）为内容包快照。
  * 非 JSON 表继续来自 MOONLIT_CONTENT。
  */
 export async function loadFreshContent(tables?: DataTables): Promise<RpgContentPack> {
   const currentTables = tables ?? (await loadTables());
-  const [dialoguesRaw, questsRaw, achievementsRaw, mapsRaw] = await Promise.all([
+  const [dialoguesRaw, questsRaw, achievementsRaw, cutscenesRaw, mapsRaw] = await Promise.all([
     readJsonOrNull(EXTRA_TABLE_PATHS.dialogues),
     readJsonOrNull(EXTRA_TABLE_PATHS.quests),
     readJsonOrNull(EXTRA_TABLE_PATHS.achievements),
+    readJsonOrNull(EXTRA_TABLE_PATHS.cutscenes),
     readJsonOrNull(EXTRA_TABLE_PATHS.maps),
   ]);
   const dialogues = isRecord(dialoguesRaw)
@@ -155,6 +167,9 @@ export async function loadFreshContent(tables?: DataTables): Promise<RpgContentP
   const achievements = Array.isArray(achievementsRaw)
     ? (achievementsRaw as AchievementDef[])
     : MOONLIT_CONTENT.achievements;
+  const cutscenes = isRecord(cutscenesRaw)
+    ? (cutscenesRaw as Record<string, CutsceneDef>)
+    : MOONLIT_CONTENT.cutscenes;
   let maps = MOONLIT_CONTENT.maps;
   if (Array.isArray(mapsRaw)) {
     const parsedMaps = mapsRaw.filter(
@@ -167,12 +182,15 @@ export async function loadFreshContent(tables?: DataTables): Promise<RpgContentP
   }
   return {
     ...MOONLIT_CONTENT,
-    items: currentTables.items,
-    skills: currentTables.skills,
-    enemies: currentTables.enemies,
+    items: currentTables.items ?? MOONLIT_CONTENT.items,
+    skills: currentTables.skills ?? MOONLIT_CONTENT.skills,
+    enemies: currentTables.enemies ?? MOONLIT_CONTENT.enemies,
+    shops: currentTables.shops ?? MOONLIT_CONTENT.shops,
+    recipes: currentTables.recipes ?? MOONLIT_CONTENT.recipes,
     dialogues,
     quests,
     achievements,
+    ...(cutscenes ? { cutscenes } : {}),
     maps,
   };
 }
@@ -231,16 +249,32 @@ async function readTableSnapshot(): Promise<{ tables: DataTables; versions: Tabl
       return { kind, data, version };
     }),
   );
-  const tables = { items: {}, skills: {}, enemies: {} } as DataTables;
-  const versions = { items: '', skills: '', enemies: '' } as TableVersions;
+  const tables = {
+    items: {},
+    skills: {},
+    enemies: {},
+    shops: {},
+    recipes: {},
+  } as DataTables;
+  const versions = {
+    items: '',
+    skills: '',
+    enemies: '',
+    shops: '',
+    recipes: '',
+  } as TableVersions;
   for (const result of results) {
     versions[result.kind] = result.version;
     if (result.kind === 'items') {
       tables.items = result.data as Record<string, ItemDef>;
     } else if (result.kind === 'skills') {
       tables.skills = result.data as Record<string, SkillDef>;
-    } else {
+    } else if (result.kind === 'enemies') {
       tables.enemies = result.data as Record<string, EnemyDef>;
+    } else if (result.kind === 'shops') {
+      tables.shops = result.data as Record<string, ShopDef>;
+    } else {
+      tables.recipes = result.data as Record<string, CraftingRecipeDef>;
     }
   }
   return { tables, versions };
@@ -258,7 +292,9 @@ export async function loadTableVersions(): Promise<TableVersions> {
 }
 
 export async function loadDataReferences(tables?: DataTables): Promise<DataReferences> {
-  return buildDataReferences(tables ?? (await loadTables()));
+  const currentTables = tables ?? (await loadTables());
+  const content = await loadFreshContent(currentTables);
+  return buildDataReferences(currentTables, buildContentReferences(content).flags);
 }
 
 export { loadDataResources };
@@ -280,8 +316,12 @@ export interface EditorContext {
 /** 按请求从磁盘重建编辑器上下文，避免模块级常量在启动后冻结 */
 export async function loadEditorContext(): Promise<EditorContext> {
   const [snapshot, resources] = await Promise.all([readTableSnapshot(), loadDataResources()]);
-  const references = buildDataReferences(snapshot.tables);
-  const usageIndex = await loadDataUsageIndex(snapshot.tables);
+  const content = await loadFreshContent(snapshot.tables);
+  const references = buildDataReferences(
+    snapshot.tables,
+    buildContentReferences(content).flags,
+  );
+  const usageIndex = buildDataUsageIndex(content, readMapChests(content.maps));
   return {
     tables: snapshot.tables,
     versions: snapshot.versions,
@@ -294,18 +334,26 @@ export async function loadEditorContext(): Promise<EditorContext> {
 
 export function normalizeTables(tables: DataTables): DataTables {
   return {
-    items: normalizeEntries('items', tables.items as Record<string, TableEntry>) as Record<
+    items: normalizeEntries('items', (tables.items ?? {}) as Record<string, TableEntry>) as Record<
       string,
       ItemDef
     >,
-    skills: normalizeEntries('skills', tables.skills as Record<string, TableEntry>) as Record<
+    skills: normalizeEntries('skills', (tables.skills ?? {}) as Record<string, TableEntry>) as Record<
       string,
       SkillDef
     >,
-    enemies: normalizeEntries('enemies', tables.enemies as Record<string, TableEntry>) as Record<
+    enemies: normalizeEntries(
+      'enemies',
+      (tables.enemies ?? {}) as Record<string, TableEntry>,
+    ) as Record<string, EnemyDef>,
+    shops: normalizeEntries('shops', (tables.shops ?? {}) as Record<string, TableEntry>) as Record<
       string,
-      EnemyDef
+      ShopDef
     >,
+    recipes: normalizeEntries(
+      'recipes',
+      (tables.recipes ?? {}) as Record<string, TableEntry>,
+    ) as Record<string, CraftingRecipeDef>,
   };
 }
 

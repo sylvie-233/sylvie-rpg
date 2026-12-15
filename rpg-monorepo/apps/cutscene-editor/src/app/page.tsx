@@ -21,6 +21,10 @@ export default async function Page({ searchParams }: PageProps) {
       initialSelectedId={initialSelectedId}
       references={data.references}
       media={data.media}
+      links={data.links}
+      usages={data.usages}
+      flagSources={data.flagSources}
+      achievementInfo={data.achievementInfo}
     />
   );
 }

@@ -2,6 +2,7 @@ import type {
   AchievementCondition,
   AchievementDef,
   CompanionDef,
+  CutsceneDef,
   DialogueCondition,
   DialogueDef,
   EncounterDef,
@@ -50,6 +51,15 @@ export interface QuestEncounterLink {
   boss?: boolean;
 }
 
+export interface QuestCutsceneLink {
+  cutsceneId: string;
+  /** 步骤序号（0 起） */
+  stepIndex: number;
+  kind: 'start' | 'advance' | 'complete';
+  /** 例如「步骤 3：完成任务」 */
+  detail: string;
+}
+
 export interface QuestCompanionLink {
   companionId: string;
   name: string;
@@ -67,6 +77,7 @@ export interface QuestFlowLinks {
   dialogues: QuestDialogueLink[];
   achievements: QuestAchievementLink[];
   encounters: QuestEncounterLink[];
+  cutscenes: QuestCutsceneLink[];
   companions: QuestCompanionLink[];
   initial: QuestInitialLink[];
 }
@@ -75,6 +86,7 @@ export type QuestFlowIndex = Record<string, QuestFlowLinks>;
 
 export interface QuestFlowSources {
   encounters?: Record<string, EncounterDef>;
+  cutscenes?: Record<string, CutsceneDef>;
   companions?: Record<string, CompanionDef>;
   initialQuests?: string[];
   mainQuestId?: string;
@@ -87,6 +99,7 @@ export interface QuestFlowDiagnostic {
     | 'dialogue'
     | 'achievement'
     | 'encounter'
+    | 'cutscene'
     | 'companion'
     | 'initial'
     | 'rules'
@@ -103,6 +116,7 @@ export interface QuestReferenceImpact {
   dialogues: QuestDialogueLink[];
   achievements: QuestAchievementLink[];
   encounters: QuestEncounterLink[];
+  cutscenes: QuestCutsceneLink[];
   companions: QuestCompanionLink[];
   initial: QuestInitialLink[];
   total: number;
@@ -113,6 +127,7 @@ function emptyLinks(): QuestFlowLinks {
     dialogues: [],
     achievements: [],
     encounters: [],
+    cutscenes: [],
     companions: [],
     initial: [],
   };
@@ -149,7 +164,8 @@ function effectKind(effect: GameEffect): 'start' | 'advance' | 'complete' | unde
   return undefined;
 }
 
-function describeCondition(
+/** 生成对话条件详情（供流程面板与时间线共用） */
+export function describeQuestCondition(
   condition: DialogueCondition,
   questId: string,
   quests: Record<string, QuestDef>,
@@ -196,42 +212,53 @@ function addDialogueCondition(
   condition: DialogueCondition | undefined,
   slot: string,
 ): void {
-  if (!condition?.questId) {
+  if (!condition) {
     return;
   }
-  const questId = condition.questId;
-  const entry = getEntry(context.index, questId);
-  const exists = Boolean(context.quests[questId]);
-  const { detail, invalidStage } = describeCondition(condition, questId, context.quests);
-  entry.dialogues.push({
-    dialogueId,
-    nodeId,
-    kind: 'condition',
-    detail: `${slot}：${detail}`,
-    ...(condition.questStage !== undefined ? { questStage: condition.questStage } : {}),
-    ...(condition.questStatus ? { questStatus: condition.questStatus } : {}),
-  });
-  if (!exists) {
-    context.diagnostics.push({
-      severity: 'error',
-      questId,
-      source: 'dialogue',
-      message: `对话「${dialogueId}」节点「${nodeId}」${slot}引用了不存在的任务：${questId}`,
+  if (condition.questId) {
+    const questId = condition.questId;
+    const entry = getEntry(context.index, questId);
+    const exists = Boolean(context.quests[questId]);
+    const { detail, invalidStage } = describeQuestCondition(condition, questId, context.quests);
+    entry.dialogues.push({
+      dialogueId,
+      nodeId,
+      kind: 'condition',
+      detail: `${slot}：${detail}`,
+      ...(condition.questStage !== undefined ? { questStage: condition.questStage } : {}),
+      ...(condition.questStatus ? { questStatus: condition.questStatus } : {}),
     });
-    return;
+    if (!exists) {
+      context.diagnostics.push({
+        severity: 'error',
+        questId,
+        source: 'dialogue',
+        message: `对话「${dialogueId}」节点「${nodeId}」${slot}引用了不存在的任务：${questId}`,
+      });
+    } else if (invalidStage) {
+      const stageCount = context.quests[questId]?.stages.length ?? 0;
+      const stageNumber = condition.questStage;
+      const reason =
+        typeof stageNumber === 'number' && stageNumber >= 0
+          ? `阶段 ${stageNumber + 1} 超出任务「${questId}」的阶段范围（共 ${stageCount} 阶段）`
+          : `阶段序号 ${String(stageNumber)} 无效`;
+      context.diagnostics.push({
+        severity: 'warning',
+        questId,
+        source: 'dialogue',
+        message: `对话「${dialogueId}」节点「${nodeId}」${slot}：${reason}`,
+      });
+    }
   }
-  if (invalidStage) {
-    const stageCount = context.quests[questId]?.stages.length ?? 0;
-    const stageNumber = condition.questStage;
-    const reason =
-      typeof stageNumber === 'number' && stageNumber >= 0
-        ? `阶段 ${stageNumber + 1} 超出任务「${questId}」的阶段范围（共 ${stageCount} 阶段）`
-        : `阶段序号 ${String(stageNumber)} 无效`;
-    context.diagnostics.push({
-      severity: 'warning',
-      questId,
-      source: 'dialogue',
-      message: `对话「${dialogueId}」节点「${nodeId}」${slot}：${reason}`,
+  if (Array.isArray(condition.anyOf)) {
+    condition.anyOf.forEach((child, index) => {
+      addDialogueCondition(
+        context,
+        dialogueId,
+        nodeId,
+        child,
+        `${slot}·任一条件 ${index + 1}`,
+      );
     });
   }
 }
@@ -338,6 +365,52 @@ function addEncounterLinks(
   }
 }
 
+function addCutsceneLinks(
+  context: FlowBuildContext,
+  cutscenes: Record<string, CutsceneDef> | undefined,
+): void {
+  for (const [key, cutscene] of Object.entries(cutscenes ?? {})) {
+    if (!cutscene || typeof cutscene !== 'object') {
+      continue;
+    }
+    const cutsceneId = typeof cutscene.id === 'string' && cutscene.id.trim()
+      ? cutscene.id.trim()
+      : key;
+    const steps = Array.isArray(cutscene.steps) ? cutscene.steps : [];
+    steps.forEach((step, stepIndex) => {
+      if (!step || typeof step !== 'object') {
+        return;
+      }
+      const effects = Array.isArray(step.effects) ? step.effects : [];
+      for (const effect of effects) {
+        if (!isQuestEffect(effect) || !effect.questId) {
+          continue;
+        }
+        const kind = effectKind(effect);
+        if (!kind) {
+          continue;
+        }
+        const questId = effect.questId;
+        const entry = getEntry(context.index, questId);
+        entry.cutscenes.push({
+          cutsceneId,
+          stepIndex,
+          kind,
+          detail: `步骤 ${stepIndex + 1}：${QUEST_LINK_LABELS[kind]}`,
+        });
+        if (!context.quests[questId]) {
+          context.diagnostics.push({
+            severity: 'error',
+            questId,
+            source: 'cutscene',
+            message: `演出「${cutsceneId}」步骤 ${stepIndex + 1} 的 ${effect.type} 引用了不存在的任务：${questId}`,
+          });
+        }
+      }
+    });
+  }
+}
+
 function addCompanionLinks(
   context: FlowBuildContext,
   companions: Record<string, CompanionDef> | undefined,
@@ -427,22 +500,26 @@ function addPerQuestDiagnostics(context: FlowBuildContext): void {
     const title = quest.title || questId;
     const titleLabel = `任务「${title}」（${questId}）`;
     const stageCount = Array.isArray(quest.stages) ? quest.stages.length : 0;
+    const cutscenes = links.cutscenes ?? [];
     const dialogueStart = links.dialogues.filter((link) => link.kind === 'start').length;
     const encounterStart = links.encounters.filter((link) => link.kind === 'start').length;
+    const cutsceneStart = cutscenes.filter((link) => link.kind === 'start').length;
     const hasInitialStart = links.initial.some((link) => link.kind === 'initial');
     const advanceCount =
       links.dialogues.filter((link) => link.kind === 'advance').length +
-      links.encounters.filter((link) => link.kind === 'advance').length;
+      links.encounters.filter((link) => link.kind === 'advance').length +
+      cutscenes.filter((link) => link.kind === 'advance').length;
     const completeCount =
       links.dialogues.filter((link) => link.kind === 'complete').length +
-      links.encounters.filter((link) => link.kind === 'complete').length;
+      links.encounters.filter((link) => link.kind === 'complete').length +
+      cutscenes.filter((link) => link.kind === 'complete').length;
 
-    if (dialogueStart + encounterStart + (hasInitialStart ? 1 : 0) === 0) {
+    if (dialogueStart + encounterStart + cutsceneStart + (hasInitialStart ? 1 : 0) === 0) {
       context.diagnostics.push({
         severity: 'warning',
         questId,
         source: 'quest',
-        message: `${titleLabel}没有开始来源（initial.quests、对话或遭遇的 startQuest）`,
+        message: `${titleLabel}没有开始来源（initial.quests、对话、遭遇或演出的 startQuest）`,
       });
     }
     if (completeCount === 0 && advanceCount < stageCount) {
@@ -469,18 +546,19 @@ function addPerQuestDiagnostics(context: FlowBuildContext): void {
         severity: 'info',
         questId,
         source: 'quest',
-        message: `${titleLabel}的阶段 ${requirementStages.join('、')} 条件仅用于 HUD 进度显示，运行时不会自动推进或完成任务；请确保有对话或遭遇的 advanceQuest/completeQuest 触发`,
+        message: `${titleLabel}的阶段 ${requirementStages.join('、')} 条件仅用于 HUD 进度显示，运行时不会自动推进或完成任务；请确保有对话、遭遇或演出的 advanceQuest/completeQuest 触发`,
       });
     }
   }
 }
 
-/** 汇总任务在对话、成就、遭遇、伙伴、初始配置与规则中的引用，并生成流程诊断 */
+/** 汇总任务在对话、成就、遭遇、演出、伙伴、初始配置与规则中的引用，并生成流程诊断 */
 export function buildQuestFlowReport(
   quests: Record<string, QuestDef>,
   dialogues: Record<string, DialogueDef>,
   achievements: AchievementDef[],
   sources: QuestFlowSources = {},
+  cutscenes?: Record<string, CutsceneDef>,
 ): QuestFlowReport {
   const context: FlowBuildContext = {
     index: {},
@@ -516,20 +594,29 @@ export function buildQuestFlowReport(
     addAchievementQuestConditions(context, achievement, achievement.condition, new Set());
   }
   addEncounterLinks(context, sources.encounters);
+  addCutsceneLinks(context, {
+    ...(sources.cutscenes ?? {}),
+    ...(cutscenes ?? {}),
+  });
   addCompanionLinks(context, sources.companions);
   addInitialLinks(context, sources.initialQuests, sources.mainQuestId);
   addPerQuestDiagnostics(context);
   return { index: context.index, diagnostics: context.diagnostics };
 }
 
-/** 兼容接口：仅返回引用索引 */
+/**
+ * 兼容接口：仅返回引用索引。
+ * 旧调用 `buildQuestFlowIndex(quests, dialogues, achievements, sources)` 无需传入 cutscenes；
+ * 也可通过第 5 个参数或 `sources.cutscenes` 提供剧情演出表。
+ */
 export function buildQuestFlowIndex(
   quests: Record<string, QuestDef>,
   dialogues: Record<string, DialogueDef>,
   achievements: AchievementDef[],
   sources: QuestFlowSources = {},
+  cutscenes?: Record<string, CutsceneDef>,
 ): QuestFlowIndex {
-  return buildQuestFlowReport(quests, dialogues, achievements, sources).index;
+  return buildQuestFlowReport(quests, dialogues, achievements, sources, cutscenes).index;
 }
 
 export function getQuestReferenceImpact(
@@ -542,21 +629,25 @@ export function getQuestReferenceImpact(
       dialogues: [],
       achievements: [],
       encounters: [],
+      cutscenes: [],
       companions: [],
       initial: [],
       total: 0,
     };
   }
+  const cutscenes = links.cutscenes ?? [];
   return {
     dialogues: links.dialogues,
     achievements: links.achievements,
     encounters: links.encounters,
+    cutscenes,
     companions: links.companions,
     initial: links.initial,
     total:
       links.dialogues.length +
       links.achievements.length +
       links.encounters.length +
+      cutscenes.length +
       links.companions.length +
       links.initial.length,
   };
@@ -568,7 +659,7 @@ export function formatQuestReferenceImpact(
   limit = 4,
 ): string {
   if (impact.total === 0) {
-    return '未被对话、成就、遭遇、伙伴或初始配置引用。';
+    return '未被对话、成就、遭遇、演出、伙伴或初始配置引用。';
   }
   const clip = (items: string[]): string => {
     if (items.length <= limit) {
@@ -588,6 +679,15 @@ export function formatQuestReferenceImpact(
   if (impact.encounters.length > 0) {
     lines.push(
       `遭遇：${clip(impact.encounters.map((link) => `${link.encounterId}（${link.detail}）`))}`,
+    );
+  }
+  if (impact.cutscenes.length > 0) {
+    lines.push(
+      `演出：${clip(
+        impact.cutscenes.map(
+          (link) => `${link.cutsceneId}（步骤 ${link.stepIndex + 1}，${QUEST_LINK_LABELS[link.kind]}）`,
+        ),
+      )}`,
     );
   }
   if (impact.companions.length > 0) {
@@ -620,10 +720,12 @@ export function collectFlowReferenceIssues(
 ): FlowReferenceIssue[] {
   const issues: FlowReferenceIssue[] = [];
   for (const [questId, links] of Object.entries(flow)) {
+    const cutscenes = links.cutscenes ?? [];
     const referenced =
       links.dialogues.length +
       links.achievements.length +
       links.encounters.length +
+      cutscenes.length +
       links.companions.length +
       links.initial.length;
     if (!quests[questId]) {
@@ -642,6 +744,9 @@ export function collectFlowReferenceIssues(
           sources.push(
             `遭遇 ${[...new Set(links.encounters.map((link) => link.encounterId))].join('、')}`,
           );
+        }
+        if (cutscenes.length > 0) {
+          sources.push(`演出 ${[...new Set(cutscenes.map((link) => link.cutsceneId))].join('、')}`);
         }
         if (links.companions.length > 0) {
           sources.push(`伙伴 ${links.companions.map((link) => link.name).join('、')}`);

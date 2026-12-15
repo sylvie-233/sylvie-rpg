@@ -231,11 +231,13 @@ function ObjectField({
   }
 
   if (field.kind === 'bool') {
+    // 与运行时一致：NPC 的 solid 缺省为 true，勾选框需反映该默认值。
+    const fallback = field.key === 'solid';
     return (
       <label className="inspector-check">
         <input
           type="checkbox"
-          checked={getObjectBoolean(object, field.key, false)}
+          checked={getObjectBoolean(object, field.key, fallback)}
           onChange={(event) =>
             editor.setObjectField(object.id, field.key, event.target.checked)
           }

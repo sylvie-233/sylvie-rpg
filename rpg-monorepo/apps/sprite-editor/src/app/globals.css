@@ -304,6 +304,10 @@ select:focus-visible {
   color: var(--blue);
 }
 
+.sprite-field .sprite-segmented {
+  align-self: flex-start;
+}
+
 .sprite-field-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -368,10 +372,38 @@ select:focus-visible {
 
 .sprite-anim-options {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   margin-top: 10px;
+}
+
+.sprite-onion-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.sprite-onion-chip {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.sprite-onion-chip.previous {
+  border: 1px solid rgba(255, 123, 114, 0.5);
+  background: rgba(255, 123, 114, 0.14);
+  color: #ff9a94;
+}
+
+.sprite-onion-chip.next {
+  border: 1px solid rgba(88, 166, 255, 0.45);
+  background: rgba(88, 166, 255, 0.14);
+  color: #8cc4ff;
 }
 
 .sprite-check {

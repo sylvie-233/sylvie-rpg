@@ -6,6 +6,7 @@ import type { QuestDef, QuestRequirement, QuestStageDef } from '@sylvie/types';
 
 import { QuestFlowPanel } from '@/components/QuestFlowPanel';
 import { QuestSimulator } from '@/components/QuestSimulator';
+import { QuestTimelinePanel } from '@/components/QuestTimelinePanel';
 import { enemyHref, itemHref } from '@/lib/editor-links';
 import {
   collectFlowReferenceIssues,
@@ -13,6 +14,7 @@ import {
   getQuestReferenceImpact,
 } from '@/lib/quest-flow';
 import type { QuestFlowDiagnostic, QuestFlowIndex } from '@/lib/quest-flow';
+import type { QuestTimelineReport } from '@/lib/quest-timeline';
 import {
   augmentQuestReferences,
   createQuest,
@@ -55,6 +57,7 @@ interface QuestEditorProps {
   initialSelected?: string;
   flow: QuestFlowIndex;
   flowDiagnostics: QuestFlowDiagnostic[];
+  timeline: QuestTimelineReport;
 }
 
 interface SaveResponse {
@@ -138,6 +141,7 @@ export function QuestEditor({
   initialSelected,
   flow,
   flowDiagnostics,
+  timeline,
 }: QuestEditorProps) {
   const initialSelectedId = initialSelected ?? Object.keys(initialQuests)[0] ?? '';
   const [quests, setQuests] = useState<Record<string, QuestDef>>(initialQuests);
@@ -490,7 +494,7 @@ export function QuestEditor({
     if (impact.total > 0) {
       const summary = formatQuestReferenceImpact(impact, 5);
       const confirmed = window.confirm(
-        `任务 ID 将从「${currentId}」改为「${nextId}」。\n\n以下内容仍引用旧 ID（共 ${impact.total} 处）：\n${summary}\n\n这些引用不会自动更新；保存前需在对话/成就/遭遇/伙伴/初始配置中手动同步，否则保存会被阻止。确定继续改名吗？`,
+        `任务 ID 将从「${currentId}」改为「${nextId}」。\n\n以下内容仍引用旧 ID（共 ${impact.total} 处）：\n${summary}\n\n这些引用不会自动更新；保存前需在对话/成就/遭遇/演出/伙伴/初始配置中手动同步，否则保存会被阻止。确定继续改名吗？`,
       );
       if (!confirmed) {
         return;
@@ -1380,6 +1384,13 @@ export function QuestEditor({
                 flowDiagnostics={flowDiagnostics}
                 localFlowIssues={localFlowIssues}
                 onSimulateTrigger={handleFlowTrigger}
+              />
+
+              <QuestTimelinePanel
+                quests={quests}
+                selectedQuestId={selected}
+                timeline={timeline}
+                onSelectQuest={selectQuest}
               />
 
               <div className="editor-footer">

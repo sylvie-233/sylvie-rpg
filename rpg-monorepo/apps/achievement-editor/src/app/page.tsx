@@ -25,6 +25,7 @@ export default async function Page({ searchParams }: PageProps) {
       enemies={data.enemies}
       enemyVictoryFlags={data.enemyVictoryFlags}
       initialSimState={data.initialSimState}
+      provenance={data.provenance}
     />
   );
 }

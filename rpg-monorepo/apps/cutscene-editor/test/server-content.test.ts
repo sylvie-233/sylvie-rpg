@@ -13,6 +13,7 @@ import {
   saveCutscenes,
   scanCutsceneMedia,
 } from '../src/lib/server-content';
+import { resolveEditorLinks } from '../src/lib/editor-links';
 
 const cutscenesPath = fileURLToPath(
   new URL(
@@ -61,6 +62,66 @@ describe('剧情演出编辑器服务端内容', () => {
     expect(image?.url).toBe('/api/media?file=star-sanctum.png');
 
     expect(data.issues.filter((issue) => issue.severity === 'error')).toEqual([]);
+  });
+
+  it('构建引用来源索引：对话/遭遇/宝箱来源、成就条件与触发器来源诊断', async () => {
+    const data = await loadEditorData();
+    expect(data.links).toEqual(resolveEditorLinks(process.env));
+    expect(data.links.dialogue.endsWith('/')).toBe(false);
+
+    // treant_defeated 由遭遇 boss_treant 的胜利旗帜与胜利效果写入
+    expect(data.flagSources.treant_defeated).toContainEqual(
+      expect.objectContaining({
+        kind: 'encounter',
+        label: '遭遇「boss_treant」胜利旗帜 / 效果',
+        value: true,
+      }),
+    );
+    // star_sanctum_entered 由最新磁盘 dialogues.json 中的节点写入
+    const sanctumSource = data.flagSources.star_sanctum_entered?.find(
+      (source) => source.kind === 'dialogue',
+    );
+    expect(sanctumSource?.label).toContain('intro_2');
+    expect(sanctumSource?.href).toContain(
+      'dialogue=star_sanctum_keeper&node=intro_2',
+    );
+
+    expect(data.achievementInfo.star_sanctum_found).toMatchObject({
+      id: 'star_sanctum_found',
+      flags: ['star_sanctum_entered'],
+    });
+    expect(
+      data.achievementInfo.star_sanctum_found?.conditionSummary,
+    ).toContain('旗帜 star_sanctum_entered');
+
+    expect(data.triggerProvenance.treant_falls?.[0]).toMatchObject({
+      status: 'ok',
+      type: 'flag',
+    });
+    expect(data.triggerProvenance.star_sanctum_found?.[0]?.achievement).toMatchObject(
+      {
+        id: 'star_sanctum_found',
+        exists: true,
+      },
+    );
+    const dependency =
+      data.triggerProvenance.star_sanctum_found?.[0]?.achievement
+        ?.dependencyFlags[0];
+    expect(dependency?.flag).toBe('star_sanctum_entered');
+    expect(dependency?.sources.length).toBeGreaterThan(0);
+
+    // 地图 Tiled JSON 中的宝箱对象会生成 chest:<objectName> 旗帜来源
+    expect(
+      Object.keys(data.flagSources).some((flag) => flag.startsWith('chest:')),
+    ).toBe(true);
+    expect(data.usages).toEqual(expect.any(Object));
+    expect(
+      data.issues.filter(
+        (issue) =>
+          issue.severity === 'warning' &&
+          issue.message.includes('未找到设置来源'),
+      ),
+    ).toEqual([]);
   });
 
   it('按步骤 effects 补充可触发的新旗帜引用', () => {
@@ -150,6 +211,29 @@ describe('剧情演出编辑器服务端内容', () => {
     if (!result.ok) {
       expect(
         result.issues.some((issue) => issue.includes('不存在的物品')),
+      ).toBe(true);
+    }
+    expect(await getFileVersion(cutscenesPath)).toBe(actualVersion);
+  });
+
+  it('保存校验失败时仍返回无来源旗帜的 warning 且不写盘', async () => {
+    const data = await loadEditorData();
+    const actualVersion = await getFileVersion(cutscenesPath);
+    const invalid = cloneCutscenes(data.cutscenes);
+    const treant = invalid.treant_falls;
+    if (treant) {
+      treant.triggers = [{ type: 'flag', flag: 'never_produced_flag' }];
+      treant.steps = [];
+    }
+    const result = await saveCutscenes(invalid, data.version);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(
+        result.issues.some((issue) => issue.includes('至少需要一个步骤')),
+      ).toBe(true);
+      const warnings = result.warnings ?? [];
+      expect(
+        warnings.some((warning) => warning.includes('未找到设置来源')),
       ).toBe(true);
     }
     expect(await getFileVersion(cutscenesPath)).toBe(actualVersion);

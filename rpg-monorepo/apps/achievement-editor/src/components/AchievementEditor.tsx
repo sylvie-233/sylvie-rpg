@@ -27,7 +27,10 @@ import {
   validateAchievements,
 } from '@/lib/achievement-model';
 import type { AchievementReferences, ConditionType } from '@/lib/achievement-model';
+import { analyzeConditionProvenance } from '@/lib/achievement-provenance';
+import type { AchievementProvenanceData } from '@/lib/achievement-provenance';
 import type { AchievementSimState } from '@/lib/achievement-simulator';
+import { ConditionProvenancePanel } from '@/components/ConditionProvenancePanel';
 import { ConditionSimulator } from '@/components/ConditionSimulator';
 import { enemyHref, itemHref, questHref } from '@/lib/editor-links';
 
@@ -40,6 +43,7 @@ interface AchievementEditorProps {
   enemies: EnemyDef[];
   enemyVictoryFlags: Record<string, string[]>;
   initialSimState?: AchievementSimState;
+  provenance: AchievementProvenanceData;
 }
 
 const STAT_LABELS: Record<keyof EnemyDef['stats'], string> = {
@@ -452,6 +456,7 @@ export function AchievementEditor({
   enemies,
   enemyVictoryFlags,
   initialSimState,
+  provenance,
 }: AchievementEditorProps) {
   const [achievements, setAchievements] = useState<AchievementDef[]>(initialAchievements);
   const achievementsRef = useRef(achievements);
@@ -488,6 +493,18 @@ export function AchievementEditor({
   const clientIssues = useMemo(
     () => validateAchievements(achievements, references),
     [achievements, references],
+  );
+  const currentCondition = entry?.condition;
+  const questIds = useMemo(
+    () => references.quests.map((quest) => quest.id),
+    [references.quests],
+  );
+  const provenanceAnalysis = useMemo(
+    () =>
+      currentCondition
+        ? analyzeConditionProvenance(currentCondition, provenance, { questIds })
+        : null,
+    [currentCondition, provenance, questIds],
   );
   const currentJson = useMemo(() => JSON.stringify(achievements), [achievements]);
   const dirty = currentJson !== savedJson;
@@ -1001,7 +1018,7 @@ export function AchievementEditor({
           <p className="editor-kicker">COLLECTION EDITOR</p>
           <h1>图鉴 / 成就编辑器</h1>
           <p className="editor-muted">
-            直接读写 achievements.json · 条件树 / 试算模拟 / 引用校验 / 图鉴预览 · 引用可跳转 · Ctrl+Z 撤销 · Ctrl+S 保存 · 内容版本{' '}
+            直接读写 achievements.json · 条件树 / 条件来源 / 演出关联 / 试算模拟 / 引用校验 / 图鉴预览 · 引用可跳转 · Ctrl+Z 撤销 · Ctrl+S 保存 · 内容版本{' '}
             {baseVersion.slice(0, 8) || '未知'}
           </p>
         </div>
@@ -1100,6 +1117,15 @@ export function AchievementEditor({
             ))}
             {shownIssues.length > 12 ? <li>…以及另外 {shownIssues.length - 12} 项</li> : null}
           </ul>
+        </div>
+      ) : null}
+
+      {tab === 'achievements' && provenanceAnalysis && provenanceAnalysis.missingCount > 0 ? (
+        <div className="editor-provenance-notice">
+          <strong>条件来源提示（不阻止保存）</strong>
+          <span>
+            当前成就有 {provenanceAnalysis.missingCount} 个叶子条件未找到静态来源，可能由运行时代码动态写入或发放；详见下方「条件来源」面板。
+          </span>
         </div>
       ) : null}
 
@@ -1322,6 +1348,15 @@ export function AchievementEditor({
                     />
                   </div>
                 </div>
+
+                {provenanceAnalysis ? (
+                  <ConditionProvenancePanel
+                    achievementId={entry.id}
+                    references={references}
+                    provenance={provenance}
+                    analysis={provenanceAnalysis}
+                  />
+                ) : null}
 
                 <ConditionSimulator
                   key={`${selected}-${achievements.length}`}

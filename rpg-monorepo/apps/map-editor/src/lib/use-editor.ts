@@ -5,6 +5,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MapMeta } from '@sylvie/types';
 
 import {
+  analyzeMapReachability,
+  buildMapGraph,
+} from './map-analysis';
+import type {
+  MapGraph,
+  MapReachabilityResult,
+} from './map-analysis';
+import {
   anySolidGid,
   applyTransitionSize,
   clamp,
@@ -46,6 +54,7 @@ import {
 } from './map-utils';
 import type {
   BrushSize,
+  DialogueDef,
   EditorTool,
   MapEditorReferences,
   MapFile,
@@ -64,6 +73,7 @@ import type {
 } from './types';
 
 const DEFAULT_COLLISION_TILE = 'collision';
+const EMPTY_DIALOGUES: Record<string, DialogueDef> = {};
 
 function baseId(fileName: string): string {
   return fileName.replace(/\.json$/i, '');
@@ -91,6 +101,20 @@ function metaForMap(
   const found = metaList.find((entry) => entry.id === id);
   const base = found ?? defaultMeta(fileName, map);
   return { ...base, width: map.width, height: map.height };
+}
+
+/** 撤销/重做恢复地图后，若当前激活图层已不存在则回退到可绘制图块层。 */
+function fallbackActiveLayer(map: TiledMap, current: string): string {
+  if (map.layers.some((layer) => layer.name === current)) {
+    return current;
+  }
+  return (
+    map.layers.find(
+      (layer) => isTileLayer(layer) && layer.name !== DEFAULT_COLLISION_TILE,
+    )?.name ??
+    map.layers.find(isTileLayer)?.name ??
+    'ground'
+  );
 }
 
 interface InitialState {
@@ -179,6 +203,10 @@ export interface EditorApi {
   tilesetMeta: TilesetMeta;
   references: MapEditorReferences;
   issues: MapValidationIssue[];
+  /** 当前地图的可达性分析结果（随地图编辑实时更新） */
+  reachability: MapReachabilityResult;
+  /** 跨地图连接图谱（包含当前地图未保存修改） */
+  mapGraph: MapGraph;
   setTool: (tool: EditorTool) => void;
   setBrushSize: (size: BrushSize) => void;
   setActiveLayer: (name: string) => void;
@@ -238,6 +266,7 @@ export function useEditor(
   initialMetaList: MapMeta[],
   tilesetMeta: TilesetMeta,
   references: MapEditorReferences,
+  initialDialogues: Record<string, DialogueDef> = EMPTY_DIALOGUES,
 ): EditorApi {
   const [initial] = useState(() =>
     buildInitialState(initialMaps, initialMetaList, tilesetMeta),
@@ -427,9 +456,16 @@ export function useEditor(
         setPasteMode(false);
         setToolState((previous) => (previous === 'object' ? previous : 'select'));
       } else {
-        setToolState((previous) =>
-          previous === 'select' || previous === 'object' ? 'brush' : previous,
-        );
+        setToolState((previous) => {
+          if (previous === 'select' || previous === 'object') {
+            return 'brush';
+          }
+          // 切到非碰撞图层时同步退出碰撞工具，避免激活图层与绘制目标不一致或绕过锁定
+          if (previous === 'collision' && layer.name !== DEFAULT_COLLISION_TILE) {
+            return 'brush';
+          }
+          return previous;
+        });
       }
       setSelectedObjectId(null);
     },
@@ -728,6 +764,11 @@ export function useEditor(
   const selectObject = useCallback((id: number | null) => {
     setSelectedObjectId(id);
     if (id !== null) {
+      const layer = objectLayer(mapRef.current);
+      if (layer) {
+        setActiveLayerState(layer.name);
+      }
+      setPasteMode(false);
       setToolState('select');
     }
   }, []);
@@ -907,6 +948,7 @@ export function useEditor(
     setRedoStack([...redoStack, cloneMap(mapRef.current)]);
     mapRef.current = previous;
     setMap(previous);
+    setActiveLayerState((current) => fallbackActiveLayer(previous, current));
     setDirty(true);
     setSelectedObjectId(null);
     setTileSelectionState(null);
@@ -923,6 +965,7 @@ export function useEditor(
     setUndoStack([...undoStack, cloneMap(mapRef.current)]);
     mapRef.current = next;
     setMap(next);
+    setActiveLayerState((current) => fallbackActiveLayer(next, current));
     setDirty(true);
     setSelectedObjectId(null);
     setTileSelectionState(null);
@@ -1179,9 +1222,26 @@ export function useEditor(
     [notify],
   );
 
+  const effectiveMaps = useMemo(() => {
+    const current: MapFile = { fileName, map };
+    const rest = maps.filter((entry) => entry.fileName !== fileName);
+    return [...rest, current].sort((left, right) =>
+      left.fileName.localeCompare(right.fileName),
+    );
+  }, [fileName, map, maps]);
+
+  const effectiveMetaList = useMemo(() => {
+    const currentId = baseId(fileName);
+    const rest = metaList.filter((entry) => entry.id !== currentId);
+    return [
+      ...rest,
+      { ...mapMeta, id: currentId, width: map.width, height: map.height },
+    ].sort((left, right) => left.id.localeCompare(right.id));
+  }, [fileName, map.height, map.width, mapMeta, metaList]);
+
   const effectiveReferences = useMemo(() => {
     const spawnsById = new Map<string, string[]>();
-    for (const file of maps) {
+    for (const file of effectiveMaps) {
       const id = baseId(file.fileName);
       const spawns = (objectLayer(file.map)?.objects ?? [])
         .filter((object) => object.type === 'spawn' && object.name)
@@ -1190,15 +1250,12 @@ export function useEditor(
       spawnsById.set(id, spawns);
     }
     const currentId = baseId(fileName);
-    spawnsById.set(
-      currentId,
-      (objectLayer(map)?.objects ?? [])
-        .filter((object) => object.type === 'spawn' && object.name)
-        .map((object) => object.name)
-        .sort(),
+    const metaNameById = new Map(
+      effectiveMetaList.map((entry) => [entry.id, entry.name]),
     );
     const mapsWithSpawns = references.maps.map((entry) => ({
       ...entry,
+      name: metaNameById.get(entry.id) ?? entry.name,
       spawns: spawnsById.get(entry.id) ?? entry.spawns,
     }));
     if (!mapsWithSpawns.some((entry) => entry.id === currentId)) {
@@ -1209,11 +1266,23 @@ export function useEditor(
       });
     }
     return { ...references, maps: mapsWithSpawns };
-  }, [fileName, map, mapMeta.name, maps, references]);
+  }, [effectiveMaps, effectiveMetaList, fileName, mapMeta.name, references]);
+
+  const reachability = useMemo(() => analyzeMapReachability(map), [map]);
 
   const issues = useMemo(
-    () => validateMapContent(map, effectiveReferences, mapMeta),
-    [map, mapMeta, effectiveReferences],
+    () => validateMapContent(map, effectiveReferences, mapMeta, reachability),
+    [map, mapMeta, effectiveReferences, reachability],
+  );
+
+  const mapGraph = useMemo(
+    () =>
+      buildMapGraph(effectiveMaps, effectiveMetaList, {
+        dialogues: initialDialogues,
+        references: effectiveReferences,
+        initialMapId: 'village',
+      }),
+    [effectiveMaps, effectiveMetaList, initialDialogues, effectiveReferences],
   );
 
   const selectedObject = useMemo(
@@ -1272,6 +1341,8 @@ export function useEditor(
     tilesetMeta,
     references: effectiveReferences,
     issues,
+    reachability,
+    mapGraph,
     setTool,
     setBrushSize,
     setActiveLayer,

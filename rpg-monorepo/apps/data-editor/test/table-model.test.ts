@@ -197,6 +197,8 @@ describe('validateEntries', () => {
       },
       skills: {},
       enemies: enemy({}),
+      shops: {},
+      recipes: {},
     };
     const issues = validateTables(tables, references);
     expect(issues.some((issue) => issue.includes('缺少名称'))).toBe(true);
@@ -710,6 +712,8 @@ describe('校验补强与当前表自引用', () => {
         actions: [{ skillId: 'new-skill', weight: 1 }],
         drops: [{ itemId: 'new-item', chance: 1 }],
       }),
+      shops: {},
+      recipes: {},
     };
     expect(validateEntries('enemies', tables.enemies, references, undefined, tables)).toEqual([]);
     expect(validateTables(tables, references)).toEqual([]);
@@ -736,6 +740,8 @@ describe('校验补强与当前表自引用', () => {
           actions: [{ skillId: 'fire', weight: 1 }],
           drops: [{ itemId: 'herb', chance: 0.5 }],
         }),
+        shops: {},
+        recipes: {},
       },
       references,
     );

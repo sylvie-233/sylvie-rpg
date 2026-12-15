@@ -2,6 +2,7 @@ import type { QuestDef } from '@sylvie/types';
 
 import {
   achievementHref,
+  cutsceneHref,
   dialogueHref,
 } from '@/lib/editor-links';
 import type {
@@ -63,12 +64,14 @@ export function QuestFlowPanel({
   const dialogues = links?.dialogues ?? [];
   const achievements = links?.achievements ?? [];
   const encounters = links?.encounters ?? [];
+  const cutscenes = links?.cutscenes ?? [];
   const companions = links?.companions ?? [];
   const initial = links?.initial ?? [];
   const total =
     dialogues.length +
     achievements.length +
     encounters.length +
+    cutscenes.length +
     companions.length +
     initial.length;
 
@@ -97,8 +100,8 @@ export function QuestFlowPanel({
       <div className="editor-card-head">
         <h2>引用与流程</h2>
         <span className="editor-muted">
-          {dialogues.length} 处对话 · {encounters.length} 处遭遇 · {achievements.length} 个成就 ·{' '}
-          {companions.length} 个伙伴 · {initial.length} 项初始配置
+          {dialogues.length} 处对话 · {encounters.length} 处遭遇 · {cutscenes.length} 处演出 ·{' '}
+          {achievements.length} 个成就 · {companions.length} 个伙伴 · {initial.length} 项初始配置
         </span>
       </div>
 
@@ -118,7 +121,7 @@ export function QuestFlowPanel({
 
       {total === 0 ? (
         <p className="editor-muted">
-          当前任务还没有被任何对话、成就、遭遇、伙伴或初始配置开始、推进、完成或作为条件引用。
+          当前任务还没有被任何对话、成就、遭遇、演出、伙伴或初始配置开始、推进、完成或作为条件引用。
         </p>
       ) : (
         <div className="quest-flow-groups">
@@ -200,6 +203,53 @@ export function QuestFlowPanel({
                           沙盒触发
                         </button>
                       ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
+          {cutscenes.length > 0 ? (
+            <div className="quest-flow-group">
+              <h3>剧情演出（{cutscenes.length}）</h3>
+              <div className="quest-flow-list">
+                {cutscenes.map((link, index) => {
+                  const eventType = eventTypeOf(link.kind);
+                  return (
+                    <div
+                      className="quest-flow-row"
+                      key={`${link.cutsceneId}-${link.stepIndex}-${link.kind}-${index}`}
+                    >
+                      <span className={`quest-link-kind ${link.kind}`}>
+                        {KIND_LABELS[link.kind] ?? link.kind}
+                      </span>
+                      <span className="quest-flow-main">
+                        <strong>{link.cutsceneId}</strong>
+                        <small>{link.detail}</small>
+                      </span>
+                      {eventType ? (
+                        <button
+                          type="button"
+                          className="editor-button quest-flow-trigger"
+                          onClick={() =>
+                            onSimulateTrigger(
+                              eventType,
+                              `演出 ${link.cutsceneId} 步骤 ${link.stepIndex + 1}`,
+                            )
+                          }
+                        >
+                          沙盒触发
+                        </button>
+                      ) : null}
+                      <a
+                        className="editor-link"
+                        href={cutsceneHref(link.cutsceneId)}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        在演出编辑器中打开 ↗
+                      </a>
                     </div>
                   );
                 })}

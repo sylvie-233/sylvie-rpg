@@ -2,10 +2,10 @@
 
 import type { CsvDiff, CsvImportMode } from '@/lib/csv-diff';
 import { TABLE_LABELS } from '@/lib/table-model';
-import type { TableKind } from '@/lib/table-model';
+import type { CsvTableKind } from '@/lib/table-model';
 
 interface CsvImportPreviewProps {
-  kind: TableKind;
+  kind: CsvTableKind;
   fileName: string;
   diff: CsvDiff;
   mode: CsvImportMode;

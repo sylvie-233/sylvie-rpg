@@ -39,6 +39,15 @@ const GAME_SRC_REL = 'contents/moonlit/game/src';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+/** 同一进程内串行化图集写入，避免并发保存时 PNG 回滚覆盖另一个请求的新图片。 */
+let atlasWriteQueue: Promise<unknown> = Promise.resolve();
+
+function withAtlasWriteLock<T>(task: () => Promise<T>): Promise<T> {
+  const run = atlasWriteQueue.catch(() => undefined).then(task);
+  atlasWriteQueue = run;
+  return run;
+}
+
 function findRepoRoot(): string {
   const candidates = [
     process.cwd(),
@@ -427,107 +436,110 @@ export async function POST(
     const targetDir = path.join(root, ATLAS_DIR_REL);
     const jsonPath = path.join(targetDir, `${name}.json`);
     const imagePath = path.join(targetDir, imageName);
-    const existed = existsSync(jsonPath) || existsSync(imagePath);
-    const overwrite = body.overwrite === true;
-    if (existed && !overwrite) {
-      let existingAtlas: AtlasDocument | null = null;
-      try {
-        const existingText = await fs.readFile(jsonPath, 'utf8');
-        const existingJson = JSON.parse(existingText) as unknown;
-        if (isRecord(existingJson)) {
-          existingAtlas = existingJson as unknown as AtlasDocument;
-        }
-      } catch {
-        existingAtlas = null;
-      }
-      const [maps, sourceFiles] = await Promise.all([
-        readMapDocuments(root),
-        readSourceFiles(root),
-      ]);
-      const oldRefs = collectReferences(name, existingAtlas, maps, sourceFiles);
-      const newRefs = collectReferences(name, atlas, maps, sourceFiles);
-      const merged = new Map<string, AtlasReference>();
-      for (const reference of [...oldRefs, ...newRefs]) {
-        const key = `${reference.kind}:${reference.source}:${reference.objectName ?? ''}:${reference.sprite ?? ''}:${reference.animation ?? ''}:${reference.frame ?? ''}`;
-        if (!merged.has(key)) {
-          merged.set(key, reference);
-        }
-      }
-      return NextResponse.json(
-        {
-          ok: false,
-          code: 'exists',
-          error: `图集「${name}」已存在，覆盖需要确认`,
-          references: [...merged.values()],
-        },
-        { status: 409 },
-      );
-    }
-
     const expectedVersion =
       typeof body.expectedVersion === 'string' && body.expectedVersion
         ? body.expectedVersion
         : undefined;
-    if (expectedVersion !== undefined) {
-      const currentVersion = await getFileVersion(jsonPath);
-      if (currentVersion !== expectedVersion) {
+
+    return withAtlasWriteLock(async (): Promise<NextResponse<AtlasSaveResponse>> => {
+      const existed = existsSync(jsonPath) || existsSync(imagePath);
+      // 先校验版本再询问覆盖：文件被其它标签页修改时，不弹出误导性的覆盖确认。
+      if (expectedVersion !== undefined) {
+        const currentVersion = await getFileVersion(jsonPath);
+        if (currentVersion !== expectedVersion) {
+          return NextResponse.json(
+            {
+              ok: false,
+              code: 'version_conflict',
+              error: '图集已被其它编辑器或标签页修改，请刷新后重试',
+            },
+            { status: 409 },
+          );
+        }
+      }
+      const overwrite = body.overwrite === true;
+      if (existed && !overwrite) {
+        let existingAtlas: AtlasDocument | null = null;
+        try {
+          const existingText = await fs.readFile(jsonPath, 'utf8');
+          const existingJson = JSON.parse(existingText) as unknown;
+          if (isRecord(existingJson)) {
+            existingAtlas = existingJson as unknown as AtlasDocument;
+          }
+        } catch {
+          existingAtlas = null;
+        }
+        const [maps, sourceFiles] = await Promise.all([
+          readMapDocuments(root),
+          readSourceFiles(root),
+        ]);
+        const oldRefs = collectReferences(name, existingAtlas, maps, sourceFiles);
+        const newRefs = collectReferences(name, atlas, maps, sourceFiles);
+        const merged = new Map<string, AtlasReference>();
+        for (const reference of [...oldRefs, ...newRefs]) {
+          const key = `${reference.kind}:${reference.source}:${reference.objectName ?? ''}:${reference.sprite ?? ''}:${reference.animation ?? ''}:${reference.frame ?? ''}`;
+          if (!merged.has(key)) {
+            merged.set(key, reference);
+          }
+        }
         return NextResponse.json(
           {
             ok: false,
-            code: 'version_conflict',
-            error: '图集已被其它编辑器或标签页修改，请刷新后重试',
+            code: 'exists',
+            error: `图集「${name}」已存在，覆盖需要确认`,
+            references: [...merged.values()],
           },
           { status: 409 },
         );
       }
-    }
 
-    await fs.mkdir(targetDir, { recursive: true });
-    let oldImage: Buffer | null = null;
-    try {
-      oldImage = await fs.readFile(imagePath);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      await fs.mkdir(targetDir, { recursive: true });
+      let oldImage: Buffer | null = null;
+      try {
+        oldImage = await fs.readFile(imagePath);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+          throw error;
+        }
+      }
+      const imageWrite = await writeFileAtomic(imagePath, bytes);
+      let jsonWrite: { version: string };
+      try {
+        jsonWrite = await writeJsonAtomic(
+          jsonPath,
+          atlas,
+          expectedVersion !== undefined ? { expectedVersion } : {},
+        );
+      } catch (error) {
+        // 回滚先写入的 PNG，避免新旧图片与 JSON 错配。
+        try {
+          if (oldImage) {
+            await writeFileAtomic(imagePath, oldImage);
+          } else {
+            await fs.rm(imagePath, { force: true });
+          }
+        } catch {
+          // 回滚失败时保留原始错误
+        }
         throw error;
       }
-    }
-    const imageWrite = await writeFileAtomic(imagePath, bytes);
-    let jsonWrite: { version: string };
-    try {
-      jsonWrite = await writeJsonAtomic(
-        jsonPath,
-        atlas,
-        expectedVersion !== undefined ? { expectedVersion } : {},
-      );
-    } catch (error) {
-      // 回滚先写入的 PNG，避免新旧图片与 JSON 错配。
-      try {
-        if (oldImage) {
-          await writeFileAtomic(imagePath, oldImage);
-        } else {
-          await fs.rm(imagePath, { force: true });
-        }
-      } catch {
-        // 回滚失败时保留原始错误
-      }
-      throw error;
-    }
 
-    return NextResponse.json({
-      ok: true,
-      name,
-      image: `${ATLAS_DIR_REL}/${imageName}`,
-      json: `${ATLAS_DIR_REL}/${name}.json`,
-      version: jsonWrite.version,
-      versions: { image: imageWrite.version, json: jsonWrite.version },
-      meta: atlas.meta,
-      width: dimensions.width,
-      height: dimensions.height,
-      frameCount: isRecord(atlas.frames) ? Object.keys(atlas.frames).length : 0,
-      animationCount: isRecord(atlas.animations)
-        ? Object.keys(atlas.animations).length
-        : 0,
-      overwritten: existed,
+      return NextResponse.json({
+        ok: true,
+        name,
+        image: `${ATLAS_DIR_REL}/${imageName}`,
+        json: `${ATLAS_DIR_REL}/${name}.json`,
+        version: jsonWrite.version,
+        versions: { image: imageWrite.version, json: jsonWrite.version },
+        meta: atlas.meta,
+        width: dimensions.width,
+        height: dimensions.height,
+        frameCount: isRecord(atlas.frames) ? Object.keys(atlas.frames).length : 0,
+        animationCount: isRecord(atlas.animations)
+          ? Object.keys(atlas.animations).length
+          : 0,
+        overwritten: existed,
+      });
     });
   } catch (error) {
     if (error instanceof VersionConflictError) {

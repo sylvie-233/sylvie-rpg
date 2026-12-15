@@ -5,6 +5,7 @@ import { MOONLIT_CONTENT } from '@sylvie/content-moonlit';
 import {
   buildQuestFlow,
   buildQuestReferences,
+  buildQuestTimeline,
   loadQuests,
   saveQuests,
 } from '../src/lib/server-content';
@@ -41,6 +42,24 @@ describe('任务编辑器服务端内容集成', () => {
     ).toBe(true);
     expect(report.index.main_moon?.initial.some((link) => link.kind === 'initial')).toBe(true);
     expect(report.index.main_moon?.initial.some((link) => link.kind === 'main')).toBe(true);
+    for (const links of Object.values(report.index)) {
+      expect(Array.isArray(links.cutscenes)).toBe(true);
+    }
+  });
+
+  it('基于当前内容包生成任务时间线、演出来源与依赖边', () => {
+    const report = buildQuestTimeline(MOONLIT_CONTENT.quests);
+    expect(report.summary.totalQuests).toBe(Object.keys(MOONLIT_CONTENT.quests).length);
+    expect(report.events.length).toBeGreaterThan(0);
+    expect(report.byQuest.main_moon?.length).toBeGreaterThan(0);
+    const mainToEclipse = report.edges.find(
+      (edge) => edge.from === 'main_moon' && edge.to === 'eclipse_moon',
+    );
+    expect(mainToEclipse).toBeDefined();
+    expect(mainToEclipse?.reason).toContain('同时完成任务');
+    for (const links of Object.values(buildQuestFlow(MOONLIT_CONTENT.quests).index)) {
+      expect(Array.isArray(links.cutscenes)).toBe(true);
+    }
   });
 
   it('保存前拒绝数组、非对象、空任务集、缺失版本与畸形条目', async () => {

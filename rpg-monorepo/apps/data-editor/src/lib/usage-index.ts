@@ -8,7 +8,7 @@ import type {
 
 import type { TableKind } from './table-model';
 
-export type UsageEditor = 'quest' | 'achievement' | 'dialogue' | 'map';
+export type UsageEditor = 'quest' | 'achievement' | 'dialogue' | 'map' | 'cutscene';
 
 export interface DataUsage {
   /** 展示给使用者的引用说明 */
@@ -90,6 +90,11 @@ function visitDialogueCondition(
       nodeId,
     });
   }
+  if (Array.isArray(condition.anyOf)) {
+    for (const child of condition.anyOf) {
+      visitDialogueCondition(index, child, dialogueId, nodeId);
+    }
+  }
 }
 
 function visitDialogueEffect(
@@ -103,6 +108,14 @@ function visitDialogueEffect(
       label: `对话「${dialogueId}」节点「${nodeId}」${
         effect.type === 'giveItem' ? '给予物品' : '收取物品'
       }`,
+      editor: 'dialogue',
+      targetId: dialogueId,
+      nodeId,
+    });
+  }
+  if (effect.type === 'openShop') {
+    push(index, 'shops', effect.shopId, {
+      label: `对话「${dialogueId}」节点「${nodeId}」打开商店`,
       editor: 'dialogue',
       targetId: dialogueId,
       nodeId,
@@ -122,6 +135,28 @@ function visitVictoryEffect(
   }
 }
 
+function visitCutsceneEffect(
+  index: DataUsageIndex,
+  effect: GameEffect,
+  cutsceneId: string,
+  stepIndex: number,
+): void {
+  const labelSuffix = `步骤 ${stepIndex + 1}`;
+  if (effect.type === 'giveItem' || effect.type === 'takeItem') {
+    push(index, 'items', effect.itemId, {
+      label: `演出「${cutsceneId}」${labelSuffix}${effect.type === 'giveItem' ? '给予物品' : '扣除物品'}`,
+      editor: 'cutscene',
+      targetId: cutsceneId,
+    });
+  } else if (effect.type === 'openShop') {
+    push(index, 'shops', effect.shopId, {
+      label: `演出「${cutsceneId}」${labelSuffix}打开商店`,
+      editor: 'cutscene',
+      targetId: cutsceneId,
+    });
+  }
+}
+
 /**
  * 汇总物品 / 技能 / 敌人在当前内容包中的全部引用位置。
  * 纯函数，便于测试；地图宝箱由调用方先扫描成 MapChestUsage。
@@ -130,7 +165,7 @@ export function buildDataUsageIndex(
   content: RpgContentPack,
   mapChests: MapChestUsage[] = [],
 ): DataUsageIndex {
-  const index: DataUsageIndex = { items: {}, skills: {}, enemies: {} };
+  const index: DataUsageIndex = { items: {}, skills: {}, enemies: {}, shops: {}, recipes: {} };
 
   for (const [indexInParty, entry] of (content.initial.inventory ?? []).entries()) {
     push(index, 'items', entry.itemId, {
@@ -312,6 +347,15 @@ export function buildDataUsageIndex(
     for (const effect of encounter.victoryEffects ?? []) {
       visitVictoryEffect(index, effect, encounter.id);
     }
+  }
+
+  for (const [cutsceneKey, cutscene] of Object.entries(content.cutscenes ?? {})) {
+    const cutsceneId = cutscene.id || cutsceneKey;
+    cutscene.steps.forEach((step, stepIndex) => {
+      for (const effect of step.effects ?? []) {
+        visitCutsceneEffect(index, effect, cutsceneId, stepIndex);
+      }
+    });
   }
 
   for (const chest of mapChests) {

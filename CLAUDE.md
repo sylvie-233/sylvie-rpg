@@ -12,13 +12,13 @@
   - `README.md`、`CLAUDE.md`。
 - `rpg-monorepo/`（pnpm workspace + Turborepo）：
   - `apps/desktop`：Electron Forge 8 + Vite 8 + React 19 桌面端；
-  - `apps/map-editor`：Next.js 16 Web 端地图编辑器（Tiled 风格，图块矩形选区/剪贴板、运行时贴图/图集/动画/帧引用校验、对象属性与锁定保护、乐观并发原子保存；直接读写内容包地图与元数据）；
-  - `apps/dialogue-editor`：Next.js 16 + React Flow Web 端对话编辑器（Yarn Spinner 风格节点图、与运行时对齐的条件/效果预览、羁绊与机关模拟、可保存预览情景与任意节点起步、版本化保存，读写 `dialogues.json`）；
-  - `apps/sprite-editor`：Next.js 16 Web 端精灵表编辑器（网格/连通区域切分、多帧打包、统一帧画布/trim 对齐、动画成员/FPS/循环/往返编辑、`animationSettings` 运行时元数据、已有图集资产库与覆盖保护、切分送入制作器、TexturePacker JSON Hash，写入 `game/assets/atlases`）；
-  - `apps/quest-editor`：Next.js 16 Web 端任务编辑器（阶段、条件、奖励、完整流程触发图谱与诊断、任务试玩沙盒、撤销重做、乐观并发保存，读写 `quests.json`）；
-  - `apps/data-editor`：Next.js 16 Web 端数据表编辑器（物品 / 技能 / 敌人属性与效果、批量数值编辑、CSV 差异预览与合并/替换、请求级引用与使用索引、自动战斗预览与最终队伍状态，读写 `items.json` / `skills.json` / `enemies.json`）；
-  - `apps/achievement-editor`：Next.js 16 Web 端图鉴/成就编辑器（AND/OR 条件树、与运行时同语义的条件试算模拟器、撤销重做、JSON 导入导出、图鉴与敌人胜利旗帜成就关联、请求级引用刷新、乐观并发保存，读写 `achievements.json`）；
-  - `apps/cutscene-editor`：Next.js 16 Web 端剧情演出编辑器（触发器/步骤时间线/媒体资源/JSON 效果编辑、`@sylvie/rpg-react-cutscene` 浏览器预览、版本化保存，读写 `cutscenes.json` 与 `ui/assets/cutscenes` 媒体）；
+  - `apps/map-editor`：Next.js 16 Web 端地图编辑器（Tiled 风格，图块矩形选区/剪贴板、可达性分析与跨地图连接图谱、运行时贴图/图集/动画/帧引用校验、对象属性与锁定保护、乐观并发原子保存；直接读写内容包地图与元数据）；
+  - `apps/dialogue-editor`：Next.js 16 + React Flow Web 端对话编辑器（Yarn Spinner 风格节点图、递归 OR 条件组 anyOf、与运行时对齐的条件/效果预览、羁绊与机关模拟、可保存预览情景与任意节点起步、版本化保存，读写 `dialogues.json`）；
+  - `apps/sprite-editor`：Next.js 16 Web 端精灵表编辑器（网格/连通区域切分、固定网格与紧凑装箱、洋葱皮预览、统一帧画布/trim 对齐、动画成员/FPS/循环/往返编辑、`animationSettings` 运行时元数据、已有图集资产库与覆盖保护、切分送入制作器、TexturePacker JSON Hash，写入 `game/assets/atlases`）；
+  - `apps/quest-editor`：Next.js 16 Web 端任务编辑器（阶段、条件、奖励、完整流程触发图谱与诊断、剧情演出触发来源、任务依赖/时间线分析、任务试玩沙盒、撤销重做、乐观并发保存，读写 `quests.json`）；
+  - `apps/data-editor`：Next.js 16 Web 端数据表编辑器（物品 / 技能 / 敌人 / 商店 / 配方属性与效果、批量数值编辑、CSV 差异预览与合并/替换、请求级引用与使用索引、自动战斗预览与最终队伍状态，读写 `items.json` / `skills.json` / `enemies.json` / `shops.json` / `recipes.json`）；
+  - `apps/achievement-editor`：Next.js 16 Web 端图鉴/成就编辑器（AND/OR 条件树、与运行时同语义的条件试算模拟器、条件来源/可达性分析与演出关联、撤销重做、JSON 导入导出、图鉴与敌人胜利旗帜成就关联、请求级引用刷新、乐观并发保存，读写 `achievements.json`）；
+  - `apps/cutscene-editor`：Next.js 16 Web 端剧情演出编辑器（触发器/步骤时间线/媒体资源/JSON 效果编辑、引用与旗帜来源分析、触发器试算、`@sylvie/rpg-react-cutscene` 浏览器预览、版本化保存，读写 `cutscenes.json` 与 `ui/assets/cutscenes` 媒体）；
   - `packages/types`：共享类型、UI 快照、`GameController` 契约；
   - `packages/rpg-random`：**可复用**随机模块（确定性 RNG、权重选择）；
   - `packages/rpg-save`：**可复用**存档模块（槽位、校验和、摘要、缩略图）；
@@ -141,7 +141,7 @@ python scripts/generate-icons.py
 
 ### 内容包（`contents/moonlit/content/src/`）
 
-- `characters.ts`：角色基础/成长属性、初始装备、等级技能；`companions.ts`：伙伴解锁条件与属性光环；
+- `characters.ts`：角色基础/成长属性、初始装备、等级技能；`companions.ts`：伙伴解锁条件与属性光环；`shops.json`/`recipes.json`：商店货单与合成配方（数据表编辑器直接读写）；
 - `skills.json` + `skills.ts`：玩家/敌方技能（支持冷却回合），数据表编辑器直接读写 JSON；
 - `items.json` + `items.ts`：消耗品、装备、关键道具、素材，数据表编辑器直接读写 JSON；`enhancements.ts`：装备升级方案；`itemSets.ts`：装备套装（成员、档位与属性加成）；
 - `enemies.json` + `enemies.ts`：敌人属性、技能权重、弱点/抗性、掉落与 HP 阶段，数据表编辑器直接读写 JSON；
@@ -313,21 +313,21 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-input`：10 项绑定/手柄/焦点导航测试；
 - `@sylvie/rpg-audio`：9 项混音/SFX/BGM/文件缓存/预加载/后端回退测试；
 - `@sylvie/rpg-i18n`：7 项回退/插值/复数/格式化/语言注册表/字体/深度翻译测试；
-- `@sylvie/rpg-content-tools`：37 项校验/Schema/DSL/内容引用/资源清单/PNG 占位图/图集共享校验/剧情演出校验/编辑文件原子写入与版本冲突测试；
+- `@sylvie/rpg-content-tools`：43 项校验/Schema/DSL/内容引用/资源清单/PNG 占位图/图集共享校验/剧情演出与递归 OR 条件校验/编辑文件原子写入与版本冲突测试；
 - `@sylvie/rpg-cutscene`：32 项触发差异/匹配/一次性规则、播放器步骤边界、运行器与计时摘要测试；
-- `@sylvie/rpg-session`：16 项 vitest（通用会话、时间推进、天气推进、队伍互换、装备隔离与后备换装、天赋点与升级、状态机流转、旧档补全与净化、语言切换快照翻译、成就元数据透传与自定义键、剧情演出触发/跳过/存档记录/playCutscene 效果，不依赖本作内容）；
+- `@sylvie/rpg-session`：17 项 vitest（通用会话、时间推进、天气推进、队伍互换、装备隔离与后备换装、天赋点与升级、状态机流转、旧档补全与净化、语言切换快照翻译、成就元数据透传与自定义键、剧情演出触发/跳过/存档记录/playCutscene 效果、对话条件 anyOf 递归求值，不依赖本作内容）；
 - `@sylvie/game`：8 项 vitest（桥接存档/继续、战斗指令、商店、音频设置、无障碍设置、按键绑定、无 localStorage 存档失败、调试动作）；
-- `@sylvie/map-editor`：27 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象/锁定、尺寸调整、序列化、方形笔刷、对象复制、图层重排、矩形选区/剪贴板/快速补格、资源/图集引用与保存安全）；
-- `@sylvie/dialogue-editor`：30 项 vitest（节点改名/删除、端口连线、校验、自动布局、规范化、标签备注、节点搜索、统计、预览路径覆盖、羁绊/机关/任务语义、空文本效果与选项兜底、`playCutscene` 引用与预览中断、预览情景、任意节点起步）；
-- `@sylvie/sprite-editor`：16 项 vitest（网格切分、连通区域自动查找、打包与 JSON、唯一帧名/动画顺序、统一帧画布 trim、部分导出与动画设置、图集共享校验、图集引用扫描）；
-- `@sylvie/quest-editor`：39 项 vitest（新建/容错规范化/引用校验/阶段操作/条件类型、流程索引与诊断、任务沙盒状态机/HUD/奖励、撤销重做历史、服务端版本与校验）；
-- `@sylvie/data-editor`：64 项 vitest（默认值、规范化、引用/资源/阶段/解毒同步校验、CSV 往返/差异/合并、批量数值编辑、自动战斗结束状态、确定性种子、请求级上下文与服务端版本）；
+- `@sylvie/map-editor`：44 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象/锁定、尺寸调整、序列化、方形笔刷、对象复制、图层重排、矩形选区/剪贴板/快速补格、资源/图集引用与保存安全、可达性 BFS、跨地图连接图谱与断链/孤儿检测）；
+- `@sylvie/dialogue-editor`：34 项 vitest（节点改名/删除、端口连线、校验、自动布局、规范化、标签备注、节点搜索、统计、预览路径覆盖、羁绊/机关/任务语义、空文本效果与选项兜底、`playCutscene` 引用与预览中断、递归 OR 条件组 anyOf、预览情景、任意节点起步）；
+- `@sylvie/sprite-editor`：27 项 vitest（网格切分、连通区域自动查找、固定网格与紧凑装箱、洋葱皮相邻帧、打包与 JSON、唯一帧名/动画顺序、统一帧画布 trim、部分导出与动画设置、图集共享校验、图集引用扫描）；
+- `@sylvie/quest-editor`：48 项 vitest（新建/容错规范化/引用校验/阶段操作/条件类型、流程索引与诊断、剧情演出触发来源、任务依赖/时间线/环检测、任务沙盒状态机/HUD/奖励、撤销重做历史、服务端版本与校验）；
+- `@sylvie/data-editor`：81 项 vitest（五表物品/技能/敌人/商店/配方模型与校验、CSV 往返/差异/合并、批量数值编辑、自动战斗结束状态、确定性种子、请求级上下文与服务端版本）；
 - `@sylvie/rpg-phaser-battle`：2 项对象池测试；
 - `@sylvie/rpg-phaser-cutscene`：25 项镜头/命令/颜色解析与参数回退测试；
 - `@sylvie/rpg-react-cutscene`：9 项播放器资源解析/音量/确认步骤/进度工具测试；
-- `@sylvie/achievement-editor`：29 项 vitest（默认值、规范化、嵌套条件/可选语义/形状容错校验、摘要、敌人旗帜引用索引、列表筛选重排、条件模拟器、服务端动态读取与版本）；
-- `@sylvie/cutscene-editor`：30 项 vitest（剧情演出模型/触发器/步骤/媒体校验、媒体 HTTP Range 与路径安全、版本化读取与保存）；
-- 全仓当前共 **556 项** vitest 测试；
+- `@sylvie/achievement-editor`：35 项 vitest（默认值、规范化、嵌套条件/可选语义/形状容错校验、摘要、敌人旗帜引用索引、列表筛选重排、条件模拟器、条件来源/可达性与演出关联、服务端动态读取与版本）；
+- `@sylvie/cutscene-editor`：63 项 vitest（剧情演出模型/触发器/步骤/媒体校验、引用与旗帜来源索引、触发器试算、媒体 HTTP Range 与路径安全、版本化读取与保存）；
+- 全仓当前共 **660 项** vitest 测试；
 - `apps/desktop/scripts/e2e-smoke.mjs`：真实打包产物的 Electron Playwright E2E（标题 → 新游戏 → 中英切换 → 存档 → 回标题 → 读档 → 切换地图 → 隐藏圣所 → 剧情演出（视频/图片/跳过/镜头命令与地图刷新）→ 对话 → 商店 → 战斗（按需纹理）→ 结局），使用临时 userData；
 - 打包后的 Electron 已通过 Playwright `_electron` 验证窗口、资源与 IPC 存档文件。
 
@@ -347,14 +347,14 @@ python scripts/generate-icons.py
 - 音频已接入 7 个 BGM 与 20 个 SFX 文件，按地图/模式切换并循环；未覆盖的事件仍回退程序化合成，暂无语音文件；
 - 键盘按键重映射已接入设置与 Phaser 热更新；手柄方向键/A/B/Start 已接入 UI 焦点导航；设置支持界面文字缩放、减少动效、高对比度与简体中文/English 切换；内容词条以中文原文为 key，缺失回退中文；无官方云后端；
 - 成就/图鉴已接入菜单与存档；成就元数据（点数/分类/图标）已透传 UI 快照；`custom` 条件键可通过 `RpgSession.setCustomKey` 由游戏逻辑写入并随存档补全；内容包与通用会话已拆分；
-- 地图编辑器支持单 tileset、未压缩图块层与第一个对象层、1–3 格笔刷、对象复制、矩形选区/剪贴板粘贴盖章；服务端按真实资源校验 NPC 贴图/图集动画/帧，保存前拒绝 error 级内容问题并带版本冲突保护；不支持无限地图、自动图块与多对象层编辑；
+- 地图编辑器支持单 tileset、未压缩图块层与第一个对象层、1–3 格笔刷、对象复制、矩形选区/剪贴板粘贴盖章、spawn 多源 BFS 可达性分析（不可达对象/出生点/传送区域警告）与跨地图连接图谱（transition + 对话 warp、断链/孤儿/重复检测）；服务端按真实资源校验 NPC 贴图/图集动画/帧，保存前拒绝 error 级内容问题并带版本冲突保护；不支持无限地图、自动图块与多对象层编辑；
 - 剧情演出：支持旗帜/成就/进入地图/手动/`playCutscene` 效果触发的一次性（可配置重播）演出，视频/图片/文本/等待/淡入淡出/闪光与 Phaser 镜头命令（`world.focus` / `world.refresh`）；步骤可携带 `effects`，`world.refresh` 可重新载入地图让隐藏对象/地图变化生效；支持跳过、存档记录与英文词条；可在 `apps/cutscene-editor`（5181）中可视化编辑触发器/步骤/effects JSON、用 `CutscenePlayer` 预览并版本化保存；暂无逐帧动画/语音字幕与本地化覆盖编辑；
-- 精灵表编辑器支持单图集、固定网格打包、动画成员/FPS/循环/往返与 `animationSettings` 运行时元数据、已有图集资产库/覆盖确认/切分送制作器；暂不支持九宫格、手动 Trim 边界、紧密装箱、旋转或多图集；
+- 精灵表编辑器支持单图集、固定网格与紧凑装箱（高度降序 shelf）、洋葱皮预览、动画成员/FPS/循环/往返与 `animationSettings` 运行时元数据、已有图集资产库/覆盖确认/切分送制作器；暂不支持九宫格、手动 Trim 边界、MaxRects/旋转或多图集；
 - 世界时间/昼夜/天气已接入移动、旅店休息、存档、HUD、遇敌倍率、元素/命中战斗修正、NPC 日程与 GPU Shader 天气层；昼夜环境光已接入，动态逐光源与环境音钩子待接入；
 - 队伍编组已接入出战/后备、队长、前/后排站位与菜单；后排降低物理输出与承受，敌方单体攻击优先前排；当前剧情有 4 名角色，星光试炼后星见者加入；出战位 3 人，后备 UI 开始实际使用；
 - 状态效果已支持通用定义、DoT/HoT、属性倍率、行动/技能封锁、战斗 UI、场景时间结算与 HUD 图标；状态动画待扩展；
 - 设置支持故事/标准/困难难度，敌人属性与奖励倍率叠加二周目缩放；合成工房与装备强化已接入配方、材料/金币、产物、配方解锁与菜单；装备套装按件数累计属性并显示在状态页；伙伴提供全队属性光环、好感喂食、主动技能与可选自动参战；暂无随机品质与独立召唤技能；
-- 编辑器之间的新增/改名引用多数需要刷新页面同步（数据表/成就按请求重读 JSON 引用，部分静态 TS 内容仍需重载进程）；物品/技能/敌人/任务/成就已迁移到 JSON，商店/遭遇/角色/配方仍由 TypeScript 数据表维护；地图/对话/任务/数据表/成就均接入 `editor-io` 原子写与乐观并发；任务/成就提供模拟器，数据表提供批量数值编辑与 CSV 差异合并；成就支持点数/分类/图标；
+- 编辑器之间的新增/改名引用多数需要刷新页面同步（数据表/成就/演出按请求重读 JSON 引用，部分静态 TS 内容仍需重载进程）；物品/技能/敌人/任务/成就/商店/配方已迁移到 JSON，遭遇/角色等仍由 TypeScript 数据表维护；地图/对话/任务/数据表/成就/演出均接入 `editor-io` 原子写与乐观并发；任务提供依赖/时间线分析与沙盒，成就提供条件来源/可达性与模拟器，演出提供引用/来源分析与触发器试算，数据表提供批量数值编辑与 CSV 差异合并；
 - 两章完整通关约 30–60 分钟，后续可扩展地图、随机品质装备、更多状态等。
 
 ## 重要文档

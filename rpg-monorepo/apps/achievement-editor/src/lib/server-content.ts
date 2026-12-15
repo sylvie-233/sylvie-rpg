@@ -11,6 +11,16 @@ import {
 import type { AchievementCondition, AchievementDef, EnemyDef, Stats } from '@sylvie/types';
 
 import {
+  buildAchievementProvenance,
+  extractMapObjectSources,
+  serializeAchievementProvenance,
+} from './achievement-provenance';
+import type {
+  AchievementProvenanceData,
+  AchievementProvenanceInput,
+  MapObjectSource,
+} from './achievement-provenance';
+import {
   buildEnemyVictoryFlags,
   isRecord,
   normalizeAchievements,
@@ -39,6 +49,7 @@ const REPO_ROOT = findRepoRoot();
 const DATA_DIR = path.join(REPO_ROOT, 'contents/moonlit/content/src/data');
 const ACHIEVEMENTS_PATH = path.join(DATA_DIR, 'achievements.json');
 const ICONS_DIR = path.join(REPO_ROOT, 'contents/moonlit/ui/assets/icons');
+const MAPS_DIR = path.join(REPO_ROOT, 'contents/moonlit/game/assets/maps');
 
 interface ReferenceOption {
   id: string;
@@ -51,6 +62,13 @@ interface DiskRecords {
   enemies: Record<string, unknown> | null;
   quests: Record<string, unknown> | null;
   dialogues: Record<string, unknown> | null;
+  cutscenes: Record<string, unknown> | null;
+  shops: Record<string, unknown> | null;
+  recipes: Record<string, unknown> | null;
+  encounters: Record<string, unknown> | null;
+  puzzles: Record<string, unknown> | null;
+  companions: Record<string, unknown> | null;
+  maps: unknown;
 }
 
 export interface AchievementsState {
@@ -66,6 +84,8 @@ export interface AchievementEditorData extends AchievementsState {
   enemyVictoryFlags: Record<string, string[]>;
   /** 内容包初始状态，用于模拟器的「初始状态」预设 */
   initialSimState: AchievementSimState;
+  /** 请求级来源/可达性索引，用于条件来源面板 */
+  provenance: AchievementProvenanceData;
 }
 
 export type SaveAchievementsResult =
@@ -83,26 +103,124 @@ function readIconNames(): string[] {
     .sort();
 }
 
-async function readJsonRecord(fileName: string): Promise<Record<string, unknown> | null> {
+async function readJsonValue(fileName: string): Promise<unknown> {
   try {
     const text = await fs.readFile(path.join(DATA_DIR, fileName), 'utf8');
-    const parsed = JSON.parse(text) as unknown;
-    return isRecord(parsed) ? parsed : null;
+    return JSON.parse(text) as unknown;
   } catch {
     // 单个引用数据文件缺失或损坏时回退到内容包静态数据，避免编辑页整体不可用
     return null;
   }
 }
 
+async function readJsonRecord(fileName: string): Promise<Record<string, unknown> | null> {
+  const parsed = await readJsonValue(fileName);
+  return isRecord(parsed) ? parsed : null;
+}
+
 async function readDiskRecords(): Promise<DiskRecords> {
-  const [items, skills, enemies, quests, dialogues] = await Promise.all([
+  const [
+    items,
+    skills,
+    enemies,
+    quests,
+    dialogues,
+    cutscenes,
+    shops,
+    recipes,
+    encounters,
+    puzzles,
+    companions,
+    maps,
+  ] = await Promise.all([
     readJsonRecord('items.json'),
     readJsonRecord('skills.json'),
     readJsonRecord('enemies.json'),
     readJsonRecord('quests.json'),
     readJsonRecord('dialogues.json'),
+    readJsonRecord('cutscenes.json'),
+    readJsonRecord('shops.json'),
+    readJsonRecord('recipes.json'),
+    readJsonRecord('encounters.json'),
+    readJsonRecord('puzzles.json'),
+    readJsonRecord('companions.json'),
+    readJsonValue('maps.json'),
   ]);
-  return { items, skills, enemies, quests, dialogues };
+  return {
+    items,
+    skills,
+    enemies,
+    quests,
+    dialogues,
+    cutscenes,
+    shops,
+    recipes,
+    encounters,
+    puzzles,
+    companions,
+    maps,
+  };
+}
+
+async function scanMapObjects(): Promise<MapObjectSource[]> {
+  let files: string[];
+  try {
+    files = (await fs.readdir(MAPS_DIR))
+      .filter((fileName) => fileName.endsWith('.json'))
+      .sort();
+  } catch {
+    return [];
+  }
+  const results = await Promise.all(
+    files.map(async (fileName) => {
+      const mapId = fileName.replace(/\.json$/i, '');
+      try {
+        const raw = JSON.parse(
+          await fs.readFile(path.join(MAPS_DIR, fileName), 'utf8'),
+        ) as unknown;
+        return extractMapObjectSources(raw, mapId);
+      } catch {
+        // 损坏地图由 validate:content 报告，这里跳过
+        return [];
+      }
+    }),
+  );
+  return results.flat();
+}
+
+function mapInputFromDisk(records: DiskRecords): unknown {
+  if (Array.isArray(records.maps) && records.maps.length > 0) {
+    return records.maps;
+  }
+  if (isRecord(records.maps) && Object.keys(records.maps).length > 0) {
+    return records.maps;
+  }
+  return MOONLIT_CONTENT.maps;
+}
+
+function buildProvenanceInput(
+  records: DiskRecords,
+  achievements: AchievementDef[],
+  mapObjects: MapObjectSource[],
+): AchievementProvenanceInput {
+  return {
+    dialogues: records.dialogues ?? MOONLIT_CONTENT.dialogues,
+    quests: records.quests ?? MOONLIT_CONTENT.quests,
+    achievements,
+    enemies: records.enemies ?? MOONLIT_CONTENT.enemies,
+    items: records.items ?? MOONLIT_CONTENT.items,
+    skills: records.skills ?? MOONLIT_CONTENT.skills,
+    shops: records.shops ?? MOONLIT_CONTENT.shops,
+    recipes: records.recipes ?? MOONLIT_CONTENT.recipes,
+    encounters: records.encounters ?? MOONLIT_CONTENT.encounters,
+    puzzles: records.puzzles ?? MOONLIT_CONTENT.puzzles,
+    companions: records.companions ?? MOONLIT_CONTENT.companions,
+    cutscenes: records.cutscenes ?? MOONLIT_CONTENT.cutscenes ?? {},
+    maps: mapInputFromDisk(records),
+    mapObjects,
+    initial: MOONLIT_CONTENT.initial,
+    mainQuestId: MOONLIT_CONTENT.rules.mainQuestId ?? null,
+  };
 }
 
 function optionsFromRecord(
@@ -160,6 +278,11 @@ function addDialogueConditionFlags(
   }
   collectFlag(condition.flag, flags);
   collectFlag(condition.notFlag, flags);
+  if (Array.isArray(condition.anyOf)) {
+    for (const child of condition.anyOf) {
+      addDialogueConditionFlags(child, flags);
+    }
+  }
 }
 
 function addEffectFlags(effects: unknown, flags: Set<string>): void {
@@ -456,6 +579,7 @@ interface BuiltEditorContent {
 function buildEditorContent(
   records: DiskRecords,
   achievements: AchievementDef[],
+  extraFlags: readonly string[] = [],
 ): BuiltEditorContent {
   const enemies = buildBestiary(records.enemies);
   const baseEnemyOptions = fallbackOptions(
@@ -463,6 +587,9 @@ function buildEditorContent(
       ? enemies.map(({ id, name }) => ({ id, name }))
       : Object.values(MOONLIT_CONTENT.enemies).map(({ id, name }) => ({ id, name })),
   );
+  const flags = [
+    ...new Set([...collectEditorFlags(records, achievements), ...extraFlags]),
+  ].sort();
   const references: AchievementReferences = {
     quests:
       optionsFromRecord(records.quests, ['title', 'name']) ??
@@ -483,7 +610,7 @@ function buildEditorContent(
       fallbackOptions(
         Object.values(MOONLIT_CONTENT.skills).map(({ id, name }) => ({ id, name })),
       ),
-    flags: collectEditorFlags(records, achievements),
+    flags,
     icons: readIconNames(),
   };
   return { references, enemies };
@@ -550,13 +677,18 @@ export async function loadEnemyVictoryFlags(): Promise<Record<string, string[]>>
 }
 
 export async function loadEditorData(): Promise<AchievementEditorData> {
-  const [state, records] = await Promise.all([
+  const [state, records, mapObjects] = await Promise.all([
     loadAchievementsState(),
     readDiskRecords(),
+    scanMapObjects(),
   ]);
+  const provenance = buildAchievementProvenance(
+    buildProvenanceInput(records, state.achievements, mapObjects),
+  );
   const { references, enemies } = buildEditorContent(
     records,
     state.achievements,
+    [...provenance.flagSources.keys()],
   );
   return {
     ...state,
@@ -564,6 +696,7 @@ export async function loadEditorData(): Promise<AchievementEditorData> {
     enemies,
     enemyVictoryFlags: buildEnemyVictoryFlags(MOONLIT_CONTENT.encounters),
     initialSimState: buildInitialSimState(),
+    provenance: serializeAchievementProvenance(provenance),
   };
 }
 

@@ -15,19 +15,30 @@ import type {
 import {
   MAX_GRID_FRAMES,
   animationSequence,
+  animationSettingLoops,
   buildAtlasJson,
   detectSpriteRegions,
   gridFrameCount,
   gridFrames,
   groupAnimations,
   packFrames,
+  packFramesCompact,
+  parseAtlasPackingMeta,
   placeFrame,
   reorderItems,
+  resolveAnimationOnionSkin,
   sanitizeFrameName,
   uniqueFrameNames,
   validateAtlasDocument,
 } from '@/lib/sprite-model';
-import type { SpriteAnchor, SpriteFrame, SpriteRect } from '@/lib/sprite-model';
+import type {
+  AtlasPackMode,
+  AtlasPackingMeta,
+  PackedAtlas,
+  SpriteAnchor,
+  SpriteFrame,
+  SpriteRect,
+} from '@/lib/sprite-model';
 
 type Mode = 'slice' | 'make';
 type SliceMethod = 'grid' | 'auto';
@@ -144,6 +155,37 @@ function positiveFieldNumber(value: string, fallback: number): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
+/** 可选的宽度限制：空白或非法值按未填写（自动）处理，有效正数向上取整。 */
+function optionalPositiveField(value: string): number | undefined {
+  if (!value.trim()) {
+    return undefined;
+  }
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.max(1, Math.round(parsed)) : undefined;
+}
+
+function isOptionalWidthFieldInvalid(value: string): boolean {
+  return value.trim() !== '' && optionalPositiveField(value) === undefined;
+}
+
+function packingOptionFor(
+  packed: PackedAtlas,
+  layout: AtlasPackMode,
+): { packing?: AtlasPackingMeta } {
+  if (layout !== 'compact') {
+    return {};
+  }
+  return {
+    packing: {
+      mode: 'compact',
+      padding: packed.padding,
+      ...(packed.layout?.maxWidth !== undefined
+        ? { maxWidth: packed.layout.maxWidth }
+        : {}),
+    },
+  };
+}
+
 function repeatFieldNumber(value: string, fallback = -1): number {
   if (!value.trim()) {
     return fallback;
@@ -191,6 +233,10 @@ function resolveAnimationData(
       ids = [...ids].sort(
         (left, right) => (exportIndex.get(left) ?? 0) - (exportIndex.get(right) ?? 0),
       );
+    }
+    // 成员全部被排除或尚未添加时，不把空动画与孤立的 animationSettings 写入图集。
+    if (ids.length === 0) {
+      return;
     }
     animations[finalName] = ids.map((id) => byId.get(id)!.name);
     settings[finalName] = {
@@ -294,11 +340,102 @@ function renderAtlasCanvas(
   if (!context) {
     return null;
   }
+  context.imageSmoothingEnabled = false;
   context.clearRect(0, 0, canvas.width, canvas.height);
   for (const frame of frames) {
     context.drawImage(frame.image, frame.x, frame.y);
   }
   return canvas;
+}
+
+interface CroppedAtlasFrame {
+  source: CanvasImageSource;
+  sourceRect: SpriteRect;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** 从一张源精灵表按原矩形裁切并排列到紧凑图集画布，供页面切分导出与预览使用。 */
+function renderCroppedAtlasCanvas(
+  frames: CroppedAtlasFrame[],
+  size: { width: number; height: number },
+): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') {
+    return null;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(size.width));
+  canvas.height = Math.max(1, Math.round(size.height));
+  const context = canvas.getContext('2d');
+  if (!context) {
+    return null;
+  }
+  context.imageSmoothingEnabled = false;
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  for (const frame of frames) {
+    context.drawImage(
+      frame.source,
+      frame.sourceRect.x,
+      frame.sourceRect.y,
+      frame.sourceRect.w,
+      frame.sourceRect.h,
+      frame.x,
+      frame.y,
+      frame.width,
+      frame.height,
+    );
+  }
+  return canvas;
+}
+
+const ONION_PREVIOUS_COLOR = '#ff7b72';
+const ONION_PREVIOUS_ALPHA = 0.36;
+const ONION_NEXT_COLOR = '#58a6ff';
+const ONION_NEXT_ALPHA = 0.26;
+
+/** 在离屏画布上把帧轮廓染色后按透明度叠到当前预览画布，前后帧颜色/透明度可区分。 */
+function drawOnionGhost(
+  context: CanvasRenderingContext2D,
+  source: CanvasImageSource,
+  rect: SpriteRect,
+  placement: { x: number; y: number; sourceWidth: number; sourceHeight: number },
+  color: string,
+  alpha: number,
+): void {
+  if (typeof document === 'undefined') {
+    return;
+  }
+  const width = Math.max(1, placement.sourceWidth);
+  const height = Math.max(1, placement.sourceHeight);
+  const buffer = document.createElement('canvas');
+  buffer.width = width;
+  buffer.height = height;
+  const bufferContext = buffer.getContext('2d');
+  if (!bufferContext) {
+    return;
+  }
+  bufferContext.imageSmoothingEnabled = false;
+  bufferContext.drawImage(
+    source,
+    rect.x,
+    rect.y,
+    rect.w,
+    rect.h,
+    placement.x,
+    placement.y,
+    rect.w,
+    rect.h,
+  );
+  bufferContext.globalCompositeOperation = 'source-in';
+  bufferContext.fillStyle = color;
+  bufferContext.fillRect(0, 0, width, height);
+  context.save();
+  context.globalAlpha = alpha;
+  context.imageSmoothingEnabled = false;
+  context.drawImage(buffer, 0, 0);
+  context.restore();
 }
 
 function loadImageFile(file: File, id: string): Promise<LoadedImage> {
@@ -439,6 +576,8 @@ function AnimationPreview({
   sourceSize,
   zoom,
   animations,
+  animationSettings,
+  onionSkin,
 }: {
   source: CanvasImageSource | null;
   frames: { name: string; rect: SpriteRect }[];
@@ -449,12 +588,16 @@ function AnimationPreview({
   sourceSize: { w: number; h: number };
   zoom: number;
   animations?: Record<string, string[]>;
+  animationSettings?: AtlasAnimationSettings;
+  onionSkin: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [playing, setPlaying] = useState(true);
   const [pingpong, setPingpong] = useState(false);
   const [group, setGroup] = useState('');
   const [tick, setTick] = useState(selected);
+  const lastGroupRef = useRef(group);
+  const lastSelectedRef = useRef(selected);
 
   const groups = useMemo(() => Object.keys(animations ?? {}), [animations]);
   const activeFrames = useMemo(
@@ -467,6 +610,15 @@ function AnimationPreview({
   const normalized = count > 0 ? ((tick % period) + period) % period : 0;
   const current =
     pingpong && count > 1 && normalized >= count ? period - normalized : normalized;
+  const activeFrame = activeFrames[current];
+  const activeLooping = group ? animationSettingLoops(animationSettings?.[group]) : true;
+  const onion = useMemo(
+    () =>
+      onionSkin
+        ? resolveAnimationOnionSkin(frames, animations, group, current, animationSettings)
+        : null,
+    [animationSettings, animations, current, frames, group, onionSkin],
+  );
 
   useEffect(() => {
     if (group && !animations?.[group]) {
@@ -474,9 +626,21 @@ function AnimationPreview({
     }
   }, [animations, group]);
 
+  // 动画组切换时回到组内第 0 帧；点击帧列表时跳到对应帧；其余变化只收敛越界索引。
   useEffect(() => {
-    setTick(Math.min(selected, Math.max(0, count - 1)));
-  }, [count, selected]);
+    if (lastGroupRef.current !== group) {
+      lastGroupRef.current = group;
+      lastSelectedRef.current = selected;
+      setTick(0);
+      return;
+    }
+    if (lastSelectedRef.current !== selected) {
+      lastSelectedRef.current = selected;
+      setTick(Math.min(Math.max(0, selected), Math.max(0, count - 1)));
+      return;
+    }
+    setTick((value) => Math.min(Math.max(0, value), Math.max(0, count - 1)));
+  }, [count, group, selected]);
 
   useEffect(() => {
     if (!playing || count <= 1) {
@@ -488,47 +652,96 @@ function AnimationPreview({
     return () => window.clearInterval(timer);
   }, [count, playing, safeFps]);
 
+  const canvasWidth = align
+    ? Math.max(1, sourceSize.w)
+    : Math.max(1, activeFrame?.rect.w ?? sourceSize.w);
+  const canvasHeight = align
+    ? Math.max(1, sourceSize.h)
+    : Math.max(1, activeFrame?.rect.h ?? sourceSize.h);
+
   useEffect(() => {
     const canvas = canvasRef.current;
-    const frame = activeFrames[current];
-    if (!canvas || !source || !frame) {
+    if (!canvas) {
       return;
     }
-    const placement = align
-      ? placeFrame(frame.rect, sourceSize.w, sourceSize.h, anchor)
-      : {
-          x: 0,
-          y: 0,
-          sourceWidth: Math.max(1, frame.rect.w),
-          sourceHeight: Math.max(1, frame.rect.h),
-        };
-    canvas.width = placement.sourceWidth;
-    canvas.height = placement.sourceHeight;
+    canvas.width = canvasWidth;
+    canvas.height = canvasHeight;
     const context = canvas.getContext('2d');
     if (!context) {
       return;
     }
+    context.imageSmoothingEnabled = false;
     context.clearRect(0, 0, canvas.width, canvas.height);
+    if (!source || !activeFrame) {
+      return;
+    }
+    const placement = align
+      ? placeFrame(activeFrame.rect, sourceSize.w, sourceSize.h, anchor)
+      : { x: 0, y: 0, sourceWidth: canvasWidth, sourceHeight: canvasHeight };
+    if (onionSkin && onion) {
+      if (onion.previous) {
+        const ghost = onion.previous.frame.rect;
+        const ghostPlacement = align
+          ? placeFrame(ghost, sourceSize.w, sourceSize.h, anchor)
+          : {
+              x: 0,
+              y: 0,
+              sourceWidth: Math.max(1, ghost.w),
+              sourceHeight: Math.max(1, ghost.h),
+            };
+        drawOnionGhost(
+          context,
+          source,
+          ghost,
+          ghostPlacement,
+          ONION_PREVIOUS_COLOR,
+          ONION_PREVIOUS_ALPHA,
+        );
+      }
+      if (onion.next) {
+        const ghost = onion.next.frame.rect;
+        const ghostPlacement = align
+          ? placeFrame(ghost, sourceSize.w, sourceSize.h, anchor)
+          : {
+              x: 0,
+              y: 0,
+              sourceWidth: Math.max(1, ghost.w),
+              sourceHeight: Math.max(1, ghost.h),
+            };
+        drawOnionGhost(
+          context,
+          source,
+          ghost,
+          ghostPlacement,
+          ONION_NEXT_COLOR,
+          ONION_NEXT_ALPHA,
+        );
+      }
+    }
+    context.imageSmoothingEnabled = false;
     context.drawImage(
       source,
-      frame.rect.x,
-      frame.rect.y,
-      frame.rect.w,
-      frame.rect.h,
+      activeFrame.rect.x,
+      activeFrame.rect.y,
+      activeFrame.rect.w,
+      activeFrame.rect.h,
       placement.x,
       placement.y,
-      frame.rect.w,
-      frame.rect.h,
+      activeFrame.rect.w,
+      activeFrame.rect.h,
     );
-  }, [activeFrames, align, anchor, current, source, sourceSize.h, sourceSize.w]);
-
-  const activeFrame = activeFrames[current];
-  const canvasWidth = align
-    ? sourceSize.w
-    : Math.max(1, activeFrame?.rect.w ?? sourceSize.w);
-  const canvasHeight = align
-    ? sourceSize.h
-    : Math.max(1, activeFrame?.rect.h ?? sourceSize.h);
+  }, [
+    activeFrame,
+    align,
+    anchor,
+    canvasHeight,
+    canvasWidth,
+    onion,
+    onionSkin,
+    source,
+    sourceSize.h,
+    sourceSize.w,
+  ]);
 
   return (
     <div className="sprite-animation">
@@ -557,6 +770,19 @@ function AnimationPreview({
               ))}
             </select>
           </label>
+        </div>
+      ) : null}
+      {onionSkin ? (
+        <div className="sprite-onion-legend">
+          <span className="sprite-onion-chip previous">前帧</span>
+          <span className="sprite-onion-chip next">后帧</span>
+          <span>
+            {count <= 1
+              ? '单帧不显示叠影'
+              : activeLooping
+                ? '循环：首尾相接'
+                : '非循环：首尾不跨界'}
+          </span>
         </div>
       ) : null}
       <div className="sprite-animation-controls">
@@ -612,16 +838,22 @@ export function SpriteEditorApp() {
   const [sliceOrder, setSliceOrder] = useState<string[] | null>(null);
   const [sliceNameOverrides, setSliceNameOverrides] = useState<Record<string, string>>({});
   const [excludedSliceIds, setExcludedSliceIds] = useState<Set<string>>(() => new Set());
+  const [slicePacking, setSlicePacking] = useState<AtlasPackMode>('grid');
+  const [slicePackPadding, setSlicePackPadding] = useState('2');
+  const [slicePackMaxWidth, setSlicePackMaxWidth] = useState('512');
   const [fps, setFps] = useState('8');
   const [alignFrames, setAlignFrames] = useState(true);
   const [spriteAnchor, setSpriteAnchor] = useState<SpriteAnchor>('top-left');
   const [previewZoom, setPreviewZoom] = useState('auto');
+  const [onionSkin, setOnionSkin] = useState(false);
   const [numberPrefix, setNumberPrefix] = useState('frame');
   const [numberStart, setNumberStart] = useState('0');
 
   const [makerFrames, setMakerFrames] = useState<LoadedImage[]>([]);
+  const [makerPacking, setMakerPacking] = useState<AtlasPackMode>('grid');
   const [makerColumns, setMakerColumns] = useState('4');
   const [makerPadding, setMakerPadding] = useState('2');
+  const [makerMaxWidth, setMakerMaxWidth] = useState('512');
   const [makerSelected, setMakerSelected] = useState(0);
   const [makerName, setMakerName] = useState('new-atlas');
   const [excludedMakerIds, setExcludedMakerIds] = useState<Set<string>>(() => new Set());
@@ -920,31 +1152,6 @@ export function SpriteEditorApp() {
     [makerFinalNames, makerFrames],
   );
 
-  const makerPacked = useMemo(() => {
-    const columns = Math.max(1, numberValue(makerColumns, 4));
-    const padding = Math.max(0, numberValue(makerPadding, 2));
-    return packFrames(
-      makerFrames.map((frame, index) => ({
-        id: frame.id,
-        name: makerFinalNames[index] ?? frame.name,
-        width: frame.width,
-        height: frame.height,
-      })),
-      columns,
-      padding,
-    );
-  }, [makerColumns, makerFinalNames, makerFrames, makerPadding]);
-
-  const makerAtlasFrames = useMemo(() => {
-    return makerPacked.frames.flatMap((frame) => {
-      const image = makerFrames.find((entry) => entry.id === frame.id)?.image;
-      if (!image) {
-        return [];
-      }
-      return [{ ...frame, image }];
-    });
-  }, [makerFrames, makerPacked.frames]);
-
   const selectedSliceFrames = useMemo(
     () => sliceFrames.filter((frame) => !excludedSliceIds.has(frame.id)),
     [excludedSliceIds, sliceFrames],
@@ -957,23 +1164,110 @@ export function SpriteEditorApp() {
 
   const sliceExportFrames = selectedSliceFrames;
 
+  const slicePackPaddingNumber = Math.max(0, Math.round(numberValue(slicePackPadding, 2)));
+  const slicePackMaxWidthNumber = optionalPositiveField(slicePackMaxWidth);
+  const slicePackMaxWidthInvalid = isOptionalWidthFieldInvalid(slicePackMaxWidth);
+  const makerPaddingNumber = Math.max(0, Math.round(numberValue(makerPadding, 2)));
+  const makerMaxWidthNumber = optionalPositiveField(makerMaxWidth);
+  const makerMaxWidthInvalid = isOptionalWidthFieldInvalid(makerMaxWidth);
+
+  /**
+   * 切分导出的统一打包结果：
+   * - 固定网格：沿用原表矩形直接映射，保持旧导出一致；
+   * - 紧凑装箱：仅重排选中帧，其他模式共用该位置与画布尺寸。
+   */
+  const sliceExportPacked = useMemo<PackedAtlas>(() => {
+    if (slicePacking === 'compact') {
+      return packFramesCompact(
+        sliceExportFrames.map((frame) => ({
+          id: frame.id,
+          name: frame.name,
+          width: frame.rect.w,
+          height: frame.rect.h,
+        })),
+        { padding: slicePackPaddingNumber, maxWidth: slicePackMaxWidthNumber },
+      );
+    }
+    return {
+      width: sliceImage?.width ?? 0,
+      height: sliceImage?.height ?? 0,
+      columns: 0,
+      rows: 0,
+      cellWidth: Math.max(0, ...sliceExportFrames.map((frame) => frame.rect.w)),
+      cellHeight: Math.max(0, ...sliceExportFrames.map((frame) => frame.rect.h)),
+      padding: 0,
+      frames: sliceExportFrames.map((frame) => ({
+        id: frame.id,
+        name: frame.name,
+        width: frame.rect.w,
+        height: frame.rect.h,
+        x: frame.rect.x,
+        y: frame.rect.y,
+      })),
+      mode: 'grid',
+      layout: { mode: 'grid', padding: 0 },
+    };
+  }, [
+    sliceExportFrames,
+    sliceImage,
+    slicePackMaxWidthNumber,
+    slicePackPaddingNumber,
+    slicePacking,
+  ]);
+
+  const slicePackMaxWidthClamped =
+    slicePacking === 'compact' &&
+    sliceExportPacked.frames.length > 0 &&
+    slicePackMaxWidthNumber !== undefined &&
+    sliceExportPacked.layout?.maxWidth !== undefined &&
+    sliceExportPacked.layout.maxWidth > slicePackMaxWidthNumber;
+
   const makerExportPacked = useMemo(() => {
+    const inputs = selectedMakerFrames.map((frame) => ({
+      id: frame.id,
+      name: makerFinalNameById.get(frame.id) ?? frame.name,
+      width: frame.width,
+      height: frame.height,
+    }));
+    if (makerPacking === 'compact') {
+      return packFramesCompact(inputs, {
+        padding: makerPaddingNumber,
+        maxWidth: makerMaxWidthNumber,
+      });
+    }
     const columns = Math.max(
       1,
-      Math.min(numberValue(makerColumns, 4), selectedMakerFrames.length || 1),
+      Math.min(
+        Math.max(1, Math.round(numberValue(makerColumns, 4))),
+        selectedMakerFrames.length || 1,
+      ),
     );
-    const padding = Math.max(0, numberValue(makerPadding, 2));
-    return packFrames(
-      selectedMakerFrames.map((frame) => ({
-        id: frame.id,
-        name: makerFinalNameById.get(frame.id) ?? frame.name,
-        width: frame.width,
-        height: frame.height,
-      })),
-      columns,
-      padding,
-    );
-  }, [makerColumns, makerFinalNameById, makerPadding, selectedMakerFrames]);
+    return packFrames(inputs, columns, makerPaddingNumber);
+  }, [
+    makerColumns,
+    makerFinalNameById,
+    makerMaxWidthNumber,
+    makerPaddingNumber,
+    makerPacking,
+    selectedMakerFrames,
+  ]);
+
+  const makerPackMaxWidthClamped =
+    makerPacking === 'compact' &&
+    makerExportPacked.frames.length > 0 &&
+    makerMaxWidthNumber !== undefined &&
+    makerExportPacked.layout?.maxWidth !== undefined &&
+    makerExportPacked.layout.maxWidth > makerMaxWidthNumber;
+
+  const slicePackingOptions = useMemo(
+    () => packingOptionFor(sliceExportPacked, slicePacking),
+    [sliceExportPacked, slicePacking],
+  );
+
+  const makerPackingOptions = useMemo(
+    () => packingOptionFor(makerExportPacked, makerPacking),
+    [makerExportPacked, makerPacking],
+  );
 
   const makerExportAtlasFrames = useMemo(() => {
     return makerExportPacked.frames.flatMap((frame) => {
@@ -1019,12 +1313,12 @@ export function SpriteEditorApp() {
 
   const slicePreviewFrames = useMemo(
     () =>
-      sliceExportFrames.map((frame) => ({
+      sliceExportPacked.frames.map((frame) => ({
         id: frame.id,
         name: frame.name,
-        rect: frame.rect,
+        rect: { x: frame.x, y: frame.y, w: frame.width, h: frame.height },
       })),
-    [sliceExportFrames],
+    [sliceExportPacked.frames],
   );
   const makerPreviewFrames = useMemo(
     () =>
@@ -1038,14 +1332,14 @@ export function SpriteEditorApp() {
 
   const sliceAtlasFrames = useMemo(
     () =>
-      sliceExportFrames.map((frame) => ({
+      sliceExportPacked.frames.map((frame) => ({
         name: frame.name,
-        x: frame.rect.x,
-        y: frame.rect.y,
-        w: frame.rect.w,
-        h: frame.rect.h,
+        x: frame.x,
+        y: frame.y,
+        w: frame.width,
+        h: frame.height,
       })),
-    [sliceExportFrames],
+    [sliceExportPacked.frames],
   );
 
   const makerAtlasJsonFrames = useMemo(
@@ -1062,26 +1356,30 @@ export function SpriteEditorApp() {
 
   const sliceJson = useMemo(
     () =>
-      sliceImage && sliceExportFrames.length > 0
+      sliceImage && sliceExportPacked.frames.length > 0
         ? buildAtlasJson(
             sliceAtlasFrames,
             `${sanitizeFrameName(sliceName)}.png`,
-            sliceImage.width,
-            sliceImage.height,
+            sliceExportPacked.width,
+            sliceExportPacked.height,
             sliceResolvedAnimations.animations,
             {
               align: alignFrames,
               anchor: spriteAnchor,
               animationSettings: sliceResolvedAnimations.settings,
+              ...slicePackingOptions,
             },
           )
         : null,
     [
       alignFrames,
       sliceAtlasFrames,
-      sliceExportFrames,
+      sliceExportPacked.frames.length,
+      sliceExportPacked.height,
+      sliceExportPacked.width,
       sliceImage,
       sliceName,
+      slicePackingOptions,
       sliceResolvedAnimations,
       spriteAnchor,
     ],
@@ -1089,7 +1387,7 @@ export function SpriteEditorApp() {
 
   const makerJson = useMemo(
     () =>
-      makerExportAtlasFrames.length > 0
+      makerExportPacked.frames.length > 0
         ? buildAtlasJson(
             makerAtlasJsonFrames,
             `${sanitizeFrameName(makerName)}.png`,
@@ -1100,16 +1398,18 @@ export function SpriteEditorApp() {
               align: alignFrames,
               anchor: spriteAnchor,
               animationSettings: makerResolvedAnimations.settings,
+              ...makerPackingOptions,
             },
           )
         : null,
     [
       alignFrames,
       makerAtlasJsonFrames,
-      makerExportAtlasFrames.length,
+      makerExportPacked.frames.length,
       makerExportPacked.height,
       makerExportPacked.width,
       makerName,
+      makerPackingOptions,
       makerResolvedAnimations,
       spriteAnchor,
     ],
@@ -1152,28 +1452,73 @@ export function SpriteEditorApp() {
         )
       : Math.max(1, Math.round(numberValue(previewZoom, 2)));
 
-  const makerAnimationSource = useMemo(
+  const makerExportCanvas = useMemo(
     () =>
-      renderAtlasCanvas(makerExportAtlasFrames, {
-        width: makerExportPacked.width,
-        height: makerExportPacked.height,
-      }),
+      makerExportAtlasFrames.length > 0
+        ? renderAtlasCanvas(makerExportAtlasFrames, {
+            width: makerExportPacked.width,
+            height: makerExportPacked.height,
+          })
+        : null,
+    [makerExportAtlasFrames, makerExportPacked.height, makerExportPacked.width],
+  );
+
+  const sliceExportCropFrames = useMemo<CroppedAtlasFrame[]>(() => {
+    if (slicePacking !== 'compact' || !sliceImage) {
+      return [];
+    }
+    const sourceById = new Map(
+      sliceExportFrames.map((frame) => [frame.id, frame.rect]),
+    );
+    return sliceExportPacked.frames.flatMap((frame) => {
+      const sourceRect = sourceById.get(frame.id);
+      if (!sourceRect) {
+        return [];
+      }
+      return [
+        {
+          source: sliceImage.image,
+          sourceRect,
+          x: frame.x,
+          y: frame.y,
+          width: frame.width,
+          height: frame.height,
+        },
+      ];
+    });
+  }, [sliceExportFrames, sliceExportPacked.frames, sliceImage, slicePacking]);
+
+  const sliceCompactCanvas = useMemo(
+    () =>
+      slicePacking === 'compact' &&
+      sliceImage &&
+      sliceExportCropFrames.length > 0
+        ? renderCroppedAtlasCanvas(sliceExportCropFrames, {
+            width: sliceExportPacked.width,
+            height: sliceExportPacked.height,
+          })
+        : null,
     [
-      makerExportAtlasFrames,
-      makerExportPacked.height,
-      makerExportPacked.width,
+      sliceExportCropFrames,
+      sliceExportPacked.height,
+      sliceExportPacked.width,
+      sliceImage,
+      slicePacking,
     ],
   );
 
+  const sliceAtlasSource: CanvasImageSource | null =
+    slicePacking === 'compact' ? sliceCompactCanvas : sliceImage?.image ?? null;
+
   const animationSource =
-    mode === 'slice' ? sliceImage?.image ?? null : makerAnimationSource;
+    mode === 'slice' ? sliceAtlasSource : makerExportCanvas;
 
   const selectedPreviewIndex = useMemo(() => {
     if (mode === 'slice') {
       const selectedId = sliceFrames[sliceSelected]?.id;
       return Math.max(
         0,
-        sliceExportFrames.findIndex((frame) => frame.id === selectedId),
+        sliceExportPacked.frames.findIndex((frame) => frame.id === selectedId),
       );
     }
     const selectedId = makerFrames[makerSelected]?.id;
@@ -1186,10 +1531,20 @@ export function SpriteEditorApp() {
     makerFrames,
     makerSelected,
     mode,
-    sliceExportFrames,
+    sliceExportPacked.frames,
     sliceFrames,
     sliceSelected,
   ]);
+
+  const makerSelectionId = makerFrames[makerSelected]?.id;
+  const makerSelectedPacked = useMemo(
+    () =>
+      makerExportPacked.frames.find((frame) => frame.id === makerSelectionId) ?? null,
+    [makerExportPacked.frames, makerSelectionId],
+  );
+  const makerStageSelectedIndex = makerExportPacked.frames.findIndex(
+    (frame) => frame.id === makerSelectionId,
+  );
 
   const totalFrameCount = mode === 'slice' ? sliceFrames.length : makerFrames.length;
   const selectedFrameCount =
@@ -1206,6 +1561,7 @@ export function SpriteEditorApp() {
       : selectedFrame
         ? makerFinalNameById.get(selectedFrame.id) ?? selectedFrame.name
         : '';
+  const activeAtlasName = (mode === 'slice' ? sliceName : makerName).trim();
   const activeAtlasKey = sanitizeFrameName(mode === 'slice' ? sliceName : makerName);
 
   const renameSelectedFrame = useCallback(
@@ -1556,14 +1912,26 @@ export function SpriteEditorApp() {
         setExcludedMakerIds(new Set());
         setMakerName(entry.name);
         setMakerColumns(String(columns));
-        setMakerPadding(String(padding));
+        const packingMeta = parseAtlasPackingMeta(entry.json.meta);
+        if (packingMeta?.mode === 'compact') {
+          setMakerPacking('compact');
+          setMakerPadding(String(packingMeta.padding ?? padding));
+          setMakerMaxWidth(packingMeta.maxWidth !== undefined ? String(packingMeta.maxWidth) : '');
+        } else {
+          setMakerPacking('grid');
+          setMakerColumns(String(packingMeta?.columns ?? columns));
+          setMakerPadding(String(packingMeta?.padding ?? padding));
+          setMakerMaxWidth('512');
+        }
         setMakerAnimations(drafts);
         setAlignFrames(true);
         setLoadedAtlas({ name: entry.name, version: entry.version });
         if (drafts?.[0]) {
           setFps(drafts[0].frameRate);
         }
-        showNotice(`已载入图集 ${entry.name}（${loadedFrames.length} 帧）`);
+        showNotice(
+          `已载入图集 ${entry.name}（${loadedFrames.length} 帧${packingMeta?.mode === 'compact' ? ' · 紧凑装箱' : ''}）`,
+        );
       } catch (error) {
         showNotice(error instanceof Error ? error.message : '载入图集失败');
       }
@@ -1631,10 +1999,15 @@ export function SpriteEditorApp() {
       setExcludedMakerIds(mappedExcluded);
       setMakerSelected(0);
       setMakerName(sliceName);
+      setMakerPacking(slicePacking);
+      if (slicePacking === 'compact') {
+        setMakerPadding(slicePackPadding);
+        setMakerMaxWidth(slicePackMaxWidth);
+      }
       setMakerAnimations(mappedDrafts);
       setLoadedAtlas(null);
       showNotice(
-        `已送入制作器：${loadedFrames.length} 帧，保留名称、顺序、排除与动画设置`,
+        `已送入制作器：${loadedFrames.length} 帧，保留名称、顺序、排除、动画设置${slicePacking === 'compact' ? '与紧凑装箱参数' : ''}`,
       );
     } catch (error) {
       showNotice(error instanceof Error ? error.message : '送入制作器失败');
@@ -1647,6 +2020,9 @@ export function SpriteEditorApp() {
     sliceFrames,
     sliceImage,
     sliceName,
+    slicePackMaxWidth,
+    slicePackPadding,
+    slicePacking,
   ]);
 
   const toggleSliceExport = useCallback((id: string) => {
@@ -1716,7 +2092,11 @@ export function SpriteEditorApp() {
       showNotice('请至少选择一帧用于导出。');
       return;
     }
-    const name = sanitizeFrameName(mode === 'slice' ? sliceName : makerName);
+    if (!activeAtlasName) {
+      showNotice('请先填写图集名称。');
+      return;
+    }
+    const name = activeAtlasKey;
     const files: Record<string, Uint8Array> = {};
     if (mode === 'slice') {
       if (!sliceImage) {
@@ -1759,17 +2139,30 @@ export function SpriteEditorApp() {
     }
     downloadBlob(zipSync(files, { level: 6 }), `${name}-frames.zip`);
   }, [
+    activeAtlasKey,
+    activeAtlasName,
     makerExportAtlasFrames,
     makerJson,
-    makerName,
     mode,
     selectedFrameCount,
     showNotice,
     sliceExportFrames,
     sliceImage,
     sliceJson,
-    sliceName,
   ]);
+
+  const activeAtlasImageData = useCallback((): string => {
+    if (mode === 'slice') {
+      if (!sliceImage) {
+        return '';
+      }
+      if (slicePacking === 'compact') {
+        return sliceCompactCanvas?.toDataURL('image/png') ?? '';
+      }
+      return imageDataUrlFromElement(sliceImage.image);
+    }
+    return makerExportCanvas?.toDataURL('image/png') ?? '';
+  }, [makerExportCanvas, mode, sliceCompactCanvas, sliceImage, slicePacking]);
 
   const downloadAtlasZip = useCallback(() => {
     const json = mode === 'slice' ? sliceJson : makerJson;
@@ -1781,17 +2174,12 @@ export function SpriteEditorApp() {
       showNotice('图集校验存在错误，请先修复。');
       return;
     }
-    const name = sanitizeFrameName(mode === 'slice' ? sliceName : makerName);
-    let atlasImage = '';
-    if (mode === 'slice' && sliceImage) {
-      atlasImage = imageDataUrlFromElement(sliceImage.image);
-    } else if (mode === 'make') {
-      const canvas = renderAtlasCanvas(makerExportAtlasFrames, {
-        width: makerExportPacked.width,
-        height: makerExportPacked.height,
-      });
-      atlasImage = canvas?.toDataURL('image/png') ?? '';
+    if (!activeAtlasName) {
+      showNotice('请先填写图集名称。');
+      return;
     }
+    const name = activeAtlasKey;
+    const atlasImage = activeAtlasImageData();
     if (!atlasImage) {
       showNotice('图集图片尚未生成。');
       return;
@@ -1825,21 +2213,23 @@ export function SpriteEditorApp() {
     }
     downloadBlob(zipSync(files, { level: 6 }), `${name}.zip`);
   }, [
-    makerExportAtlasFrames,
-    makerExportPacked.height,
-    makerExportPacked.width,
+    activeAtlasImageData,
+    activeAtlasKey,
+    activeAtlasName,
     makerJson,
-    makerName,
     mode,
     showNotice,
     sliceExportFrames,
     sliceImage,
     sliceJson,
-    sliceName,
   ]);
 
   const saveAtlas = useCallback(async () => {
     const json = mode === 'slice' ? sliceJson : makerJson;
+    if (!activeAtlasName) {
+      showNotice('请先填写图集名称。');
+      return;
+    }
     const outputName = activeAtlasKey;
     if (!json || !outputName) {
       showNotice('没有可保存的图集。');
@@ -1849,16 +2239,7 @@ export function SpriteEditorApp() {
       showNotice('图集校验存在错误，请先修复。');
       return;
     }
-    let imageData = '';
-    if (mode === 'slice' && sliceImage) {
-      imageData = imageDataUrlFromElement(sliceImage.image);
-    } else if (mode === 'make') {
-      const canvas = renderAtlasCanvas(makerExportAtlasFrames, {
-        width: makerExportPacked.width,
-        height: makerExportPacked.height,
-      });
-      imageData = canvas?.toDataURL('image/png') ?? '';
-    }
+    const imageData = activeAtlasImageData();
     if (!imageData) {
       showNotice('图集图片尚未生成。');
       return;
@@ -1902,6 +2283,9 @@ export function SpriteEditorApp() {
         }
         result = await postAtlas(true);
       }
+      if (result.response.status === 409 && result.data.code === 'version_conflict') {
+        await refreshAtlasLibrary(true);
+      }
       if (!result.response.ok || !result.data.ok) {
         throw new Error(result.data.error || '保存失败');
       }
@@ -1919,16 +2303,14 @@ export function SpriteEditorApp() {
       setSaving(false);
     }
   }, [
+    activeAtlasImageData,
     activeAtlasKey,
+    activeAtlasName,
     loadedAtlas,
-    makerExportAtlasFrames,
-    makerExportPacked.height,
-    makerExportPacked.width,
     makerJson,
     mode,
     refreshAtlasLibrary,
     showNotice,
-    sliceImage,
     sliceJson,
   ]);
 
@@ -1938,7 +2320,6 @@ export function SpriteEditorApp() {
   };
 
   const sliceFrame = sliceFrames[sliceSelected];
-  const makerFrame = makerPacked.frames[makerSelected];
   const activeJson = mode === 'slice' ? sliceJson : makerJson;
   const atlasIssues = useMemo(
     () => (activeJson ? validateAtlasDocument(activeJson) : []),
@@ -2168,6 +2549,51 @@ export function SpriteEditorApp() {
 
               <section className="sprite-section">
                 <h2>输出</h2>
+                <div className="sprite-field">
+                  <span>排布方式</span>
+                  <div className="sprite-segmented">
+                    <button
+                      type="button"
+                      className={slicePacking === 'grid' ? 'active' : ''}
+                      onClick={() => setSlicePacking('grid')}
+                    >
+                      固定网格
+                    </button>
+                    <button
+                      type="button"
+                      className={slicePacking === 'compact' ? 'active' : ''}
+                      onClick={() => setSlicePacking('compact')}
+                    >
+                      紧凑装箱
+                    </button>
+                  </div>
+                </div>
+                {slicePacking === 'compact' ? (
+                  <>
+                    <div className="sprite-field-grid">
+                      <Field label="间距 / 外边距 px" value={slicePackPadding} onChange={setSlicePackPadding} />
+                      <Field label="最大宽度 px（空=自动）" value={slicePackMaxWidth} onChange={setSlicePackMaxWidth} />
+                    </div>
+                    {slicePackMaxWidthInvalid ? (
+                      <p className="sprite-hint is-warning">
+                        最大宽度必须为正数，当前按自动处理。
+                      </p>
+                    ) : null}
+                    {slicePackMaxWidthClamped ? (
+                      <p className="sprite-hint is-warning">
+                        最大宽度小于单帧宽度 + 间距，已自动放宽至{' '}
+                        {sliceExportPacked.layout?.maxWidth} px。
+                      </p>
+                    ) : null}
+                    <p className="sprite-hint">
+                      紧凑模式只重排选中的帧，切分预览仍显示原表；导出、保存、校验与动画预览共用紧凑结果。
+                    </p>
+                  </>
+                ) : (
+                  <p className="sprite-hint">
+                    固定网格：沿用原表矩形位置直接映射导出（保留偏移与间距）。
+                  </p>
+                )}
                 <label className="sprite-field">
                   <span>图集名称</span>
                   <input
@@ -2175,6 +2601,9 @@ export function SpriteEditorApp() {
                     onChange={(event) => setSliceName(event.target.value)}
                   />
                 </label>
+                {!sliceName.trim() ? (
+                  <p className="sprite-hint is-warning">请填写图集名称后再导出或保存。</p>
+                ) : null}
                 {sliceName.trim() && sanitizeFrameName(sliceName) !== sliceName.trim() ? (
                   <p className="sprite-hint is-warning">
                     导出文件名：{sanitizeFrameName(sliceName)}.png（非法 / 非 ASCII 字符已按规则编码）
@@ -2184,6 +2613,9 @@ export function SpriteEditorApp() {
                   当前 {sliceFrames.length} 帧 · 导出 {selectedSliceFrames.length} 帧
                   {sliceMethod === 'grid' && sliceImage
                     ? ` · ${gridConfig.frameWidth} × ${gridConfig.frameHeight}`
+                    : ''}
+                  {selectedSliceFrames.length > 0
+                    ? ` · 输出 ${sliceExportPacked.width} × ${sliceExportPacked.height}`
                     : ''}
                 </p>
                 <button type="button" className="sprite-button wide" onClick={exportFramesZip}>
@@ -2227,22 +2659,69 @@ export function SpriteEditorApp() {
               </section>
               <section className="sprite-section">
                 <h2>打包设置</h2>
-                <div className="sprite-field-grid">
-                  <Field label="列数" value={makerColumns} onChange={setMakerColumns} />
-                  <Field label="间距 px" value={makerPadding} onChange={setMakerPadding} />
+                <div className="sprite-field">
+                  <span>排布方式</span>
+                  <div className="sprite-segmented">
+                    <button
+                      type="button"
+                      className={makerPacking === 'grid' ? 'active' : ''}
+                      onClick={() => setMakerPacking('grid')}
+                    >
+                      固定网格
+                    </button>
+                    <button
+                      type="button"
+                      className={makerPacking === 'compact' ? 'active' : ''}
+                      onClick={() => setMakerPacking('compact')}
+                    >
+                      紧凑装箱
+                    </button>
+                  </div>
                 </div>
+                {makerPacking === 'compact' ? (
+                  <>
+                    <div className="sprite-field-grid">
+                      <Field label="间距 / 外边距 px" value={makerPadding} onChange={setMakerPadding} />
+                      <Field label="最大宽度 px（空=自动）" value={makerMaxWidth} onChange={setMakerMaxWidth} />
+                    </div>
+                    {makerMaxWidthInvalid ? (
+                      <p className="sprite-hint is-warning">
+                        最大宽度必须为正数，当前按自动处理。
+                      </p>
+                    ) : null}
+                    {makerPackMaxWidthClamped ? (
+                      <p className="sprite-hint is-warning">
+                        最大宽度小于单帧宽度 + 间距，已自动放宽至{' '}
+                        {makerExportPacked.layout?.maxWidth} px。
+                      </p>
+                    ) : null}
+                    <p className="sprite-hint">
+                      按高度降序逐行紧凑排布；预览、导出、校验与保存共用同一份选中帧打包结果。
+                    </p>
+                  </>
+                ) : (
+                  <div className="sprite-field-grid">
+                    <Field label="列数" value={makerColumns} onChange={setMakerColumns} />
+                    <Field label="间距 px" value={makerPadding} onChange={setMakerPadding} />
+                  </div>
+                )}
                 <label className="sprite-field">
                   <span>图集名称</span>
                   <input value={makerName} onChange={(event) => setMakerName(event.target.value)} />
                 </label>
+                {!makerName.trim() ? (
+                  <p className="sprite-hint is-warning">请填写图集名称后再导出或保存。</p>
+                ) : null}
                 {makerName.trim() && sanitizeFrameName(makerName) !== makerName.trim() ? (
                   <p className="sprite-hint is-warning">
                     导出文件名：{sanitizeFrameName(makerName)}.png（非法 / 非 ASCII 字符已按规则编码）
                   </p>
                 ) : null}
                 <p className="sprite-hint">
-                  {makerFrames.length} 帧 · 导出 {selectedMakerFrames.length} 帧 · 输出{' '}
-                  {makerExportPacked.width} × {makerExportPacked.height}
+                  {makerFrames.length} 帧 · 导出 {selectedMakerFrames.length} 帧 ·{' '}
+                  {selectedMakerFrames.length > 0
+                    ? `输出 ${makerExportPacked.width} × ${makerExportPacked.height}`
+                    : '尚未选择导出帧'}
                 </p>
                 <button type="button" className="sprite-button wide" onClick={exportFramesZip}>
                   下载选中帧 PNG ZIP
@@ -2272,18 +2751,30 @@ export function SpriteEditorApp() {
               <EmptyStage text="载入一张精灵表开始切分" />
             )
           ) : makerFrames.length > 0 ? (
-            <>
-              <AtlasCanvas
-                frames={makerAtlasFrames}
-                size={{ width: makerPacked.width, height: makerPacked.height }}
-                selected={makerSelected}
+            makerExportAtlasFrames.length > 0 ? (
+              <>
+                <AtlasCanvas
+                  frames={makerExportAtlasFrames}
+                  size={{
+                    width: makerExportPacked.width || 1,
+                    height: makerExportPacked.height || 1,
+                  }}
+                  selected={makerStageSelectedIndex}
+                />
+                <div className="sprite-stage-caption">
+                  {makerSelectedPacked
+                    ? `${makerSelectedPacked.name} · x${makerSelectedPacked.x} y${makerSelectedPacked.y} · ${makerSelectedPacked.width}×${makerSelectedPacked.height}`
+                    : selectedFrame
+                      ? `${makerFinalNameById.get(selectedFrame.id) ?? selectedFrame.name} · 未参与导出`
+                      : '没有帧'}
+                </div>
+              </>
+            ) : (
+              <EmptyStage
+                text="请至少勾选一帧以预览并导出"
+                hint="在右侧帧列表勾选「导出此帧」复选框"
               />
-              <div className="sprite-stage-caption">
-                {makerFrame
-                  ? `${makerFrame.name} · x${makerFrame.x} y${makerFrame.y}`
-                  : '没有帧'}
-              </div>
-            </>
+            )
           ) : (
             <EmptyStage text="添加多张帧图片开始制作精灵表" />
           )}
@@ -2552,6 +3043,14 @@ export function SpriteEditorApp() {
                   ))}
                 </select>
               </label>
+              <label className="sprite-check" title="显示当前帧的前一帧与后一帧半透明叠影">
+                <input
+                  type="checkbox"
+                  checked={onionSkin}
+                  onChange={(event) => setOnionSkin(event.target.checked)}
+                />
+                <span>洋葱皮</span>
+              </label>
             </div>
             {fpsFieldInvalid ? (
               <p className="sprite-hint is-warning">
@@ -2567,6 +3066,11 @@ export function SpriteEditorApp() {
             ) : (
               <p className="sprite-hint">已关闭统一帧画布，动画按每帧原始包围盒播放。</p>
             )}
+            {onionSkin ? (
+              <p className="sprite-hint">
+                洋葱皮：红色叠影为前一帧，蓝色叠影为后一帧；循环动画首尾相接，非循环动画首尾不跨界，单帧不显示叠影。
+              </p>
+            ) : null}
             <AnimationPreview
               source={animationSource}
               frames={animationFrames}
@@ -2577,6 +3081,8 @@ export function SpriteEditorApp() {
               sourceSize={animationSourceSize}
               zoom={effectivePreviewZoom}
               animations={activeResolvedAnimations.animations}
+              animationSettings={activeResolvedAnimations.settings}
+              onionSkin={onionSkin}
             />
             {Object.keys(activeResolvedAnimations.animations).length > 0 ? (
               <p className="sprite-hint">
@@ -2742,7 +3248,11 @@ export function SpriteEditorApp() {
                           ) : null}
                         </div>
                         {members.length === 0 ? (
-                          <p className="sprite-hint">尚未添加成员，可从下方选择帧。</p>
+                          <p className="sprite-hint">
+                            {draft.frameIds.length > 0
+                              ? '成员均未参与当前导出，保存时不会写入该动画；请检查帧排除状态。'
+                              : '尚未添加成员，可从下方选择帧；无成员的动画不会写入图集。'}
+                          </p>
                         ) : (
                           <div className="sprite-member-list">
                             {members.map((member, memberIndex) => (
@@ -2833,11 +3343,17 @@ function Field({
   );
 }
 
-function EmptyStage({ text }: { text: string }) {
+function EmptyStage({
+  text,
+  hint = '拖入图片或使用左侧按钮载入',
+}: {
+  text: string;
+  hint?: string;
+}) {
   return (
     <div className="sprite-empty">
       <strong>{text}</strong>
-      <span>拖入图片或使用左侧按钮载入</span>
+      <span>{hint}</span>
     </div>
   );
 }

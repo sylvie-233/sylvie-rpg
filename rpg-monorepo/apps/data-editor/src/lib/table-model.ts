@@ -1,24 +1,32 @@
 import type {
+  CraftingRecipeDef,
   EnemyActionDef,
   EnemyDef,
   EnemyPhaseDef,
   ItemDef,
   ItemKind,
   SkillDef,
+  ShopDef,
+  ShopEntry,
   StatKey,
   Stats,
   StatusApplicationDef,
 } from '@sylvie/types';
 
-export type TableKind = 'items' | 'skills' | 'enemies';
+export type TableKind = 'items' | 'skills' | 'enemies' | 'shops' | 'recipes';
+
+/** 支持 CSV 导入导出与批量数值编辑的数值表 */
+export type CsvTableKind = 'items' | 'skills' | 'enemies';
 
 export interface DataTables {
   items: Record<string, ItemDef>;
   skills: Record<string, SkillDef>;
   enemies: Record<string, EnemyDef>;
+  shops: Record<string, ShopDef>;
+  recipes: Record<string, CraftingRecipeDef>;
 }
 
-export type TableEntry = ItemDef | SkillDef | EnemyDef;
+export type TableEntry = ItemDef | SkillDef | EnemyDef | ShopDef | CraftingRecipeDef;
 
 export interface ReferenceOption {
   id: string;
@@ -30,6 +38,8 @@ export interface DataReferences {
   skills: ReferenceOption[];
   enemies: ReferenceOption[];
   statuses: ReferenceOption[];
+  /** 内容包中可推导出的旗帜名，供自动补全使用 */
+  flags?: ReferenceOption[];
 }
 
 export interface DataResources {
@@ -37,18 +47,30 @@ export interface DataResources {
   enemySprites: string[];
 }
 
-export const TABLE_KINDS: readonly TableKind[] = ['items', 'skills', 'enemies'];
+export const TABLE_KINDS: readonly TableKind[] = [
+  'items',
+  'skills',
+  'enemies',
+  'shops',
+  'recipes',
+];
+
+export const CSV_TABLE_KINDS: readonly CsvTableKind[] = ['items', 'skills', 'enemies'];
 
 export const TABLE_LABELS: Record<TableKind, string> = {
   items: '物品',
   skills: '技能',
   enemies: '敌人',
+  shops: '商店',
+  recipes: '配方',
 };
 
 export const TABLE_FILES: Record<TableKind, string> = {
   items: 'items.json',
   skills: 'skills.json',
   enemies: 'enemies.json',
+  shops: 'shops.json',
+  recipes: 'recipes.json',
 };
 
 export const ELEMENTS = ['physical', 'fire', 'ice', 'thunder', 'holy', 'dark'] as const;
@@ -185,10 +207,83 @@ export const ENEMY_FIELDS: readonly FieldDef[] = [
   { key: 'description', label: '描述', type: 'textarea' },
 ];
 
+export const SHOP_FIELDS: readonly FieldDef[] = [
+  { key: 'id', label: 'ID', type: 'text', hint: '保存时作为数据键' },
+  { key: 'name', label: '名称', type: 'text' },
+  {
+    key: 'restock',
+    label: '补货周期',
+    type: 'select',
+    options: [
+      { value: 'never', label: '不补货（never）' },
+      { value: 'daily', label: '每日补货（daily）' },
+    ],
+    optional: true,
+    hint: '缺省 never',
+  },
+  {
+    key: 'buyMultiplier',
+    label: '购买价格倍率',
+    type: 'number',
+    min: 0.01,
+    step: 0.05,
+    hint: '缺省 1，必须大于 0',
+  },
+  {
+    key: 'sellMultiplier',
+    label: '出售价格倍率',
+    type: 'number',
+    min: 0.01,
+    step: 0.05,
+    hint: '缺省 0.5，必须大于 0',
+  },
+  {
+    key: 'stockGroup',
+    label: '共享库存组',
+    type: 'text',
+    optional: true,
+    hint: '同组商店共享库存；缺省按商店 ID 独立',
+  },
+  {
+    key: 'currencyItemId',
+    label: '特殊货币物品',
+    type: 'text',
+    optional: true,
+    hint: '缺省使用金币；可从物品下拉提示中选择',
+  },
+];
+
+export const RECIPE_FIELDS: readonly FieldDef[] = [
+  { key: 'id', label: 'ID', type: 'text', hint: '保存时作为数据键' },
+  { key: 'name', label: '名称', type: 'text' },
+  { key: 'description', label: '描述', type: 'textarea' },
+  { key: 'category', label: '分类', type: 'text', optional: true },
+  { key: 'gold', label: '金币消耗', type: 'number', min: 0, step: 1, hint: '缺省 0' },
+  {
+    key: 'unlockLevel',
+    label: '解锁等级',
+    type: 'number',
+    min: 1,
+    step: 1,
+    optional: true,
+    hint: '队长达到该等级后解锁；必须为正整数',
+  },
+  {
+    key: 'unlockFlag',
+    label: '解锁旗帜',
+    type: 'text',
+    optional: true,
+    hint: '需要该旗帜为 true；可从旗帜下拉提示中选择',
+  },
+  { key: 'unlockHint', label: '解锁提示', type: 'text', optional: true },
+];
+
 export const FIELDS: Record<TableKind, readonly FieldDef[]> = {
   items: ITEM_FIELDS,
   skills: SKILL_FIELDS,
   enemies: ENEMY_FIELDS,
+  shops: SHOP_FIELDS,
+  recipes: RECIPE_FIELDS,
 };
 
 /** 非顶层标量、在界面中单独编辑的字段 */
@@ -196,10 +291,16 @@ export const LIST_FIELDS: Record<TableKind, readonly string[]> = {
   items: ['stats', 'curesStatuses'],
   skills: ['inflicts'],
   enemies: ['stats', 'actions', 'drops', 'phases'],
+  shops: ['items'],
+  recipes: ['output', 'materials'],
 };
 
 export function isTableKind(value: string): value is TableKind {
   return (TABLE_KINDS as readonly string[]).includes(value);
+}
+
+export function isCsvTableKind(kind: TableKind): kind is CsvTableKind {
+  return (CSV_TABLE_KINDS as readonly string[]).includes(kind);
 }
 
 function emptyStats(): Stats {
@@ -233,6 +334,24 @@ export function createEntry(kind: TableKind, id: string): TableEntry {
       power: 1,
       icon: 'physical',
     } satisfies SkillDef;
+  }
+  if (kind === 'shops') {
+    return {
+      id,
+      name: '新商店',
+      restock: 'never',
+      items: [],
+    } satisfies ShopDef;
+  }
+  if (kind === 'recipes') {
+    return {
+      id,
+      name: '新配方',
+      description: '',
+      output: { itemId: '', count: 1 },
+      materials: [],
+      gold: 0,
+    } satisfies CraftingRecipeDef;
   }
   return {
     id,
@@ -489,12 +608,140 @@ export function nextPhaseId(phases: EnemyPhaseDef[]): string {
   return candidate;
 }
 
+function normalizeShopEntry(id: string, raw: ShopDef): ShopDef {
+  const record: Record<string, unknown> = { ...asRecord(raw as TableEntry) };
+  record.id = id.trim();
+  record.name = typeof record.name === 'string' ? record.name.trim() : '';
+  // 保留非法 restock 值，交给校验统一报告；缺省表示 never
+  if (record.restock === undefined) {
+    delete record.restock;
+  }
+  for (const key of ['buyMultiplier', 'sellMultiplier'] as const) {
+    if (!(key in record)) {
+      continue;
+    }
+    const value = record[key];
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      record[key] = value;
+    } else {
+      delete record[key];
+    }
+  }
+  for (const key of ['stockGroup', 'currencyItemId'] as const) {
+    if (!(key in record)) {
+      continue;
+    }
+    const value = record[key];
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      if (trimmed) {
+        record[key] = trimmed;
+      } else {
+        delete record[key];
+      }
+    } else {
+      delete record[key];
+    }
+  }
+  const rawItems = Array.isArray(record.items) ? record.items : [];
+  const legacyItemIds = Array.isArray(record.itemIds) ? record.itemIds : [];
+  const sourceItems: unknown[] =
+    rawItems.length > 0 ? rawItems : legacyItemIds.map((itemId) => ({ itemId }));
+  const items: ShopEntry[] = [];
+  for (const rawItem of sourceItems) {
+    if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) {
+      continue;
+    }
+    const itemSource = rawItem as Record<string, unknown>;
+    const entry: ShopEntry = {
+      itemId: typeof itemSource.itemId === 'string' ? itemSource.itemId.trim() : '',
+    };
+    if (
+      typeof itemSource.price === 'number' &&
+      Number.isFinite(itemSource.price)
+    ) {
+      entry.price = itemSource.price;
+    }
+    if (
+      typeof itemSource.stock === 'number' &&
+      Number.isFinite(itemSource.stock)
+    ) {
+      entry.stock = itemSource.stock;
+    }
+    items.push(entry);
+  }
+  // 旧版 itemIds 在读取/保存时统一纳入 items，规范化后移除旧字段
+  record.items = items;
+  delete record.itemIds;
+  return record as unknown as ShopDef;
+}
+
+function normalizeRecipeEntry(id: string, raw: CraftingRecipeDef): CraftingRecipeDef {
+  const record: Record<string, unknown> = { ...asRecord(raw as TableEntry) };
+  record.id = id.trim();
+  record.name = typeof record.name === 'string' ? record.name.trim() : '';
+  record.description = typeof record.description === 'string' ? record.description.trim() : '';
+  for (const key of ['category', 'unlockFlag', 'unlockHint'] as const) {
+    if (!(key in record)) {
+      continue;
+    }
+    const value = record[key];
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      if (trimmed) {
+        record[key] = trimmed;
+      } else {
+        delete record[key];
+      }
+    } else {
+      delete record[key];
+    }
+  }
+  const rawOutput =
+    record.output && typeof record.output === 'object' && !Array.isArray(record.output)
+      ? (record.output as Record<string, unknown>)
+      : {};
+  record.output = {
+    itemId: typeof rawOutput.itemId === 'string' ? rawOutput.itemId.trim() : '',
+    count:
+      typeof rawOutput.count === 'number' && Number.isFinite(rawOutput.count)
+        ? rawOutput.count
+        : 0,
+  };
+  const rawMaterials = Array.isArray(record.materials) ? record.materials : [];
+  const materials: { itemId: string; count: number }[] = [];
+  for (const rawMaterial of rawMaterials) {
+    if (!rawMaterial || typeof rawMaterial !== 'object' || Array.isArray(rawMaterial)) {
+      continue;
+    }
+    const material = rawMaterial as Record<string, unknown>;
+    materials.push({
+      itemId: typeof material.itemId === 'string' ? material.itemId.trim() : '',
+      count:
+        typeof material.count === 'number' && Number.isFinite(material.count)
+          ? material.count
+          : 0,
+    });
+  }
+  record.materials = materials;
+  for (const key of ['gold', 'unlockLevel'] as const) {
+    if (!(key in record)) {
+      continue;
+    }
+    const value = record[key];
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      delete record[key];
+    }
+  }
+  return record as unknown as CraftingRecipeDef;
+}
+
 export function normalizeEntries(
   kind: TableKind,
   entries: Record<string, TableEntry>,
 ): Record<string, TableEntry> {
   const result: Record<string, TableEntry> = {};
-  for (const [id, raw] of Object.entries(entries)) {
+  for (const [id, raw] of Object.entries(entries ?? {})) {
     const key = id.trim();
     if (!key) {
       continue;
@@ -575,6 +822,12 @@ export function normalizeEntry(kind: TableKind, id: string, raw: TableEntry): Ta
       }
     }
     return skill;
+  }
+  if (kind === 'shops') {
+    return normalizeShopEntry(id, raw as ShopDef);
+  }
+  if (kind === 'recipes') {
+    return normalizeRecipeEntry(id, raw as CraftingRecipeDef);
   }
   const enemy = { ...source, id: id.trim() } as unknown as EnemyDef;
   enemy.name = (enemy.name ?? '').trim();
@@ -662,6 +915,7 @@ export function mergeReferencesWithTables(
       tables.enemies as Record<string, TableEntry> | undefined,
     ),
     statuses: references.statuses,
+    flags: references.flags,
   };
 }
 
@@ -680,7 +934,7 @@ export function validateEntries(
   const icons = resources ? new Set(resources.icons) : null;
   const sprites = resources ? new Set(resources.enemySprites) : null;
 
-  for (const [key, entry] of Object.entries(entries)) {
+  for (const [key, entry] of Object.entries(entries ?? {})) {
     const label = `${TABLE_LABELS[kind]}「${key || '未命名'}」`;
     if (!key.trim()) {
       issues.push(`${TABLE_LABELS[kind]}存在空 ID`);
@@ -889,6 +1143,172 @@ export function validateEntries(
         }
       });
     }
+
+    if (kind === 'shops') {
+      const rawShop = entry as unknown as Record<string, unknown>;
+      if (
+        rawShop.restock !== undefined &&
+        rawShop.restock !== 'never' &&
+        rawShop.restock !== 'daily'
+      ) {
+        issues.push(
+          `${label} 的补货周期无效：${String(rawShop.restock)}（仅支持 never / daily）`,
+        );
+      }
+      for (const [fieldKey, fieldLabel] of [
+        ['buyMultiplier', '购买价格倍率'],
+        ['sellMultiplier', '出售价格倍率'],
+      ] as const) {
+        const value = rawShop[fieldKey];
+        if (
+          value !== undefined &&
+          (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)
+        ) {
+          issues.push(`${label} 的${fieldLabel}必须大于 0`);
+        }
+      }
+      if (rawShop.stockGroup !== undefined && typeof rawShop.stockGroup !== 'string') {
+        issues.push(`${label} 的共享库存组必须是字符串`);
+      }
+      if (rawShop.currencyItemId !== undefined) {
+        if (typeof rawShop.currencyItemId !== 'string') {
+          issues.push(`${label} 的特殊货币物品必须是字符串`);
+        } else {
+          const currencyId = rawShop.currencyItemId.trim();
+          if (currencyId && !itemIds.has(currencyId)) {
+            issues.push(`${label} 的货币物品不存在：${currencyId}`);
+          }
+        }
+      }
+      if (rawShop.items !== undefined && !Array.isArray(rawShop.items)) {
+        issues.push(`${label} 的商品列表必须是数组`);
+      }
+      if (rawShop.itemIds !== undefined && !Array.isArray(rawShop.itemIds)) {
+        issues.push(`${label} 的旧版商品列表 itemIds 必须是数组`);
+      }
+      const rawItems = Array.isArray(rawShop.items) ? rawShop.items : [];
+      const legacyItemIds = Array.isArray(rawShop.itemIds) ? rawShop.itemIds : [];
+      const effectiveItems: unknown[] =
+        rawItems.length > 0 ? rawItems : legacyItemIds.map((itemId) => ({ itemId }));
+      const seenItemIds = new Set<string>();
+      effectiveItems.forEach((rawItem, index) => {
+        const itemLabel = `${label} 的第 ${index + 1} 个商品`;
+        if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) {
+          issues.push(`${itemLabel}配置无效`);
+          return;
+        }
+        const itemRecord = rawItem as Record<string, unknown>;
+        const itemId = typeof itemRecord.itemId === 'string' ? itemRecord.itemId.trim() : '';
+        if (!itemId) {
+          issues.push(`${itemLabel}缺少物品 ID`);
+        } else {
+          if (!itemIds.has(itemId)) {
+            issues.push(`${label} 的商品不存在：${itemId}`);
+          }
+          if (seenItemIds.has(itemId)) {
+            issues.push(`${label} 的商品重复：${itemId}`);
+          }
+          seenItemIds.add(itemId);
+        }
+        if (
+          itemRecord.price !== undefined &&
+          (typeof itemRecord.price !== 'number' ||
+            !Number.isFinite(itemRecord.price) ||
+            itemRecord.price <= 0)
+        ) {
+          issues.push(`${label} 的商品价格必须大于 0：${itemId || `#${index + 1}`}`);
+        }
+        if (
+          itemRecord.stock !== undefined &&
+          (typeof itemRecord.stock !== 'number' ||
+            !Number.isFinite(itemRecord.stock) ||
+            !Number.isInteger(itemRecord.stock) ||
+            itemRecord.stock < 0)
+        ) {
+          issues.push(
+            `${label} 的商品库存必须是非负整数：${itemId || `#${index + 1}`}`,
+          );
+        }
+      });
+    }
+
+    if (kind === 'recipes') {
+      const rawRecipe = entry as unknown as Record<string, unknown>;
+      for (const [fieldKey, fieldLabel] of [
+        ['description', '描述'],
+        ['category', '分类'],
+        ['unlockFlag', '解锁旗帜'],
+        ['unlockHint', '解锁提示'],
+      ] as const) {
+        if (rawRecipe[fieldKey] !== undefined && typeof rawRecipe[fieldKey] !== 'string') {
+          issues.push(`${label} 的${fieldLabel}必须是字符串`);
+        }
+      }
+      const rawOutput = rawRecipe.output;
+      if (!rawOutput || typeof rawOutput !== 'object' || Array.isArray(rawOutput)) {
+        issues.push(`${label} 缺少产物配置`);
+      } else {
+        const output = rawOutput as Record<string, unknown>;
+        const outputItemId = typeof output.itemId === 'string' ? output.itemId.trim() : '';
+        if (!outputItemId) {
+          issues.push(`${label} 缺少产物物品`);
+        } else if (!itemIds.has(outputItemId)) {
+          issues.push(`${label} 的产物不存在：${outputItemId}`);
+        }
+        if (
+          typeof output.count !== 'number' ||
+          !Number.isFinite(output.count) ||
+          output.count <= 0
+        ) {
+          issues.push(`${label} 的产物数量必须大于 0`);
+        }
+      }
+      if (
+        rawRecipe.gold !== undefined &&
+        (typeof rawRecipe.gold !== 'number' ||
+          !Number.isFinite(rawRecipe.gold) ||
+          rawRecipe.gold < 0)
+      ) {
+        issues.push(`${label} 的配方金币消耗必须为非负数`);
+      }
+      if (
+        rawRecipe.unlockLevel !== undefined &&
+        (typeof rawRecipe.unlockLevel !== 'number' ||
+          !Number.isFinite(rawRecipe.unlockLevel) ||
+          !Number.isInteger(rawRecipe.unlockLevel) ||
+          rawRecipe.unlockLevel < 1)
+      ) {
+        issues.push(`${label} 的解锁等级必须为正整数`);
+      }
+      if (rawRecipe.materials !== undefined && !Array.isArray(rawRecipe.materials)) {
+        issues.push(`${label} 的材料列表必须是数组`);
+      } else if (rawRecipe.materials === undefined) {
+        issues.push(`${label} 缺少材料列表`);
+      } else {
+        rawRecipe.materials.forEach((rawMaterial, index) => {
+          const materialLabel = `${label} 的第 ${index + 1} 个材料`;
+          if (!rawMaterial || typeof rawMaterial !== 'object' || Array.isArray(rawMaterial)) {
+            issues.push(`${materialLabel}配置无效`);
+            return;
+          }
+          const material = rawMaterial as Record<string, unknown>;
+          const materialId =
+            typeof material.itemId === 'string' ? material.itemId.trim() : '';
+          if (!materialId) {
+            issues.push(`${materialLabel}缺少物品 ID`);
+          } else if (!itemIds.has(materialId)) {
+            issues.push(`${label} 的材料不存在：${materialId}`);
+          }
+          if (
+            typeof material.count !== 'number' ||
+            !Number.isFinite(material.count) ||
+            material.count <= 0
+          ) {
+            issues.push(`${materialLabel}数量必须大于 0`);
+          }
+        });
+      }
+    }
   }
   return issues;
 }
@@ -928,23 +1348,19 @@ export function validateTables(
       referenceOptionsFromEntries(scopedTables.enemies as Record<string, TableEntry> | undefined) ??
       references.enemies,
     statuses: references.statuses,
+    flags: references.flags,
   };
-  return TABLE_KINDS.flatMap((kind) =>
-    validateEntries(
-      kind,
-      tables[kind] as unknown as Record<string, TableEntry>,
-      scopedReferences,
-      resources,
-      scopedTables,
-    ),
-  );
+  return TABLE_KINDS.flatMap((kind) => {
+    const entries = (tables[kind] ?? {}) as unknown as Record<string, TableEntry>;
+    return validateEntries(kind, entries, scopedReferences, resources, scopedTables);
+  });
 }
 
 /* ------------------------------------------------------------------ */
 /* CSV 导入 / 导出                                                      */
 /* ------------------------------------------------------------------ */
 
-export function csvColumns(kind: TableKind): string[] {
+export function csvColumns(kind: CsvTableKind): string[] {
   const columns = FIELDS[kind].map((field) => field.key);
   if (kind !== 'skills') {
     columns.push(...STAT_KEYS.map((statKey) => `stats.${statKey}`));
@@ -986,7 +1402,7 @@ function escapeCell(value: string): string {
   return value;
 }
 
-export function toCsv(kind: TableKind, entries: Record<string, TableEntry>): string {
+export function toCsv(kind: CsvTableKind, entries: Record<string, TableEntry>): string {
   const columns = csvColumns(kind);
   const lines = [columns.join(',')];
   for (const entry of Object.values(entries)) {
@@ -1050,14 +1466,14 @@ function parseBooleanCell(value: string): boolean | undefined {
   return undefined;
 }
 
-const REQUIRED_CSV_FIELDS: Record<TableKind, readonly string[]> = {
+const REQUIRED_CSV_FIELDS: Record<CsvTableKind, readonly string[]> = {
   items: ['name', 'kind', 'icon'],
   skills: ['name', 'kind', 'target', 'element', 'icon'],
   enemies: ['name', 'sprite', 'element'],
 };
 
 export function fromCsv(
-  kind: TableKind,
+  kind: CsvTableKind,
   text: string,
 ): { entries: Record<string, TableEntry>; issues: string[] } {
   const rows = parseCsv(text);

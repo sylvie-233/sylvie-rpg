@@ -40,11 +40,14 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (
       !isRecord(body.tables.items) ||
       !isRecord(body.tables.skills) ||
-      !isRecord(body.tables.enemies)
+      !isRecord(body.tables.enemies) ||
+      !isRecord(body.tables.shops) ||
+      !isRecord(body.tables.recipes)
     ) {
-      return NextResponse.json({ ok: false, issues: ['数据表必须包含 items / skills / enemies'] }, {
-        status: 400,
-      });
+      return NextResponse.json(
+        { ok: false, issues: ['数据表必须包含 items / skills / enemies / shops / recipes'] },
+        { status: 400 },
+      );
     }
     const baseVersion = typeof body.baseVersion === 'string' ? body.baseVersion : undefined;
     const result = await saveTables(body.tables as unknown as DataTables, { baseVersion });

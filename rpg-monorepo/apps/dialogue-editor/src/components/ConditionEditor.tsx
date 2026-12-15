@@ -1,15 +1,19 @@
 'use client';
 
+import { DIALOGUE_CONDITION_MAX_DEPTH } from '@sylvie/types';
 import type { DialogueCondition } from '@sylvie/types';
 
 import { enemyHref, itemHref, questHref } from '@/lib/editor-links';
 
+import { conditionSummary } from '@/lib/dialogue-model';
 import type { DialogueReferences } from '@/lib/dialogue-model';
 
 interface ConditionEditorProps {
   condition: DialogueCondition | undefined;
   references: DialogueReferences;
   onChange: (condition: DialogueCondition | undefined) => void;
+  /** 当前条件所在嵌套层级：根条件为 0，anyOf 子条件逐层 +1 */
+  depth?: number;
 }
 
 type ConditionKind = 'flag' | 'notFlag' | 'item' | 'quest' | 'kills' | 'gold' | 'affinity';
@@ -31,7 +35,32 @@ function clampInteger(value: number | undefined, min: number, fallback: number):
   return Math.max(min, Math.trunc(value));
 }
 
-function clean(condition: DialogueCondition): DialogueCondition | undefined {
+function createBaseCondition(kind: ConditionKind): DialogueCondition {
+  switch (kind) {
+    case 'flag':
+      return { flag: '' };
+    case 'notFlag':
+      return { notFlag: '' };
+    case 'item':
+      return { itemId: '', minItem: 1 };
+    case 'quest':
+      return { questId: '', questStatus: 'active' };
+    case 'kills':
+      return { killEnemyId: '', minKills: 1 };
+    case 'gold':
+      return { minGold: 0 };
+    case 'affinity':
+      return { affinityMemberId: '', minAffinity: 1 };
+  }
+}
+
+function clean(
+  condition: DialogueCondition | undefined,
+  depth = 0,
+): DialogueCondition | undefined {
+  if (!condition) {
+    return undefined;
+  }
   const result: DialogueCondition = {};
   if (condition.flag !== undefined) result.flag = condition.flag;
   if (condition.notFlag !== undefined) result.notFlag = condition.notFlag;
@@ -57,26 +86,77 @@ function clean(condition: DialogueCondition): DialogueCondition | undefined {
     result.affinityMemberId = condition.affinityMemberId;
     result.minAffinity = clampInteger(condition.minAffinity, 0, 1);
   }
+  if (
+    Array.isArray(condition.anyOf) &&
+    depth < DIALOGUE_CONDITION_MAX_DEPTH
+  ) {
+    const children: DialogueCondition[] = [];
+    for (const child of condition.anyOf) {
+      const normalized = clean(child, depth + 1);
+      if (normalized) {
+        children.push(normalized);
+      }
+    }
+    // 保留原本为空的 OR 组以便提示；清空子条件后由 updateAnyOf 移除整个分组
+    if (children.length > 0 || condition.anyOf.length === 0) {
+      result.anyOf = children;
+    }
+  }
   return Object.keys(result).length > 0 ? result : undefined;
+}
+
+function summarizeChild(condition: DialogueCondition): string {
+  const summary = conditionSummary(condition);
+  return summary === '空条件' ? '待填写' : summary;
 }
 
 export function ConditionEditor({
   condition,
   references,
   onChange,
+  depth = 0,
 }: ConditionEditorProps) {
+  const canNest = depth < DIALOGUE_CONDITION_MAX_DEPTH;
+  const anyOfChildren = Array.isArray(condition?.anyOf) ? condition.anyOf : [];
+  const hasAnyOfGroup = condition?.anyOf !== undefined;
+
   const update = (patch: Partial<DialogueCondition>): void => {
-    onChange(clean({ ...condition, ...patch }));
+    onChange(clean({ ...condition, ...patch }, depth));
+  };
+
+  const updateAnyOf = (nextChildren: DialogueCondition[] | undefined): void => {
+    const next: DialogueCondition = { ...(condition ?? {}) };
+    if (!nextChildren || nextChildren.length === 0) {
+      delete next.anyOf;
+    } else {
+      next.anyOf = nextChildren;
+    }
+    onChange(clean(next, depth));
+  };
+
+  const updateAnyOfChild = (
+    index: number,
+    child: DialogueCondition | undefined,
+  ): void => {
+    const nextChildren = anyOfChildren.slice();
+    if (child) {
+      nextChildren[index] = child;
+    } else {
+      nextChildren.splice(index, 1);
+    }
+    updateAnyOf(nextChildren);
+  };
+
+  const addAnyOfChild = (kind: ConditionKind): void => {
+    if (!canNest) {
+      return;
+    }
+    updateAnyOf([...anyOfChildren, createBaseCondition(kind)]);
   };
 
   const addKind = (kind: ConditionKind): void => {
-    if (kind === 'flag') update({ flag: '' });
-    if (kind === 'notFlag') update({ notFlag: '' });
-    if (kind === 'item') update({ itemId: '', minItem: 1 });
-    if (kind === 'quest') update({ questId: '', questStatus: 'active' });
-    if (kind === 'kills') update({ killEnemyId: '', minKills: 1 });
-    if (kind === 'gold') update({ minGold: 0 });
-    if (kind === 'affinity') update({ affinityMemberId: '', minAffinity: 1 });
+    const base = createBaseCondition(kind);
+    update(base);
   };
 
   const removeKind = (kind: ConditionKind): void => {
@@ -94,7 +174,7 @@ export function ConditionEditor({
   };
 
   return (
-    <div className="condition-editor">
+    <div className={`condition-editor${depth > 0 ? ' nested' : ''}`}>
       {condition?.flag !== undefined ? (
         <div className="condition-row">
           <span className="condition-kind">旗帜</span>
@@ -335,10 +415,96 @@ export function ConditionEditor({
           </option>
         ))}
       </select>
-      <div className="reference-hint">
-        旗帜 {references.flags.length} · 物品 {references.items.length} · 任务{' '}
-        {references.quests.length} · 角色 {references.members.length}
+
+      <div className="condition-anyof">
+        <div className="condition-anyof-head">
+          <span className="condition-anyof-title">任一满足（OR）</span>
+          <span className="condition-anyof-meta">
+            {depth === 0
+              ? '至少一个子条件成立，且与上方字段同时满足'
+              : `条件嵌套深度 ${depth} / 最大 ${DIALOGUE_CONDITION_MAX_DEPTH}`}
+          </span>
+        </div>
+        {anyOfChildren.length > 0 ? (
+          <div className="condition-anyof-list">
+            {anyOfChildren.map((child, index) => (
+              <div className="condition-anyof-item" key={index}>
+                <div className="condition-anyof-item-head">
+                  <span className="condition-anyof-index">OR {index + 1}</span>
+                  <span
+                    className="condition-anyof-summary"
+                    title={summarizeChild(child)}
+                  >
+                    {summarizeChild(child)}
+                  </span>
+                  <button
+                    type="button"
+                    className="row-remove"
+                    title="删除此 OR 子条件"
+                    onClick={() => updateAnyOfChild(index, undefined)}
+                  >
+                    ×
+                  </button>
+                </div>
+                <ConditionEditor
+                  condition={child}
+                  references={references}
+                  depth={depth + 1}
+                  onChange={(next) => updateAnyOfChild(index, next)}
+                />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="condition-anyof-empty">
+            {hasAnyOfGroup
+              ? 'OR 条件组为空，运行时按无额外约束处理；可添加子条件或移除该分组。'
+              : '尚未添加 OR 子条件。'}
+          </p>
+        )}
+        {canNest ? (
+          <div className="condition-anyof-actions">
+            <select
+              className="editor-input condition-add"
+              aria-label="添加 OR 子条件"
+              value=""
+              onChange={(event) => {
+                if (event.target.value) {
+                  addAnyOfChild(event.target.value as ConditionKind);
+                }
+              }}
+            >
+              <option value="">+ 添加 OR 子条件</option>
+              {(Object.keys(KIND_LABELS) as ConditionKind[]).map((kind) => (
+                <option key={kind} value={kind}>
+                  {KIND_LABELS[kind]}
+                </option>
+              ))}
+            </select>
+            {hasAnyOfGroup ? (
+              <button
+                type="button"
+                className="mini-button danger"
+                title="移除整个 OR 分组"
+                onClick={() => updateAnyOf(undefined)}
+              >
+                移除 OR 组
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          <p className="condition-anyof-limit">
+            已达到最大嵌套深度 {DIALOGUE_CONDITION_MAX_DEPTH} 层，无法继续添加 OR 子条件。
+          </p>
+        )}
       </div>
+
+      {depth === 0 ? (
+        <div className="reference-hint">
+          旗帜 {references.flags.length} · 物品 {references.items.length} · 任务{' '}
+          {references.quests.length} · 角色 {references.members.length}
+        </div>
+      ) : null}
     </div>
   );
 }

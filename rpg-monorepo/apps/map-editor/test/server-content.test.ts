@@ -5,6 +5,7 @@ import { VersionConflictError } from '@sylvie/rpg-content-tools/editor-io';
 import { describe, expect, it } from 'vitest';
 
 import {
+  buildMapGraph,
   combineVersions,
   createMap,
   createObject,
@@ -50,6 +51,35 @@ describe('服务端内容与版本', () => {
     expect(metaList.length).toBeGreaterThan(0);
     expect(metaList.some((entry) => entry.id === 'village')).toBe(true);
     expect(version).toMatch(/^[a-f0-9]+$/);
+  });
+
+  it('bootstrap 提供对话数据，现有地图可达性与连接图谱无异常', async () => {
+    const bootstrap = await loadEditorBootstrap();
+    expect(Object.keys(bootstrap.dialogues).length).toBeGreaterThan(0);
+    const graph = buildMapGraph(bootstrap.maps, bootstrap.metaList, {
+      dialogues: bootstrap.dialogues,
+      references: bootstrap.references,
+    });
+    expect(graph.stats.mapCount).toBe(bootstrap.maps.length);
+    expect(graph.stats.transitionEdgeCount).toBeGreaterThan(0);
+    expect(graph.stats.brokenEdgeCount).toBe(0);
+    expect(graph.stats.orphanMapCount).toBe(0);
+    expect(graph.stats.duplicateGroupCount).toBe(0);
+    expect(graph.issues).toEqual([]);
+
+    for (const file of bootstrap.maps) {
+      const id = file.fileName.replace(/\.json$/i, '');
+      const meta = bootstrap.metaList.find((entry) => entry.id === id);
+      const reachabilityWarnings = validateMapContent(
+        file.map,
+        bootstrap.references,
+        meta,
+      ).filter(
+        (issue) =>
+          issue.severity === 'warning' && issue.message.includes('可达性'),
+      );
+      expect(reachabilityWarnings, file.fileName).toEqual([]);
+    }
   });
 
   it('写盘前拒绝 error 级内容问题且不写入文件', async () => {

@@ -2,6 +2,7 @@
 
 import { sanitizeFrameName } from '@sylvie/rpg-content-tools';
 import type {
+  AtlasAnimationSetting,
   AtlasAnimationSettings,
   AtlasDocument,
   AtlasFrameEntry,
@@ -42,6 +43,16 @@ export interface PackedFrame extends FrameInput {
   y: number;
 }
 
+export type AtlasPackMode = 'grid' | 'compact';
+
+/** 打包排布元数据；grid 记录列数，compact 记录最大宽度与间距。 */
+export interface PackedAtlasLayout {
+  mode: AtlasPackMode;
+  padding: number;
+  columns?: number;
+  maxWidth?: number;
+}
+
 export interface PackedAtlas {
   width: number;
   height: number;
@@ -51,6 +62,36 @@ export interface PackedAtlas {
   cellHeight: number;
   padding: number;
   frames: PackedFrame[];
+  /** 排布模式；旧调用可忽略，默认按 grid 处理。 */
+  mode?: AtlasPackMode;
+  /** 排布参数与有效宽度限制，便于 UI 与重新打开图集时恢复设置。 */
+  layout?: PackedAtlasLayout;
+}
+
+export interface CompactPackOptions {
+  /** 帧之间以及画布上/左边缘的最小间距；默认 0。 */
+  padding?: number;
+  /** 画布最大宽度；省略或 <= 0 时按帧面积自动估算。小于单帧宽度 + 间距时自动放宽。 */
+  maxWidth?: number;
+}
+
+export interface PackFramesOptions {
+  /** 排布方式；默认 grid（保持旧行为）。 */
+  mode?: AtlasPackMode;
+  /** grid 模式的列数；compact 模式忽略。 */
+  columns?: number;
+  /** 帧间距；compact 模式同时作为上/左外边距。 */
+  padding?: number;
+  /** compact 模式的最大画布宽度。 */
+  maxWidth?: number;
+}
+
+/** 写入 atlas meta.packing 的排布信息，供资产库重新打开时恢复模式与参数。 */
+export interface AtlasPackingMeta {
+  mode: AtlasPackMode;
+  padding?: number;
+  columns?: number;
+  maxWidth?: number;
 }
 
 export type SpriteAnchor =
@@ -67,6 +108,8 @@ export interface AtlasBuildOptions {
   anchor?: SpriteAnchor;
   /** 可选的逐动画播放设置；仅保留 animations 中存在的动画。 */
   animationSettings?: AtlasAnimationSettings;
+  /** 可选排布元数据，写入 meta.packing，便于重新打开图集时恢复排布设置。 */
+  packing?: AtlasPackingMeta;
 }
 
 export interface FramePlacement {
@@ -105,6 +148,16 @@ export function clamp(value: number, min: number, max: number): number {
 
 export function positiveInt(value: number, fallback = 1): number {
   return Number.isFinite(value) ? Math.max(1, Math.round(value)) : fallback;
+}
+
+function nonNegativeInt(value: number | undefined, fallback = 0): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(0, Math.round(value))
+    : fallback;
+}
+
+function positiveDimension(value: number): number {
+  return Number.isFinite(value) ? Math.max(1, Math.round(value)) : 1;
 }
 
 /**
@@ -319,14 +372,27 @@ export function detectSpriteRegions(
   return boxes.sort((a, b) => (a.y === b.y ? a.x - b.x : a.y - b.y));
 }
 
-/** 固定列数排布多帧，输出 atlas 尺寸与每帧位置。 */
+/** 固定列数排布多帧，输出 atlas 尺寸与每帧位置。默认排布方式，行为与旧版一致。 */
 export function packFrames(
   frames: FrameInput[],
   columns: number,
+  padding?: number,
+): PackedAtlas;
+export function packFrames(
+  frames: FrameInput[],
+  options: PackFramesOptions,
+): PackedAtlas;
+export function packFrames(
+  frames: FrameInput[],
+  columnsOrOptions: number | PackFramesOptions,
   padding = 0,
 ): PackedAtlas {
-  const safeColumns = Math.max(1, Math.round(columns));
-  const safePadding = Math.max(0, Math.round(padding));
+  if (typeof columnsOrOptions === 'object' && columnsOrOptions !== null) {
+    return packFramesWithMode(frames, columnsOrOptions);
+  }
+  const columns = columnsOrOptions;
+  const safeColumns = Number.isFinite(columns) ? Math.max(1, Math.round(columns)) : 1;
+  const safePadding = nonNegativeInt(padding, 0);
   const cellWidth = Math.max(1, ...frames.map((frame) => frame.width));
   const cellHeight = Math.max(1, ...frames.map((frame) => frame.height));
   const rows = Math.max(1, Math.ceil(frames.length / safeColumns));
@@ -352,7 +418,168 @@ export function packFrames(
     cellHeight,
     padding: safePadding,
     frames: packed,
+    mode: 'grid',
+    layout: {
+      mode: 'grid',
+      padding: safePadding,
+      columns: safeColumns,
+    },
   };
+}
+
+/**
+ * 紧凑装箱：按高度降序、宽度降序、原始顺序稳定排序后逐行货架排布（shelf）。
+ * - 所有坐标与画布尺寸为整数；输出 frames 保持输入顺序，避免动画帧顺序被打乱；
+ * - padding 作为上/左外边距与帧之间最小间距，画布贴合最后一帧的右/下边缘（与 grid 一致，无额外尾部边距）；
+ * - maxWidth 省略时按帧总面积估算目标宽度；若 maxWidth 小于「单帧最大宽度 + padding」则自动放宽；
+ * - 空输入返回 0×0 画布；相同输入与参数始终得到相同结果。
+ */
+export function packFramesCompact(
+  frames: FrameInput[],
+  options?: CompactPackOptions,
+): PackedAtlas;
+/** 位置参数快捷形式：packFramesCompact(frames, padding, maxWidth)。 */
+export function packFramesCompact(
+  frames: FrameInput[],
+  padding: number,
+  maxWidth?: number,
+): PackedAtlas;
+export function packFramesCompact(
+  frames: FrameInput[],
+  optionsOrPadding: CompactPackOptions | number = {},
+  positionalMaxWidth?: number,
+): PackedAtlas {
+  const options: CompactPackOptions =
+    typeof optionsOrPadding === 'number'
+      ? { padding: optionsOrPadding, maxWidth: positionalMaxWidth }
+      : optionsOrPadding;
+  const safePadding = nonNegativeInt(options.padding, 0);
+  const requestedMaxWidth =
+    typeof options.maxWidth === 'number' &&
+    Number.isFinite(options.maxWidth) &&
+    options.maxWidth > 0
+      ? Math.max(1, Math.round(options.maxWidth))
+      : undefined;
+  if (frames.length === 0) {
+    return {
+      width: 0,
+      height: 0,
+      columns: 0,
+      rows: 0,
+      cellWidth: 0,
+      cellHeight: 0,
+      padding: safePadding,
+      frames: [],
+      mode: 'compact',
+      layout: {
+        mode: 'compact',
+        padding: safePadding,
+        ...(requestedMaxWidth !== undefined ? { maxWidth: requestedMaxWidth } : {}),
+      },
+    };
+  }
+  const normalized = frames.map((frame, index) => ({
+    frame,
+    index,
+    width: positiveDimension(frame.width),
+    height: positiveDimension(frame.height),
+  }));
+  const cellWidth = Math.max(...normalized.map((entry) => entry.width));
+  const cellHeight = Math.max(...normalized.map((entry) => entry.height));
+  const minCanvasWidth = safePadding + cellWidth;
+  const effectiveMaxWidth =
+    requestedMaxWidth !== undefined
+      ? Math.max(requestedMaxWidth, minCanvasWidth)
+      : undefined;
+  let targetWidth: number;
+  if (effectiveMaxWidth !== undefined) {
+    targetWidth = effectiveMaxWidth;
+  } else {
+    const totalCellArea = normalized.reduce(
+      (sum, entry) =>
+        sum + (entry.width + safePadding) * (entry.height + safePadding),
+      0,
+    );
+    targetWidth = Math.max(minCanvasWidth, Math.ceil(Math.sqrt(totalCellArea)));
+  }
+  const sorted = [...normalized].sort(
+    (left, right) =>
+      right.height - left.height ||
+      right.width - left.width ||
+      left.index - right.index,
+  );
+  const placements: (PackedFrame | undefined)[] = new Array(frames.length);
+  let rowStartY = safePadding;
+  let shelfHeight = 0;
+  let cursorX = safePadding;
+  let rowFrameCount = 0;
+  let rows = 0;
+  let columns = 0;
+  let canvasWidth = 0;
+  let canvasHeight = 0;
+  let started = false;
+  const startShelf = (): void => {
+    if (started) {
+      rowStartY += shelfHeight + safePadding;
+    }
+    started = true;
+    cursorX = safePadding;
+    shelfHeight = 0;
+    rowFrameCount = 0;
+    rows += 1;
+  };
+  for (const entry of sorted) {
+    if (!started) {
+      startShelf();
+    } else if (rowFrameCount > 0 && cursorX + entry.width > targetWidth) {
+      startShelf();
+    }
+    const x = cursorX;
+    const y = rowStartY;
+    placements[entry.index] = {
+      ...entry.frame,
+      width: entry.width,
+      height: entry.height,
+      x,
+      y,
+    };
+    cursorX += entry.width + safePadding;
+    shelfHeight = Math.max(shelfHeight, entry.height);
+    rowFrameCount += 1;
+    columns = Math.max(columns, rowFrameCount);
+    canvasWidth = Math.max(canvasWidth, x + entry.width);
+    canvasHeight = Math.max(canvasHeight, y + entry.height);
+  }
+  return {
+    width: canvasWidth,
+    height: canvasHeight,
+    columns,
+    rows,
+    cellWidth,
+    cellHeight,
+    padding: safePadding,
+    frames: placements.filter((frame): frame is PackedFrame => frame !== undefined),
+    mode: 'compact',
+    layout: {
+      mode: 'compact',
+      padding: safePadding,
+      maxWidth: targetWidth,
+    },
+  };
+}
+
+/** 按排布方式选择打包函数；默认 grid，保持已有调用行为。 */
+export function packFramesWithMode(
+  frames: FrameInput[],
+  options: PackFramesOptions = {},
+): PackedAtlas {
+  if (options.mode === 'compact') {
+    return packFramesCompact(frames, {
+      padding: options.padding,
+      maxWidth: options.maxWidth,
+    });
+  }
+  return packFrames(frames, options.columns ?? 1, options.padding ?? 0);
 }
 
 /**
@@ -490,7 +717,46 @@ export function buildAtlasJson(
       format: 'RGBA8888',
       size: { w: width, h: height },
       scale: '1',
+      ...(options.packing ? { packing: options.packing } : {}),
     },
+  };
+}
+
+/** 从图集 meta 中读取并通过校验的 packing 元数据；缺失或格式无效时返回 null。 */
+export function parseAtlasPackingMeta(meta: unknown): AtlasPackingMeta | null {
+  if (typeof meta !== 'object' || meta === null || Array.isArray(meta)) {
+    return null;
+  }
+  const raw = (meta as Record<string, unknown>).packing;
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return null;
+  }
+  const record = raw as Record<string, unknown>;
+  const mode = record.mode;
+  if (mode !== 'grid' && mode !== 'compact') {
+    return null;
+  }
+  const padding =
+    typeof record.padding === 'number' && Number.isFinite(record.padding)
+      ? Math.max(0, Math.round(record.padding))
+      : undefined;
+  const columns =
+    typeof record.columns === 'number' &&
+    Number.isFinite(record.columns) &&
+    record.columns >= 1
+      ? Math.max(1, Math.round(record.columns))
+      : undefined;
+  const maxWidth =
+    typeof record.maxWidth === 'number' &&
+    Number.isFinite(record.maxWidth) &&
+    record.maxWidth > 0
+      ? Math.max(1, Math.round(record.maxWidth))
+      : undefined;
+  return {
+    mode,
+    ...(padding !== undefined ? { padding } : {}),
+    ...(columns !== undefined ? { columns } : {}),
+    ...(maxWidth !== undefined ? { maxWidth } : {}),
   };
 }
 
@@ -527,4 +793,101 @@ export function animationSequence<T extends { name: string }>(
   return (animations[group] ?? [])
     .map((name) => byName.get(name))
     .filter((frame): frame is T => Boolean(frame));
+}
+
+/** 动画设置是否循环：repeat 0 为播放一次，其余（缺省 -1 或正数）视为循环。 */
+export function animationSettingLoops(
+  setting: AtlasAnimationSetting | undefined,
+): boolean {
+  return setting?.repeat !== 0;
+}
+
+export interface OnionSkinNeighbors {
+  previous: number | null;
+  next: number | null;
+}
+
+/**
+ * 计算当前帧在序列中的前一帧 / 后一帧索引。
+ * - 循环序列首尾相接（第 0 帧的前一帧是末帧，末帧的后一帧是第 0 帧）；
+ * - 非循环序列在首尾不越界，返回 null；
+ * - 空序列、单帧与越界索引均返回 null。
+ */
+export function onionSkinNeighbors(
+  index: number,
+  count: number,
+  looping: boolean,
+): OnionSkinNeighbors {
+  if (
+    !Number.isInteger(index) ||
+    !Number.isInteger(count) ||
+    count <= 1 ||
+    index < 0 ||
+    index >= count
+  ) {
+    return { previous: null, next: null };
+  }
+  if (looping) {
+    return {
+      previous: (index - 1 + count) % count,
+      next: (index + 1) % count,
+    };
+  }
+  return {
+    previous: index > 0 ? index - 1 : null,
+    next: index < count - 1 ? index + 1 : null,
+  };
+}
+
+export interface OnionSkinEntry<T> {
+  frame: T;
+  index: number;
+}
+
+export interface ResolvedOnionSkin<T> {
+  looping: boolean;
+  previous: OnionSkinEntry<T> | null;
+  next: OnionSkinEntry<T> | null;
+}
+
+/** 按序列与循环规则解析相邻帧；传入子集帧数组时索引相对子集计算。 */
+export function resolveOnionSkin<T>(
+  frames: T[],
+  index: number,
+  looping: boolean,
+): ResolvedOnionSkin<T> {
+  const neighbors = onionSkinNeighbors(index, frames.length, looping);
+  const previousFrame =
+    neighbors.previous === null ? undefined : frames[neighbors.previous];
+  const nextFrame = neighbors.next === null ? undefined : frames[neighbors.next];
+  return {
+    looping,
+    previous:
+      neighbors.previous !== null && previousFrame !== undefined
+        ? { frame: previousFrame, index: neighbors.previous }
+        : null,
+    next:
+      neighbors.next !== null && nextFrame !== undefined
+        ? { frame: nextFrame, index: neighbors.next }
+        : null,
+  };
+}
+
+/**
+ * 动画预览用的洋葱皮相邻帧解析：先按动画组筛出序列，再根据该组 animationSettings.repeat
+ * 决定首尾是否衔接（「全部帧」默认循环）。
+ */
+export function resolveAnimationOnionSkin<T extends { name: string }>(
+  frames: T[],
+  animations: Record<string, string[]> | undefined,
+  group: string,
+  index: number,
+  animationSettings?: AtlasAnimationSettings,
+): ResolvedOnionSkin<T> {
+  const sequence = animationSequence(frames, animations, group);
+  const looping =
+    group && animations?.[group] !== undefined
+      ? animationSettingLoops(animationSettings?.[group])
+      : true;
+  return resolveOnionSkin(sequence, index, looping);
 }

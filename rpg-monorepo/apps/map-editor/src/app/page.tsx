@@ -14,6 +14,7 @@ export default async function Page() {
         tilesetMeta={bootstrap.tilesetMeta}
         initialReferences={bootstrap.references}
         initialVersions={bootstrap.versions}
+        initialDialogues={bootstrap.dialogues}
         tilesetImageUrl="/api/tileset-image"
       />
     );

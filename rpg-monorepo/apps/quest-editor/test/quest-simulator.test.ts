@@ -90,6 +90,7 @@ function linksWithTriggers(): QuestFlowLinks {
         boss: true,
       },
     ],
+    cutscenes: [],
     companions: [],
     initial: [],
   };

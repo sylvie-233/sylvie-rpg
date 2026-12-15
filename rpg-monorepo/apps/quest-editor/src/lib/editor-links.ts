@@ -13,6 +13,8 @@ export const DIALOGUE_EDITOR_URL =
   process.env.NEXT_PUBLIC_DIALOGUE_EDITOR_URL ?? 'http://localhost:5176';
 export const ACHIEVEMENT_EDITOR_URL =
   process.env.NEXT_PUBLIC_ACHIEVEMENT_EDITOR_URL ?? 'http://localhost:5180';
+export const CUTSCENE_EDITOR_URL =
+  process.env.NEXT_PUBLIC_CUTSCENE_EDITOR_URL ?? 'http://localhost:5181';
 
 export function dialogueHref(dialogueId: string, nodeId?: string): string {
   const query = new URLSearchParams({ dialogue: dialogueId });
@@ -24,4 +26,8 @@ export function dialogueHref(dialogueId: string, nodeId?: string): string {
 
 export function achievementHref(achievementId: string): string {
   return `${ACHIEVEMENT_EDITOR_URL}/?id=${encodeURIComponent(achievementId)}`;
+}
+
+export function cutsceneHref(cutsceneId: string): string {
+  return `${CUTSCENE_EDITOR_URL}/?id=${encodeURIComponent(cutsceneId)}`;
 }

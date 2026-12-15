@@ -41,6 +41,12 @@ const references: CutsceneReferences = {
   maps: [{ id: 'forest', name: '森林' }],
   speakers: ['旁白'],
   characters: [{ id: 'hero', name: '艾琳' }],
+  items: [{ id: 'herb', name: '药草' }],
+  quests: [{ id: 'main_moon', name: '月之泪' }],
+  encounters: [{ id: 'boss_treant', name: 'boss_treant' }],
+  shops: [{ id: 'village_shop', name: '月见道具店' }],
+  puzzles: [{ id: 'moon_gate', name: '月蚀符文' }],
+  cutscenes: [{ id: 'demo', name: '示例演出' }],
 };
 
 const media: CutsceneMediaItem[] = [

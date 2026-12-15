@@ -48,6 +48,8 @@ export const BATCH_FIELDS: Record<TableKind, readonly BatchFieldDef[]> = {
   items: ITEM_BATCH_FIELDS,
   skills: SKILL_BATCH_FIELDS,
   enemies: ENEMY_BATCH_FIELDS,
+  shops: [],
+  recipes: [],
 };
 
 export const BATCH_OPERATION_LABELS: Record<BatchOperation, string> = {
