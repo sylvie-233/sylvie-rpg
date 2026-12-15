@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type {
   CharacterDef,
+  DialogueCondition,
   EnemyDef,
   ItemDef,
   MapMeta,
@@ -307,6 +308,70 @@ describe('内容包校验', () => {
     expect(warnings.length).toBeGreaterThan(0);
     expect(warnings.every((issue) => issue.code.startsWith('asset.'))).toBe(true);
   });
+
+  it('递归校验对话条件 anyOf 的引用、空数组与空子条件', () => {
+    const content = makeContent();
+    content.dialogues.hello!.nodes.start!.condition = {
+      anyOf: [
+        { itemId: 'missing-item' },
+        {
+          anyOf: [
+            { questId: 'missing-quest' },
+            { killEnemyId: 'missing-enemy' },
+            { affinityMemberId: 'missing-character' },
+          ],
+        },
+      ],
+    };
+    content.dialogues.hello!.nodes.bye = {
+      text: '再见。',
+      condition: { anyOf: [] },
+    };
+    content.dialogues.hello!.nodes.start!.choices = [
+      { label: '空子条件', condition: { anyOf: [{}] } },
+    ];
+    const issues = validateContentPack(content);
+    const errors = issues.filter((issue) => issue.severity === 'error');
+    const warnings = issues.filter((issue) => issue.severity === 'warning');
+    expect(errors.map((issue) => issue.code)).toEqual(
+      expect.arrayContaining([
+        'condition.item',
+        'condition.quest',
+        'condition.enemy',
+        'condition.affinity',
+      ]),
+    );
+    expect(errors.some((issue) => issue.path.includes('.anyOf[1].anyOf[0]'))).toBe(true);
+    expect(warnings.some((issue) => issue.code === 'condition.anyOf.empty')).toBe(true);
+    expect(warnings.some((issue) => issue.code === 'condition.anyOf.emptyChild')).toBe(true);
+  });
+
+  it('对话条件 anyOf 校验非数组与最大嵌套深度', () => {
+    const nonArray = makeContent();
+    nonArray.dialogues.hello!.nodes.start!.condition = {
+      anyOf: 'invalid',
+    } as unknown as DialogueCondition;
+    const nonArrayIssues = validateContentPack(nonArray);
+    expect(nonArrayIssues.some((issue) => issue.code === 'condition.anyOf.type')).toBe(true);
+
+    const wrap = (depth: number): DialogueCondition => {
+      let condition: DialogueCondition = { flag: 'leaf' };
+      for (let index = 0; index < depth; index += 1) {
+        condition = { anyOf: [condition] };
+      }
+      return condition;
+    };
+    const withinDepth = makeContent();
+    withinDepth.dialogues.hello!.nodes.start!.condition = wrap(4);
+    expect(
+      validateContentPack(withinDepth).some((issue) => issue.code === 'condition.anyOf.depth'),
+    ).toBe(false);
+
+    const tooDeep = makeContent();
+    tooDeep.dialogues.hello!.nodes.start!.condition = wrap(5);
+    const depthIssues = validateContentPack(tooDeep);
+    expect(depthIssues.some((issue) => issue.code === 'condition.anyOf.depth')).toBe(true);
+  });
 });
 
 describe('线性对话 DSL', () => {
@@ -403,6 +468,24 @@ describe('JSON Schema 内容校验', () => {
     const parsed = parseContentPack({ id: 'broken' });
     expect(parsed.content).toBeNull();
     expect(parsed.issues.some((issue) => issue.code === 'schema')).toBe(true);
+  });
+
+  it('JSON Schema 接受递归 anyOf 条件并拒绝非数组', () => {
+    const content = makeContent();
+    content.dialogues.hello!.nodes.start!.condition = {
+      flag: 'gate',
+      anyOf: [
+        { itemId: 'herb', minItem: 1 },
+        { anyOf: [{ minGold: 10 }, { affinityMemberId: 'hero', minAffinity: 3 }] },
+      ],
+    };
+    expect(validateContentPackShape(content)).toEqual({ valid: true, issues: [] });
+
+    const broken = structuredClone(content) as unknown as {
+      dialogues: Record<string, { nodes: Record<string, { condition?: unknown }> }>;
+    };
+    broken.dialogues.hello!.nodes.start!.condition = { anyOf: 'invalid' };
+    expect(validateContentPackShape(broken).valid).toBe(false);
   });
 });
 

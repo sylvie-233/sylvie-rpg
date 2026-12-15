@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type {
   CharacterDef,
+  DialogueCondition,
   DialogueDef,
   EnemyDef,
   ItemDef,
@@ -278,6 +279,96 @@ describe('通用会话引擎（不依赖月影物语内容）', () => {
     expect(state.gold).toBe(10);
     expect(state.currentMap).toBe('village');
     expect(state.quests.quest1?.status).toBe('active');
+  });
+
+  it('对话条件 anyOf 支持基础匹配、嵌套、AND 组合与空数组语义', () => {
+    const createSession = (condition: DialogueCondition): RpgSession => {
+      const content: RpgContentPack = {
+        ...CONTENT,
+        dialogues: {
+          ...CONTENT.dialogues,
+          condition_route: {
+            id: 'condition_route',
+            entry: 'route',
+            nodes: {
+              route: {
+                text: '',
+                condition,
+                next: 'matched',
+                fallback: 'missed',
+              },
+              matched: { text: '条件满足' },
+              missed: { text: '条件不满足' },
+            },
+          },
+        },
+      };
+      const session = new RpgSession(content, { now: () => 1000 });
+      session.newGame();
+      return session;
+    };
+    const resolveText = (
+      condition: DialogueCondition,
+      setup: (session: RpgSession) => void = () => undefined,
+    ): string | undefined => {
+      const session = createSession(condition);
+      setup(session);
+      session.startDialogue('condition_route');
+      return session.buildSnapshot(true, [], false).dialogue?.text;
+    };
+    const setFlags = (session: RpgSession, flags: Record<string, boolean>): void => {
+      Object.assign(session.getState()!.flags, flags);
+    };
+
+    const nested: DialogueCondition = {
+      anyOf: [
+        { flag: 'a' },
+        { anyOf: [{ flag: 'b' }, { flag: 'c' }] },
+      ],
+    };
+    expect(resolveText(nested)).toBe('条件不满足');
+    expect(resolveText(nested, (s) => setFlags(s, { a: true }))).toBe('条件满足');
+    expect(resolveText(nested, (s) => setFlags(s, { b: true }))).toBe('条件满足');
+    expect(resolveText(nested, (s) => setFlags(s, { c: true }))).toBe('条件满足');
+
+    // 条件自身字段与 anyOf 是 AND 关系
+    const andCondition: DialogueCondition = {
+      flag: 'gate',
+      anyOf: [{ flag: 'a' }, { flag: 'b' }],
+    };
+    expect(resolveText(andCondition, (s) => setFlags(s, { a: true }))).toBe(
+      '条件不满足',
+    );
+    expect(
+      resolveText(andCondition, (s) => setFlags(s, { gate: true, a: true })),
+    ).toBe('条件满足');
+    expect(
+      resolveText(andCondition, (s) => setFlags(s, { gate: true, b: true })),
+    ).toBe('条件满足');
+    expect(resolveText(andCondition, (s) => setFlags(s, { gate: true }))).toBe(
+      '条件不满足',
+    );
+
+    // 子条件内的金币、物品等字段沿用原有语义
+    const childFields: DialogueCondition = {
+      anyOf: [{ minGold: 15 }, { itemId: 'herb', minItem: 2 }],
+    };
+    expect(resolveText(childFields)).toBe('条件不满足');
+    expect(resolveText(childFields, (s) => { s.getState()!.gold = 15; })).toBe(
+      '条件满足',
+    );
+    expect(
+      resolveText(childFields, (s) => {
+        s.getState()!.inventory[0]!.count = 2;
+      }),
+    ).toBe('条件满足');
+
+    // 空数组按无额外约束处理
+    expect(resolveText({ anyOf: [] })).toBe('条件满足');
+    expect(
+      resolveText({ flag: 'gate', anyOf: [] }, (s) => setFlags(s, { gate: true })),
+    ).toBe('条件满足');
+    expect(resolveText({ flag: 'gate', anyOf: [] })).toBe('条件不满足');
   });
 
   it('对话效果、成就与图鉴都走通用模块', () => {

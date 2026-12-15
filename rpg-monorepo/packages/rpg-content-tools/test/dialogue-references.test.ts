@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import type { DialogueDef, GameEffect, PuzzleDef, RpgContentPack } from '@sylvie/types';
+import type {
+  DialogueCondition,
+  DialogueDef,
+  GameEffect,
+  PuzzleDef,
+  RpgContentPack,
+} from '@sylvie/types';
 
 import {
   buildContentReferences,
@@ -198,5 +204,145 @@ describe('validateDialogueReferences 扩展校验', () => {
     const sets = referenceSetsFromIndex(index);
     expect(sets.puzzles).toEqual(['gate']);
     expect(sets.puzzleSwitches).toEqual({ gate: ['sun', 'moon'] });
+  });
+
+  it('递归校验 anyOf 子条件的引用、必填值与羁绊', () => {
+    const valid = singleDialogue({
+      text: 'OR 引用',
+      condition: {
+        anyOf: [
+          { itemId: 'herb', minItem: 1 },
+          {
+            anyOf: [
+              { questId: 'main', questStatus: 'active' },
+              { killEnemyId: 'slime', minKills: 2 },
+              { affinityMemberId: 'selene', minAffinity: 10 },
+            ],
+          },
+        ],
+      },
+      choices: [
+        {
+          label: 'OR',
+          condition: { anyOf: [{ itemId: 'herb' }, { questId: 'main' }] },
+        },
+      ],
+    });
+    expect(validateDialogueReferences(valid, BASE_SETS)).toEqual([]);
+
+    const invalid = singleDialogue({
+      text: 'OR 非法',
+      condition: {
+        anyOf: [
+          { itemId: 'missing-item' },
+          {
+            anyOf: [
+              { questId: 'missing-quest' },
+              { killEnemyId: 'missing-enemy', minKills: 1 },
+              { affinityMemberId: 'missing-member' },
+            ],
+          },
+          { flag: '  ', itemId: '' },
+        ],
+      },
+    });
+    const messages = validateDialogueReferences(invalid, BASE_SETS).map(
+      (issue) => issue.message,
+    );
+    expect(messages).toContain('items 引用了不存在的内容：missing-item');
+    expect(messages).toContain('quests 引用了不存在的内容：missing-quest');
+    expect(messages).toContain('enemies 引用了不存在的内容：missing-enemy');
+    expect(messages).toContain('characters 引用了不存在的内容：missing-member');
+    expect(messages).toContain('旗帜不能为空');
+    expect(messages).toContain('物品不能为空');
+  });
+
+  it('报告 anyOf 非数组、空数组、空子条件与嵌套深度', () => {
+    const nonArray = singleDialogue({
+      text: '非数组',
+      condition: { anyOf: 'bad' } as unknown as DialogueCondition,
+    });
+    expect(
+      validateDialogueReferences(nonArray, BASE_SETS).some(
+        (issue) => issue.severity === 'error' && issue.message.includes('anyOf 必须是条件数组'),
+      ),
+    ).toBe(true);
+
+    const empty = singleDialogue({
+      text: '空组',
+      condition: { anyOf: [] },
+    });
+    const emptyIssues = validateDialogueReferences(empty, BASE_SETS);
+    expect(emptyIssues).toEqual([
+      expect.objectContaining({
+        severity: 'warning',
+        message: expect.stringContaining('anyOf（任一满足）条件组为空'),
+      }),
+    ]);
+
+    const emptyChild = singleDialogue({
+      text: '空子条件',
+      condition: { anyOf: [{}] },
+    });
+    const emptyChildIssues = validateDialogueReferences(emptyChild, BASE_SETS);
+    expect(
+      emptyChildIssues.some(
+        (issue) =>
+          issue.severity === 'warning' && issue.message.includes('为空条件（恒成立）'),
+      ),
+    ).toBe(true);
+
+    const wrap = (depth: number): DialogueCondition => {
+      let condition: DialogueCondition = { flag: 'leaf' };
+      for (let index = 0; index < depth; index += 1) {
+        condition = { anyOf: [condition] };
+      }
+      return condition;
+    };
+    const within = singleDialogue({ text: '深度内', condition: wrap(4) });
+    expect(validateDialogueReferences(within, BASE_SETS)).toEqual([]);
+    const tooDeep = singleDialogue({ text: '超深', condition: wrap(5) });
+    expect(
+      validateDialogueReferences(tooDeep, BASE_SETS).some(
+        (issue) => issue.severity === 'error' && issue.message.includes('最大深度 4'),
+      ),
+    ).toBe(true);
+  });
+
+  it('collectFlags 递归收集 anyOf 子条件与效果中的旗帜', () => {
+    const dialogue: Record<string, DialogueDef> = {
+      demo: {
+        id: 'demo',
+        entry: 'start',
+        nodes: {
+          start: {
+            text: '',
+            condition: {
+              anyOf: [
+                { flag: 'nested_flag_a' },
+                { anyOf: [{ notFlag: 'nested_flag_b' }] },
+              ],
+            },
+            effects: [{ type: 'setFlag', flag: 'effect_flag' }],
+          },
+        },
+      },
+    };
+    const content = {
+      items: {},
+      quests: {},
+      shops: {},
+      encounters: {},
+      enemies: {},
+      characters: {},
+      maps: {},
+      dialogues: dialogue,
+      skills: {},
+      achievements: [],
+    } as unknown as RpgContentPack;
+    const references = buildContentReferences(content);
+    expect(references.flags).toEqual(
+      expect.arrayContaining(['nested_flag_a', 'nested_flag_b', 'effect_flag']),
+    );
   });
 });

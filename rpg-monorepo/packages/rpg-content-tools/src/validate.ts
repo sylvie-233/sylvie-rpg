@@ -1,3 +1,4 @@
+import { DIALOGUE_CONDITION_MAX_DEPTH } from '@sylvie/types';
 import type {
   AchievementCondition,
   CutsceneDef,
@@ -87,7 +88,15 @@ export function validateContentPack(
     }
   };
 
-  const checkCondition = (condition: DialogueCondition, path: string): void => {
+  const checkCondition = (
+    condition: DialogueCondition,
+    path: string,
+    depth = 0,
+  ): void => {
+    if (!condition || typeof condition !== 'object' || Array.isArray(condition)) {
+      error('condition.type', path, '对话条件格式无效');
+      return;
+    }
     if (condition.itemId && !hasItem(condition.itemId)) {
       error('condition.item', path, `对话条件引用了不存在的物品：${condition.itemId}`);
     }
@@ -104,6 +113,44 @@ export function validateContentPack(
         `羁绊条件引用了不存在的角色：${condition.affinityMemberId}`,
       );
     }
+    if (condition.anyOf === undefined) {
+      return;
+    }
+    if (!Array.isArray(condition.anyOf)) {
+      error('condition.anyOf.type', `${path}.anyOf`, '对话条件 anyOf 必须是条件数组');
+      return;
+    }
+    if (depth >= DIALOGUE_CONDITION_MAX_DEPTH) {
+      error(
+        'condition.anyOf.depth',
+        `${path}.anyOf`,
+        `对话条件 anyOf 嵌套超过最大深度 ${DIALOGUE_CONDITION_MAX_DEPTH}`,
+      );
+      return;
+    }
+    if (condition.anyOf.length === 0) {
+      warn(
+        'condition.anyOf.empty',
+        `${path}.anyOf`,
+        '对话条件 anyOf（任一满足）为空数组，运行时按无额外约束处理',
+      );
+      return;
+    }
+    condition.anyOf.forEach((child, index) => {
+      const childPath = `${path}.anyOf[${index}]`;
+      if (!child || typeof child !== 'object' || Array.isArray(child)) {
+        error('condition.anyOf.item', childPath, 'anyOf 子条件必须是条件对象');
+        return;
+      }
+      if (Object.keys(child).length === 0) {
+        warn(
+          'condition.anyOf.emptyChild',
+          childPath,
+          'anyOf 子条件为空条件（恒成立）',
+        );
+      }
+      checkCondition(child, childPath, depth + 1);
+    });
   };
 
   const checkEffect = (effect: GameEffect, path: string): void => {

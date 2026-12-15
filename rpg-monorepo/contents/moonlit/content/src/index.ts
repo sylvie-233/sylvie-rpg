@@ -12,5 +12,6 @@ export * from './data/items';
 export * from './data/itemSets';
 export * from './data/maps';
 export * from './data/quests';
+export * from './data/recipes';
 export * from './data/shops';
 export * from './data/skills';

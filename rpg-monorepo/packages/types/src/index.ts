@@ -335,7 +335,10 @@ export interface QuestProgress {
 /* 对话与剧情                                                          */
 /* ------------------------------------------------------------------ */
 
-export interface DialogueCondition {
+/** 对话条件 OR 分组（anyOf）的最大嵌套深度：根条件为第 0 层，anyOf 每嵌套一层深度 +1 */
+export const DIALOGUE_CONDITION_MAX_DEPTH = 4;
+
+export type DialogueCondition = {
   flag?: string;
   notFlag?: string;
   itemId?: string;
@@ -348,7 +351,12 @@ export interface DialogueCondition {
   minGold?: number;
   affinityMemberId?: string;
   minAffinity?: number;
-}
+  /**
+   * 任一满足（OR）分组：非空时至少一个子条件成立；为空数组时按无额外约束处理。
+   * 与条件自身的其它字段仍为 AND 关系；子条件可递归包含 anyOf。
+   */
+  anyOf?: DialogueCondition[];
+};
 
 export type GameEffect =
   | { type: 'giveItem'; itemId: string; count: number }

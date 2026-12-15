@@ -1262,6 +1262,13 @@
                         },
                         "minAffinity": {
                           "type": "number"
+                        },
+                        "anyOf": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/definitions/alias-c2e596c731bb"
+                          },
+                          "description": "任一满足（OR）分组：非空时至少一个子条件成立；为空数组时按无额外约束处理。 与条件自身的其它字段仍为 AND 关系；子条件可递归包含 anyOf。"
                         }
                       },
                       "additionalProperties": false
@@ -1662,6 +1669,13 @@
                               },
                               "minAffinity": {
                                 "type": "number"
+                              },
+                              "anyOf": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/definitions/alias-c2e596c731bb"
+                                },
+                                "description": "任一满足（OR）分组：非空时至少一个子条件成立；为空数组时按无额外约束处理。 与条件自身的其它字段仍为 AND 关系；子条件可递归包含 anyOf。"
                               }
                             },
                             "additionalProperties": false
@@ -6325,6 +6339,59 @@
       ],
       "additionalProperties": false,
       "description": "新 RPG 项目只需要提供这一份内容包"
+    },
+    "alias-c2e596c731bb": {
+      "type": "object",
+      "properties": {
+        "flag": {
+          "type": "string"
+        },
+        "notFlag": {
+          "type": "string"
+        },
+        "itemId": {
+          "type": "string"
+        },
+        "minItem": {
+          "type": "number"
+        },
+        "questId": {
+          "type": "string"
+        },
+        "questStage": {
+          "type": "number"
+        },
+        "questStatus": {
+          "type": "string",
+          "enum": [
+            "active",
+            "completed"
+          ]
+        },
+        "killEnemyId": {
+          "type": "string"
+        },
+        "minKills": {
+          "type": "number"
+        },
+        "minGold": {
+          "type": "number"
+        },
+        "affinityMemberId": {
+          "type": "string"
+        },
+        "minAffinity": {
+          "type": "number"
+        },
+        "anyOf": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/alias-c2e596c731bb"
+          },
+          "description": "任一满足（OR）分组：非空时至少一个子条件成立；为空数组时按无额外约束处理。 与条件自身的其它字段仍为 AND 关系；子条件可递归包含 anyOf。"
+        }
+      },
+      "additionalProperties": false
     },
     "alias-289dc03c3518": {
       "anyOf": [

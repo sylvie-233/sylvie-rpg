@@ -1,3 +1,4 @@
+import { DIALOGUE_CONDITION_MAX_DEPTH } from '@sylvie/types';
 import type {
   AchievementCondition,
   DialogueCondition,
@@ -53,7 +54,7 @@ function options(
 }
 
 function addConditionFlags(flags: Set<string>, condition: DialogueCondition | undefined): void {
-  if (!condition) {
+  if (!condition || typeof condition !== 'object') {
     return;
   }
   if (condition.flag) {
@@ -61,6 +62,11 @@ function addConditionFlags(flags: Set<string>, condition: DialogueCondition | un
   }
   if (condition.notFlag) {
     flags.add(condition.notFlag);
+  }
+  if (Array.isArray(condition.anyOf)) {
+    for (const child of condition.anyOf) {
+      addConditionFlags(flags, child);
+    }
   }
 }
 
@@ -330,6 +336,13 @@ export function validateDialogueReferences(
   ): void => {
     issues.push({ severity: 'error', dialogueId, nodeId, message });
   };
+  const pushWarning = (
+    dialogueId: string,
+    nodeId: string | undefined,
+    message: string,
+  ): void => {
+    issues.push({ severity: 'warning', dialogueId, nodeId, message });
+  };
   const isBlank = (value: unknown): boolean =>
     typeof value === 'string' && value.trim() === '';
 
@@ -463,8 +476,29 @@ export function validateDialogueReferences(
           }
         }
       };
-      const checkCondition = (condition: DialogueCondition | undefined): void => {
+      const hasConditionField = (condition: DialogueCondition): boolean =>
+        condition.flag !== undefined ||
+        condition.notFlag !== undefined ||
+        condition.itemId !== undefined ||
+        condition.minItem !== undefined ||
+        condition.questId !== undefined ||
+        condition.questStage !== undefined ||
+        condition.questStatus !== undefined ||
+        condition.killEnemyId !== undefined ||
+        condition.minKills !== undefined ||
+        condition.minGold !== undefined ||
+        condition.affinityMemberId !== undefined ||
+        condition.minAffinity !== undefined;
+
+      const checkCondition = (
+        condition: DialogueCondition | undefined,
+        depth = 0,
+      ): void => {
         if (!condition) {
+          return;
+        }
+        if (typeof condition !== 'object' || Array.isArray(condition)) {
+          pushError(dialogueId, nodeId, '对话条件格式无效');
           return;
         }
         checkText(dialogueId, nodeId, '旗帜', condition.flag);
@@ -484,6 +518,40 @@ export function validateDialogueReferences(
         check(dialogueId, nodeId, 'characters', condition.affinityMemberId, {
           requiredIfPresent: true,
           label: '羁绊角色',
+        });
+        if (condition.anyOf === undefined) {
+          return;
+        }
+        if (!Array.isArray(condition.anyOf)) {
+          pushError(dialogueId, nodeId, 'anyOf 必须是条件数组');
+          return;
+        }
+        if (depth >= DIALOGUE_CONDITION_MAX_DEPTH) {
+          pushError(
+            dialogueId,
+            nodeId,
+            `anyOf 嵌套超过最大深度 ${DIALOGUE_CONDITION_MAX_DEPTH}`,
+          );
+          return;
+        }
+        if (condition.anyOf.length === 0) {
+          pushWarning(
+            dialogueId,
+            nodeId,
+            'anyOf（任一满足）条件组为空，运行时按无额外约束处理',
+          );
+          return;
+        }
+        condition.anyOf.forEach((child, index) => {
+          const label = `任一满足（OR）子条件 ${index + 1}`;
+          if (!child || typeof child !== 'object' || Array.isArray(child)) {
+            pushError(dialogueId, nodeId, `${label}不是有效的条件对象`);
+            return;
+          }
+          if (!hasConditionField(child) && child.anyOf === undefined) {
+            pushWarning(dialogueId, nodeId, `${label}为空条件（恒成立）`);
+          }
+          checkCondition(child, depth + 1);
         });
       };
       checkCondition(node.condition);

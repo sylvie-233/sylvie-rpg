@@ -958,6 +958,16 @@ export class RpgSession {
         return false;
       }
     }
+    // anyOf 为空数组或非数组时按无额外约束处理；非空时至少一个子条件成立（子条件递归判断）
+    if (
+      Array.isArray(condition.anyOf) &&
+      condition.anyOf.length > 0 &&
+      !condition.anyOf.some((child) =>
+        child && typeof child === 'object' ? this.checkCondition(child) : false,
+      )
+    ) {
+      return false;
+    }
     return true;
   }
 
