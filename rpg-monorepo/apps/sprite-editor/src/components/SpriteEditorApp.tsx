@@ -7,6 +7,9 @@ import { strToU8, zipSync } from 'fflate';
 import type { AtlasAnimationSettings } from '@sylvie/rpg-content-tools';
 
 import type { AtlasReference } from '@/lib/atlas-references';
+import { frameToPngDataUrl } from '@/lib/media-extract';
+import { SequenceStudio } from '@/components/SequenceStudio';
+import type { StudioMakerPayload } from '@/components/SequenceStudio';
 import type {
   AtlasLibraryEntry,
   AtlasLibraryResponse,
@@ -41,7 +44,7 @@ import type {
   SpriteRect,
 } from '@/lib/sprite-model';
 
-type Mode = 'slice' | 'make';
+type Mode = 'slice' | 'make' | 'studio';
 type SliceMethod = 'grid' | 'auto';
 
 interface LoadedImage {
@@ -2028,6 +2031,55 @@ export function SpriteEditorApp() {
     slicePacking,
   ]);
 
+  const sendStudioToMaker = useCallback(
+    async (payload: StudioMakerPayload): Promise<void> => {
+      const stamp = Date.now();
+      const loadedFrames: LoadedImage[] = [];
+      for (let index = 0; index < payload.frames.length; index += 1) {
+        const frame = payload.frames[index]!;
+        const dataUrl = frameToPngDataUrl(frame);
+        const image = await loadImageUrl(dataUrl);
+        loadedFrames.push({
+          id: `studio-${stamp}-${index}`,
+          name: frame.name,
+          url: dataUrl,
+          image,
+          width: frame.width,
+          height: frame.height,
+        });
+      }
+      const columns = Math.max(1, Math.ceil(Math.sqrt(loadedFrames.length)));
+      const animationName = sanitizeFrameName(payload.name) || 'animation';
+      const draft: AnimationDraft = {
+        id: nextAnimationId(),
+        name: animationName,
+        frameIds: loadedFrames.map((frame) => frame.id),
+        frameRate: String(Math.max(1, Math.round(payload.fps))),
+        repeat: payload.loop ? '-1' : '0',
+        yoyo: false,
+        autoOrder: false,
+      };
+      setMode('make');
+      setMakerFrames(loadedFrames);
+      setMakerSelected(0);
+      setExcludedMakerIds(new Set());
+      setMakerName(sanitizeFrameName(payload.name) || 'sequence');
+      setMakerPacking('grid');
+      setMakerColumns(String(columns));
+      setMakerPadding('0');
+      setMakerMaxWidth('512');
+      setMakerAnimations([draft]);
+      setAlignFrames(true);
+      setSpriteAnchor('top-left');
+      setFps(String(Math.max(1, Math.round(payload.fps))));
+      setLoadedAtlas(null);
+      showNotice(
+        `已接收 ${loadedFrames.length} 帧并生成动画 ${animationName}（${Math.max(1, Math.round(payload.fps))} FPS）`,
+      );
+    },
+    [nextAnimationId, showNotice],
+  );
+
   const toggleSliceExport = useCallback((id: string) => {
     setExcludedSliceIds((previous) => {
       const next = new Set(previous);
@@ -2343,7 +2395,7 @@ export function SpriteEditorApp() {
           <div>
             <strong>精灵表工坊</strong>
             <span>
-              {projectInfo ? `${projectInfo.name} · ` : ''}切分 · 打包 · 动画预览
+              {projectInfo ? `${projectInfo.name} · ` : ''}切分 · 打包 · 视频/GIF 序列帧 · 动画预览
             </span>
           </div>
         </div>
@@ -2362,23 +2414,37 @@ export function SpriteEditorApp() {
           >
             精灵表制作器
           </button>
+          <button
+            type="button"
+            className={mode === 'studio' ? 'active' : ''}
+            onClick={() => setMode('studio')}
+          >
+            视频 / 序列帧工坊
+          </button>
         </div>
         <div className="sprite-header-actions">
           <span className={`sprite-notice${notice ? ' active' : ''}`}>{notice}</span>
-          <button type="button" className="sprite-button" onClick={downloadAtlasZip}>
-            下载 ZIP
-          </button>
-          <button
-            type="button"
-            className="sprite-button primary"
-            onClick={() => void saveAtlas()}
-            disabled={saving}
-          >
-            {saving ? '保存中…' : '保存到项目'}
-          </button>
+          {mode !== 'studio' ? (
+            <>
+              <button type="button" className="sprite-button" onClick={downloadAtlasZip}>
+                下载 ZIP
+              </button>
+              <button
+                type="button"
+                className="sprite-button primary"
+                onClick={() => void saveAtlas()}
+                disabled={saving}
+              >
+                {saving ? '保存中…' : '保存到项目'}
+              </button>
+            </>
+          ) : null}
         </div>
       </header>
 
+      {mode === 'studio' ? (
+        <SequenceStudio onSendToMaker={sendStudioToMaker} showNotice={showNotice} />
+      ) : (
       <main className="sprite-body">
         <aside className="sprite-panel sprite-left">
           <section className="sprite-section">
@@ -3327,6 +3393,7 @@ export function SpriteEditorApp() {
           </section>
         </aside>
       </main>
+      )}
     </div>
   );
 }
