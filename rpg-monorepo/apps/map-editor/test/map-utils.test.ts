@@ -718,6 +718,48 @@ describe('地图数据工具', () => {
     expect(issues.some((issue) => issue.severity === 'error' && issue.message.includes('明雷敌人巡逻路线格式无效'))).toBe(true);
   });
 
+  it('世界地图与快速旅行元数据参与校验', () => {
+    const references: MapEditorReferences = {
+      dialogues: [],
+      items: [],
+      encounters: [],
+      maps: [],
+      flags: ['fast_unlock'],
+      enemies: [],
+      characters: [],
+      sprites: [],
+    };
+    const map = createTestMap();
+    createObject(map, 'spawn', 0, 0);
+    createObject(map, 'waystone', 1, 1);
+    const validMeta: MapMeta = {
+      id: 'test',
+      name: '测试',
+      width: 6,
+      height: 5,
+      safe: true,
+      encounterRate: 0,
+      encounters: [],
+      world: { x: 2, y: 3, region: '测试区' },
+      fastTravel: { name: '测试村', spawn: 'spawn_1', requiresFlag: 'fast_unlock' },
+    };
+    // 生成的 spawn 名称是 spawn_<id>
+    const spawnName = objectLayer(map)!.objects.find((object) => object.type === 'spawn')!.name;
+    validMeta.fastTravel = { name: '测试村', spawn: spawnName, requiresFlag: 'fast_unlock' };
+    expect(validateMapContent(map, references, validMeta)).toEqual([]);
+
+    const invalidMeta: MapMeta = {
+      ...validMeta,
+      world: { x: Number.NaN, y: 1 },
+      fastTravel: { name: '', spawn: 'missing_spawn', requiresFlag: 'unknown_flag' },
+    };
+    const issues = validateMapContent(map, references, invalidMeta);
+    expect(issues.some((issue) => issue.severity === 'error' && issue.message.includes('世界地图坐标'))).toBe(true);
+    expect(issues.some((issue) => issue.severity === 'error' && issue.message.includes('快速旅行名称不能为空'))).toBe(true);
+    expect(issues.some((issue) => issue.severity === 'error' && issue.message.includes('快速旅行出生点不存在'))).toBe(true);
+    expect(issues.some((issue) => issue.message.includes('requiresFlag 未在内容包中出现'))).toBe(true);
+  });
+
   it('版本指纹可组合与解析，非法格式返回 null', () => {
     const token = combineVersions('abc123', 'def456');
     expect(splitVersions(token)).toEqual({

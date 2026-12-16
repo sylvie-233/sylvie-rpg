@@ -6,22 +6,58 @@
     "kind": "main",
     "stages": [
       {
-        "objective": "与村长交谈"
+        "objective": "与村长交谈",
+        "marker": {
+          "mapId": "elder_house",
+          "x": 8,
+          "y": 4,
+          "label": "村长"
+        }
       },
       {
-        "objective": "前往塞琳的家，邀请她同行"
+        "objective": "前往塞琳的家，邀请她同行",
+        "marker": {
+          "mapId": "selene_house",
+          "x": 7,
+          "y": 4,
+          "label": "塞琳"
+        }
       },
       {
-        "objective": "穿过清风平原，前往月影森林"
+        "objective": "穿过清风平原，前往月影森林",
+        "marker": {
+          "mapId": "forest",
+          "x": 2,
+          "y": 18,
+          "label": "月影森林入口"
+        }
       },
       {
-        "objective": "击败森林守护者，取得古老钥匙"
+        "objective": "击败森林守护者，取得古老钥匙",
+        "marker": {
+          "mapId": "forest",
+          "x": 34,
+          "y": 16,
+          "label": "森林守护者"
+        }
       },
       {
-        "objective": "深入幽晶洞窟，击败晶石魔像"
+        "objective": "深入幽晶洞窟，击败晶石魔像",
+        "marker": {
+          "mapId": "cave",
+          "x": 36,
+          "y": 18,
+          "label": "晶石魔像"
+        }
       },
       {
-        "objective": "返回风见村，向村长报告"
+        "objective": "返回风见村，向村长报告",
+        "marker": {
+          "mapId": "elder_house",
+          "x": 8,
+          "y": 4,
+          "label": "村长"
+        }
       }
     ],
     "rewards": {
@@ -42,16 +78,40 @@
     "kind": "main",
     "stages": [
       {
-        "objective": "与村长交谈"
+        "objective": "与村长交谈",
+        "marker": {
+          "mapId": "elder_house",
+          "x": 8,
+          "y": 4,
+          "label": "村长"
+        }
       },
       {
-        "objective": "前往清风平原东侧的星落湖畔，与星见者交谈并取得星见石"
+        "objective": "前往清风平原东侧的星落湖畔，与星见者交谈并取得星见石",
+        "marker": {
+          "mapId": "starlit_lake",
+          "x": 24,
+          "y": 9,
+          "label": "星见者"
+        }
       },
       {
-        "objective": "进入蚀月遗迹，击败蚀月守卫"
+        "objective": "进入蚀月遗迹，击败蚀月守卫",
+        "marker": {
+          "mapId": "eclipse_ruins",
+          "x": 16,
+          "y": 5,
+          "label": "蚀月守卫"
+        }
       },
       {
-        "objective": "返回风见村向村长报告"
+        "objective": "返回风见村向村长报告",
+        "marker": {
+          "mapId": "elder_house",
+          "x": 8,
+          "y": 4,
+          "label": "村长"
+        }
       }
     ],
     "rewards": {
@@ -82,6 +142,12 @@
           "itemId": "forest-herb",
           "count": 3,
           "label": "月见草"
+        },
+        "marker": {
+          "mapId": "village",
+          "x": 11,
+          "y": 23,
+          "label": "草药师"
         }
       }
     ],
@@ -108,6 +174,12 @@
           "type": "flag",
           "flag": "cat_found",
           "label": "找到小猫"
+        },
+        "marker": {
+          "mapId": "plains",
+          "x": 42,
+          "y": 8,
+          "label": "小猫"
         }
       }
     ],

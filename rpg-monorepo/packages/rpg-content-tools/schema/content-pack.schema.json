@@ -1172,6 +1172,32 @@
                         }
                       ],
                       "description": "任务进度显示所需的额外条件"
+                    },
+                    "marker": {
+                      "type": "object",
+                      "properties": {
+                        "mapId": {
+                          "type": "string"
+                        },
+                        "x": {
+                          "type": "number",
+                          "description": "目标格坐标"
+                        },
+                        "y": {
+                          "type": "number"
+                        },
+                        "label": {
+                          "type": "string",
+                          "description": "可选目标名称"
+                        }
+                      },
+                      "required": [
+                        "mapId",
+                        "x",
+                        "y"
+                      ],
+                      "additionalProperties": false,
+                      "description": "地图目标标记与路线引导；缺省不显示标记"
                     }
                   },
                   "required": [
@@ -2323,6 +2349,59 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "world": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number",
+                    "description": "世界地图节点坐标（抽象网格，建议 0–10）"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "region": {
+                    "type": "string",
+                    "description": "所属区域名称，用于世界地图分组与探索度"
+                  },
+                  "icon": {
+                    "type": "string",
+                    "description": "节点图标名"
+                  },
+                  "hidden": {
+                    "type": "boolean",
+                    "description": "隐藏节点（例如室内地图）不显示在世界地图画布上"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y"
+                ],
+                "additionalProperties": false,
+                "description": "世界地图位置与区域"
+              },
+              "fastTravel": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "快速旅行显示名"
+                  },
+                  "spawn": {
+                    "type": "string",
+                    "description": "到达时使用的出生点名"
+                  },
+                  "requiresFlag": {
+                    "type": "string",
+                    "description": "额外解锁条件；仍需先激活本地传送石"
+                  }
+                },
+                "required": [
+                  "name",
+                  "spawn"
+                ],
+                "additionalProperties": false,
+                "description": "快速旅行点配置；缺省表示不可快速旅行"
               }
             },
             "required": [

@@ -55,6 +55,7 @@ import {
 import type { DialogueRunner } from '@sylvie/rpg-narrative';
 
 import { countItem, freeCount, inventoryEntries } from './adapters/inventory';
+import { buildWorldMapView, pickTrackedQuest } from './world-map';
 import { getLearnedSkills, memberStats } from './adapters/stats';
 
 export interface SnapshotInput {
@@ -106,6 +107,7 @@ export function buildUiSnapshot(input: SnapshotInput): UiState {
     content.rules.defaultLocaleId ?? locales[0]?.id ?? 'zh-CN';
   const localeId = input.settings.localeId || defaultLocaleId;
   const branding = content.rules.branding;
+  const questViews = state ? buildQuestViews(content, state) : [];
   const snapshot: UiState = {
     ready: input.ready,
     mode: input.mode,
@@ -126,7 +128,9 @@ export function buildUiSnapshot(input: SnapshotInput): UiState {
     skillTrees: content.skillTrees,
     crafting: state ? buildCraftingViews(content, state) : [],
     enhancements: state ? buildEnhancementViews(content, state) : [],
-    quests: state ? buildQuestViews(content, state) : [],
+    quests: questViews,
+    trackedQuest: pickTrackedQuest(questViews),
+    worldMap: state ? buildWorldMapView(content, state) : undefined,
     affinities: state
       ? buildAffinityViews(
           [...state.party, ...state.reserve],
@@ -308,6 +312,14 @@ function buildQuestViews(content: RpgContentPack, state: GameState): QuestView[]
       objective: progress.status === 'completed' ? '已完成' : (stage?.objective ?? ''),
       requirement,
       rewards: def.rewards,
+      ...(progress.status !== 'completed' && stage?.marker
+        ? {
+            marker: {
+              ...stage.marker,
+              mapName: content.maps[stage.marker.mapId]?.name ?? stage.marker.mapId,
+            },
+          }
+        : {}),
     });
   }
   return views.sort((a, b) => {

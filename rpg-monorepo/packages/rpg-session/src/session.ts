@@ -78,6 +78,7 @@ import {
 import type { CompanionUnlockContext } from '@sylvie/rpg-companion';
 
 import { createNewGamePlusState } from './new-game-plus';
+import { isFastTravelUnlocked } from './world-map';
 import {
   isWorldObjectReady,
   markWorldObjectUsed,
@@ -532,6 +533,48 @@ export class RpgSession {
     this.dialogueRunner.end();
     this.shop = null;
     this.mapDirty = true;
+  }
+
+  /** 快速旅行到已激活传送石的地图（菜单/探索中可用） */
+  fastTravel(mapId: string): boolean {
+    if (!this.state) {
+      return false;
+    }
+    if (this.mode !== 'explore' && this.mode !== 'menu') {
+      return false;
+    }
+    const meta = this.content.maps[mapId];
+    if (!meta || !meta.fastTravel) {
+      this.notify('该地点没有可用的传送点。', 'warning');
+      return false;
+    }
+    if (mapId === this.state.currentMap) {
+      this.notify('已经身处该地点。', 'info');
+      return false;
+    }
+    if (!isFastTravelUnlocked(this.content, this.state, mapId)) {
+      this.notify('尚未激活该地点的传送石。', 'warning');
+      return false;
+    }
+    this.state.currentMap = mapId;
+    this.state.visitedMaps = {
+      ...(this.state.visitedMaps ?? {}),
+      [mapId]: true,
+    };
+    this.state.playerX = 1;
+    this.state.playerY = 1;
+    this.state.updatedAt = this.now();
+    this.mode = 'explore';
+    this.dialogueRunner.end();
+    this.shop = null;
+    this.mapDirty = true;
+    this.pushGameEvent({
+      type: 'enter-world',
+      mapId,
+      spawn: meta.fastTravel.spawn,
+    });
+    this.notify(`已传送至「${meta.name}」。`, 'success');
+    return true;
   }
 
   markMapEntered(): boolean {

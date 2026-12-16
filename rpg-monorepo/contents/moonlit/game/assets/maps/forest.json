@@ -5543,6 +5543,53 @@
               "value": 1000
             }
           ]
+        },
+        {
+          "id": 17,
+          "name": "waystone_forest",
+          "type": "waystone",
+          "x": 656,
+          "y": 592,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "月影森林传送石"
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "world-objects"
+            },
+            {
+              "name": "frame",
+              "type": "string",
+              "value": "waystone"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 18,
+          "name": "waystone",
+          "type": "spawn",
+          "x": 656,
+          "y": 592,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": []
         }
       ],
       "opacity": 1,
@@ -5553,7 +5600,7 @@
     }
   ],
   "nextlayerid": 5,
-  "nextobjectid": 17,
+  "nextobjectid": 19,
   "orientation": "orthogonal",
   "renderorder": "right-down",
   "tiledversion": "1.10.2",

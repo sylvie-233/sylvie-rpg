@@ -10,6 +10,8 @@ import type {
   UiState,
 } from '@sylvie/types';
 
+import { WorldMap } from '@sylvie/rpg-react-hud';
+
 import { SaveSlotsPanel } from './save-slots';
 import { SettingsPanel } from './settings-panel';
 import {
@@ -28,6 +30,7 @@ import {
 } from './ui-kit';
 
 const TABS: { id: MenuTab; label: string; icon: string }[] = [
+  { id: 'map', label: '地图', icon: 'moon-crystal' },
   { id: 'inventory', label: '道具', icon: 'herb' },
   { id: 'skills', label: '技能', icon: 'fire' },
   { id: 'skillTree', label: '天赋', icon: 'buff' },
@@ -138,6 +141,7 @@ export function MainMenu({
           </nav>
 
           <div className="rpg-menu-content">
+            {tab === 'map' ? <MapTab state={state} controller={controller} /> : null}
             {tab === 'inventory' ? <InventoryTab state={state} controller={controller} /> : null}
             {tab === 'skills' ? <SkillsTab state={state} /> : null}
             {tab === 'skillTree' ? (
@@ -1080,6 +1084,25 @@ function CompanionsTab({
         ))}
       </div>
     </div>
+  );
+}
+
+function MapTab({
+  state,
+  controller,
+}: {
+  state: UiState;
+  controller: GameController;
+}) {
+  const t = useTranslate();
+  if (!state.worldMap) {
+    return <EmptyHint>{t('世界地图数据不可用。')}</EmptyHint>;
+  }
+  return (
+    <WorldMap
+      view={state.worldMap}
+      onFastTravel={(mapId) => controller.fastTravel(mapId)}
+    />
   );
 }
 

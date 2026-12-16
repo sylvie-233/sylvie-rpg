@@ -11,7 +11,7 @@
   "tilewidth": 32,
   "tileheight": 32,
   "nextlayerid": 5,
-  "nextobjectid": 14,
+  "nextobjectid": 15,
   "layers": [
     {
       "id": 1,
@@ -3473,6 +3473,19 @@
               "value": 1000
             }
           ]
+        },
+        {
+          "id": 14,
+          "name": "waystone",
+          "type": "spawn",
+          "x": 816,
+          "y": 496,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": []
         }
       ],
       "opacity": 1,

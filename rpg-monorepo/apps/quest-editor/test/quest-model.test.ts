@@ -427,3 +427,52 @@ describe('任务编辑模型', () => {
     ).toBe('未选择敌人');
   });
 });
+
+describe('任务阶段地图标记', () => {
+  it('规范化保留合法标记并过滤缺失 mapId 的标记', () => {
+    const normalized = normalizeQuest('marker_quest', {
+      id: 'marker_quest',
+      title: '带标记任务',
+      kind: 'side',
+      stages: [
+        {
+          objective: '前往村庄',
+          marker: { mapId: 'village', x: 4.6, y: 7.2, label: ' 村口 ' },
+        },
+        { objective: '空标记', marker: { x: 1, y: 1 } },
+      ],
+      rewards: { gold: 0, exp: 0, items: [] },
+    });
+    expect(normalized.stages[0]?.marker).toEqual({
+      mapId: 'village',
+      x: 5,
+      y: 7,
+      label: '村口',
+    });
+    expect(normalized.stages[1]?.marker).toBeUndefined();
+  });
+
+  it('校验地图引用与坐标范围', () => {
+    const base = createQuest('marker_check');
+    base.stages = [
+      {
+        objective: '目标',
+        marker: { mapId: 'village', x: 2, y: 2 },
+      },
+    ];
+    const refs = {
+      items: [],
+      enemies: [],
+      flags: [],
+      maps: [{ id: 'village', name: '村庄', width: 6, height: 5 }],
+    };
+    expect(validateQuest('marker_check', base, refs)).toEqual([]);
+    base.stages = [
+      { objective: '目标', marker: { mapId: 'missing', x: 2, y: 2 } },
+      { objective: '越界', marker: { mapId: 'village', x: 6, y: 5 } },
+    ];
+    const issues = validateQuest('marker_check', base, refs);
+    expect(issues.some((issue) => issue.includes('地图标记引用了不存在的地图：missing'))).toBe(true);
+    expect(issues.some((issue) => issue.includes('地图标记坐标超出地图 village 范围'))).toBe(true);
+  });
+});

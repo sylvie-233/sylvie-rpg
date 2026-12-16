@@ -94,6 +94,12 @@ export function buildQuestReferences(
       name: enemy.name,
     })),
     flags: [...flags].sort(),
+    maps: Object.values(content.maps ?? {}).map((map) => ({
+      id: map.id,
+      name: map.name,
+      width: map.width,
+      height: map.height,
+    })),
   };
 }
 

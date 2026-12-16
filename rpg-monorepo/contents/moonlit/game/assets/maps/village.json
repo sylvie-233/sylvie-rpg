@@ -4360,6 +4360,19 @@
             }
           ],
           "point": true
+        },
+        {
+          "id": 25,
+          "name": "waystone",
+          "type": "spawn",
+          "x": 656,
+          "y": 624,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": []
         }
       ],
       "opacity": 1,
@@ -4370,7 +4383,7 @@
     }
   ],
   "nextlayerid": 5,
-  "nextobjectid": 25,
+  "nextobjectid": 26,
   "orientation": "orthogonal",
   "renderorder": "right-down",
   "tiledversion": "1.10.2",

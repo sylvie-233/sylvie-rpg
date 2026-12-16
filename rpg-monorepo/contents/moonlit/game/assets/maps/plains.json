@@ -11,7 +11,7 @@
   "tilewidth": 32,
   "tileheight": 32,
   "nextlayerid": 5,
-  "nextobjectid": 19,
+  "nextobjectid": 21,
   "layers": [
     {
       "data": [
@@ -6601,6 +6601,53 @@
               "value": 700
             }
           ]
+        },
+        {
+          "id": 19,
+          "name": "waystone_plains",
+          "type": "waystone",
+          "x": 816,
+          "y": 656,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "清风平原传送石"
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "world-objects"
+            },
+            {
+              "name": "frame",
+              "type": "string",
+              "value": "waystone"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 20,
+          "name": "waystone",
+          "type": "spawn",
+          "x": 816,
+          "y": 656,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": []
         }
       ],
       "opacity": 1,

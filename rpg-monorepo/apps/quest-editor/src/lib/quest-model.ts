@@ -3,6 +3,7 @@ import type {
   QuestRequirement,
   QuestRewardDef,
   QuestStageDef,
+  QuestStageMarkerDef,
 } from '@sylvie/types';
 
 export * from './quest-flow';
@@ -12,6 +13,7 @@ export interface QuestReferences {
   items: { id: string; name: string }[];
   enemies: { id: string; name: string }[];
   flags?: string[];
+  maps?: { id: string; name: string; width: number; height: number }[];
 }
 
 export interface QuestIssue {
@@ -131,6 +133,21 @@ export function normalizeRequirement(requirement: unknown): QuestRequirement | u
   return undefined;
 }
 
+function normalizeMarker(raw: unknown): QuestStageMarkerDef | undefined {
+  if (!isPlainObject(raw)) return undefined;
+  const mapId = asString(raw.mapId);
+  if (!mapId) return undefined;
+  const xRaw = Number(raw.x);
+  const yRaw = Number(raw.y);
+  const label = asString(raw.label);
+  return {
+    mapId,
+    x: Number.isFinite(xRaw) ? Math.max(0, Math.round(xRaw)) : 0,
+    y: Number.isFinite(yRaw) ? Math.max(0, Math.round(yRaw)) : 0,
+    ...(label ? { label } : {}),
+  };
+}
+
 function normalizeStage(stage: unknown): QuestStageDef | undefined {
   if (!isPlainObject(stage)) {
     return undefined;
@@ -140,9 +157,11 @@ function normalizeStage(stage: unknown): QuestStageDef | undefined {
     return undefined;
   }
   const requirement = normalizeRequirement(stage.requirement);
+  const marker = normalizeMarker(stage.marker);
   return {
     objective,
     ...(requirement ? { requirement } : {}),
+    ...(marker ? { marker } : {}),
   };
 }
 
@@ -401,6 +420,35 @@ export function validateQuestIssues(
     const objective = asString(stage.objective) || asString(stage.text);
     if (!objective) {
       error(`${stageLabel} 目标不能为空`);
+    }
+    if (stage.marker !== undefined) {
+      if (!isPlainObject(stage.marker)) {
+        error(`${stageLabel} 地图标记格式无效`);
+      } else {
+        const marker = stage.marker as Record<string, unknown>;
+        const mapId = asString(marker.mapId);
+        const x = Number(marker.x);
+        const y = Number(marker.y);
+        if (!mapId) {
+          error(`${stageLabel} 地图标记缺少 mapId`);
+        } else if (references.maps) {
+          const map = references.maps.find((entry) => entry.id === mapId);
+          if (!map) {
+            error(`${stageLabel} 地图标记引用了不存在的地图：${mapId}`);
+          } else if (
+            !Number.isFinite(x) ||
+            !Number.isFinite(y) ||
+            x < 0 ||
+            y < 0 ||
+            x >= map.width ||
+            y >= map.height
+          ) {
+            error(`${stageLabel} 地图标记坐标超出地图 ${mapId} 范围（0..${map.width - 1}, 0..${map.height - 1}）`);
+          }
+        } else if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0) {
+          error(`${stageLabel} 地图标记坐标必须为非负数字`);
+        }
+      }
     }
     if (stage.requirement === undefined) {
       return;

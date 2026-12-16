@@ -30,6 +30,8 @@ export class WorldScene extends Phaser.Scene {
   private weatherShader: ShaderEffectLayer | null = null;
   private ambientLight: AmbientLightLayer | null = null;
   private cutsceneDirector: PhaserCutsceneDirector | null = null;
+  private guideGraphics: Phaser.GameObjects.Graphics | null = null;
+  private guideMarker: Phaser.GameObjects.Text | null = null;
 
   constructor() {
     super('world');
@@ -77,9 +79,11 @@ export class WorldScene extends Phaser.Scene {
     this.weatherShader = new ShaderEffectLayer(this);
     this.syncAmbientLight();
     this.syncWeatherShader();
+    this.syncQuestGuide();
     this.unsubscribeWeather = this.bridge.subscribe(() => {
       this.syncAmbientLight();
       this.syncWeatherShader();
+      this.syncQuestGuide();
     });
 
     this.cutsceneDirector = new PhaserCutsceneDirector(this);
@@ -92,6 +96,10 @@ export class WorldScene extends Phaser.Scene {
       this.unsubscribeBindings = null;
       this.unsubscribeWeather?.();
       this.unsubscribeWeather = null;
+      this.guideGraphics?.destroy();
+      this.guideGraphics = null;
+      this.guideMarker?.destroy();
+      this.guideMarker = null;
       this.bridge?.setCutsceneCommandHandler(null);
       this.cutsceneDirector = null;
       this.weatherShader?.destroy();
@@ -185,6 +193,46 @@ export class WorldScene extends Phaser.Scene {
       const mapId = this.bridge.getPlayerMap();
       this.scene.restart({ mapId });
     });
+  }
+
+  /** 绘制当前追踪任务目标标记与 A* 引导路线（仅当前地图） */
+  private syncQuestGuide(): void {
+    this.guideGraphics?.destroy();
+    this.guideGraphics = null;
+    this.guideMarker?.destroy();
+    this.guideMarker = null;
+    const controller = this.controller;
+    if (!controller) return;
+    const state = this.bridge.getState();
+    const marker = state.trackedQuest?.marker;
+    if (!marker || marker.mapId !== state.mapId) return;
+    const graphics = this.add.graphics().setDepth(3);
+    this.guideGraphics = graphics;
+    const target = controller.tileToWorld(marker.x, marker.y);
+    graphics.lineStyle(2, 0xffd166, 0.9);
+    graphics.strokeCircle(target.x, target.y, 13);
+    graphics.fillStyle(0xffd166, 0.25);
+    graphics.fillCircle(target.x, target.y, 5);
+    graphics.lineStyle(2, 0x7fd6ff, 0.4);
+    const path = controller.findPlayerPath(marker.x, marker.y);
+    if (path && path.length > 0) {
+      for (let index = 0; index < path.length; index += 1) {
+        const point = path[index]!;
+        const world = controller.tileToWorld(point.x, point.y);
+        graphics.fillStyle(0x7fd6ff, index === path.length - 1 ? 0.75 : 0.5);
+        graphics.fillCircle(world.x, world.y, index === path.length - 1 ? 4 : 2.5);
+      }
+    }
+    this.guideMarker = this.add
+      .text(target.x, target.y - 22, marker.label ? `◆ ${marker.label}` : '◆', {
+        fontFamily: '"Microsoft YaHei", "PingFang SC", sans-serif',
+        fontSize: '11px',
+        color: '#ffe6a3',
+        backgroundColor: 'rgba(10, 14, 22, 0.72)',
+        padding: { x: 4, y: 2 },
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(9000);
   }
 
   private syncWeatherShader(): void {

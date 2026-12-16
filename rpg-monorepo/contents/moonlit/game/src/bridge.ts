@@ -704,6 +704,16 @@ export class RpgBridge implements GameController {
     this.rebuild();
   }
 
+  fastTravel(mapId: string): void {
+    const moved = this.engine.fastTravel(mapId);
+    if (moved) {
+      this.playSfx('door');
+      this.rebuild();
+    } else {
+      this.rebuild();
+    }
+  }
+
   /** 区域触发回调（无确认按钮音效） */
   triggerArea(target: InteractionTarget): void {
     this.engine.interact(target);

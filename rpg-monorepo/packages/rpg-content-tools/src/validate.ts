@@ -787,6 +787,19 @@ export function validateContentPack(
         error('map.weight', `maps.${key}.encounters`, '遭遇权重必须大于 0');
       }
     }
+    if (map.world) {
+      if (!Number.isFinite(map.world.x) || !Number.isFinite(map.world.y)) {
+        error('map.world', `maps.${key}.world`, '世界地图坐标必须为有限数字');
+      }
+    }
+    if (map.fastTravel) {
+      if (!map.fastTravel.name?.trim()) {
+        error('map.fastTravel', `maps.${key}.fastTravel.name`, '快速旅行名称不能为空');
+      }
+      if (!map.fastTravel.spawn?.trim()) {
+        error('map.fastTravel', `maps.${key}.fastTravel.spawn`, '快速旅行必须设置出生点');
+      }
+    }
     if (options.assets?.mapExists && !options.assets.mapExists(key)) {
       warn('asset.map', `maps.${key}`, `缺少地图文件：${key}.json`);
     }
@@ -802,6 +815,26 @@ export function validateContentPack(
     for (const [index, stage] of quest.stages.entries()) {
       if (stage.requirement) {
         checkRequirement(stage.requirement, `quests.${key}.stages[${index}].requirement`);
+      }
+      if (stage.marker) {
+        const map = content.maps[stage.marker.mapId];
+        const markerPath = `quests.${key}.stages[${index}].marker`;
+        if (!map) {
+          error('quest.marker.map', markerPath, `任务标记地图不存在：${stage.marker.mapId}`);
+        } else if (
+          !Number.isFinite(stage.marker.x) ||
+          !Number.isFinite(stage.marker.y) ||
+          stage.marker.x < 0 ||
+          stage.marker.y < 0 ||
+          stage.marker.x >= map.width ||
+          stage.marker.y >= map.height
+        ) {
+          error(
+            'quest.marker.bounds',
+            markerPath,
+            `任务标记坐标超出地图 ${map.id} 范围（${stage.marker.x}, ${stage.marker.y}）`,
+          );
+        }
       }
     }
     for (const item of quest.rewards?.items ?? []) {

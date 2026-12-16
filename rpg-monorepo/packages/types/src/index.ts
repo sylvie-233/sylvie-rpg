@@ -306,9 +306,20 @@ export type QuestRequirement =
   | { type: 'item'; itemId: string; count: number; label: string }
   | { type: 'kill'; enemyId: string; count: number; label: string };
 
+export interface QuestStageMarkerDef {
+  mapId: string;
+  /** 目标格坐标 */
+  x: number;
+  y: number;
+  /** 可选目标名称 */
+  label?: string;
+}
+
 export interface QuestStageDef {
   objective: string;
   requirement?: QuestRequirement;
+  /** 地图目标标记与路线引导；缺省不显示标记 */
+  marker?: QuestStageMarkerDef;
 }
 
 export interface QuestRewardDef {
@@ -711,6 +722,27 @@ export interface MapEncounterWeight {
   weight: number;
 }
 
+export interface MapWorldPlacement {
+  /** 世界地图节点坐标（抽象网格，建议 0–10） */
+  x: number;
+  y: number;
+  /** 所属区域名称，用于世界地图分组与探索度 */
+  region?: string;
+  /** 节点图标名 */
+  icon?: string;
+  /** 隐藏节点（例如室内地图）不显示在世界地图画布上 */
+  hidden?: boolean;
+}
+
+export interface MapFastTravelDef {
+  /** 快速旅行显示名 */
+  name: string;
+  /** 到达时使用的出生点名 */
+  spawn: string;
+  /** 额外解锁条件；仍需先激活本地传送石 */
+  requiresFlag?: string;
+}
+
 export interface MapMeta {
   id: string;
   name: string;
@@ -719,6 +751,10 @@ export interface MapMeta {
   safe: boolean;
   encounterRate: number;
   encounters: MapEncounterWeight[];
+  /** 世界地图位置与区域 */
+  world?: MapWorldPlacement;
+  /** 快速旅行点配置；缺省表示不可快速旅行 */
+  fastTravel?: MapFastTravelDef;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1190,6 +1226,7 @@ export type UiMode =
   | 'ending';
 
 export type MenuTab =
+  | 'map'
   | 'inventory'
   | 'skills'
   | 'skillTree'
@@ -1266,6 +1303,61 @@ export interface QuestView {
     target: number;
   };
   rewards?: QuestRewardDef;
+  /** 当前阶段地图目标 */
+  marker?: QuestStageMarkerDef & { mapName?: string };
+}
+
+export interface WorldMapNodeView {
+  mapId: string;
+  name: string;
+  region: string;
+  x: number;
+  y: number;
+  icon?: string;
+  hidden?: boolean;
+  visited: boolean;
+  current: boolean;
+  completion: number;
+  fastTravel?: {
+    name: string;
+    unlocked: boolean;
+    requiresFlag?: string;
+  };
+}
+
+export interface WorldMapRegionView {
+  id: string;
+  name: string;
+  completion: number;
+  visitedCount: number;
+  totalCount: number;
+}
+
+export interface WorldMapView {
+  regions: WorldMapRegionView[];
+  nodes: WorldMapNodeView[];
+  currentMapId: string;
+  visitedCount: number;
+  totalCount: number;
+  completion: number;
+  unlockedFastTravelCount: number;
+  totalFastTravelCount: number;
+}
+
+export interface QuestTrackerView {
+  id: string;
+  title: string;
+  kind: 'main' | 'side';
+  objective: string;
+  stage: number;
+  totalStages: number;
+  marker?: {
+    mapId: string;
+    mapName: string;
+    x: number;
+    y: number;
+    label?: string;
+  };
 }
 
 export interface AchievementView {
@@ -1452,6 +1544,10 @@ export interface UiState {
   crafting: CraftingRecipeView[];
   enhancements?: EnhancementView[];
   quests: QuestView[];
+  /** 当前追踪任务（首个进行中主线，否则首个进行中支线） */
+  trackedQuest?: QuestTrackerView | null;
+  /** 世界地图与区域探索度视图 */
+  worldMap?: WorldMapView;
   affinities?: AffinityView[];
   achievements: AchievementView[];
   bestiary: BestiaryView[];
@@ -1623,6 +1719,8 @@ export interface GameController {
 
   openMenu(tab?: MenuTab): void;
   closeMenu(): void;
+  /** 快速旅行到已激活传送点的地图 */
+  fastTravel(mapId: string): void;
   useFieldItem(itemId: string, memberId: string): void;
   /** 使用快捷道具，自动选择需要回复/复活的队友 */
   useQuickItem(itemId: string): void;

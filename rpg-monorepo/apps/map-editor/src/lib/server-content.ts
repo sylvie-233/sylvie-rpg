@@ -152,6 +152,45 @@ function parseMetaEntry(
     ? record.name.trim()
     : id;
   const encounterRate = Number(record.encounterRate);
+  let world: MapMeta['world'];
+  if (record.world && typeof record.world === 'object' && !Array.isArray(record.world)) {
+    const rawWorld = record.world as Record<string, unknown>;
+    const x = Number(rawWorld.x);
+    const y = Number(rawWorld.y);
+    if (Number.isFinite(x) && Number.isFinite(y)) {
+      world = {
+        x,
+        y,
+        ...(typeof rawWorld.region === 'string' && rawWorld.region.trim()
+          ? { region: rawWorld.region.trim() }
+          : {}),
+        ...(typeof rawWorld.icon === 'string' && rawWorld.icon.trim()
+          ? { icon: rawWorld.icon.trim() }
+          : {}),
+        ...(rawWorld.hidden === true ? { hidden: true } : {}),
+      };
+    }
+  }
+  let fastTravel: MapMeta['fastTravel'];
+  if (
+    record.fastTravel &&
+    typeof record.fastTravel === 'object' &&
+    !Array.isArray(record.fastTravel)
+  ) {
+    const rawTravel = record.fastTravel as Record<string, unknown>;
+    const travelName =
+      typeof rawTravel.name === 'string' ? rawTravel.name.trim() : '';
+    const spawn = typeof rawTravel.spawn === 'string' ? rawTravel.spawn.trim() : '';
+    if (travelName && spawn) {
+      fastTravel = {
+        name: travelName,
+        spawn,
+        ...(typeof rawTravel.requiresFlag === 'string' && rawTravel.requiresFlag.trim()
+          ? { requiresFlag: rawTravel.requiresFlag.trim() }
+          : {}),
+      };
+    }
+  }
   return {
     id,
     name,
@@ -162,6 +201,8 @@ function parseMetaEntry(
       ? Math.min(1, Math.max(0, encounterRate))
       : 0,
     encounters: parseEncounters(record.encounters),
+    ...(world ? { world } : {}),
+    ...(fastTravel ? { fastTravel } : {}),
   };
 }
 

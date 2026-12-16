@@ -924,6 +924,85 @@ describe('通用会话引擎（不依赖月影物语内容）', () => {
     );
   });
 
+  it('世界地图探索度、任务标记与快速旅行事件', () => {
+    const villageWithWorld: MapMeta = {
+      ...village,
+      world: { x: 1, y: 2, region: '风见村周边' },
+      fastTravel: { name: '测试村', spawn: 'start' },
+    };
+    const plains: MapMeta = {
+      id: 'plains',
+      name: '清风平原',
+      width: 8,
+      height: 8,
+      safe: false,
+      encounterRate: 0,
+      encounters: [],
+      world: { x: 3, y: 2, region: '风见村周边' },
+      fastTravel: { name: '清风平原', spawn: 'entry' },
+    };
+    const hiddenHouse: MapMeta = {
+      id: 'house',
+      name: '小屋',
+      width: 4,
+      height: 4,
+      safe: true,
+      encounterRate: 0,
+      encounters: [],
+      world: { x: 1, y: 2, region: '风见村周边', hidden: true },
+    };
+    const content: RpgContentPack = {
+      ...CONTENT,
+      quests: {
+        quest1: {
+          ...quest,
+          stages: [
+            {
+              objective: '前往村口',
+              marker: { mapId: 'village', x: 3, y: 3, label: '村口' },
+            },
+          ],
+        },
+      },
+      maps: { village: villageWithWorld, plains, house: hiddenHouse },
+    };
+    const session = new RpgSession(content, { now: () => 1000 });
+    session.newGame();
+    const snap = session.buildSnapshot(true, [], false);
+    expect(snap.trackedQuest?.marker).toEqual({
+      mapId: 'village',
+      mapName: '测试村',
+      x: 3,
+      y: 3,
+      label: '村口',
+    });
+    expect(snap.quests[0]?.marker?.mapName).toBe('测试村');
+    expect(snap.worldMap?.nodes.map((node) => node.mapId)).toEqual(['village', 'plains']);
+    expect(snap.worldMap?.totalCount).toBe(2);
+    expect(snap.worldMap?.visitedCount).toBe(1);
+    expect(snap.worldMap?.completion).toBe(50);
+    expect(snap.worldMap?.regions[0]?.completion).toBe(50);
+    expect(
+      snap.worldMap?.nodes.find((node) => node.mapId === 'plains')?.fastTravel?.unlocked,
+    ).toBe(false);
+
+    expect(session.fastTravel('plains')).toBe(false);
+    session.debugSetFlag('waystone:plains', true);
+    session.openMenu('map');
+    session.drainGameEvents();
+    expect(session.fastTravel('plains')).toBe(true);
+    expect(session.getMode()).toBe('explore');
+    expect(session.getState()?.currentMap).toBe('plains');
+    expect(session.getState()?.visitedMaps?.plains).toBe(true);
+    expect(session.drainGameEvents()).toEqual([
+      { type: 'enter-world', mapId: 'plains', spawn: 'entry' },
+    ]);
+    const after = session.buildSnapshot(true, [], false);
+    expect(after.worldMap?.completion).toBe(100);
+    expect(after.worldMap?.unlockedFastTravelCount).toBe(1);
+    expect(after.locationName).toBe('清风平原');
+  });
+
   it('区域事件支持天气条件，世界对象状态可随存档保留', () => {
     const weather = {
       weathers: {

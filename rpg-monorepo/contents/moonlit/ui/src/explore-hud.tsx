@@ -16,9 +16,11 @@ export function ExploreHud({
 }) {
   const t = useTranslate();
   const leader = state.party[0];
-  const mainQuest = state.quests.find(
-    (quest) => quest.kind === 'main' && quest.status === 'active',
-  );
+  const trackedQuest = state.trackedQuest ?? null;
+  const questMarker =
+    trackedQuest?.marker && trackedQuest.marker.mapId === state.mapId
+      ? trackedQuest.marker
+      : null;
   const activeCompanion = state.companions?.find((companion) => companion.active);
 
   useEffect(() => {
@@ -106,6 +108,19 @@ export function ExploreHud({
             mapHeight={state.mapHeight}
             player={state.playerTile}
             width={180}
+            markers={
+              questMarker
+                ? [
+                    {
+                      id: 'tracked-quest',
+                      x: questMarker.x,
+                      y: questMarker.y,
+                      label: questMarker.label ?? trackedQuest?.title ?? '任务目标',
+                      kind: 'quest',
+                    },
+                  ]
+                : []
+            }
             alt={t('{location} 小地图', { location: state.locationName })}
           />
         </div>
@@ -150,25 +165,46 @@ export function ExploreHud({
         />
       ) : null}
 
-      {mainQuest ? (
+      {trackedQuest ? (
         <div className="rpg-quest-tracker">
           <div className="rpg-quest-tracker-head">
             <Icon name="quest" size={20} />
-            <span>{t('主线 · {title}', { title: mainQuest.title })}</span>
+            <span>
+              {t(trackedQuest.kind === 'main' ? '主线 · {title}' : '支线 · {title}', {
+                title: trackedQuest.title,
+              })}
+            </span>
           </div>
-          <p>{mainQuest.objective}</p>
-          {mainQuest.requirement ? (
+          <p>{trackedQuest.objective}</p>
+          {trackedQuest.marker ? (
+            <p className="rpg-quest-tracker-marker">
+              {t('目标地点：{map}', { map: trackedQuest.marker.mapName })}
+              {trackedQuest.marker.label ? ` · ${trackedQuest.marker.label}` : ''}
+              {questMarker ? ` (${questMarker.x}, ${questMarker.y})` : ''}
+            </p>
+          ) : null}
+          {state.quests.find((quest) => quest.id === trackedQuest.id)?.requirement ? (
             <div className="rpg-quest-progress">
-              <span>
-                {mainQuest.requirement.label} {mainQuest.requirement.current}/
-                {mainQuest.requirement.target}
-              </span>
-              <Bar
-                value={mainQuest.requirement.current}
-                max={mainQuest.requirement.target}
-                tone="quest"
-                compact
-              />
+              {(() => {
+                const requirement = state.quests.find(
+                  (quest) => quest.id === trackedQuest.id,
+                )?.requirement;
+                if (!requirement) return null;
+                return (
+                  <>
+                    <span>
+                      {requirement.label} {requirement.current}/
+                      {requirement.target}
+                    </span>
+                    <Bar
+                      value={requirement.current}
+                      max={requirement.target}
+                      tone="quest"
+                      compact
+                    />
+                  </>
+                );
+              })()}
             </div>
           ) : null}
         </div>

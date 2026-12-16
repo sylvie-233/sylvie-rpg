@@ -709,6 +709,172 @@ export function Inspector({ editor }: InspectorProps) {
             ))
           )}
         </div>
+        <div className="section-heading small">
+          <h3>世界地图与快速旅行</h3>
+        </div>
+        <div className="field-row">
+          <label className="field">
+            <span>世界地图 X</span>
+            <input
+              className="editor-input"
+              type="number"
+              step={0.5}
+              value={mapMeta.world?.x ?? 0}
+              onChange={(event) =>
+                editor.updateMapMeta({
+                  world: {
+                    ...(mapMeta.world ?? { x: 0, y: 0 }),
+                    x: Number(event.target.value) || 0,
+                  },
+                })
+              }
+            />
+          </label>
+          <label className="field">
+            <span>世界地图 Y</span>
+            <input
+              className="editor-input"
+              type="number"
+              step={0.5}
+              value={mapMeta.world?.y ?? 0}
+              onChange={(event) =>
+                editor.updateMapMeta({
+                  world: {
+                    ...(mapMeta.world ?? { x: 0, y: 0 }),
+                    y: Number(event.target.value) || 0,
+                  },
+                })
+              }
+            />
+          </label>
+        </div>
+        <div className="field-row">
+          <label className="field">
+            <span>区域名称</span>
+            <input
+              className="editor-input"
+              type="text"
+              placeholder="例如 风见村周边"
+              value={mapMeta.world?.region ?? ''}
+              onChange={(event) => {
+                const region = event.target.value;
+                editor.updateMapMeta({
+                  world: {
+                    ...(mapMeta.world ?? { x: 0, y: 0 }),
+                    ...(region.trim() ? { region } : { region: undefined }),
+                  },
+                });
+              }}
+            />
+          </label>
+          <label className="field">
+            <span>节点图标</span>
+            <input
+              className="editor-input"
+              type="text"
+              placeholder="可选，如 moon-crystal"
+              value={mapMeta.world?.icon ?? ''}
+              onChange={(event) => {
+                const icon = event.target.value;
+                editor.updateMapMeta({
+                  world: {
+                    ...(mapMeta.world ?? { x: 0, y: 0 }),
+                    ...(icon.trim() ? { icon } : { icon: undefined }),
+                  },
+                });
+              }}
+            />
+          </label>
+        </div>
+        <label className="inspector-check">
+          <input
+            type="checkbox"
+            checked={mapMeta.world?.hidden === true}
+            onChange={(event) => {
+              const hidden = event.target.checked;
+              editor.updateMapMeta({
+                world: {
+                  ...(mapMeta.world ?? { x: 0, y: 0 }),
+                  ...(hidden ? { hidden: true } : { hidden: undefined }),
+                },
+              });
+            }}
+          />
+          <span>室内/隐藏节点（不在世界地图画布显示）</span>
+        </label>
+        <div className="field-row">
+          <label className="field">
+            <span>快速旅行名称</span>
+            <input
+              className="editor-input"
+              type="text"
+              placeholder="留空不可快速旅行"
+              value={mapMeta.fastTravel?.name ?? ''}
+              onChange={(event) => {
+                const travelName = event.target.value;
+                const spawn = mapMeta.fastTravel?.spawn ?? '';
+                editor.updateMapMeta({
+                  fastTravel:
+                    travelName.trim() || spawn.trim()
+                      ? {
+                          name: travelName,
+                          spawn,
+                          ...(mapMeta.fastTravel?.requiresFlag
+                            ? { requiresFlag: mapMeta.fastTravel.requiresFlag }
+                            : {}),
+                        }
+                      : undefined,
+                });
+              }}
+            />
+          </label>
+          <label className="field">
+            <span>到达出生点</span>
+            <input
+              className="editor-input"
+              type="text"
+              placeholder="例如 waystone"
+              value={mapMeta.fastTravel?.spawn ?? ''}
+              onChange={(event) => {
+                const spawn = event.target.value;
+                const travelName = mapMeta.fastTravel?.name ?? '';
+                editor.updateMapMeta({
+                  fastTravel:
+                    travelName.trim() || spawn.trim()
+                      ? {
+                          name: travelName,
+                          spawn,
+                          ...(mapMeta.fastTravel?.requiresFlag
+                            ? { requiresFlag: mapMeta.fastTravel.requiresFlag }
+                            : {}),
+                        }
+                      : undefined,
+                });
+              }}
+            />
+          </label>
+        </div>
+        <label className="field">
+          <span>快速旅行额外所需旗帜</span>
+          <input
+            className="editor-input"
+            list="map-ref-flags"
+            type="text"
+            placeholder="可选"
+            value={mapMeta.fastTravel?.requiresFlag ?? ''}
+            disabled={!mapMeta.fastTravel?.name?.trim() || !mapMeta.fastTravel?.spawn?.trim()}
+            onChange={(event) => {
+              const requiresFlag = event.target.value;
+              if (!mapMeta.fastTravel) return;
+              editor.updateMapMeta({
+                fastTravel: {
+                  ...mapMeta.fastTravel,
+                  ...(requiresFlag.trim() ? { requiresFlag } : { requiresFlag: undefined }),
+                },
+              });
+            }}
+          />
+        </label>
         <p className="panel-hint">
           保存时同步写入 Tiled 地图与 <code>maps.json</code> 元数据。
         </p>

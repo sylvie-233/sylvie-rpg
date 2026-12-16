@@ -430,6 +430,53 @@ export class GridWorldController {
     this.updatePrompt();
   }
 
+  /** 当前玩家所在格坐标 */
+  get playerTile(): GridPoint {
+    return { x: this.playerTileX, y: this.playerTileY };
+  }
+
+  /** 将格坐标转换为场景世界坐标（含居中偏移） */
+  tileToWorld(tileX: number, tileY: number): { x: number; y: number } {
+    return {
+      x: this.offsetX + tileX * this.tileSize + this.tileSize / 2,
+      y: this.offsetY + tileY * this.tileSize + this.tileSize / 2,
+    };
+  }
+
+  /**
+   * 为玩家计算到目标格的引导路径（四方向 A*）。
+   * 若目标格被实体/障碍占据，会回退尝试其四邻格；不可达返回 null。
+   */
+  findPlayerPath(targetX: number, targetY: number): GridPoint[] | null {
+    const candidates: GridPoint[] = [
+      { x: targetX, y: targetY },
+      { x: targetX - 1, y: targetY },
+      { x: targetX + 1, y: targetY },
+      { x: targetX, y: targetY - 1 },
+      { x: targetX, y: targetY + 1 },
+    ];
+    for (const goal of candidates) {
+      const path = findGridPath(
+        this.map.width,
+        this.map.height,
+        { x: this.playerTileX, y: this.playerTileY },
+        goal,
+        {
+          blocked: (x, y) => {
+            if (x < 0 || y < 0 || x >= this.map.width || y >= this.map.height) return true;
+            const tile = this.collisionLayer.getTileAt(x, y);
+            if (tile?.properties?.collides) return true;
+            const key = tileKey(x, y);
+            if (this.blocked.has(key) || this.reservedKeys.has(key)) return true;
+            return false;
+          },
+        },
+      );
+      if (path) return path;
+    }
+    return null;
+  }
+
   get debugState(): {
     x: number;
     y: number;

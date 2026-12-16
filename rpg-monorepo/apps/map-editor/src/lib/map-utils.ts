@@ -1897,6 +1897,50 @@ export function validateMapContent(
   const weatherIds = new Set((references.weathers ?? []).map((entry) => entry.id));
   const cutsceneIds = new Set((references.cutscenes ?? []).map((entry) => entry.id));
   if (mapMeta) {
+    if (mapMeta.world) {
+      if (!Number.isFinite(mapMeta.world.x) || !Number.isFinite(mapMeta.world.y)) {
+        issues.push({
+          severity: 'error',
+          message: '世界地图坐标必须为有限数字',
+        });
+      }
+    }
+    if (mapMeta.fastTravel) {
+      const spawnNames = new Set(
+        (layer?.objects ?? [])
+          .filter((object) => object.type === 'spawn' && object.name)
+          .map((object) => object.name),
+      );
+      if (!mapMeta.fastTravel.name.trim()) {
+        issues.push({ severity: 'error', message: '快速旅行名称不能为空' });
+      }
+      if (!mapMeta.fastTravel.spawn.trim()) {
+        issues.push({ severity: 'error', message: '快速旅行必须设置出生点' });
+      } else if (!spawnNames.has(mapMeta.fastTravel.spawn.trim())) {
+        issues.push({
+          severity: 'error',
+          message: `快速旅行出生点不存在：${mapMeta.fastTravel.spawn}`,
+        });
+      }
+      if (
+        mapMeta.fastTravel.requiresFlag &&
+        !new Set(references.flags).has(mapMeta.fastTravel.requiresFlag)
+      ) {
+        issues.push({
+          severity: 'warning',
+          message: `快速旅行 requiresFlag 未在内容包中出现：${mapMeta.fastTravel.requiresFlag}`,
+        });
+      }
+      const hasWaystone = (layer?.objects ?? []).some(
+        (object) => object.type === 'waystone',
+      );
+      if (!hasWaystone) {
+        issues.push({
+          severity: 'warning',
+          message: '配置了快速旅行但地图上没有 waystone（传送石）对象',
+        });
+      }
+    }
     for (const encounter of mapMeta.encounters) {
       if (!encounterIds.has(encounter.encounterId)) {
         issues.push({

@@ -6,7 +6,16 @@
     "height": 30,
     "safe": true,
     "encounterRate": 0,
-    "encounters": []
+    "encounters": [],
+    "world": {
+      "x": 1,
+      "y": 2,
+      "region": "风见村周边"
+    },
+    "fastTravel": {
+      "name": "风见村",
+      "spawn": "waystone"
+    }
   },
   {
     "id": "elder_house",
@@ -15,7 +24,13 @@
     "height": 12,
     "safe": true,
     "encounterRate": 0,
-    "encounters": []
+    "encounters": [],
+    "world": {
+      "x": 1,
+      "y": 2,
+      "region": "风见村周边",
+      "hidden": true
+    }
   },
   {
     "id": "selene_house",
@@ -24,7 +39,13 @@
     "height": 10,
     "safe": true,
     "encounterRate": 0,
-    "encounters": []
+    "encounters": [],
+    "world": {
+      "x": 1,
+      "y": 2,
+      "region": "风见村周边",
+      "hidden": true
+    }
   },
   {
     "id": "shop",
@@ -33,7 +54,13 @@
     "height": 12,
     "safe": true,
     "encounterRate": 0,
-    "encounters": []
+    "encounters": [],
+    "world": {
+      "x": 1,
+      "y": 2,
+      "region": "风见村周边",
+      "hidden": true
+    }
   },
   {
     "id": "inn",
@@ -42,7 +69,13 @@
     "height": 12,
     "safe": true,
     "encounterRate": 0,
-    "encounters": []
+    "encounters": [],
+    "world": {
+      "x": 1,
+      "y": 2,
+      "region": "风见村周边",
+      "hidden": true
+    }
   },
   {
     "id": "plains",
@@ -72,7 +105,16 @@
         "encounterId": "plains_mixed",
         "weight": 10
       }
-    ]
+    ],
+    "world": {
+      "x": 3,
+      "y": 2,
+      "region": "风见村周边"
+    },
+    "fastTravel": {
+      "name": "清风平原",
+      "spawn": "waystone"
+    }
   },
   {
     "id": "forest",
@@ -102,7 +144,16 @@
         "encounterId": "forest_mixed",
         "weight": 10
       }
-    ]
+    ],
+    "world": {
+      "x": 5,
+      "y": 2,
+      "region": "月影森林"
+    },
+    "fastTravel": {
+      "name": "月影森林",
+      "spawn": "waystone"
+    }
   },
   {
     "id": "cave",
@@ -128,7 +179,16 @@
         "encounterId": "cave_mixed",
         "weight": 15
       }
-    ]
+    ],
+    "world": {
+      "x": 6,
+      "y": 1,
+      "region": "幽晶洞窟"
+    },
+    "fastTravel": {
+      "name": "幽晶洞窟",
+      "spawn": "waystone"
+    }
   },
   {
     "id": "starlit_lake",
@@ -150,7 +210,16 @@
         "encounterId": "lake_bats",
         "weight": 25
       }
-    ]
+    ],
+    "world": {
+      "x": 5,
+      "y": 4,
+      "region": "星落湖"
+    },
+    "fastTravel": {
+      "name": "星落湖畔",
+      "spawn": "waystone"
+    }
   },
   {
     "id": "star_sanctum",
@@ -159,7 +228,13 @@
     "height": 18,
     "safe": true,
     "encounterRate": 0,
-    "encounters": []
+    "encounters": [],
+    "world": {
+      "x": 6,
+      "y": 4,
+      "region": "星落湖",
+      "hidden": true
+    }
   },
   {
     "id": "eclipse_ruins",
@@ -181,6 +256,11 @@
         "encounterId": "ruins_golems",
         "weight": 25
       }
-    ]
+    ],
+    "world": {
+      "x": 7,
+      "y": 5,
+      "region": "蚀月遗迹"
+    }
   }
 ]

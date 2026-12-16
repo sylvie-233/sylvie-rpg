@@ -1204,6 +1204,95 @@ export function QuestEditor({
                             </label>
                           </div>
                         ) : null}
+                        <div className="editor-row">
+                          <label>
+                            地图目标（可选）
+                            <select
+                              className="editor-input"
+                              value={stage.marker?.mapId ?? ''}
+                              onChange={(event) => {
+                                const mapId = event.target.value;
+                                if (!mapId) {
+                                  updateStage(index, { marker: undefined });
+                                  return;
+                                }
+                                updateStage(index, {
+                                  marker: {
+                                    mapId,
+                                    x: stage.marker?.x ?? 0,
+                                    y: stage.marker?.y ?? 0,
+                                    ...(stage.marker?.label
+                                      ? { label: stage.marker.label }
+                                      : {}),
+                                  },
+                                });
+                              }}
+                            >
+                              <option value="">不显示地图标记</option>
+                              {(references.maps ?? []).map((map) => (
+                                <option key={map.id} value={map.id}>
+                                  {map.name}（{map.id} · {map.width}×{map.height}）
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          {stage.marker ? (
+                            <>
+                              <label>
+                                目标 X 格
+                                <input
+                                  className="editor-input"
+                                  type="number"
+                                  min={0}
+                                  step={1}
+                                  value={stage.marker.x}
+                                  onChange={(event) =>
+                                    updateStage(index, {
+                                      marker: {
+                                        ...stage.marker!,
+                                        x: parseNumberInput(event.target.value, 0),
+                                      },
+                                    })
+                                  }
+                                />
+                              </label>
+                              <label>
+                                目标 Y 格
+                                <input
+                                  className="editor-input"
+                                  type="number"
+                                  min={0}
+                                  step={1}
+                                  value={stage.marker.y}
+                                  onChange={(event) =>
+                                    updateStage(index, {
+                                      marker: {
+                                        ...stage.marker!,
+                                        y: parseNumberInput(event.target.value, 0),
+                                      },
+                                    })
+                                  }
+                                />
+                              </label>
+                              <label>
+                                标记说明（可选）
+                                <input
+                                  className="editor-input"
+                                  value={stage.marker.label ?? ''}
+                                  onChange={(event) => {
+                                    const label = event.target.value;
+                                    updateStage(index, {
+                                      marker: {
+                                        ...stage.marker!,
+                                        ...(label.trim() ? { label } : { label: undefined }),
+                                      },
+                                    });
+                                  }}
+                                />
+                              </label>
+                            </>
+                          ) : null}
+                        </div>
                       </div>
                     );
                   })}
