@@ -34,7 +34,8 @@
     "@sylvie/rpg-react-hud": "workspace:*",
     "@sylvie/rpg-react-save": "workspace:*",
     "@sylvie/rpg-react-settings": "workspace:*",
-    "@sylvie/types": "workspace:*"
+    "@sylvie/types": "workspace:*",
+    "@sylvie/rpg-minigame-dice": "workspace:*"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0"

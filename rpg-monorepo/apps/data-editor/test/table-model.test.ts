@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { EnemyDef, EnemyPhaseDef, ItemDef, SkillDef, Stats } from '@sylvie/types';
+import type { EnemyDef, EnemyPhaseDef, ItemDef, ShopDef, SkillDef, Stats } from '@sylvie/types';
 
 import {
   createEntry,
@@ -732,13 +732,13 @@ describe('校验补强与当前表自引用', () => {
   });
 
   it('商店营业时间保留并校验格式', () => {
-    const normalized = normalizeEntries('shops', {
+    const shops = normalizeEntries('shops', {
       shop1: { id: ' shop1 ', name: ' 商店 ', hours: ' 08:00-20:00 ', itemIds: ['herb'] },
       shop2: { id: 'shop2', name: '全天店', hours: '  ', itemIds: ['herb'] },
-    });
-    expect(normalized.shop1?.hours).toBe('08:00-20:00');
-    expect(normalized.shop2?.hours).toBeUndefined();
-    const validIssues = validateEntries('shops', normalized.shops, references);
+    }) as unknown as Record<string, ShopDef>;
+    expect(shops.shop1?.hours).toBe('08:00-20:00');
+    expect(shops.shop2?.hours).toBeUndefined();
+    const validIssues = validateEntries('shops', shops, references);
     expect(validIssues).toEqual([]);
     const invalidIssues = validateEntries(
       'shops',

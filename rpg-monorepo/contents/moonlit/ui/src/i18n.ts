@@ -414,6 +414,41 @@ export const UI_MESSAGES: LocaleCatalogs = {
     '支线 · {title}': 'Side · {title}',
     '目标地点：{map}': 'Objective: {map}',
     '已传送至「{name}」。': 'Fast traveled to {name}.',
+    '手册': 'Manual',
+    '冒险手册': 'Adventure Manual',
+    '操作、探索、战斗与成长速查': 'Quick reference for controls, exploration, combat and growth',
+    '战斗教学': 'Battle tutorial',
+    '战斗提示': 'Battle Tips',
+    '知道了': 'Got it',
+    '每回合选择指令，所有角色行动后按速度排序结算。':
+      'Pick commands each round; actions resolve in speed order.',
+    '利用元素弱点和增益/减益状态可以提高伤害或降低损失。':
+      'Exploit elemental weaknesses and buffs/debuffs to deal more or take less damage.',
+    '冷却中的技能无法再次使用；可以随时切换自动战斗。':
+      'Skills on cooldown cannot be reused; toggle auto-battle at any time.',
+    '明雷敌人主动接触可先制，被追击接触则敌方首回合先手。':
+      'Touching a field enemy grants initiative; being caught gives enemies the first turn.',
+    '每回合奖励 {payout} G': '{payout} G per win',
+    '剩余 {count} 回合': '{count} rounds left',
+    '猜大小，押中即可赢得金币。': 'Guess high or low to win gold.',
+    '骰子面数 {sides}': 'Dice sides: {sides}',
+    '猜中 {wins} 次': 'Wins: {wins}',
+    '猜错 {losses} 次': 'Losses: {losses}',
+    '上次押注：{choice}': 'Last bet: {choice}',
+    '大（4-6）': 'High (4-6)',
+    '小（1-3）': 'Low (1-3)',
+    '押中！': 'Win!',
+    '未中': 'Miss',
+    '选择押大或押小开始本回合。': 'Choose High or Low to start the round.',
+    '已提前离开': 'Left early',
+    '骰子游戏结束': 'Dice game finished',
+    '猜中 {wins} / {rounds} 回合，赢得 {gold} 金币。':
+      'Won {wins} / {rounds} rounds and earned {gold} G.',
+    '收下金币并离开': 'Take gold and leave',
+    '押大（4-6）': 'Bet High (4-6)',
+    '押小（1-3）': 'Bet Low (1-3)',
+    '离开游戏厅': 'Leave Arcade',
+    '关闭手册': 'Close Manual',
   },
 };
 

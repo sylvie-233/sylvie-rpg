@@ -313,5 +313,84 @@
         }
       ]
     }
+  },
+  "bounty_slimes": {
+    "id": "bounty_slimes",
+    "title": "酒馆悬赏：清理史莱姆",
+    "summary": "清风平原的史莱姆堵住了商道。酒馆老板张贴了悬赏，清理 3 只史莱姆即可领取报酬。",
+    "kind": "side",
+    "stages": [
+      {
+        "objective": "清理清风平原上的 3 只史莱姆",
+        "requirement": {
+          "type": "kill",
+          "enemyId": "slime",
+          "count": 3,
+          "label": "清理史莱姆"
+        },
+        "marker": {
+          "mapId": "plains",
+          "x": 30,
+          "y": 11,
+          "label": "史莱姆出没地"
+        }
+      }
+    ],
+    "rewards": {
+      "gold": 100,
+      "exp": 50,
+      "items": [
+        {
+          "itemId": "potion",
+          "count": 1
+        }
+      ]
+    }
+  },
+  "world_guide": {
+    "id": "world_guide",
+    "title": "启程指引",
+    "summary": "在离开村庄前，先熟悉村长与卫兵，了解探索、任务与世界地图的基本操作。",
+    "kind": "side",
+    "stages": [
+      {
+        "objective": "与村长交谈，了解村庄与月之泪",
+        "requirement": {
+          "type": "flag",
+          "flag": "met_elder",
+          "label": "与村长交谈"
+        },
+        "marker": {
+          "mapId": "elder_house",
+          "x": 8,
+          "y": 4,
+          "label": "村长"
+        }
+      },
+      {
+        "objective": "与村口卫兵交谈，了解平原探索与明雷敌人",
+        "requirement": {
+          "type": "flag",
+          "flag": "guide_guard_talked",
+          "label": "与卫兵交谈"
+        },
+        "marker": {
+          "mapId": "village",
+          "x": 20,
+          "y": 25,
+          "label": "卫兵"
+        }
+      }
+    ],
+    "rewards": {
+      "gold": 50,
+      "exp": 30,
+      "items": [
+        {
+          "itemId": "herb",
+          "count": 2
+        }
+      ]
+    }
   }
 }

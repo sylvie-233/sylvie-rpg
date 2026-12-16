@@ -15,6 +15,7 @@ import type {
   ContentValidationOptions,
 } from '@sylvie/rpg-content-tools';
 import { parseContentPack } from '@sylvie/rpg-content-tools/schema';
+import { validateDiceConfig } from '@sylvie/rpg-minigame-dice';
 import { validateFishingConfig } from '@sylvie/rpg-minigame-fishing';
 import type { RpgContentPack } from '@sylvie/types';
 
@@ -604,6 +605,7 @@ if (jsonFile) {
     assets: assetChecks,
     miniGameConfigValidators: {
       fishing: (config, context) => validateFishingConfig(config, context),
+      dice: (config) => validateDiceConfig(config),
     },
   });
 }

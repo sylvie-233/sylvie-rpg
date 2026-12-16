@@ -1,20 +1,79 @@
 [
   {
-    "id": "village",
-    "name": "风见村",
-    "width": 40,
-    "height": 30,
+    "id": "arena",
+    "name": "试炼竞技场",
+    "width": 16,
+    "height": 12,
     "safe": true,
-    "encounterRate": 0,
+    "encounterRate": 0.0,
     "encounters": [],
     "world": {
       "x": 1,
       "y": 2,
-      "region": "风见村周边"
+      "region": "风见村周边",
+      "hidden": true
+    }
+  },
+  {
+    "id": "cave",
+    "name": "幽晶洞窟",
+    "width": 42,
+    "height": 36,
+    "safe": false,
+    "encounterRate": 0.12,
+    "encounters": [
+      {
+        "encounterId": "cave_skeletons",
+        "weight": 35
+      },
+      {
+        "encounterId": "cave_golems",
+        "weight": 25
+      },
+      {
+        "encounterId": "cave_wraiths",
+        "weight": 25
+      },
+      {
+        "encounterId": "cave_mixed",
+        "weight": 15
+      }
+    ],
+    "world": {
+      "x": 6,
+      "y": 1,
+      "region": "幽晶洞窟"
     },
     "fastTravel": {
-      "name": "风见村",
+      "name": "幽晶洞窟",
       "spawn": "waystone"
+    }
+  },
+  {
+    "id": "eclipse_ruins",
+    "name": "蚀月遗迹",
+    "width": 32,
+    "height": 26,
+    "safe": false,
+    "encounterRate": 0.09,
+    "encounters": [
+      {
+        "encounterId": "ruins_skeletons",
+        "weight": 40
+      },
+      {
+        "encounterId": "ruins_mixed",
+        "weight": 35
+      },
+      {
+        "encounterId": "ruins_golems",
+        "weight": 25
+      }
+    ],
+    "world": {
+      "x": 7,
+      "y": 5,
+      "region": "蚀月遗迹"
     }
   },
   {
@@ -33,27 +92,51 @@
     }
   },
   {
-    "id": "selene_house",
-    "name": "塞琳的家",
-    "width": 14,
-    "height": 10,
-    "safe": true,
-    "encounterRate": 0,
-    "encounters": [],
+    "id": "forest",
+    "name": "月影森林",
+    "width": 46,
+    "height": 36,
+    "safe": false,
+    "encounterRate": 0.11,
+    "encounters": [
+      {
+        "encounterId": "forest_mushrooms",
+        "weight": 30
+      },
+      {
+        "encounterId": "forest_spiders",
+        "weight": 25
+      },
+      {
+        "encounterId": "forest_wolves",
+        "weight": 20
+      },
+      {
+        "encounterId": "forest_imps",
+        "weight": 15
+      },
+      {
+        "encounterId": "forest_mixed",
+        "weight": 10
+      }
+    ],
     "world": {
-      "x": 1,
+      "x": 5,
       "y": 2,
-      "region": "风见村周边",
-      "hidden": true
+      "region": "月影森林"
+    },
+    "fastTravel": {
+      "name": "月影森林",
+      "spawn": "waystone"
     }
   },
   {
-    "id": "shop",
-    "name": "月见道具店",
+    "id": "game_hall",
+    "name": "星灯游戏厅",
     "width": 16,
     "height": 12,
     "safe": true,
-    "encounterRate": 0,
+    "encounterRate": 0.0,
     "encounters": [],
     "world": {
       "x": 1,
@@ -69,6 +152,21 @@
     "height": 12,
     "safe": true,
     "encounterRate": 0,
+    "encounters": [],
+    "world": {
+      "x": 1,
+      "y": 2,
+      "region": "风见村周边",
+      "hidden": true
+    }
+  },
+  {
+    "id": "library",
+    "name": "星见图书馆",
+    "width": 16,
+    "height": 12,
+    "safe": true,
+    "encounterRate": 0.0,
     "encounters": [],
     "world": {
       "x": 1,
@@ -117,77 +215,48 @@
     }
   },
   {
-    "id": "forest",
-    "name": "月影森林",
-    "width": 46,
-    "height": 36,
-    "safe": false,
-    "encounterRate": 0.11,
-    "encounters": [
-      {
-        "encounterId": "forest_mushrooms",
-        "weight": 30
-      },
-      {
-        "encounterId": "forest_spiders",
-        "weight": 25
-      },
-      {
-        "encounterId": "forest_wolves",
-        "weight": 20
-      },
-      {
-        "encounterId": "forest_imps",
-        "weight": 15
-      },
-      {
-        "encounterId": "forest_mixed",
-        "weight": 10
-      }
-    ],
+    "id": "selene_house",
+    "name": "塞琳的家",
+    "width": 14,
+    "height": 10,
+    "safe": true,
+    "encounterRate": 0,
+    "encounters": [],
     "world": {
-      "x": 5,
+      "x": 1,
       "y": 2,
-      "region": "月影森林"
-    },
-    "fastTravel": {
-      "name": "月影森林",
-      "spawn": "waystone"
+      "region": "风见村周边",
+      "hidden": true
     }
   },
   {
-    "id": "cave",
-    "name": "幽晶洞窟",
-    "width": 42,
-    "height": 36,
-    "safe": false,
-    "encounterRate": 0.12,
-    "encounters": [
-      {
-        "encounterId": "cave_skeletons",
-        "weight": 35
-      },
-      {
-        "encounterId": "cave_golems",
-        "weight": 25
-      },
-      {
-        "encounterId": "cave_wraiths",
-        "weight": 25
-      },
-      {
-        "encounterId": "cave_mixed",
-        "weight": 15
-      }
-    ],
+    "id": "shop",
+    "name": "月见道具店",
+    "width": 16,
+    "height": 12,
+    "safe": true,
+    "encounterRate": 0,
+    "encounters": [],
+    "world": {
+      "x": 1,
+      "y": 2,
+      "region": "风见村周边",
+      "hidden": true
+    }
+  },
+  {
+    "id": "star_sanctum",
+    "name": "星见之间",
+    "width": 24,
+    "height": 18,
+    "safe": true,
+    "encounterRate": 0,
+    "encounters": [],
     "world": {
       "x": 6,
-      "y": 1,
-      "region": "幽晶洞窟"
-    },
-    "fastTravel": {
-      "name": "幽晶洞窟",
-      "spawn": "waystone"
+      "y": 4,
+      "region": "星落湖",
+      "hidden": true
     }
   },
   {
@@ -222,45 +291,36 @@
     }
   },
   {
-    "id": "star_sanctum",
-    "name": "星见之间",
-    "width": 24,
-    "height": 18,
+    "id": "tavern",
+    "name": "月灯酒馆",
+    "width": 16,
+    "height": 12,
     "safe": true,
-    "encounterRate": 0,
+    "encounterRate": 0.0,
     "encounters": [],
     "world": {
-      "x": 6,
-      "y": 4,
-      "region": "星落湖",
+      "x": 1,
+      "y": 2,
+      "region": "风见村周边",
       "hidden": true
     }
   },
   {
-    "id": "eclipse_ruins",
-    "name": "蚀月遗迹",
-    "width": 32,
-    "height": 26,
-    "safe": false,
-    "encounterRate": 0.09,
-    "encounters": [
-      {
-        "encounterId": "ruins_skeletons",
-        "weight": 40
-      },
-      {
-        "encounterId": "ruins_mixed",
-        "weight": 35
-      },
-      {
-        "encounterId": "ruins_golems",
-        "weight": 25
-      }
-    ],
+    "id": "village",
+    "name": "风见村",
+    "width": 40,
+    "height": 30,
+    "safe": true,
+    "encounterRate": 0,
+    "encounters": [],
     "world": {
-      "x": 7,
-      "y": 5,
-      "region": "蚀月遗迹"
+      "x": 1,
+      "y": 2,
+      "region": "风见村周边"
+    },
+    "fastTravel": {
+      "name": "风见村",
+      "spawn": "waystone"
     }
   }
 ]

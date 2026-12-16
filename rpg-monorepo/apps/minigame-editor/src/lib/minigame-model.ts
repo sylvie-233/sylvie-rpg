@@ -10,9 +10,11 @@ import {
   validateFishingConfig,
 } from '@sylvie/rpg-minigame-fishing';
 import type { FishingReelParams } from '@sylvie/rpg-minigame-fishing';
+import { validateDiceConfig } from '@sylvie/rpg-minigame-dice';
 import type { MiniGameDef } from '@sylvie/types';
 
 export const FISHING_KIND = 'fishing';
+export const DICE_KIND = 'dice';
 export const FISHING_SELL_RATE = 0.5;
 
 export type MiniGameIssueSeverity = 'error' | 'warning';
@@ -162,7 +164,13 @@ export function miniGameKindLabel(kind: string): string {
   if (!trimmed) {
     return '未设置类型';
   }
-  return trimmed === FISHING_KIND ? '钓鱼' : trimmed;
+  if (trimmed === FISHING_KIND) {
+    return '钓鱼';
+  }
+  if (trimmed === DICE_KIND) {
+    return '骰子';
+  }
+  return trimmed;
 }
 
 export const ITEM_KIND_LABELS: Record<string, string> = {
@@ -669,6 +677,18 @@ export function validateMiniGames(
       }
     }
 
+    if (configRecord && typeof rawDef.kind === 'string' && rawDef.kind.trim() === DICE_KIND) {
+      const diceIssues = validateDiceConfig(configRecord);
+      for (const issue of diceIssues) {
+        const relativePath = issue.path ?? '';
+        push(
+          issue.severity,
+          issue.message,
+          `${base}.config${relativePath ? `.${relativePath}` : ''}`,
+        );
+      }
+    }
+
     if (configRecord && typeof rawDef.kind === 'string' && rawDef.kind.trim() === FISHING_KIND) {
       const fishIssues = validateFishingConfig(configRecord, { hasItem });
       for (const issue of fishIssues) {
@@ -766,6 +786,10 @@ export function createNewMiniGameDef(
     name: name.trim(),
     kind: trimmedKind,
     config:
-      trimmedKind === FISHING_KIND ? createDefaultFishingConfig() : {},
+      trimmedKind === FISHING_KIND
+        ? createDefaultFishingConfig()
+        : trimmedKind === DICE_KIND
+          ? { rounds: 3, diceSides: 6, payout: 25 }
+          : {},
   };
 }

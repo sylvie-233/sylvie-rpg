@@ -18,6 +18,7 @@ import type {
 } from '@sylvie/types';
 
 import { minigameAssetUrl } from './assets';
+import { DiceMiniGame } from './dice-minigame';
 import { Button, EmptyHint, Icon, Panel, useTranslate } from './ui-kit';
 
 function estimatedSellPrice(item: ItemDef): number {
@@ -39,6 +40,7 @@ export type MiniGameRenderer = ComponentType<MiniGameRendererProps>;
 /** 小游戏 kind → React 渲染器登记表；新增插件时调用 registerMiniGameRenderer 即可 */
 const MINIGAME_RENDERERS: Record<string, MiniGameRenderer> = {
   fishing: FishingMiniGame,
+  dice: DiceMiniGame,
 };
 
 /** 注册/覆盖某个小游戏 kind 的 React 渲染器（在游戏 UI 层调用，无需修改框架包） */

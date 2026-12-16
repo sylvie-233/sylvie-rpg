@@ -49,5 +49,19 @@
         }
       ]
     }
+  },
+  "lucky_dice": {
+    "id": "lucky_dice",
+    "name": "星灯骰子",
+    "description": "风见村游戏厅的骰子猜大小：每局 3 回合，猜中一回合奖励金币。",
+    "kind": "dice",
+    "cost": {
+      "gold": 10
+    },
+    "config": {
+      "rounds": 3,
+      "diceSides": 6,
+      "payout": 25
+    }
   }
 }

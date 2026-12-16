@@ -1,0 +1,73 @@
+{
+  "id": "game_hall",
+  "name": "星灯游戏厅",
+  "base": "wood_floor",
+  "width": 16,
+  "height": 12,
+  "legend": {
+    ".": "wood_floor",
+    "r": "rug_red"
+  },
+  "layout": [
+    "wwwwwwwwwwwwwwww",
+    "w..............w",
+    "w..tt......tt..w",
+    "w..............w",
+    "w..rrrr..rrrr..w",
+    "w..............w",
+    "w..tt......tt..w",
+    "w..............w",
+    "w..............w",
+    "w..............w",
+    "w..............w",
+    "wwwwwwwwDwwwwwww"
+  ],
+  "objects": [
+    {
+      "type": "spawn",
+      "name": "entry",
+      "x": 8,
+      "y": 10
+    },
+    {
+      "type": "transition",
+      "name": "exit",
+      "x": 8,
+      "y": 10,
+      "targetMap": "village",
+      "targetSpawn": "game_door"
+    },
+    {
+      "type": "npc",
+      "name": "npc_game_hall_host",
+      "label": "游戏厅招待",
+      "x": 8,
+      "y": 3,
+      "dialogue": "game_hall_host",
+      "sprite": "girl",
+      "solid": true
+    },
+    {
+      "type": "minigame",
+      "name": "minigame_lucky_dice",
+      "x": 5,
+      "y": 8,
+      "minigameId": "lucky_dice",
+      "label": "星灯骰子",
+      "sprite": "world-objects",
+      "solid": false
+    },
+    {
+      "type": "sign",
+      "name": "sign_game_rules",
+      "x": 11,
+      "y": 8,
+      "text": "【星灯骰子玩法】\n每次投入 10 金币，共进行 3 回合押大/押小。\n骰子 4-6 为大，1-3 为小；每押中一回合奖励 25 金币。"
+    }
+  ],
+  "meta": {
+    "safe": true,
+    "encounterRate": 0,
+    "encounters": []
+  }
+}

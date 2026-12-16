@@ -1,0 +1,73 @@
+{
+  "id": "tavern",
+  "name": "月灯酒馆",
+  "base": "wood_floor",
+  "width": 16,
+  "height": 12,
+  "legend": {
+    ".": "wood_floor",
+    "r": "rug_red"
+  },
+  "layout": [
+    "wwwwwwwwwwwwwwww",
+    "w..............w",
+    "w..tt......hh..w",
+    "w..............w",
+    "w..............w",
+    "w....rrrr......w",
+    "w....rrrr......w",
+    "w..............w",
+    "w..tt..........w",
+    "w..tt..........w",
+    "w..............w",
+    "wwwwwwwwDwwwwwww"
+  ],
+  "objects": [
+    {
+      "type": "spawn",
+      "name": "entry",
+      "x": 8,
+      "y": 10
+    },
+    {
+      "type": "transition",
+      "name": "exit",
+      "x": 8,
+      "y": 10,
+      "targetMap": "village",
+      "targetSpawn": "tavern_door"
+    },
+    {
+      "type": "npc",
+      "name": "npc_tavern_keeper",
+      "label": "酒馆老板",
+      "x": 8,
+      "y": 3,
+      "dialogue": "tavern_keeper",
+      "sprite": "innkeeper",
+      "solid": true
+    },
+    {
+      "type": "npc",
+      "name": "npc_tavern_bard",
+      "label": "吟游诗人",
+      "x": 12,
+      "y": 4,
+      "dialogue": "tavern_bard",
+      "sprite": "hunter",
+      "solid": true
+    },
+    {
+      "type": "sign",
+      "name": "sign_tavern_notice",
+      "x": 4,
+      "y": 2,
+      "text": "【月灯酒馆 · 悬赏与公告】\n• 讨伐清风平原的野狼（3 只）——酒馆老板处接取。\n• 星落湖畔钓鱼、风见村游戏厅骰子游戏现已开放。\n• 夜间出行请注意明雷敌人，被追击接触会遭到偷袭。"
+    }
+  ],
+  "meta": {
+    "safe": true,
+    "encounterRate": 0,
+    "encounters": []
+  }
+}

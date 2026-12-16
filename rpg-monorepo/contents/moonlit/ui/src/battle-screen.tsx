@@ -1,9 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { BattleCommandPanel } from '@sylvie/rpg-react-battle';
 import type { BattlePartyView, GameController, UiState } from '@sylvie/types';
 
 import { Bar, Button, ELEMENT_LABEL, Icon, Portrait, useTranslate } from './ui-kit';
+
+const BATTLE_TUTORIAL_KEY = 'sylvie.tutorial.battle';
 
 /** 本作战斗 HUD：日志、敌方列表、队伍状态、胜利/逃跑结算；指令面板来自通用框架 */
 export function BattleScreen({
@@ -16,12 +18,35 @@ export function BattleScreen({
   const t = useTranslate();
   const view = state.battle;
   const logRef = useRef<HTMLDivElement | null>(null);
+  const [showTutorial, setShowTutorial] = useState(false);
 
   useEffect(() => {
     if (logRef.current) {
       logRef.current.scrollTop = logRef.current.scrollHeight;
     }
   }, [view?.log.length]);
+
+  useEffect(() => {
+    if (!view) return;
+    try {
+      if (!window.localStorage.getItem(BATTLE_TUTORIAL_KEY)) {
+        setShowTutorial(true);
+      }
+    } catch {
+      setShowTutorial(true);
+    }
+    // 仅首次进入战斗时检查一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view !== null]);
+
+  const dismissTutorial = (): void => {
+    setShowTutorial(false);
+    try {
+      window.localStorage.setItem(BATTLE_TUTORIAL_KEY, '1');
+    } catch {
+      // 忽略隐私模式等 localStorage 不可用情况
+    }
+  };
 
   if (!view) {
     return null;
@@ -119,6 +144,21 @@ export function BattleScreen({
             auto={state.autoBattle}
             onToggleAuto={() => controller.toggleAutoBattle()}
           />
+        </div>
+      ) : null}
+
+      {showTutorial ? (
+        <div className="rpg-battle-tutorial" role="dialog" aria-label={t('战斗教学')}>
+          <strong>{t('战斗提示')}</strong>
+          <ul>
+            <li>{t('每回合选择指令，所有角色行动后按速度排序结算。')}</li>
+            <li>{t('利用元素弱点和增益/减益状态可以提高伤害或降低损失。')}</li>
+            <li>{t('冷却中的技能无法再次使用；可以随时切换自动战斗。')}</li>
+            <li>{t('明雷敌人主动接触可先制，被追击接触则敌方首回合先手。')}</li>
+          </ul>
+          <Button variant="primary" onClick={dismissTutorial}>
+            {t('知道了')}
+          </Button>
         </div>
       ) : null}
 

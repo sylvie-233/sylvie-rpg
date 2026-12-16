@@ -12,7 +12,7 @@
   - `README.md`、`CLAUDE.md`。
 - `rpg-monorepo/`（pnpm workspace + Turborepo）：
   - `apps/desktop`：Electron Forge 8 + Vite 8 + React 19 桌面端；按 `SYLVIE_GAME=<slug>` 通过 Vite 别名加载 `contents/<game>/game` 与 `ui`，标题与打包元数据来自 `contents/<game>/game.config.json`；
-  - `apps/map-editor`：Next.js 16 Web 端地图编辑器（Tiled 风格，图块矩形选区/剪贴板、可达性分析与跨地图连接图谱、运行时贴图/图集/动画/帧引用校验、对象属性与锁定保护、乐观并发原子保存；直接读写内容包地图与元数据）；
+  - `apps/map-editor`：Next.js 16 Web 端地图编辑器（Tiled 风格，图块矩形选区/剪贴板、可达性分析与跨地图连接图谱、运行时贴图/图集/动画/帧引用校验、对象属性与锁定保护、乐观并发原子保存；直接读写内容包地图与元数据；支持 NPC 巡逻/游荡/营业时间、明雷敌人、采集点/可破坏物/传送石/隐藏之处/区域事件以及地图世界布局与快速旅行属性编辑）；
   - `apps/dialogue-editor`：Next.js 16 + React Flow Web 端对话编辑器（Yarn Spinner 风格节点图、递归 OR 条件组 anyOf、与运行时对齐的条件/效果预览、羁绊与机关模拟、可保存预览情景与任意节点起步、版本化保存，读写 `dialogues.json`）；
   - `apps/sprite-editor`：Next.js 16 Web 端精灵表与序列帧编辑器（网格/连通区域切分、固定网格与紧凑装箱、洋葱皮预览、统一帧画布/trim 对齐、动画成员/FPS/循环/往返编辑、`animationSettings` 运行时元数据、已有图集资产库与覆盖保护、切分送入制作器、TexturePacker JSON Hash，写入 `game/assets/atlases`；「视频 / 序列帧工坊」支持视频/GIF 抽帧重采样、SVG/图片序列导入、批量色键与边缘连通抠图、半透明保留、批量缩放（最近邻/双线性/区域平均）/调色/翻转旋转/裁透明边/手动裁剪区域、帧对齐稳定（质心/边界 + 扩展画布）、像素画笔（擦除/绘制/恢复）、魔术棒擦除、异常帧检测与一键去重、撤销重做（含输出尺寸与字节上限）、预览背景/快捷键、导出透明 PNG 序列 ZIP/图集、GIF、WebM 与透明动画 SVG，并保持切页状态与导出尺寸送入制作器）；
   - `apps/quest-editor`：Next.js 16 Web 端任务编辑器（阶段、条件、奖励、完整流程触发图谱与诊断、剧情演出触发来源、任务依赖/时间线分析、任务试玩沙盒、撤销重做、乐观并发保存，读写 `quests.json`）；
@@ -29,8 +29,9 @@
   - `packages/rpg-cutscene`：**可复用**剧情演出核心（触发信号差异/匹配/一次性规则、步骤运行器与计时摘要）；
   - `packages/rpg-minigame`：**可复用**可插拔小游戏核心（`MiniGamePlugin` 契约、`MiniGameRuntime` 状态运行时、`MiniGameRegistry` 注册与配置校验）；
   - `packages/rpg-minigame-fishing`：**可复用**钓鱼小游戏插件（抛竿/咬钩窗口/收线判定、难度、按权重与旗帜鱼种、尺寸、结果聚合）；
+  - `packages/rpg-minigame-dice`：**可复用**骰子猜大小小游戏插件（多回合押大/押小、每回合奖励金币、提前离开保留奖励）；
   - `packages/rpg-progression`：**可复用**成长（属性、队伍、天赋树、羁绊、成就、图鉴）；
-  - `packages/rpg-world`：**可复用**世界（游戏时钟、天气、事件总线）；
+  - `packages/rpg-world`：**可复用**世界（游戏时钟、天气、事件总线、A* 网格寻路/视线、NPC 巡逻路线与营业时间解析）；
   - `packages/rpg-status`：**可复用**状态效果（DoT/HoT、属性倍率、行动/技能封锁、解除与场景结算）；
   - `packages/rpg-puzzle`：**可复用**机关解谜（符文/开关组合、完成旗帜与奖励）；
   - `packages/rpg-combat`：**可复用**战斗（回合制战斗、敌方阶段、伙伴 guest 自动单位、奖励结算、自动战斗策略）；
@@ -39,12 +40,13 @@
   - `packages/rpg-audio`：**可复用**音频模块（文件 BGM/SFX、程序化合成回退、音量分组/WebAudio 解锁）；
   - `packages/rpg-i18n`：**可复用**本地化模块（文本 key、语言回退、插值/复数、Intl 格式化、字体映射、语言注册表与 `translateDeep` 快照翻译）；`rpg-react` 的 `RpgI18nProvider` / `useTranslate` 提供 UI 词条上下文；
   - `packages/rpg-session`：**可复用**会话引擎（以 `RpgContentPack` 驱动探索/对话/任务/战斗/商店/小游戏/存档/结局）；
-  - `packages/rpg-phaser-world`：**可复用** Phaser 网格世界（移动/碰撞/实体贴图/对象属性/按键）；
+  - `packages/rpg-phaser-world`：**可复用** Phaser 网格世界（移动/碰撞/实体贴图/对象属性/按键、动态 NPC 巡逻/游荡/营业时间、明雷敌人视野追击/先制偷袭、区域触发与任务引导路径）；
   - `packages/rpg-phaser-cutscene`：**可复用** Phaser 剧情演出导演（镜头平移/缩放/震动/闪光/淡入淡出/复位与自定义命令）；
   - `packages/rpg-phaser-battle`：**可复用** Phaser 战斗舞台；
   - `packages/rpg-phaser-fx`：**可复用** Phaser Shader 效果层与昼夜环境光；
   - `packages/rpg-phaser`：**兼容聚合包**（资源清单、场景路由，转发 world/battle/fx）；
-  - `packages/rpg-react`：**可复用** React UI 基础包（资源注入、UI 原语、主题、`useGameController`）；
+  - `packages/rpg-react`：**可复用** React UI 基础包（资源注入、UI 原语、主题、`useGameController`、`HelpPanel` 帮助/手册面板）；
+  - `packages/rpg-react-hud`：**可复用** React HUD 包（小地图标记、快捷栏、天气视觉层与 `WorldMap` 世界地图组件）；
   - `packages/rpg-react-dialogue` / `rpg-react-battle` / `rpg-react-save` / `rpg-react-settings` / `rpg-react-hud` / `rpg-react-cutscene`：按功能拆分的 React 组件包（对话/战斗/存档/设置/HUD/剧情演出播放器）；
   - `packages/rpg-content-tools`：**内容工具**（引用/数值/资源校验、小游戏配置校验器注入、共享图集校验 `atlas`、线性对话 DSL；`@sylvie/rpg-content-tools/editor-io` 提供仅 Node 的版本指纹、乐观并发与原子写入；`@sylvie/rpg-content-tools/editor-project` 提供多游戏项目解析、manifest 读取、tsx 动态内容包加载与 JSON 表叠加）；
   - `packages/tsconfig` / `packages/eslint-config`：共享配置；
@@ -167,10 +169,11 @@ python scripts/generate-icons.py
 - `achievements.json` + `achievements.ts`：成就标题、描述、隐藏标记与 AND/OR 解锁条件树；成就编辑器直接读写 JSON；
 - `dialogues.json`：对话节点图唯一数据源（条件路由、选项、效果、编辑器 layout 坐标）；`dialogues.ts` 只负责导入并导出 `DIALOGUES`；
 - `cutscenes.json` + `cutscenes.ts`：剧情演出定义（视频/图片/文本/等待/淡入淡出/闪光/宿主命令步骤与旗帜/成就/进图触发）；
-- `minigames.json` + `minigames.ts`：小游戏定义（`lake_fishing` 星落湖垂钓的钓鱼插件配置、鱼种权重/难度/尺寸/解锁旗帜）；
+- `minigames.json` + `minigames.ts`：小游戏定义（`lake_fishing` 星落湖垂钓的钓鱼插件配置、`lucky_dice` 星灯骰子猜大小）；
 - `game.config.json`（`contents/moonlit/` 根）：项目标识、显示名、窗口标题、`productName`/`executableName`/`appId`，供编辑器、桌面端别名与打包读取；
 - 新游戏模板（`templates/content-pack`）采用 JSON 数据驱动：`src/data/content-config.json` 保存规则/初始/语言/品牌/结局，`characters/encounters/companions/itemSets/items/skills/enemies/shops/recipes/quests/dialogues/achievements/cutscenes/minigames/maps` 全部为 JSON；`content.ts` 仅组装导出 `CONTENT`；
 - `shops.ts`：商店货单；
+- 新设施地图（`tavern` 月灯酒馆、`library` 星见图书馆、`arena` 试炼竞技场、`game_hall` 星灯游戏厅）及 `layouts/*.map.json` 源；风见村广场新增设施招待 NPC；主线/支线任务阶段带地图目标标记，初始 quests 含 `world_guide` 启程指引；
 - `maps.ts` + `maps.json`：地图名、尺寸、安全区与遭遇表（由脚本生成）；
 - `weathers.ts`：晴朗 / 细雨 / 薄雾 / 落雪 / 雷雨定义与轮换规则；
 - `skillTrees.ts`：三名角色的天赋树、前置节点、属性加成与提前解锁技能；
@@ -288,7 +291,7 @@ python scripts/generate-icons.py
 
 **地图 DSL**：`templates/map/` 提供示例；本作地图 DSL 源文件放在 `contents/moonlit/content/layouts/`（如 `star_sanctum.map.json`）；`scripts/generate-map.py` 支持 JSON 布局、ASCII 图例、对象列表与元数据合并。
 
-**地图编辑器**：`apps/map-editor` 通过 `editor-project` 读取 `contents/<game>/game/assets/maps` 与 `content/src/data/maps.json`，通过 Next.js Route Handler 保存 Tiled JSON 与地图元数据；支持 1–3 格笔刷、矩形选区（`M`）与剪贴板粘贴/盖章、对象复制、图层锁定/可见性保护；服务端扫描真实角色/敌人 PNG 与图集 JSON 构建贴图/动画/帧引用，按运行时语义校验 `enemy:<texture>` 与图集动画 key，NPC 检查器支持 `frame`/`displayWidth`/`originX`/`offsetX`/`depth`；新增「小游戏」对象类型（`minigameId` 引用小游戏、`hideFlag` 与贴图校验）；地图与 `maps.json` 使用 `editor-io` 原子写与乐观并发版本；使用说明见 `docs/地图编辑器.md`。
+**地图编辑器**：`apps/map-editor` 通过 `editor-project` 读取 `contents/<game>/game/assets/maps` 与 `content/src/data/maps.json`，通过 Next.js Route Handler 保存 Tiled JSON 与地图元数据；支持 1–3 格笔刷、矩形选区（`M`）与剪贴板粘贴/盖章、对象复制、图层锁定/可见性保护；服务端扫描真实角色/敌人 PNG 与图集 JSON 构建贴图/动画/帧引用，按运行时语义校验 `enemy:<texture>` 与图集动画 key，NPC 检查器支持 `frame`/`displayWidth`/`originX`/`offsetX`/`depth`/巡逻/游荡/营业时间；支持对象类型 `gather` / `breakable` / `waystone` / `secret` / `area_trigger` / `field_enemy` 及天气/旗帜条件、物品/遭遇/演出引用校验；地图属性支持世界地图坐标/区域/隐藏节点与快速旅行配置；地图与 `maps.json` 使用 `editor-io` 原子写与乐观并发版本；使用说明见 `docs/地图编辑器.md`。
 
 **对话编辑器**：`apps/dialogue-editor` 以 React Flow 编辑 `contents/<game>/content/src/data/dialogues.json`；支持羁绊条件往返、空文本节点效果、选项 `next` 兜底、任务阶段严格匹配、任务奖励/完成旗帜、`takeItem`/`takeGold`/`rest` 拒绝语义、`startMiniGame` / `openCustomScreen` 效果、羁绊/机关模拟与校验；支持命名预览情景（localStorage + JSON 导入导出）和从选中节点开始预览；使用 `editor-io` 原子写 + `baseVersion` 409 冲突保护，使用说明见 `docs/对话编辑器.md`。
 
@@ -347,12 +350,12 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-items`：27 项背包/合成/配方解锁/商店/共享库存/强化/快捷栏/装备套装测试；
 - `@sylvie/rpg-companion`：11 项伙伴解锁/视图/好感/主动技能测试；
 - `@sylvie/rpg-progression`：10 项队伍/天赋树/羁绊测试；
-- `@sylvie/rpg-world`：13 项游戏时钟/天气/NPC 日程/环境光测试；
+- `@sylvie/rpg-world`：24 项游戏时钟/天气/NPC 日程/环境光/A* 寻路/营业时间与巡逻路线测试；
 - `@sylvie/rpg-status`：3 项状态效果测试；
 - `@sylvie/rpg-puzzle`：4 项机关开关/完成/视图测试；
-- `@sylvie/rpg-combat`：16 项自动战斗/敌人阶段/伙伴参战/环境修正/前后排/技能冷却测试；
+- `@sylvie/rpg-combat`：17 项自动战斗/敌人阶段/伙伴参战/环境修正/前后排/技能冷却/先手偷袭测试；
 - `@sylvie/rpg-random` / `@sylvie/rpg-narrative`：由 `rpg-core` 集成测试覆盖；
-- `@sylvie/content-moonlit`：56 项 vitest（6 项内容引用完整性 + 48 项月影会话集成 + 2 项 JSON Schema 校验，含第二章成就、商店限购/特殊货币、鱼类收购价、快捷道具、场景状态、套装、伙伴、星见之间、英文快照/多行对话与二周目继承）；
+- `@sylvie/content-moonlit`：59 项 vitest（6 项内容引用完整性 + 48 项月影会话集成 + 2 项 JSON Schema 校验 + 3 项世界探索闭环测试，含第二章成就、商店限购/特殊货币、鱼类收购价、快捷道具、场景状态、套装、伙伴、星见之间、英文快照/多行对话、启程指引任务、世界地图/快速旅行与二周目继承）；
 - `@sylvie/rpg-input`：10 项绑定/手柄/焦点导航测试；
 - `@sylvie/rpg-audio`：9 项混音/SFX/BGM/文件缓存/预加载/后端回退测试；
 - `@sylvie/rpg-i18n`：7 项回退/插值/复数/格式化/语言注册表/字体/深度翻译测试；
@@ -360,20 +363,21 @@ python scripts/generate-icons.py
 - `@sylvie/rpg-cutscene`：32 项触发差异/匹配/一次性规则、播放器步骤边界、运行器与计时摘要测试；
 - `@sylvie/rpg-minigame`：6 项插件注册/配置校验/运行时动作与时间推进测试；
 - `@sylvie/rpg-minigame-fishing`：14 项配置归一化/校验、加权与旗帜选鱼、难度参数、抛竿/咬钩/收线/逃脱/提前离开测试；
-- `@sylvie/rpg-session`：22 项 vitest（通用会话、时间推进、天气推进、队伍互换、装备隔离与后备换装、天赋点与升级、状态机流转、旧档补全与净化、语言切换快照翻译、成就元数据透传与自定义键、剧情演出触发/跳过/存档记录/playCutscene 效果、小游戏进入/消耗/结算/读档清理/startMiniGame/演出触发、自定义界面 openCustomScreen 负载与关闭、对话条件 anyOf 递归求值，不依赖本作内容）；
+- `@sylvie/rpg-session`：27 项 vitest（通用会话、时间推进、天气推进、队伍互换、装备隔离与后备换装、天赋点与升级、状态机流转、旧档补全与净化、语言切换快照翻译、成就元数据透传与自定义键、剧情演出触发/跳过/存档记录/playCutscene 效果、小游戏进入/消耗/结算/读档清理/startMiniGame/演出触发、自定义界面 openCustomScreen 负载与关闭、对话条件 anyOf 递归求值、商店营业时间、世界对象冷却/采集/秘密/区域事件/明雷战斗、世界地图与快速旅行，不依赖本作内容）；
 - `@sylvie/game`：8 项 vitest（桥接存档/继续、战斗指令、商店、音频设置、无障碍设置、按键绑定、无 localStorage 存档失败、调试动作）；
-- `@sylvie/map-editor`：44 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象/锁定、尺寸调整、序列化、方形笔刷、对象复制、图层重排、矩形选区/剪贴板/快速补格、资源/图集引用与保存安全、可达性 BFS、跨地图连接图谱与断链/孤儿检测）；
+- `@sylvie/map-editor`：47 项 vitest（地图创建、碰撞同步、填充、图层补齐、对象/锁定、尺寸调整、序列化、方形笔刷、对象复制、图层重排、矩形选区/剪贴板/快速补格、资源/图集引用与保存安全、可达性 BFS、跨地图连接图谱与断链/孤儿检测、NPC 巡逻/营业时间与新对象类型/世界地图元数据校验）；
 - `@sylvie/dialogue-editor`：36 项 vitest（节点改名/删除、端口连线、校验、自动布局、规范化、标签备注、节点搜索、统计、预览路径覆盖、羁绊/机关/任务语义、空文本效果与选项兜底、`playCutscene`/`startMiniGame`/`openCustomScreen` 引用与预览中断、递归 OR 条件组 anyOf、预览情景、任意节点起步、项目解析/新游戏 JSON 叠加）；
 - `@sylvie/sprite-editor`：112 项 vitest（原有 27 项网格切分/连通区域/紧凑装箱/洋葱皮/打包 JSON/图集校验/引用扫描，另 85 项序列帧工坊：变换/区域平均/连通抠图/半透明/去重/重采样、像素画笔/魔术棒/对齐、GIF 编解码与预算、WebM EBML 封装、动画 SVG、媒体尺寸与文件类型辅助）；
-- `@sylvie/quest-editor`：50 项 vitest（新建/容错规范化/引用校验/阶段操作/条件类型、流程索引与诊断、剧情演出触发来源、任务依赖/时间线/环检测、任务沙盒状态机/HUD/奖励、撤销重做历史、服务端版本与校验/项目解析）；
-- `@sylvie/data-editor`：81 项 vitest（五表物品/技能/敌人/商店/配方模型与校验、CSV 往返/差异/合并、批量数值编辑、自动战斗结束状态、确定性种子、请求级上下文与服务端版本）；
+- `@sylvie/quest-editor`：52 项 vitest（新建/容错规范化/引用校验/阶段操作/条件类型、流程索引与诊断、剧情演出触发来源、任务依赖/时间线/环检测、任务沙盒状态机/HUD/奖励、撤销重做历史、服务端版本与校验/项目解析、阶段地图标记规范化与范围校验）；
+- `@sylvie/data-editor`：82 项 vitest（五表物品/技能/敌人/商店/配方模型与校验、商店营业时间、CSV 往返/差异/合并、批量数值编辑、自动战斗结束状态、确定性种子、请求级上下文与服务端版本）；
 - `@sylvie/rpg-phaser-battle`：2 项对象池测试；
 - `@sylvie/rpg-phaser-cutscene`：25 项镜头/命令/颜色解析与参数回退测试；
 - `@sylvie/rpg-react-cutscene`：9 项播放器资源解析/音量/确认步骤/进度工具测试；
 - `@sylvie/achievement-editor`：35 项 vitest（默认值、规范化、嵌套条件/可选语义/形状容错校验、摘要、敌人旗帜引用索引、列表筛选重排、条件模拟器、条件来源/可达性与演出关联、服务端动态读取与版本）；
 - `@sylvie/cutscene-editor`：63 项 vitest（剧情演出模型/触发器/步骤/媒体校验、引用与旗帜来源索引、触发器试算、媒体 HTTP Range 与路径安全、版本化读取与保存）；
-- `@sylvie/minigame-editor`：20 项 vitest（模型规范化/概率与收购价/验证、临时项目加载保存/冲突/缺失回退）；
-- 全仓当前共 **802 项** vitest 测试；
+- `@sylvie/rpg-minigame-dice`：4 项 vitest（骰子配置归一化/校验、多回合猜大小、提前离开与终态保护）；
+- `@sylvie/minigame-editor`：21 项 vitest（模型规范化/概率与收购价/验证、骰子配置校验、临时项目加载保存/冲突/缺失回退）；
+- 全仓当前共 **833 项** vitest 测试；
 - `apps/desktop/scripts/e2e-smoke.mjs`：真实打包产物的 Electron Playwright E2E（标题 → 新游戏 → 中英切换 → 存档 → 回标题 → 读档 → 切换地图 → 隐藏圣所 → 剧情演出（视频/图片/跳过/镜头命令与地图刷新）→ 对话 → 钓鱼小游戏（抛竿/咬钩/收线/结算）→ 商店出售鱼类 → 战斗（按需纹理）→ 结局），使用临时 userData；另外已验证脚手架新游戏可打包、以品牌标题启动并进入钓鱼小游戏；
 - 打包后的 Electron 已通过 Playwright `_electron` 验证窗口、资源与 IPC 存档文件。
 
@@ -397,6 +401,7 @@ python scripts/generate-icons.py
 - 小游戏：`@sylvie/rpg-minigame` + `@sylvie/rpg-minigame-fishing` 可插拔框架与湖边钓鱼；支持抛竿/咬钩/收线时机、权重与旗帜鱼种、难度/尺寸、提前离开保留渔获、结果入背包与商店出售；当前仅内置钓鱼插件，后续小游戏按插件契约扩展（需在 UI `MINIGAME_RENDERERS` 登记渲染器）；
 - 剧情演出：支持旗帜/成就/进入地图/手动/`playCutscene` 效果触发的一次性（可配置重播）演出，视频/图片/文本/等待/淡入淡出/闪光与 Phaser 镜头命令（`world.focus` / `world.refresh`）；步骤可携带 `effects`，`world.refresh` 可重新载入地图让隐藏对象/地图变化生效；支持跳过、存档记录与英文词条；可在 `apps/cutscene-editor`（5181）中可视化编辑触发器/步骤/effects JSON、用 `CutscenePlayer` 预览并版本化保存；暂无逐帧动画/语音字幕与本地化覆盖编辑；
 - 精灵表编辑器支持单图集、固定网格与紧凑装箱（高度降序 shelf）、洋葱皮预览、动画成员/FPS/循环/往返与 `animationSettings` 运行时元数据、已有图集资产库/覆盖确认/切分送制作器；「视频 / 序列帧工坊」支持 MP4/WebM 抽帧（浏览器 `<video>` 可解码格式，不内置 ffmpeg）、GIF 解码（预算限制）与按 FPS 重采样、PNG/JPG/WebP/BMP/AVIF/SVG 帧追加、色键与边缘连通抠图、透明清理、任意分辨率重采样（含区域平均）、透明边/手动裁剪、帧对齐稳定、像素画笔（擦除/绘制/恢复）、魔术棒、调色/翻转/旋转/偏移、逐帧精修、重复/跳变/闪回检测与定位、相邻/全局去重、撤销重做与 PNG 序列/GIF/WebM/SVG 导出，切换顶部模式保留工坊状态；GIF 仅 1-bit 透明且不保留有限循环次数，WebM 受浏览器 WebCodecs VP8/VP9 编码限制为不透明铺底（PNG/SVG 保留完整 alpha），逐帧像素编辑不含图层/套索/克隆图章，对齐仅平移；暂不支持九宫格、手动 Trim 边界、MaxRects/旋转或多图集；
+- 世界探索与生活感：NPC 支持巡逻/游荡/昼夜与营业时间但无动态人群避让与完整作息表；明雷敌人支持视野/追击/先制/偷袭/刷新但非战棋格子战斗；世界地图节点按 MapMeta 坐标排列、探索度按到访地图/激活传送石计算；采集/破坏物/区域事件/天气/显现旗帜/隐藏通路/快速旅行已接入地图编辑器与校验；城镇设施（酒馆/图书馆/竞技场/游戏厅/悬赏）与冒险手册/首次战斗提示/启程指引任务已接入；暂无种植/烹饪独立系统、可破坏地形与多层地图编辑；
 - 世界时间/昼夜/天气已接入移动、旅店休息、存档、HUD、遇敌倍率、元素/命中战斗修正、NPC 日程与 GPU Shader 天气层；昼夜环境光已接入，动态逐光源与环境音钩子待接入；
 - 队伍编组已接入出战/后备、队长、前/后排站位与菜单；后排降低物理输出与承受，敌方单体攻击优先前排；当前剧情有 4 名角色，星光试炼后星见者加入；出战位 3 人，后备 UI 开始实际使用；
 - 状态效果已支持通用定义、DoT/HoT、属性倍率、行动/技能封锁、战斗 UI、场景时间结算与 HUD 图标；状态动画待扩展；
@@ -415,6 +420,7 @@ python scripts/generate-icons.py
 - `docs/打包与发布.md`：Windows NSIS 与 macOS/Linux ZIP/DEB/RPM 预留；
 - `CONTRIBUTING.md`：环境、检查、分层约定、新增模块与提交规范；
 - `docs/通用RPG框架路线图.md`：分阶段扩展/优化/编辑器/质量计划；
+- `docs/世界探索与生活感路线图.md`：NPC 行为、明雷敌人、世界地图/任务标记、世界交互、城镇设施与新手引导的阶段规划与实施记录；
 - `docs/内容创作指南.md`：内容包、对话 DSL、校验 CLI 与脚手架使用说明；
 - `docs/地图编辑器.md`：Web 地图编辑器的功能、快捷键、保存 API 与代码结构；
 - `docs/对话编辑器.md`：Yarn Spinner 风格节点图、条件/效果、校验、模拟预览与数据格式；

@@ -438,6 +438,43 @@ describe('小游戏模型 · 校验', () => {
     expect(issues.filter((issue) => issue.severity === 'error')).toHaveLength(2);
   });
 
+  it('校验骰子插件配置，并在新建 dice 时提供默认配置', () => {
+    const valid = validateMiniGames(
+      {
+        'lucky-dice': {
+          id: 'lucky-dice',
+          name: '星灯骰子',
+          kind: 'dice',
+          config: { rounds: 3, diceSides: 6, payout: 25 },
+        },
+      },
+      { items: ITEMS },
+    );
+    expect(valid).toEqual([]);
+
+    const invalid = validateMiniGames(
+      {
+        'lucky-dice': {
+          id: 'lucky-dice',
+          name: '星灯骰子',
+          kind: 'dice',
+          config: { rounds: 0, diceSides: 30, payout: 0 },
+        },
+      },
+      { items: ITEMS },
+    );
+    const errors = invalid.filter((issue) => issue.severity === 'error');
+    expect(errors.length).toBeGreaterThanOrEqual(3);
+    expect(errors.every((issue) => issue.path?.startsWith('miniGames.lucky-dice.config'))).toBe(
+      true,
+    );
+    expect(createNewMiniGameDef('dice', '骰子', 'dice').config).toEqual({
+      rounds: 3,
+      diceSides: 6,
+      payout: 25,
+    });
+  });
+
   it('自定义 kind 只校验通用字段', () => {
     const issues = validateMiniGames(
       {

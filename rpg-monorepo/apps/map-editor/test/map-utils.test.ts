@@ -35,7 +35,7 @@ import {
   splitVersions,
   validateMapContent,
 } from '../src/lib/map-utils';
-import type { MapEditorReferences, TilesetMeta } from '../src/lib/types';
+import type { MapEditorReferences, MapMeta, TilesetMeta } from '../src/lib/types';
 
 const META: TilesetMeta = {
   name: 'main',

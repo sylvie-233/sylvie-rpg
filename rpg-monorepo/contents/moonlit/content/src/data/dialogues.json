@@ -115,6 +115,10 @@
             "questId": "main_moon"
           },
           {
+            "type": "advanceQuest",
+            "questId": "world_guide"
+          },
+          {
             "type": "giveItem",
             "itemId": "herb",
             "count": 2
@@ -802,14 +806,36 @@
   },
   "guard": {
     "id": "guard",
-    "entry": "hello",
+    "entry": "guide_check",
+    "speaker": "卫兵",
+    "portrait": "guard",
     "nodes": {
+      "guide_check": {
+        "text": "",
+        "condition": {
+          "questId": "world_guide",
+          "questStage": 1
+        },
+        "next": "hello_guide",
+        "fallback": "hello"
+      },
+      "hello_guide": {
+        "text": "平原上已经能看到明雷敌人的身影了。\n主动触碰它们可以先制攻击；被它们追到则会遭到偷袭。\n村口的传送石激活后，还能从菜单的「地图」快速旅行。",
+        "effects": [
+          {
+            "type": "setFlag",
+            "flag": "guide_guard_talked"
+          },
+          {
+            "type": "advanceQuest",
+            "questId": "world_guide"
+          }
+        ]
+      },
       "hello": {
         "text": "出了村子就是清风平原。草丛里会有魔物，别大意。\n往东走可以到月影森林，不过森林深处的路最近被什么东西堵住了。"
       }
-    },
-    "speaker": "卫兵",
-    "portrait": "guard"
+    }
   },
   "villager": {
     "id": "villager",
@@ -1326,6 +1352,294 @@
       },
       "battle": {
         "text": "愿月光见证你们的剑与魔法。"
+      }
+    }
+  },
+  "tavern_host": {
+    "id": "tavern_host",
+    "entry": "start",
+    "speaker": "酒馆招待",
+    "portrait": "innkeeper",
+    "nodes": {
+      "start": {
+        "text": "月灯酒馆就在广场旁边，里面飘着热汤和麦酒的香气。要进去坐坐吗？",
+        "choices": [
+          {
+            "label": "进入酒馆",
+            "effects": [
+              {
+                "type": "warp",
+                "mapId": "tavern",
+                "spawn": "entry"
+              }
+            ]
+          },
+          {
+            "label": "离开"
+          }
+        ]
+      }
+    }
+  },
+  "library_host": {
+    "id": "library_host",
+    "entry": "start",
+    "speaker": "图书馆管理员",
+    "portrait": "elder",
+    "nodes": {
+      "start": {
+        "text": "星见图书馆收藏着月与星的历史，也备有给新旅人的冒险手册。要进去阅览吗？",
+        "choices": [
+          {
+            "label": "进入图书馆",
+            "effects": [
+              {
+                "type": "warp",
+                "mapId": "library",
+                "spawn": "entry"
+              }
+            ]
+          },
+          {
+            "label": "离开"
+          }
+        ]
+      }
+    }
+  },
+  "arena_host": {
+    "id": "arena_host",
+    "entry": "start",
+    "speaker": "竞技场接待",
+    "portrait": "guard",
+    "nodes": {
+      "start": {
+        "text": "试炼竞技场就在前面。想检验一下自己的实力吗？",
+        "choices": [
+          {
+            "label": "进入竞技场",
+            "effects": [
+              {
+                "type": "warp",
+                "mapId": "arena",
+                "spawn": "entry"
+              }
+            ]
+          },
+          {
+            "label": "离开"
+          }
+        ]
+      }
+    }
+  },
+  "game_hall_host": {
+    "id": "game_hall_host",
+    "entry": "start",
+    "speaker": "游戏厅招待",
+    "portrait": "girl",
+    "nodes": {
+      "start": {
+        "text": "这里是星灯游戏厅！星灯骰子每局投入 10 金币，共 3 回合猜大小；每押中一回合奖励 25 金币。\n到骰子机前就能开始。"
+      }
+    }
+  },
+  "tavern_keeper": {
+    "id": "tavern_keeper",
+    "entry": "bounty_check",
+    "speaker": "酒馆老板",
+    "portrait": "innkeeper",
+    "nodes": {
+      "bounty_check": {
+        "text": "",
+        "condition": {
+          "questId": "bounty_slimes",
+          "questStatus": "active"
+        },
+        "next": "bounty_active",
+        "fallback": "root"
+      },
+      "root": {
+        "text": "欢迎来到月灯酒馆。热汤 20 金币一碗，还能顺便休息。要听点什么消息吗？",
+        "choices": [
+          {
+            "label": "喝热汤休息（20 金币）",
+            "condition": {
+              "minGold": 20
+            },
+            "effects": [
+              {
+                "type": "rest",
+                "cost": 20
+              }
+            ],
+            "next": "rested"
+          },
+          {
+            "label": "打听传闻",
+            "next": "rumor"
+          },
+          {
+            "label": "领取悬赏：清理史莱姆",
+            "effects": [
+              {
+                "type": "startQuest",
+                "questId": "bounty_slimes"
+              }
+            ],
+            "next": "bounty_started"
+          },
+          {
+            "label": "离开"
+          }
+        ]
+      },
+      "rested": {
+        "text": "热汤和麦酒下肚，疲惫一扫而空。\n（队伍完全恢复，时间过去了 8 小时。）"
+      },
+      "rumor": {
+        "text": "听说清风平原东侧出现了蚀月遗迹的裂痕，星落湖畔的星见者知道更多。\n还有，最近平原上的野狼和史莱姆格外活跃，卫兵都快忙不过来了。",
+        "choices": [
+          {
+            "label": "返回",
+            "next": "root"
+          },
+          {
+            "label": "离开"
+          }
+        ]
+      },
+      "bounty_started": {
+        "text": "好！清风平原上那群史莱姆就交给你了。清理 3 只后回来找我领赏。"
+      },
+      "bounty_active": {
+        "text": "清风平原的史莱姆还在捣乱。清理 3 只后回来找我领赏。",
+        "choices": [
+          {
+            "label": "提交讨伐证明",
+            "condition": {
+              "killEnemyId": "slime",
+              "minKills": 3
+            },
+            "effects": [
+              {
+                "type": "completeQuest",
+                "questId": "bounty_slimes"
+              }
+            ],
+            "next": "bounty_done"
+          },
+          {
+            "label": "我还在准备",
+            "next": "root"
+          }
+        ]
+      },
+      "bounty_done": {
+        "text": "干得漂亮！这是酒馆的一点心意，收下吧。"
+      }
+    }
+  },
+  "tavern_bard": {
+    "id": "tavern_bard",
+    "entry": "start",
+    "speaker": "吟游诗人",
+    "portrait": "hunter",
+    "nodes": {
+      "start": {
+        "text": "月光落在星落湖上时，湖面会映出另一个时代的星图。\n如果你在湖边看到发光的传送石，记得先激活它——之后就能在世界地图上快速来往了。"
+      }
+    }
+  },
+  "librarian": {
+    "id": "librarian",
+    "entry": "start",
+    "speaker": "图书管理员",
+    "portrait": "elder",
+    "nodes": {
+      "start": {
+        "text": "欢迎来到星见图书馆。想借阅「冒险手册」，还是听听这片土地的历史？",
+        "choices": [
+          {
+            "label": "借阅「冒险手册」",
+            "effects": [
+              {
+                "type": "openCustomScreen",
+                "screenId": "manual"
+              }
+            ]
+          },
+          {
+            "label": "询问世界历史",
+            "next": "lore"
+          },
+          {
+            "label": "离开"
+          }
+        ]
+      },
+      "lore": {
+        "text": "风见村的守护水晶名为月之泪。传说它与星落湖底的星图同源，而蚀月遗迹正是两个时代交叠之处。\n旅人若想走得更远，不妨多利用传送石与地图上的目标标记。",
+        "choices": [
+          {
+            "label": "返回",
+            "next": "start"
+          },
+          {
+            "label": "离开"
+          }
+        ]
+      }
+    }
+  },
+  "arena_master": {
+    "id": "arena_master",
+    "entry": "start",
+    "speaker": "竞技场主人",
+    "portrait": "guard",
+    "nodes": {
+      "start": {
+        "text": "试炼竞技场不看出身，只看实力。敢不敢接受一场三人敌群的试炼？胜利有额外奖励。",
+        "choices": [
+          {
+            "label": "接受试炼",
+            "effects": [
+              {
+                "type": "startBattle",
+                "encounterId": "arena_trial"
+              }
+            ]
+          },
+          {
+            "label": "再准备一下"
+          }
+        ]
+      }
+    }
+  },
+  "game_hall_guide": {
+    "id": "game_hall_guide",
+    "entry": "start",
+    "speaker": "游戏厅招待",
+    "portrait": "girl",
+    "nodes": {
+      "start": {
+        "text": "星灯游戏厅开张啦！星灯骰子只要 10 金币就能玩，要试试手气吗？",
+        "choices": [
+          {
+            "label": "进入游戏厅",
+            "effects": [
+              {
+                "type": "warp",
+                "mapId": "game_hall",
+                "spawn": "entry"
+              }
+            ]
+          },
+          {
+            "label": "离开"
+          }
+        ]
       }
     }
   }

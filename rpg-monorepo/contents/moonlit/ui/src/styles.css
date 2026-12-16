@@ -2865,3 +2865,149 @@ body {
   color: #e6b450;
   font-size: 10px;
 }
+
+.rpg-battle-tutorial {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  max-width: min(520px, 76%);
+  transform: translateX(-50%);
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px 14px;
+  border: 1px solid rgba(230, 180, 80, 0.55);
+  border-radius: 8px;
+  background: rgba(12, 17, 26, 0.96);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  color: #dbe4ee;
+  font-size: 11px;
+}
+
+.rpg-battle-tutorial strong {
+  color: #f5e6a8;
+  font-size: 13px;
+}
+
+.rpg-battle-tutorial ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 16px;
+  color: #b9c5d2;
+  line-height: 1.45;
+}
+
+.rpg-battle-tutorial button {
+  align-self: flex-end;
+}
+
+.rpg-dice-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 35%, rgba(230, 180, 80, 0.16), rgba(8, 11, 16, 0.94) 70%);
+}
+
+.rpg-dice-panel {
+  display: flex;
+  width: min(520px, 92vw);
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px;
+}
+
+.rpg-dice-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rpg-dice-head h2 {
+  margin: 2px 0 4px;
+  color: #f5e6a8;
+  font-size: 20px;
+}
+
+.rpg-dice-head p {
+  margin: 0;
+  color: #9aa8bc;
+  font-size: 11px;
+}
+
+.rpg-dice-stake {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #e6b450;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.rpg-dice-stage {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  background: rgba(10, 14, 22, 0.7);
+}
+
+.rpg-dice-face {
+  display: grid;
+  width: 86px;
+  height: 86px;
+  flex: none;
+  place-items: center;
+  border: 2px solid rgba(230, 180, 80, 0.7);
+  border-radius: 16px;
+  background: linear-gradient(145deg, #fff4cc, #e8b95d);
+  box-shadow: inset 0 -4px 0 rgba(120, 80, 20, 0.28), 0 8px 18px rgba(0, 0, 0, 0.35);
+  color: #3b2a0d;
+  font-size: 42px;
+  font-weight: 800;
+}
+
+.rpg-dice-face.is-lose {
+  border-color: rgba(255, 123, 114, 0.55);
+  background: linear-gradient(145deg, #6d7482, #3d4452);
+  color: #d8dee8;
+}
+
+.rpg-dice-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: #b9c5d2;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.rpg-dice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rpg-dice-actions button {
+  flex: 1 1 120px;
+}
+
+.rpg-dice-result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #dbe4ee;
+  font-size: 12px;
+}
+
+.rpg-dice-result strong {
+  color: #f5e6a8;
+  font-size: 15px;
+}

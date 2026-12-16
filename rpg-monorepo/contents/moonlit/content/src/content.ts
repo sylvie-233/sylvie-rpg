@@ -59,7 +59,7 @@ export const MOONLIT_CONTENT: RpgContentPack = {
     gold: 60,
     mapId: 'village',
     spawn: 'start',
-    quests: ['main_moon'],
+    quests: ['main_moon', 'world_guide'],
     intro: '旅程开始了。先与村长交谈吧。',
   },
   rules: {

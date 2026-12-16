@@ -158,6 +158,17 @@ export const ENCOUNTERS: Record<string, EncounterDef> = {
       { type: 'notify', text: '获得了「古老钥匙」！通往幽晶洞窟的道路打开了。' },
     ],
   },
+  arena_trial: {
+    id: 'arena_trial',
+    enemies: ['goblin', 'wolf'],
+    background: 'plains',
+    intro: '竞技场的观众席响起一阵喝彩。',
+    victoryEffects: [
+      { type: 'giveGold', amount: 80 },
+      { type: 'giveItem', itemId: 'potion', count: 1 },
+      { type: 'notify', text: '竞技场试炼胜利！获得额外奖励。' },
+    ],
+  },
   boss_golem: {
     id: 'boss_golem',
     enemies: ['crystal_golem'],

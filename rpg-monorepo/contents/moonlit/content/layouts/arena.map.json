@@ -1,0 +1,64 @@
+{
+  "id": "arena",
+  "name": "试炼竞技场",
+  "base": "stone_floor",
+  "width": 16,
+  "height": 12,
+  "legend": {
+    ".": "stone_floor",
+    "r": "rug_red",
+    "p": "pillar"
+  },
+  "layout": [
+    "WWWWWWWWWWWWWWWW",
+    "W..............W",
+    "W..p........p..W",
+    "W..............W",
+    "W..............W",
+    "W.....rrrr.....W",
+    "W.....rrrr.....W",
+    "W..............W",
+    "W..............W",
+    "W..p........p..W",
+    "W..............W",
+    "WWWWWWWWDWWWWWWW"
+  ],
+  "objects": [
+    {
+      "type": "spawn",
+      "name": "entry",
+      "x": 8,
+      "y": 10
+    },
+    {
+      "type": "transition",
+      "name": "exit",
+      "x": 8,
+      "y": 10,
+      "targetMap": "village",
+      "targetSpawn": "arena_door"
+    },
+    {
+      "type": "npc",
+      "name": "npc_arena_master",
+      "label": "竞技场主人",
+      "x": 8,
+      "y": 2,
+      "dialogue": "arena_master",
+      "sprite": "guard",
+      "solid": true
+    },
+    {
+      "type": "sign",
+      "name": "sign_arena_rules",
+      "x": 4,
+      "y": 8,
+      "text": "【试炼竞技场规则】\n挑战竞技场主人可进行一场试炼战斗，胜利后获得金币奖励。\n强敌不会逃跑，请准备好回复道具与防御指令。"
+    }
+  ],
+  "meta": {
+    "safe": true,
+    "encounterRate": 0,
+    "encounters": []
+  }
+}

@@ -4373,6 +4373,194 @@
           "rotation": 0,
           "visible": true,
           "properties": []
+        },
+        {
+          "id": 26,
+          "name": "npc_tavern_host",
+          "type": "npc",
+          "x": 400,
+          "y": 496,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "酒馆招待"
+            },
+            {
+              "name": "dialogue",
+              "type": "string",
+              "value": "tavern_host"
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "innkeeper"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            }
+          ]
+        },
+        {
+          "id": 27,
+          "name": "tavern_door",
+          "type": "spawn",
+          "x": 432,
+          "y": 496,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": []
+        },
+        {
+          "id": 28,
+          "name": "npc_library_host",
+          "type": "npc",
+          "x": 560,
+          "y": 496,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "图书馆管理员"
+            },
+            {
+              "name": "dialogue",
+              "type": "string",
+              "value": "library_host"
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "elder"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            }
+          ]
+        },
+        {
+          "id": 29,
+          "name": "library_door",
+          "type": "spawn",
+          "x": 592,
+          "y": 496,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": []
+        },
+        {
+          "id": 30,
+          "name": "npc_arena_host",
+          "type": "npc",
+          "x": 720,
+          "y": 496,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "竞技场接待"
+            },
+            {
+              "name": "dialogue",
+              "type": "string",
+              "value": "arena_host"
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "guard"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            }
+          ]
+        },
+        {
+          "id": 31,
+          "name": "arena_door",
+          "type": "spawn",
+          "x": 752,
+          "y": 496,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": []
+        },
+        {
+          "id": 32,
+          "name": "npc_game_hall_host",
+          "type": "npc",
+          "x": 880,
+          "y": 496,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "游戏厅招待"
+            },
+            {
+              "name": "dialogue",
+              "type": "string",
+              "value": "game_hall_guide"
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "girl"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            }
+          ]
+        },
+        {
+          "id": 33,
+          "name": "game_door",
+          "type": "spawn",
+          "x": 912,
+          "y": 496,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": []
         }
       ],
       "opacity": 1,
@@ -4383,7 +4571,7 @@
     }
   ],
   "nextlayerid": 5,
-  "nextobjectid": 26,
+  "nextobjectid": 34,
   "orientation": "orthogonal",
   "renderorder": "right-down",
   "tiledversion": "1.10.2",

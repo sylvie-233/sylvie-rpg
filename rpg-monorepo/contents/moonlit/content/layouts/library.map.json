@@ -1,0 +1,70 @@
+{
+  "id": "library",
+  "name": "星见图书馆",
+  "base": "stone_floor",
+  "width": 16,
+  "height": 12,
+  "legend": {
+    ".": "stone_floor",
+    "r": "rug_red"
+  },
+  "layout": [
+    "WWWWWWWWWWWWWWWW",
+    "W.hh........hh.W",
+    "W..............W",
+    "W..............W",
+    "W....tt..tt....W",
+    "W..............W",
+    "W....rrrrrr....W",
+    "W..............W",
+    "W.hh........hh.W",
+    "W..............W",
+    "W..............W",
+    "WWWWWWWWDWWWWWWW"
+  ],
+  "objects": [
+    {
+      "type": "spawn",
+      "name": "entry",
+      "x": 8,
+      "y": 10
+    },
+    {
+      "type": "transition",
+      "name": "exit",
+      "x": 8,
+      "y": 10,
+      "targetMap": "village",
+      "targetSpawn": "library_door"
+    },
+    {
+      "type": "npc",
+      "name": "npc_librarian",
+      "label": "图书管理员",
+      "x": 8,
+      "y": 3,
+      "dialogue": "librarian",
+      "sprite": "elder",
+      "solid": true
+    },
+    {
+      "type": "sign",
+      "name": "sign_library_lore",
+      "x": 4,
+      "y": 6,
+      "text": "【月与星的历史】\n月之泪守护着风见村，传闻它的光辉与星落湖深处的星图相连。\n蚀月遗迹中的星见石，是连接两个时代的钥匙。"
+    },
+    {
+      "type": "sign",
+      "name": "sign_library_manual",
+      "x": 11,
+      "y": 6,
+      "text": "【馆藏指引】\n与图书管理员交谈可借阅「冒险手册」，随时查阅操作、探索、战斗与成长说明。\n也可在旅途手记的「手册」页签中查看。"
+    }
+  ],
+  "meta": {
+    "safe": true,
+    "encounterRate": 0,
+    "encounters": []
+  }
+}

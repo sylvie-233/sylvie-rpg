@@ -1227,6 +1227,7 @@ export type UiMode =
 
 export type MenuTab =
   | 'map'
+  | 'manual'
   | 'inventory'
   | 'skills'
   | 'skillTree'

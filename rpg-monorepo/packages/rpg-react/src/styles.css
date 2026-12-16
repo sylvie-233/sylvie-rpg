@@ -539,3 +539,74 @@ kbd {
   outline: 2px solid #e5c06a;
   outline-offset: 2px;
 }
+
+/* ------------------------------------------------------------------ */
+/* Help / Manual panel                                                 */
+/* ------------------------------------------------------------------ */
+
+.rpg-help-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: min(78vh, 720px);
+  overflow: hidden;
+  padding: 18px 20px;
+  color: #dbe4ee;
+}
+
+.rpg-help-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rpg-help-head h2 {
+  margin: 2px 0 4px;
+  color: #f5e6a8;
+  font-size: 20px;
+}
+
+.rpg-help-subtitle {
+  margin: 0;
+  color: #93a1b5;
+  font-size: 11px;
+}
+
+.rpg-help-sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.rpg-help-section {
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 7px;
+  background: #0d1420;
+}
+
+.rpg-help-section h3 {
+  margin: 0 0 7px;
+  color: #e6b450;
+  font-size: 13px;
+}
+
+.rpg-help-section ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 16px;
+  color: #b9c5d2;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.rpg-help-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

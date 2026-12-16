@@ -10,8 +10,10 @@ import type {
   UiState,
 } from '@sylvie/types';
 
+import { HelpPanel } from '@sylvie/rpg-react';
 import { WorldMap } from '@sylvie/rpg-react-hud';
 
+import { MANUAL_SECTIONS, MANUAL_SUBTITLE, MANUAL_TITLE } from './manual-content';
 import { SaveSlotsPanel } from './save-slots';
 import { SettingsPanel } from './settings-panel';
 import {
@@ -31,6 +33,7 @@ import {
 
 const TABS: { id: MenuTab; label: string; icon: string }[] = [
   { id: 'map', label: '地图', icon: 'moon-crystal' },
+  { id: 'manual', label: '手册', icon: 'quest' },
   { id: 'inventory', label: '道具', icon: 'herb' },
   { id: 'skills', label: '技能', icon: 'fire' },
   { id: 'skillTree', label: '天赋', icon: 'buff' },
@@ -142,6 +145,13 @@ export function MainMenu({
 
           <div className="rpg-menu-content">
             {tab === 'map' ? <MapTab state={state} controller={controller} /> : null}
+            {tab === 'manual' ? (
+              <HelpPanel
+                title={MANUAL_TITLE}
+                subtitle={MANUAL_SUBTITLE}
+                sections={MANUAL_SECTIONS}
+              />
+            ) : null}
             {tab === 'inventory' ? <InventoryTab state={state} controller={controller} /> : null}
             {tab === 'skills' ? <SkillsTab state={state} /> : null}
             {tab === 'skillTree' ? (

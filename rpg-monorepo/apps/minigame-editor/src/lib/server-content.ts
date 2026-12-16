@@ -10,6 +10,7 @@ import {
   resolveEditorProject,
 } from '@sylvie/rpg-content-tools/editor-project';
 import type { EditorProject } from '@sylvie/rpg-content-tools/editor-project';
+import { validateDiceConfig } from '@sylvie/rpg-minigame-dice';
 import { validateFishingConfig } from '@sylvie/rpg-minigame-fishing';
 import type { ItemDef, MiniGameDef, RpgContentPack } from '@sylvie/types';
 
@@ -308,6 +309,7 @@ export async function saveMinigames(
   const sharedIssues = validateContentPack(mergedContent, {
     miniGameConfigValidators: {
       fishing: (config, context) => validateFishingConfig(config, context),
+      dice: (config) => validateDiceConfig(config),
     },
   });
   const combinedIssues = dedupeMiniGameIssues([
