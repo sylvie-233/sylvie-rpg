@@ -163,6 +163,8 @@ describe('养成与背包', () => {
     }
     const legacy = JSON.parse(JSON.stringify(state)) as GameState;
     delete legacy.companions;
+    delete legacy.worldObjects;
+    delete legacy.visitedMaps;
     const raw = JSON.stringify({
       version: 1,
       savedAt: 1,
@@ -179,10 +181,24 @@ describe('养成与背包', () => {
             companions: { activeId: 'luna' },
           }),
         },
+        {
+          from: 2,
+          to: 3,
+          migrate: (input) => {
+            const record = input as Record<string, unknown>;
+            return {
+              ...record,
+              worldObjects: {},
+              visitedMaps: { [String(record.currentMap ?? '')]: true },
+            };
+          },
+        },
       ],
     });
     expect(parsed?.version).toBe(CONTENT.rules.saveVersion);
     expect(parsed?.state.companions?.activeId).toBe('luna');
+    expect(parsed?.state.worldObjects).toEqual({});
+    expect(parsed?.state.visitedMaps?.village).toBe(true);
   });
 
   it('同行的战斗伙伴作为 guest 加入战斗队伍', () => {

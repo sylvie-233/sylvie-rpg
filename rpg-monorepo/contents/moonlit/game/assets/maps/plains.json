@@ -11,7 +11,7 @@
   "tilewidth": 32,
   "tileheight": 32,
   "nextlayerid": 5,
-  "nextobjectid": 14,
+  "nextobjectid": 19,
   "layers": [
     {
       "data": [
@@ -6355,6 +6355,250 @@
               "name": "text",
               "type": "string",
               "value": "东侧湖岸小径。\n月蚀之后，那里传来了陌生的星光。"
+            }
+          ]
+        },
+        {
+          "id": 14,
+          "name": "area_plains_wind",
+          "type": "area_trigger",
+          "x": 768,
+          "y": 160,
+          "width": 96,
+          "height": 64,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "once",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "flag",
+              "type": "string",
+              "value": "area_plains_wind_seen"
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "value": "清风平原的风拂过草尖，远方传来魔物的低语。"
+            }
+          ]
+        },
+        {
+          "id": 15,
+          "name": "gather_plains_herb",
+          "type": "gather",
+          "x": 816,
+          "y": 304,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "平原药草"
+            },
+            {
+              "name": "itemId",
+              "type": "string",
+              "value": "forest-herb"
+            },
+            {
+              "name": "count",
+              "type": "int",
+              "value": 1
+            },
+            {
+              "name": "respawnMinutes",
+              "type": "int",
+              "value": 420
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "world-objects"
+            },
+            {
+              "name": "frame",
+              "type": "string",
+              "value": "herb"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": false
+            }
+          ],
+          "point": true
+        },
+        {
+          "id": 16,
+          "name": "breakable_plains_rock",
+          "type": "breakable",
+          "x": 976,
+          "y": 656,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "风化岩块"
+            },
+            {
+              "name": "itemId",
+              "type": "string",
+              "value": "iron-ore"
+            },
+            {
+              "name": "count",
+              "type": "int",
+              "value": 1
+            },
+            {
+              "name": "respawnMinutes",
+              "type": "int",
+              "value": 720
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "world-objects"
+            },
+            {
+              "name": "frame",
+              "type": "string",
+              "value": "ore"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            }
+          ],
+          "point": true
+        },
+        {
+          "id": 17,
+          "name": "enemy_plains_slime_a",
+          "type": "field_enemy",
+          "x": 976,
+          "y": 368,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "平原史莱姆"
+            },
+            {
+              "name": "encounterId",
+              "type": "string",
+              "value": "plains_slimes"
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "enemy:slime"
+            },
+            {
+              "name": "sightRadius",
+              "type": "int",
+              "value": 4
+            },
+            {
+              "name": "chaseRadius",
+              "type": "int",
+              "value": 6
+            },
+            {
+              "name": "stepMs",
+              "type": "int",
+              "value": 260
+            },
+            {
+              "name": "respawnMinutes",
+              "type": "int",
+              "value": 60
+            },
+            {
+              "name": "wanderRadius",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "pauseMs",
+              "type": "int",
+              "value": 900
+            }
+          ]
+        },
+        {
+          "id": 18,
+          "name": "enemy_plains_wolf_a",
+          "type": "field_enemy",
+          "x": 1232,
+          "y": 912,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "游荡野狼"
+            },
+            {
+              "name": "encounterId",
+              "type": "string",
+              "value": "plains_wolves"
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "enemy:wolf"
+            },
+            {
+              "name": "sightRadius",
+              "type": "int",
+              "value": 5
+            },
+            {
+              "name": "chaseRadius",
+              "type": "int",
+              "value": 7
+            },
+            {
+              "name": "stepMs",
+              "type": "int",
+              "value": 240
+            },
+            {
+              "name": "respawnMinutes",
+              "type": "int",
+              "value": 90
+            },
+            {
+              "name": "wanderRadius",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "pauseMs",
+              "type": "int",
+              "value": 700
             }
           ]
         }

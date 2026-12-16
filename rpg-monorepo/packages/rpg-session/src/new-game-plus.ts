@@ -70,6 +70,8 @@ export function createNewGamePlusState(
     shopStocks: {},
     puzzles: {},
     companions: {},
+    worldObjects: {},
+    visitedMaps: { [content.initial.mapId]: true },
     currentMap: content.initial.mapId,
     playerX: 1,
     playerY: 1,

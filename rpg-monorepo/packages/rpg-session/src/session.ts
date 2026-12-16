@@ -78,6 +78,12 @@ import {
 import type { CompanionUnlockContext } from '@sylvie/rpg-companion';
 
 import { createNewGamePlusState } from './new-game-plus';
+import {
+  isWorldObjectReady,
+  markWorldObjectUsed,
+  normalizeVisitedMaps,
+  normalizeWorldObjects,
+} from './world-actions';
 import { buyFromShop, ensureShopStock, sellToShop } from './shop-actions';
 import {
   craftFromRecipe,
@@ -117,6 +123,13 @@ interface ActiveCutscene {
 interface QueuedCutscene {
   id: string;
   manual: boolean;
+}
+
+interface FieldBattleContext {
+  objectId: string;
+  encounterId: string;
+  ambush?: 'party' | 'enemy';
+  respawnMinutes: number;
 }
 
 function cutsceneTriggerState(state: GameState): CutsceneTriggerState {
@@ -189,6 +202,7 @@ export class RpgSession {
   private pendingMiniGameId: string | null = null;
   private activeCustomScreen: CustomScreenView | null = null;
   private pendingCustomScreen: CustomScreenView | null = null;
+  private activeFieldBattle: FieldBattleContext | null = null;
   private cutsceneQueue: QueuedCutscene[] = [];
   private cutsceneBaseline: CutsceneTriggerState | null = null;
   private globalSettings: Settings;
@@ -247,6 +261,8 @@ export class RpgSession {
       playedCutscenes: {},
       bestiary: {},
       shopStocks: {},
+      worldObjects: {},
+      visitedMaps: { [this.content.initial.mapId]: true },
       currentMap: this.content.initial.mapId,
       playerX: 1,
       playerY: 1,
@@ -281,6 +297,7 @@ export class RpgSession {
     this.cutsceneBaseline = null;
     this.dialogueRunner.end();
     this.battleSystem = null;
+    this.activeFieldBattle = null;
     this.shop = null;
     this.ending = null;
     this.mapDirty = false;
@@ -310,6 +327,7 @@ export class RpgSession {
     this.cutsceneBaseline = cutsceneTriggerState(this.state);
     this.dialogueRunner.end();
     this.battleSystem = null;
+    this.activeFieldBattle = null;
     this.shop = null;
     this.ending = null;
     this.mapDirty = false;
@@ -327,6 +345,9 @@ export class RpgSession {
     state.custom =
       state.custom && typeof state.custom === 'object' ? state.custom : {};
     state.playedCutscenes = normalizePlayedCutscenes(state.playedCutscenes);
+    state.worldObjects = normalizeWorldObjects(state.worldObjects);
+    state.visitedMaps = normalizeVisitedMaps(state.visitedMaps);
+    state.visitedMaps[state.currentMap] = true;
     state.weather = normalizeWeatherState(
       state.weather,
       this.content.rules.weather,
@@ -344,6 +365,7 @@ export class RpgSession {
     this.cutsceneBaseline = cutsceneTriggerState(state);
     this.dialogueRunner.end();
     this.battleSystem = null;
+    this.activeFieldBattle = null;
     this.shop = null;
     this.ending = null;
     this.notification = null;
@@ -367,6 +389,7 @@ export class RpgSession {
     this.cutsceneBaseline = null;
     this.dialogueRunner.end();
     this.battleSystem = null;
+    this.activeFieldBattle = null;
     this.shop = null;
     this.ending = null;
     this.notification = null;
@@ -501,6 +524,10 @@ export class RpgSession {
       return;
     }
     this.state.currentMap = mapId;
+    this.state.visitedMaps = {
+      ...(this.state.visitedMaps ?? {}),
+      [mapId]: true,
+    };
     this.mode = 'explore';
     this.dialogueRunner.end();
     this.shop = null;
@@ -508,6 +535,12 @@ export class RpgSession {
   }
 
   markMapEntered(): boolean {
+    if (this.state) {
+      this.state.visitedMaps = {
+        ...(this.state.visitedMaps ?? {}),
+        [this.state.currentMap]: true,
+      };
+    }
     const dirty = this.mapDirty;
     this.mapDirty = false;
     return dirty;
@@ -519,6 +552,10 @@ export class RpgSession {
       return;
     }
     this.state.currentMap = mapId;
+    this.state.visitedMaps = {
+      ...(this.state.visitedMaps ?? {}),
+      [mapId]: true,
+    };
     this.mode = 'explore';
     this.dialogueRunner.end();
     this.pushGameEvent({ type: 'enter-world', mapId, spawn });
@@ -653,6 +690,156 @@ export class RpgSession {
       case 'minigame':
         this.startMiniGame(target.minigameId);
         return;
+      case 'gather':
+      case 'breakable':
+        this.collectWorldObject(target);
+        return;
+      case 'waystone':
+        this.activateWaystone(target);
+        return;
+      case 'secret':
+        this.discoverSecret(target);
+        return;
+      case 'areaTrigger':
+        this.triggerArea(target);
+        return;
+    }
+  }
+
+  /** 世界对象当前是否处于可交互状态（采集冷却、明雷敌人刷新等） */
+  isWorldObjectAvailable(objectId: string): boolean {
+    if (!this.state) {
+      return true;
+    }
+    return isWorldObjectReady(this.state, objectId);
+  }
+
+  private matchesWeather(required: string[] | undefined): boolean {
+    if (!required || required.length === 0) return true;
+    const current = this.state?.weather?.id;
+    return Boolean(current && required.includes(current));
+  }
+
+  private collectWorldObject(
+    target: Extract<InteractionTarget, { kind: 'gather' | 'breakable' }>,
+  ): void {
+    if (!this.state) return;
+    const verb = target.kind === 'gather' ? '采集' : '破坏';
+    const title = target.name ?? (target.kind === 'gather' ? '采集点' : '可破坏物');
+    if (target.requiresFlag && !this.state.flags[target.requiresFlag]) {
+      this.startMessage(title, '现在似乎还无法采集。');
+      return;
+    }
+    if (!this.matchesWeather(target.requiresWeather)) {
+      this.startMessage(title, '天气不合适，暂时无法采集。');
+      return;
+    }
+    if (!isWorldObjectReady(this.state, target.objectId)) {
+      this.startMessage(title, '这里已经被采集过了，过段时间再来吧。');
+      return;
+    }
+    const item = this.content.items[target.itemId];
+    if (!item) {
+      this.startMessage(title, '这里似乎什么都没有。');
+      return;
+    }
+    const count = Math.max(1, Math.min(99, Math.floor(target.count)));
+    addItem(this.state, this.content, item.id, count);
+    markWorldObjectUsed(this.state, target.objectId, target.respawnMinutes ?? 0);
+    this.state.updatedAt = this.now();
+    const respawn = Math.max(0, Math.floor(target.respawnMinutes ?? 0));
+    this.startMessage(
+      title,
+      `${verb}了「${item.name}」×${count}！${
+        respawn > 0 ? '\n（一段时间后会重新出现）' : ''
+      }`,
+    );
+  }
+
+  private activateWaystone(
+    target: Extract<InteractionTarget, { kind: 'waystone' }>,
+  ): void {
+    if (!this.state) return;
+    const name = target.name ?? '传送石';
+    if (target.requiresFlag && !this.state.flags[target.requiresFlag]) {
+      this.startMessage(name, '传送石静静伫立着，还没有任何反应。');
+      return;
+    }
+    const flag = `waystone:${this.state.currentMap}`;
+    if (this.state.flags[flag]) {
+      this.startMessage(name, '传送石散发着柔和的光芒。\n已记录此处的传送坐标。');
+      return;
+    }
+    this.state.flags[flag] = true;
+    this.state.updatedAt = this.now();
+    this.notify(`已激活${name}，可以在地图上快速旅行至此。`, 'success');
+    this.startMessage(name, '传送石亮起微光，与此地的联系已建立。');
+  }
+
+  private discoverSecret(
+    target: Extract<InteractionTarget, { kind: 'secret' }>,
+  ): void {
+    if (!this.state) return;
+    const name = target.name ?? '隐藏之处';
+    if (target.requiresFlag && !this.state.flags[target.requiresFlag]) {
+      this.startMessage(name, '这里似乎隐藏着什么，但还无法发现。');
+      return;
+    }
+    if (!this.matchesWeather(target.requiresWeather)) {
+      this.startMessage(name, '这里的机关似乎与当前天气共鸣。');
+      return;
+    }
+    const flag = target.flag?.trim() || `secret:${target.objectId}`;
+    const newlyFound = !this.state.flags[flag];
+    if (!newlyFound) {
+      this.startMessage(name, target.text?.trim() || '这里已经被探索过了。');
+      return;
+    }
+    this.state.flags[flag] = true;
+    const gained: string[] = [];
+    if (target.itemId) {
+      const item = this.content.items[target.itemId];
+      const count = Math.max(1, Math.min(99, Math.floor(target.count ?? 1)));
+      if (item) {
+        addItem(this.state, this.content, target.itemId, count);
+        gained.push(`「${item.name}」×${count}`);
+      }
+    }
+    this.state.updatedAt = this.now();
+    const text = [target.text?.trim() || '似乎发现了什么。', ...(gained.length ? [`获得${gained.join('、')}！`] : [])].join('\n');
+    this.startMessage(name, text);
+  }
+
+  private triggerArea(
+    target: Extract<InteractionTarget, { kind: 'areaTrigger' }>,
+  ): void {
+    if (!this.state) return;
+    if (target.requiresFlag && !this.state.flags[target.requiresFlag]) return;
+    if (!this.matchesWeather(target.requiresWeather)) return;
+    const onceFlag = `area:${target.objectId}`;
+    const once = target.once !== false;
+    if (once && this.state.flags[onceFlag]) return;
+    if (once) {
+      this.state.flags[onceFlag] = true;
+    }
+    if (target.flag) {
+      this.state.flags[target.flag] = true;
+    }
+    this.state.updatedAt = this.now();
+    if (target.encounterId) {
+      this.startBattle(target.encounterId);
+      return;
+    }
+    if (target.cutsceneId) {
+      this.playCutscene(target.cutsceneId);
+      return;
+    }
+    if (target.text) {
+      this.startMessage('事件', target.text);
+      return;
+    }
+    if (target.flag) {
+      this.notify('触发了区域事件。', 'info');
     }
   }
 
@@ -1245,6 +1432,10 @@ export class RpgSession {
           break;
         case 'warp':
           this.state.currentMap = effect.mapId;
+          this.state.visitedMaps = {
+            ...(this.state.visitedMaps ?? {}),
+            [effect.mapId]: true,
+          };
           this.mode = 'explore';
           this.dialogueRunner.end();
           this.pushGameEvent({ type: 'enter-world', mapId: effect.mapId, spawn: effect.spawn });
@@ -1889,6 +2080,45 @@ export class RpgSession {
   }
 
   startBattle(encounterId: string, seed?: number): void {
+    this.beginBattle(encounterId, seed, null);
+  }
+
+  /**
+   * 明雷敌人战斗入口：保存野外对象上下文与先手/偷袭标记，
+   * 胜利后按 respawnMinutes 写入 worldObjects 冷却。
+   */
+  startFieldEncounter(
+    objectId: string,
+    encounterId: string,
+    options: {
+      ambush?: 'party' | 'enemy';
+      seed?: number;
+      respawnMinutes?: number;
+    } = {},
+  ): boolean {
+    if (!this.state || this.mode !== 'explore') {
+      return false;
+    }
+    if (!this.content.encounters[encounterId]) {
+      return false;
+    }
+    if (!isWorldObjectReady(this.state, objectId)) {
+      return false;
+    }
+    this.beginBattle(encounterId, options.seed, {
+      objectId,
+      encounterId,
+      ambush: options.ambush,
+      respawnMinutes: Math.max(0, Math.floor(options.respawnMinutes ?? 0)),
+    });
+    return this.battleSystem !== null && this.mode !== 'explore';
+  }
+
+  private beginBattle(
+    encounterId: string,
+    seed: number | undefined,
+    fieldBattle: FieldBattleContext | null,
+  ): void {
     if (!this.state) {
       return;
     }
@@ -1903,6 +2133,11 @@ export class RpgSession {
     const weather = this.state.weather
       ? this.content.rules.weather?.weathers[this.state.weather.id]
       : undefined;
+    const modifiers = { ...(weather?.battle ?? {}) };
+    if (fieldBattle?.ambush) {
+      modifiers.ambush = fieldBattle.ambush;
+    }
+    this.activeFieldBattle = fieldBattle;
     this.battleSystem = new BattleSystem({
       content: this.content,
       state: this.state,
@@ -1910,7 +2145,7 @@ export class RpgSession {
       seed: battleSeed,
       applyEffects: (effects) => this.applyEffects(effects),
       notify: (text, tone) => this.notify(text, tone),
-      modifiers: weather?.battle,
+      modifiers: Object.keys(modifiers).length > 0 ? modifiers : undefined,
     });
     this.mode = 'battle';
     this.dialogueRunner.end();
@@ -1939,12 +2174,17 @@ export class RpgSession {
     }
   }
 
-  finishBattle(): { outcome: 'victory' | 'fled' | 'defeat'; boss: boolean } | null {
+  finishBattle(): {
+    outcome: 'victory' | 'fled' | 'defeat';
+    boss: boolean;
+    fieldBattle?: { objectId: string; outcome: 'victory' | 'fled' };
+  } | null {
     if (!this.battleSystem) {
       return null;
     }
     const boss = this.battleSystem.battle.boss;
     const phase = this.battleSystem.battle.phase;
+    const fieldBattle = this.activeFieldBattle;
     if (phase === 'victory' || phase === 'fled') {
       const fieldRound = this.fieldRound();
       const battleStatuses = this.battleSystem.getPartyStatuses();
@@ -1956,7 +2196,12 @@ export class RpgSession {
             : undefined;
       }
       this.battleSystem = null;
+      this.activeFieldBattle = null;
       this.mode = 'explore';
+      if (fieldBattle && phase === 'victory' && this.state) {
+        markWorldObjectUsed(this.state, fieldBattle.objectId, fieldBattle.respawnMinutes);
+        this.state.updatedAt = this.now();
+      }
       this.pushGameEvent({ type: 'battle-end', outcome: phase });
       const pendingMiniGame = this.pendingMiniGameId;
       const pendingCustomScreen = this.pendingCustomScreen;
@@ -1967,10 +2212,15 @@ export class RpgSession {
       } else if (pendingCustomScreen) {
         this.openCustomScreen(pendingCustomScreen.id, pendingCustomScreen.payload);
       }
-      return { outcome: phase, boss };
+      return {
+        outcome: phase,
+        boss,
+        ...(fieldBattle ? { fieldBattle: { objectId: fieldBattle.objectId, outcome: phase } } : {}),
+      };
     }
     if (phase === 'defeat') {
       this.mode = 'gameover';
+      this.activeFieldBattle = null;
       return { outcome: 'defeat', boss };
     }
     return null;

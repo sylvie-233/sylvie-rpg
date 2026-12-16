@@ -221,6 +221,10 @@ export interface MapEditorReferences {
   atlasFrames?: Record<string, string[]>;
   /** 可选小游戏定义 */
   miniGames?: MapReferenceOption[];
+  /** 可选天气定义（requiresWeather 校验与补全） */
+  weathers?: MapReferenceOption[];
+  /** 可选剧情演出定义（区域事件引用） */
+  cutscenes?: MapReferenceOption[];
 }
 
 export type MapIssueSeverity = 'error' | 'warning';

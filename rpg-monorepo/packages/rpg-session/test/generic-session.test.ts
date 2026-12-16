@@ -760,6 +760,216 @@ describe('通用会话引擎（不依赖月影物语内容）', () => {
     const notification = session.buildSnapshot(true, [], false).notification;
     expect(notification?.text).toContain('打烊');
   });
+
+  it('世界对象：采集冷却、传送石、秘密与区域事件', () => {
+    const session = new RpgSession(CONTENT, { now: () => 1000 });
+    session.newGame();
+    const herbCount = (): number =>
+      session.getState()?.inventory.find((entry) => entry.itemId === 'herb')?.count ?? 0;
+    expect(herbCount()).toBe(1);
+
+    session.interact({
+      kind: 'gather',
+      objectId: 'herb_node',
+      itemId: 'herb',
+      count: 2,
+      respawnMinutes: 60,
+    });
+    expect(session.getMode()).toBe('dialogue');
+    session.advanceDialogue();
+    expect(herbCount()).toBe(3);
+    expect(session.getState()?.worldObjects?.herb_node?.respawnAtMinute).toBe(
+      1440 + 8 * 60 + 60,
+    );
+    // 冷却中重复交互不发放物品
+    session.interact({
+      kind: 'gather',
+      objectId: 'herb_node',
+      itemId: 'herb',
+      count: 2,
+      respawnMinutes: 60,
+    });
+    session.advanceDialogue();
+    expect(herbCount()).toBe(3);
+    session.advanceTime(60);
+    session.interact({
+      kind: 'gather',
+      objectId: 'herb_node',
+      itemId: 'herb',
+      count: 2,
+      respawnMinutes: 60,
+    });
+    session.advanceDialogue();
+    expect(herbCount()).toBe(5);
+
+    // 可破坏物一次性刷新与冷却
+    session.interact({
+      kind: 'breakable',
+      objectId: 'crate_1',
+      itemId: 'trout',
+      count: 1,
+      respawnMinutes: 0,
+    });
+    session.advanceDialogue();
+    expect(
+      session.getState()?.inventory.find((entry) => entry.itemId === 'trout')?.count,
+    ).toBe(1);
+
+    // 传送石激活并记录访问地图
+    session.interact({ kind: 'waystone', objectId: 'waystone_1', name: '村口传送石' });
+    session.advanceDialogue();
+    expect(session.getState()?.flags['waystone:village']).toBe(true);
+    expect(session.getState()?.visitedMaps?.village).toBe(true);
+
+    // 隐藏之处只发放一次奖励
+    const beforeSecret = herbCount();
+    session.interact({
+      kind: 'secret',
+      objectId: 'secret_1',
+      name: '树洞',
+      text: '发现了树洞。',
+      flag: 'secret_cache_found',
+      itemId: 'herb',
+      count: 1,
+    });
+    session.advanceDialogue();
+    expect(session.getState()?.flags.secret_cache_found).toBe(true);
+    expect(herbCount()).toBe(beforeSecret + 1);
+    session.interact({
+      kind: 'secret',
+      objectId: 'secret_1',
+      name: '树洞',
+      text: '发现了树洞。',
+      flag: 'secret_cache_found',
+      itemId: 'herb',
+      count: 1,
+    });
+    session.advanceDialogue();
+    expect(herbCount()).toBe(beforeSecret + 1);
+
+    // 区域事件 once 与条件
+    session.interact({
+      kind: 'areaTrigger',
+      objectId: 'plains_wind',
+      once: true,
+      flag: 'plains_wind_seen',
+    });
+    expect(session.getMode()).toBe('explore');
+    expect(session.getState()?.flags.plains_wind_seen).toBe(true);
+    session.interact({
+      kind: 'areaTrigger',
+      objectId: 'blocked_event',
+      once: true,
+      requiresFlag: 'not_yet',
+      flag: 'should_not_set',
+    });
+    expect(session.getState()?.flags.should_not_set).toBeUndefined();
+    session.interact({
+      kind: 'areaTrigger',
+      objectId: 'wind_text',
+      once: true,
+      text: '风吹过草尖。',
+    });
+    expect(session.getMode()).toBe('dialogue');
+    session.advanceDialogue();
+  });
+
+  it('明雷敌人战斗保存先手标记，胜利后按刷新时间进入冷却', () => {
+    const session = new RpgSession(CONTENT, { now: () => 1000 });
+    session.newGame();
+    expect(
+      session.startFieldEncounter('enemy_1', 'slime1', {
+        ambush: 'party',
+        respawnMinutes: 30,
+      }),
+    ).toBe(true);
+    expect(session.getMode()).toBe('battle');
+    expect(session.buildSnapshot(true, [], false).battle?.modifiers?.ambush).toBe(
+      'party',
+    );
+    let guard = 0;
+    while (
+      session.getMode() === 'battle' &&
+      guard < 20 &&
+      session.buildSnapshot(true, [], false).battle?.phase === 'command'
+    ) {
+      session.battleAction({ type: 'attack', targetIndex: 0 });
+      guard += 1;
+    }
+    expect(session.buildSnapshot(true, [], false).battle?.phase).toBe('victory');
+    const result = session.finishBattle();
+    expect(result?.outcome).toBe('victory');
+    expect(result?.fieldBattle).toEqual({ objectId: 'enemy_1', outcome: 'victory' });
+    expect(session.isWorldObjectAvailable('enemy_1')).toBe(false);
+    expect(session.getState()?.worldObjects?.enemy_1?.respawnAtMinute).toBe(
+      1440 + 8 * 60 + 30,
+    );
+    // 冷却中不能再次触发
+    expect(
+      session.startFieldEncounter('enemy_1', 'slime1', {
+        ambush: 'enemy',
+        respawnMinutes: 30,
+      }),
+    ).toBe(false);
+    session.advanceTime(30);
+    expect(session.isWorldObjectAvailable('enemy_1')).toBe(true);
+    expect(
+      session.startFieldEncounter('enemy_1', 'slime1', {
+        ambush: 'enemy',
+        respawnMinutes: 30,
+      }),
+    ).toBe(true);
+    expect(session.buildSnapshot(true, [], false).battle?.modifiers?.ambush).toBe(
+      'enemy',
+    );
+  });
+
+  it('区域事件支持天气条件，世界对象状态可随存档保留', () => {
+    const weather = {
+      weathers: {
+        clear: { id: 'clear', name: '晴朗', icon: 'weather-clear', effect: 'clear' as const },
+        rain: { id: 'rain', name: '细雨', icon: 'weather-rain', effect: 'rain' as const },
+      },
+      initial: 'clear',
+    };
+    const content: RpgContentPack = {
+      ...CONTENT,
+      rules: { ...CONTENT.rules, weather },
+    };
+    const session = new RpgSession(content, { now: () => 1000 });
+    session.newGame();
+    session.interact({
+      kind: 'areaTrigger',
+      objectId: 'rain_event',
+      once: true,
+      requiresWeather: ['rain'],
+      flag: 'rain_event_seen',
+    });
+    expect(session.getState()?.flags.rain_event_seen).toBeUndefined();
+    const state = session.getState()!;
+    state.weather = { id: 'rain', remainingMinutes: 120 };
+    session.interact({
+      kind: 'areaTrigger',
+      objectId: 'rain_event',
+      once: true,
+      requiresWeather: ['rain'],
+      flag: 'rain_event_seen',
+    });
+    expect(session.getState()?.flags.rain_event_seen).toBe(true);
+
+    session.interact({
+      kind: 'gather',
+      objectId: 'herb_node',
+      itemId: 'herb',
+      count: 1,
+      respawnMinutes: 120,
+    });
+    session.advanceDialogue();
+    const saved = JSON.parse(JSON.stringify(session.getState())) as GameState;
+    session.loadState(saved);
+    expect(session.getState()?.worldObjects?.herb_node?.respawnAtMinute).toBeDefined();
+    expect(session.getState()?.visitedMaps?.village).toBe(true);
+  });
 });
 
 describe('RpgSession 剧情演出', () => {

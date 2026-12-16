@@ -4785,6 +4785,217 @@
        "value": "from_cave"
       }
      ]
+    },
+    {
+     "id": 10,
+     "name": "gather_cave_ore",
+     "type": "gather",
+     "x": 816,
+     "y": 656,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "铁矿矿脉"
+      },
+      {
+       "name": "itemId",
+       "type": "string",
+       "value": "iron-ore"
+      },
+      {
+       "name": "count",
+       "type": "int",
+       "value": 1
+      },
+      {
+       "name": "respawnMinutes",
+       "type": "int",
+       "value": 600
+      },
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "world-objects"
+      },
+      {
+       "name": "frame",
+       "type": "string",
+       "value": "ore"
+      },
+      {
+       "name": "solid",
+       "type": "bool",
+       "value": false
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 11,
+     "name": "breakable_cave_crystal",
+     "type": "breakable",
+     "x": 976,
+     "y": 336,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "易碎晶簇"
+      },
+      {
+       "name": "itemId",
+       "type": "string",
+       "value": "crystal-shard"
+      },
+      {
+       "name": "count",
+       "type": "int",
+       "value": 1
+      },
+      {
+       "name": "respawnMinutes",
+       "type": "int",
+       "value": 900
+      },
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "world-objects"
+      },
+      {
+       "name": "frame",
+       "type": "string",
+       "value": "ore"
+      },
+      {
+       "name": "solid",
+       "type": "bool",
+       "value": true
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 12,
+     "name": "secret_cave_echo",
+     "type": "secret",
+     "x": 336,
+     "y": 624,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "晶壁回音"
+      },
+      {
+       "name": "text",
+       "type": "string",
+       "value": "敲击晶壁，里面传来微弱的回响。"
+      },
+      {
+       "name": "flag",
+       "type": "string",
+       "value": "cave_secret_echo_found"
+      },
+      {
+       "name": "itemId",
+       "type": "string",
+       "value": "ether"
+      },
+      {
+       "name": "count",
+       "type": "int",
+       "value": 1
+      },
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "world-objects"
+      },
+      {
+       "name": "frame",
+       "type": "string",
+       "value": "secret"
+      },
+      {
+       "name": "solid",
+       "type": "bool",
+       "value": false
+      }
+     ],
+     "point": true
+    },
+    {
+     "id": 13,
+     "name": "enemy_cave_skeleton_a",
+     "type": "field_enemy",
+     "x": 656,
+     "y": 496,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "name",
+       "type": "string",
+       "value": "洞窟骷髅"
+      },
+      {
+       "name": "encounterId",
+       "type": "string",
+       "value": "cave_skeletons"
+      },
+      {
+       "name": "sprite",
+       "type": "string",
+       "value": "enemy:skeleton"
+      },
+      {
+       "name": "sightRadius",
+       "type": "int",
+       "value": 4
+      },
+      {
+       "name": "chaseRadius",
+       "type": "int",
+       "value": 6
+      },
+      {
+       "name": "stepMs",
+       "type": "int",
+       "value": 260
+      },
+      {
+       "name": "respawnMinutes",
+       "type": "int",
+       "value": 120
+      },
+      {
+       "name": "wanderRadius",
+       "type": "int",
+       "value": 2
+      },
+      {
+       "name": "pauseMs",
+       "type": "int",
+       "value": 900
+      }
+     ]
     }
    ],
    "opacity": 1,
@@ -4795,7 +5006,7 @@
   }
  ],
  "nextlayerid": 5,
- "nextobjectid": 10,
+ "nextobjectid": 14,
  "orientation": "orthogonal",
  "renderorder": "right-down",
  "tiledversion": "1.10.2",

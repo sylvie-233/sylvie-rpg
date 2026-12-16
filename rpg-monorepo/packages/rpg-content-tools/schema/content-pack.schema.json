@@ -6573,6 +6573,14 @@
                           "accuracyModifier": {
                             "type": "number",
                             "description": "命中率修正（-0.2 ~ 0.2）"
+                          },
+                          "ambush": {
+                            "type": "string",
+                            "enum": [
+                              "party",
+                              "enemy"
+                            ],
+                            "description": "野外先手：party 玩家先制，enemy 敌方偷袭；仅作用于第一回合行动顺序"
                           }
                         },
                         "additionalProperties": false,

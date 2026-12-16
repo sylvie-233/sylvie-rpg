@@ -195,13 +195,69 @@ function ObjectField({
     );
   }
 
-  if (field.key === 'hideFlag' || field.key === 'requiresFlag') {
+  if (
+    field.key === 'hideFlag' ||
+    field.key === 'requiresFlag' ||
+    field.key === 'revealFlag' ||
+    field.key === 'flag'
+  ) {
     return (
       <label className="field">
         <span>{field.label}</span>
         <input
           className={commonClass}
           list="map-ref-flags"
+          placeholder={field.placeholder}
+          value={getObjectString(object, field.key, '')}
+          onChange={(event) =>
+            editor.setObjectField(object.id, field.key, event.target.value)
+          }
+        />
+      </label>
+    );
+  }
+
+  if (field.key === 'requiresWeather') {
+    return (
+      <label className="field">
+        <span>{field.label}</span>
+        <input
+          className={commonClass}
+          list="map-ref-weathers"
+          placeholder={field.placeholder}
+          value={getObjectString(object, field.key, '')}
+          onChange={(event) =>
+            editor.setObjectField(object.id, field.key, event.target.value)
+          }
+        />
+      </label>
+    );
+  }
+
+  if (field.key === 'cutsceneId') {
+    return (
+      <label className="field">
+        <span>{field.label}</span>
+        <input
+          className={commonClass}
+          list="map-ref-cutscenes"
+          placeholder={field.placeholder}
+          value={getObjectString(object, field.key, '')}
+          onChange={(event) =>
+            editor.setObjectField(object.id, field.key, event.target.value)
+          }
+        />
+      </label>
+    );
+  }
+
+  if (field.key === 'encounterId') {
+    return (
+      <label className="field">
+        <span>{field.label}</span>
+        <input
+          className={commonClass}
+          list="map-ref-encounters"
           placeholder={field.placeholder}
           value={getObjectString(object, field.key, '')}
           onChange={(event) =>
@@ -444,7 +500,7 @@ export function Inspector({ editor }: InspectorProps) {
                 ))}
               </div>
             )}
-            {object.type === 'transition' ? (
+            {!objectDef.point ? (
               <>
                 <div className="field-row">
                   <label className="field">

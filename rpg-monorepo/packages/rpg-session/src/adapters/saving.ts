@@ -13,6 +13,7 @@ import type { SaveCodec, SaveMigration, SaveStorage } from '@sylvie/rpg-save';
 import { normalizeGameTime, normalizeWeatherState } from '@sylvie/rpg-world';
 
 import { DEFAULT_SETTINGS, SAVE_SLOTS } from '../constants';
+import { normalizeVisitedMaps, normalizeWorldObjects } from '../world-actions';
 
 export function emptySummary(slot: number): SaveSummary {
   return emptySaveSummary(slot);
@@ -267,6 +268,10 @@ export function normalizeLoadedState(
       playedCutscenes[cutsceneId] = { playedAt };
     }
   }
+  const visitedMaps = normalizeVisitedMaps(state.visitedMaps);
+  if (typeof state.currentMap === 'string' && state.currentMap) {
+    visitedMaps[state.currentMap] = true;
+  }
   return {
     version: content.rules.saveVersion,
     party,
@@ -287,6 +292,8 @@ export function normalizeLoadedState(
       state.shopStocks && typeof state.shopStocks === 'object' ? state.shopStocks : {},
     puzzles,
     companions: normalizeCompanionState(state.companions),
+    worldObjects: normalizeWorldObjects(state.worldObjects),
+    visitedMaps,
     currentMap: state.currentMap,
     playerX: clampTile(state.playerX, map.width),
     playerY: clampTile(state.playerY, map.height),

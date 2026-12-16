@@ -149,6 +149,18 @@ const NPC_FIELDS: ObjectFieldDef[] = [
     placeholder: '08:00-20:00（留空全天）',
   },
   {
+    key: 'requiresWeather',
+    label: '限定天气',
+    kind: 'text',
+    placeholder: 'rain,fog（留空不限）',
+  },
+  {
+    key: 'revealFlag',
+    label: '显现旗帜',
+    kind: 'text',
+    placeholder: '旗帜为 true 后才出现；可选',
+  },
+  {
     key: 'patrol',
     label: '巡逻路点',
     kind: 'text',
@@ -236,12 +248,122 @@ const MINIGAME_FIELDS: ObjectFieldDef[] = [
   { key: 'sprite', label: '贴图', kind: 'text', placeholder: 'fishing_spot（可选）' },
   { key: 'solid', label: '阻挡玩家', kind: 'bool' },
   { key: 'hideFlag', label: '隐藏旗帜', kind: 'text', placeholder: '可选' },
+  { key: 'revealFlag', label: '显现旗帜', kind: 'text', placeholder: '可选' },
+  { key: 'requiresWeather', label: '限定天气', kind: 'text', placeholder: 'rain,fog（留空不限）' },
+];
+
+const RESOURCE_FIELDS: ObjectFieldDef[] = [
+  { key: 'name', label: '显示名', kind: 'text', placeholder: '采集点' },
+  { key: 'itemId', label: '物品 ID', kind: 'text', placeholder: 'herb' },
+  { key: 'count', label: '数量', kind: 'number', min: 1, max: 99, step: 1 },
+  {
+    key: 'respawnMinutes',
+    label: '刷新分钟',
+    kind: 'number',
+    min: 0,
+    max: 43200,
+    step: 30,
+    defaultValue: 360,
+  },
+  { key: 'sprite', label: '贴图', kind: 'text', placeholder: '可选' },
+  { key: 'frame', label: '图集帧', kind: 'text', placeholder: '可选（world-objects 的帧名）' },
+  { key: 'solid', label: '阻挡玩家', kind: 'bool' },
+  { key: 'requiresFlag', label: '需要旗帜', kind: 'text', placeholder: '可选' },
+  { key: 'requiresWeather', label: '限定天气', kind: 'text', placeholder: 'rain,fog（留空不限）' },
+  { key: 'revealFlag', label: '显现旗帜', kind: 'text', placeholder: '可选' },
+  { key: 'hideFlag', label: '隐藏旗帜', kind: 'text', placeholder: '可选' },
+];
+
+const FIELD_ENEMY_FIELDS: ObjectFieldDef[] = [
+  { key: 'name', label: '显示名', kind: 'text', placeholder: '平原史莱姆' },
+  { key: 'encounterId', label: '遭遇 ID', kind: 'text', placeholder: 'plains_slimes' },
+  {
+    key: 'sprite',
+    label: '贴图',
+    kind: 'text',
+    placeholder: 'enemy:slime / world-objects',
+  },
+  { key: 'frame', label: '图集帧', kind: 'text', placeholder: '可选' },
+  {
+    key: 'sightRadius',
+    label: '视野半径（格）',
+    kind: 'number',
+    min: 1,
+    max: 20,
+    step: 1,
+    defaultValue: 4,
+  },
+  {
+    key: 'chaseRadius',
+    label: '追击半径（格）',
+    kind: 'number',
+    min: 1,
+    max: 30,
+    step: 1,
+    defaultValue: 6,
+  },
+  {
+    key: 'stepMs',
+    label: '移动耗时 ms',
+    kind: 'number',
+    min: 60,
+    max: 2000,
+    step: 10,
+    defaultValue: 240,
+  },
+  {
+    key: 'respawnMinutes',
+    label: '击败后刷新分钟',
+    kind: 'number',
+    min: 0,
+    max: 43200,
+    step: 1,
+    defaultValue: 60,
+  },
+  { key: 'patrol', label: '巡逻路点', kind: 'text', placeholder: '10,12;18,12' },
+  {
+    key: 'wanderRadius',
+    label: '游荡半径（格）',
+    kind: 'number',
+    min: 0,
+    max: 20,
+    step: 1,
+  },
+  {
+    key: 'pauseMs',
+    label: '停留耗时 ms',
+    kind: 'number',
+    min: 0,
+    max: 10000,
+    step: 100,
+    defaultValue: 700,
+  },
+  { key: 'requiresWeather', label: '限定天气', kind: 'text', placeholder: 'rain,fog（留空不限）' },
+  { key: 'revealFlag', label: '显现旗帜', kind: 'text', placeholder: '可选' },
+  { key: 'hideFlag', label: '隐藏旗帜', kind: 'text', placeholder: '可选' },
+];
+
+const AREA_TRIGGER_FIELDS: ObjectFieldDef[] = [
+  {
+    key: 'once',
+    label: '仅触发一次',
+    kind: 'bool',
+  },
+  { key: 'requiresFlag', label: '需要旗帜', kind: 'text', placeholder: '可选' },
+  { key: 'requiresWeather', label: '限定天气', kind: 'text', placeholder: 'rain,fog（留空不限）' },
+  { key: 'flag', label: '触发后设置旗帜', kind: 'text', placeholder: '可选' },
+  { key: 'cutsceneId', label: '触发剧情演出', kind: 'text', placeholder: 'cutscene id（可选）' },
+  { key: 'encounterId', label: '触发战斗遭遇', kind: 'text', placeholder: 'encounterId（可选）' },
+  { key: 'text', label: '触发文本', kind: 'textarea', placeholder: '区域事件提示文本（可选）' },
+  { key: 'revealFlag', label: '显现旗帜', kind: 'text', placeholder: '可选' },
+  { key: 'hideFlag', label: '隐藏旗帜', kind: 'text', placeholder: '可选' },
 ];
 
 const TRANSITION_FIELDS: ObjectFieldDef[] = [
   { key: 'targetMap', label: '目标地图', kind: 'text', placeholder: 'forest' },
   { key: 'targetSpawn', label: '目标出生点', kind: 'text', placeholder: 'from_village' },
   { key: 'requiresFlag', label: '需要旗帜', kind: 'text', placeholder: '可选' },
+  { key: 'revealFlag', label: '显现旗帜', kind: 'text', placeholder: '满足后才出现（可选）' },
   { key: 'blockedText', label: '阻挡提示', kind: 'textarea', placeholder: '道路尚未开放' },
 ];
 
@@ -312,6 +434,143 @@ export const OBJECT_TYPES: ObjectTypeDef[] = [
     fields: MINIGAME_FIELDS,
   },
   {
+    type: 'gather',
+    label: '采集点',
+    color: '#a3be8c',
+    point: true,
+    defaults: {
+      name: '采集点',
+      itemId: 'herb',
+      count: 1,
+      respawnMinutes: 360,
+      sprite: '',
+      solid: false,
+      requiresFlag: '',
+      requiresWeather: '',
+      revealFlag: '',
+      hideFlag: '',
+    },
+    fields: RESOURCE_FIELDS,
+  },
+  {
+    type: 'breakable',
+    label: '可破坏物',
+    color: '#d08770',
+    point: true,
+    defaults: {
+      name: '可破坏物',
+      itemId: 'herb',
+      count: 1,
+      respawnMinutes: 360,
+      sprite: '',
+      solid: true,
+      requiresFlag: '',
+      requiresWeather: '',
+      revealFlag: '',
+      hideFlag: '',
+    },
+    fields: RESOURCE_FIELDS,
+  },
+  {
+    type: 'waystone',
+    label: '传送石',
+    color: '#88c0d0',
+    point: true,
+    defaults: {
+      name: '传送石',
+      sprite: '',
+      solid: true,
+      requiresFlag: '',
+      requiresWeather: '',
+      revealFlag: '',
+      hideFlag: '',
+    },
+    fields: [
+      { key: 'name', label: '显示名', kind: 'text', placeholder: '传送石' },
+      { key: 'sprite', label: '贴图', kind: 'text', placeholder: '可选' },
+      { key: 'frame', label: '图集帧', kind: 'text', placeholder: '可选' },
+      { key: 'solid', label: '阻挡玩家', kind: 'bool' },
+      { key: 'requiresFlag', label: '激活所需旗帜', kind: 'text', placeholder: '可选' },
+      { key: 'requiresWeather', label: '限定天气', kind: 'text', placeholder: 'rain,fog（留空不限）' },
+      { key: 'revealFlag', label: '显现旗帜', kind: 'text', placeholder: '可选' },
+      { key: 'hideFlag', label: '隐藏旗帜', kind: 'text', placeholder: '可选' },
+    ],
+  },
+  {
+    type: 'secret',
+    label: '隐藏之处',
+    color: '#b48ead',
+    point: true,
+    defaults: {
+      name: '隐藏之处',
+      text: '',
+      flag: '',
+      itemId: '',
+      count: 1,
+      sprite: '',
+      solid: false,
+      requiresFlag: '',
+      requiresWeather: '',
+      revealFlag: '',
+      hideFlag: '',
+    },
+    fields: [
+      { key: 'name', label: '显示名', kind: 'text', placeholder: '隐藏之处' },
+      { key: 'text', label: '发现文本', kind: 'textarea', placeholder: '发现隐藏之物……' },
+      { key: 'flag', label: '设置旗帜', kind: 'text', placeholder: '留空则 secret:<对象名>' },
+      { key: 'itemId', label: '奖励物品 ID', kind: 'text', placeholder: '可选' },
+      { key: 'count', label: '物品数量', kind: 'number', min: 1, max: 99, step: 1 },
+      { key: 'sprite', label: '贴图', kind: 'text', placeholder: '可选' },
+      { key: 'frame', label: '图集帧', kind: 'text', placeholder: '可选' },
+      { key: 'solid', label: '阻挡玩家', kind: 'bool' },
+      { key: 'requiresFlag', label: '需要旗帜', kind: 'text', placeholder: '可选' },
+      { key: 'requiresWeather', label: '限定天气', kind: 'text', placeholder: 'rain,fog（留空不限）' },
+      { key: 'revealFlag', label: '显现旗帜', kind: 'text', placeholder: '可选' },
+      { key: 'hideFlag', label: '隐藏旗帜', kind: 'text', placeholder: '可选' },
+    ],
+  },
+  {
+    type: 'field_enemy',
+    label: '明雷敌人',
+    color: '#ff7b72',
+    point: true,
+    defaults: {
+      name: '明雷敌人',
+      encounterId: '',
+      sprite: '',
+      frame: '',
+      sightRadius: 4,
+      chaseRadius: 6,
+      stepMs: 240,
+      respawnMinutes: 60,
+      patrol: '',
+      wanderRadius: 0,
+      pauseMs: 700,
+      requiresWeather: '',
+      revealFlag: '',
+      hideFlag: '',
+    },
+    fields: FIELD_ENEMY_FIELDS,
+  },
+  {
+    type: 'area_trigger',
+    label: '区域事件',
+    color: '#ebcb8b',
+    point: false,
+    defaults: {
+      once: true,
+      requiresFlag: '',
+      requiresWeather: '',
+      flag: '',
+      cutsceneId: '',
+      encounterId: '',
+      text: '',
+      revealFlag: '',
+      hideFlag: '',
+    },
+    fields: AREA_TRIGGER_FIELDS,
+  },
+  {
     type: 'transition',
     label: '传送区域',
     color: '#ffa657',
@@ -320,6 +579,7 @@ export const OBJECT_TYPES: ObjectTypeDef[] = [
       targetMap: '',
       targetSpawn: '',
       requiresFlag: '',
+      revealFlag: '',
       blockedText: '',
     },
     fields: TRANSITION_FIELDS,
@@ -1634,6 +1894,8 @@ export function validateMapContent(
   const issues: MapValidationIssue[] = [];
   const layer = objectLayer(map);
   const encounterIds = new Set(references.encounters.map((entry) => entry.id));
+  const weatherIds = new Set((references.weathers ?? []).map((entry) => entry.id));
+  const cutsceneIds = new Set((references.cutscenes ?? []).map((entry) => entry.id));
   if (mapMeta) {
     for (const encounter of mapMeta.encounters) {
       if (!encounterIds.has(encounter.encounterId)) {
@@ -1836,6 +2098,166 @@ export function validateMapContent(
       if (sprite && spriteTextures && !spriteTextures.has(sprite)) {
         add('warning', `小游戏贴图资源不存在：${sprite}`);
       }
+    } else if (object.type === 'gather' || object.type === 'breakable') {
+      const itemId = getObjectString(object, 'itemId');
+      const label = object.type === 'gather' ? '采集点' : '可破坏物';
+      if (!itemId) {
+        add('error', `${label}未设置 itemId`);
+      } else if (!itemIds.has(itemId)) {
+        add('error', `${label}物品不存在：${itemId}`);
+      }
+      if (getObjectNumber(object, 'count', 1) < 1) {
+        add('warning', `${label}数量应至少为 1`);
+      }
+      if (getObjectNumber(object, 'respawnMinutes', 360) < 0) {
+        add('warning', `${label}刷新时间不能为负数`);
+      }
+      const weather = getObjectString(object, 'requiresWeather').trim();
+      if (weather) {
+        for (const weatherId of weather.split(',').map((entry) => entry.trim()).filter(Boolean)) {
+          if (weatherIds.size > 0 && !weatherIds.has(weatherId)) {
+            add('warning', `${label}限定天气不存在：${weatherId}`);
+          }
+        }
+      }
+      for (const flagField of ['requiresFlag', 'revealFlag', 'hideFlag'] as const) {
+        const flag = getObjectString(object, flagField);
+        if (flag && !flags.has(flag)) {
+          add('warning', `${label} ${flagField} 未在内容包中出现：${flag}`);
+        }
+      }
+      const sprite = getObjectString(object, 'sprite').trim();
+      if (sprite && spriteTextures && !spriteTextures.has(sprite)) {
+        add('warning', `${label}贴图资源不存在：${sprite}`);
+      }
+    } else if (object.type === 'waystone') {
+      for (const flagField of ['requiresFlag', 'revealFlag', 'hideFlag'] as const) {
+        const flag = getObjectString(object, flagField);
+        if (flag && !flags.has(flag)) {
+          add('warning', `传送石 ${flagField} 未在内容包中出现：${flag}`);
+        }
+      }
+      const weather = getObjectString(object, 'requiresWeather').trim();
+      if (weather) {
+        for (const weatherId of weather.split(',').map((entry) => entry.trim()).filter(Boolean)) {
+          if (weatherIds.size > 0 && !weatherIds.has(weatherId)) {
+            add('warning', `传送石限定天气不存在：${weatherId}`);
+          }
+        }
+      }
+      const sprite = getObjectString(object, 'sprite').trim();
+      if (sprite && spriteTextures && !spriteTextures.has(sprite)) {
+        add('warning', `传送石贴图资源不存在：${sprite}`);
+      }
+    } else if (object.type === 'secret') {
+      const itemId = getObjectString(object, 'itemId').trim();
+      if (itemId && !itemIds.has(itemId)) {
+        add('error', `隐藏之处奖励物品不存在：${itemId}`);
+      }
+      if (getObjectNumber(object, 'count', 1) < 1) {
+        add('warning', '隐藏之处物品数量应至少为 1');
+      }
+      const weather = getObjectString(object, 'requiresWeather').trim();
+      if (weather) {
+        for (const weatherId of weather.split(',').map((entry) => entry.trim()).filter(Boolean)) {
+          if (weatherIds.size > 0 && !weatherIds.has(weatherId)) {
+            add('warning', `隐藏之处限定天气不存在：${weatherId}`);
+          }
+        }
+      }
+      for (const flagField of ['requiresFlag', 'revealFlag', 'hideFlag', 'flag'] as const) {
+        const flag = getObjectString(object, flagField);
+        if (flag && !flags.has(flag)) {
+          add('warning', `隐藏之处 ${flagField} 未在内容包中出现：${flag}`);
+        }
+      }
+      const sprite = getObjectString(object, 'sprite').trim();
+      if (sprite && spriteTextures && !spriteTextures.has(sprite)) {
+        add('warning', `隐藏之处贴图资源不存在：${sprite}`);
+      }
+    } else if (object.type === 'field_enemy') {
+      const encounterId = getObjectString(object, 'encounterId').trim();
+      if (!encounterId) {
+        add('error', '明雷敌人未设置 encounterId');
+      } else if (!encounterIds.has(encounterId)) {
+        add('error', `明雷敌人遭遇不存在：${encounterId}`);
+      }
+      const spriteRaw = getObjectString(object, 'sprite').trim();
+      if (!spriteRaw) {
+        add('warning', '明雷敌人未设置贴图 sprite');
+      } else if (spriteRaw.startsWith('enemy:')) {
+        const texture = spriteRaw.slice('enemy:'.length);
+        if (!texture) {
+          add('warning', '明雷敌人贴图缺少纹理名：enemy:');
+        } else if (hasCatalog) {
+          const valid =
+            (enemyTextures?.has(texture) ?? false) ||
+            (atlasKeys?.has(texture) ?? false);
+          if (!valid) add('warning', `明雷敌人贴图纹理不存在：${texture}`);
+        } else if (!sprites.has(spriteRaw)) {
+          add('warning', `明雷敌人贴图未登记：${spriteRaw}`);
+        }
+      } else if (hasCatalog) {
+        const valid = spriteTextures ? spriteTextures.has(spriteRaw) : sprites.has(spriteRaw);
+        if (!valid) add('warning', `明雷敌人贴图资源不存在：${spriteRaw}`);
+      } else if (!sprites.has(spriteRaw)) {
+        add('warning', `明雷敌人贴图未登记：${spriteRaw}`);
+      }
+      if (getObjectNumber(object, 'sightRadius', 4) < 1) {
+        add('warning', '明雷敌人视野半径必须大于 0');
+      }
+      if (getObjectNumber(object, 'chaseRadius', 6) < 1) {
+        add('warning', '明雷敌人追击半径必须大于 0');
+      }
+      if (getObjectNumber(object, 'respawnMinutes', 60) < 0) {
+        add('warning', '明雷敌人刷新时间不能为负数');
+      }
+      const patrol = getObjectString(object, 'patrol');
+      if (patrol && !isValidPatrolRoute(patrol)) {
+        add('error', `明雷敌人巡逻路线格式无效：${patrol}`);
+      }
+      const weather = getObjectString(object, 'requiresWeather').trim();
+      if (weather) {
+        for (const weatherId of weather.split(',').map((entry) => entry.trim()).filter(Boolean)) {
+          if (weatherIds.size > 0 && !weatherIds.has(weatherId)) {
+            add('warning', `明雷敌人限定天气不存在：${weatherId}`);
+          }
+        }
+      }
+      for (const flagField of ['revealFlag', 'hideFlag'] as const) {
+        const flag = getObjectString(object, flagField);
+        if (flag && !flags.has(flag)) {
+          add('warning', `明雷敌人 ${flagField} 未在内容包中出现：${flag}`);
+        }
+      }
+    } else if (object.type === 'area_trigger') {
+      const cutsceneId = getObjectString(object, 'cutsceneId').trim();
+      const encounterId = getObjectString(object, 'encounterId').trim();
+      const flag = getObjectString(object, 'flag').trim();
+      const text = getObjectString(object, 'text').trim();
+      if (!cutsceneId && !encounterId && !flag && !text) {
+        add('warning', '区域事件没有配置演出、战斗、旗帜或文本效果');
+      }
+      if (cutsceneId && cutsceneIds.size > 0 && !cutsceneIds.has(cutsceneId)) {
+        add('error', `区域事件演出不存在：${cutsceneId}`);
+      }
+      if (encounterId && !encounterIds.has(encounterId)) {
+        add('error', `区域事件遭遇不存在：${encounterId}`);
+      }
+      const weather = getObjectString(object, 'requiresWeather').trim();
+      if (weather) {
+        for (const weatherId of weather.split(',').map((entry) => entry.trim()).filter(Boolean)) {
+          if (weatherIds.size > 0 && !weatherIds.has(weatherId)) {
+            add('warning', `区域事件限定天气不存在：${weatherId}`);
+          }
+        }
+      }
+      for (const flagField of ['requiresFlag', 'revealFlag', 'hideFlag', 'flag'] as const) {
+        const current = getObjectString(object, flagField);
+        if (current && !flags.has(current)) {
+          add('warning', `区域事件 ${flagField} 未在内容包中出现：${current}`);
+        }
+      }
     } else if (object.type === 'transition') {
       const targetMap = getObjectString(object, 'targetMap');
       const targetSpawn = getObjectString(object, 'targetSpawn');
@@ -1861,7 +2283,13 @@ export function validateMapContent(
       }
     } else if (
       object.type !== 'savepoint' &&
-      object.type !== 'spring'
+      object.type !== 'spring' &&
+      object.type !== 'gather' &&
+      object.type !== 'breakable' &&
+      object.type !== 'waystone' &&
+      object.type !== 'secret' &&
+      object.type !== 'area_trigger' &&
+      object.type !== 'field_enemy'
     ) {
       add('warning', `未知对象类型：${object.type || '(空)'}`);
     }

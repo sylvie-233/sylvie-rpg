@@ -665,6 +665,59 @@ describe('地图数据工具', () => {
     ).toEqual([]);
   });
 
+  it('采集/破坏/传送石/秘密/区域事件/明雷敌人参与校验', () => {
+    const references: MapEditorReferences = {
+      dialogues: [],
+      items: [{ id: 'herb', name: '药草' }],
+      encounters: [{ id: 'slime1', name: '史莱姆' }],
+      maps: [],
+      flags: [],
+      enemies: [{ id: 'slime', name: '史莱姆' }],
+      characters: [],
+      sprites: ['world-objects', 'enemy:slime'],
+      spriteTextures: ['world-objects'],
+      enemyTextures: ['slime'],
+      atlasKeys: ['world-objects'],
+      atlasFrames: { 'world-objects': ['herb', 'waystone'] },
+      weathers: [{ id: 'rain', name: '细雨' }],
+      cutscenes: [{ id: 'intro_scene', name: '开场' }],
+    };
+    const map = createTestMap();
+    createObject(map, 'spawn', 0, 0);
+    const gather = createObject(map, 'gather', 1, 1)!;
+    setObjectProperty(gather, 'itemId', 'herb');
+    setObjectProperty(gather, 'requiresWeather', 'rain');
+    setObjectProperty(gather, 'sprite', 'world-objects');
+    setObjectProperty(gather, 'frame', 'herb');
+    const breakable = createObject(map, 'breakable', 2, 2)!;
+    setObjectProperty(breakable, 'itemId', 'herb');
+    createObject(map, 'waystone', 3, 1);
+    const secret = createObject(map, 'secret', 4, 1)!;
+    setObjectProperty(secret, 'itemId', 'herb');
+    const area = createObject(map, 'area_trigger', 1, 3)!;
+    setObjectProperty(area, 'cutsceneId', 'intro_scene');
+    setObjectProperty(area, 'requiresWeather', 'rain');
+    const roamer = createObject(map, 'field_enemy', 4, 3)!;
+    setObjectProperty(roamer, 'encounterId', 'slime1');
+    setObjectProperty(roamer, 'sprite', 'enemy:slime');
+    setObjectProperty(roamer, 'patrol', '4,3;5,3');
+    expect(
+      validateMapContent(map, references).filter((issue) => issue.severity === 'error'),
+    ).toEqual([]);
+
+    setObjectProperty(gather, 'itemId', 'ghost');
+    setObjectProperty(gather, 'requiresWeather', 'storm');
+    setObjectProperty(area, 'cutsceneId', 'missing_scene');
+    setObjectProperty(roamer, 'encounterId', 'missing_encounter');
+    setObjectProperty(roamer, 'patrol', 'bad');
+    const issues = validateMapContent(map, references);
+    expect(issues.some((issue) => issue.severity === 'error' && issue.message.includes('采集点物品不存在'))).toBe(true);
+    expect(issues.some((issue) => issue.message.includes('限定天气不存在：storm'))).toBe(true);
+    expect(issues.some((issue) => issue.severity === 'error' && issue.message.includes('区域事件演出不存在'))).toBe(true);
+    expect(issues.some((issue) => issue.severity === 'error' && issue.message.includes('明雷敌人遭遇不存在'))).toBe(true);
+    expect(issues.some((issue) => issue.severity === 'error' && issue.message.includes('明雷敌人巡逻路线格式无效'))).toBe(true);
+  });
+
   it('版本指纹可组合与解析，非法格式返回 null', () => {
     const token = combineVersions('abc123', 'def456');
     expect(splitVersions(token)).toEqual({

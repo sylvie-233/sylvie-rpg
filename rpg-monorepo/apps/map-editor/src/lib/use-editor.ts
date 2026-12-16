@@ -883,7 +883,7 @@ export function useEditor(
     (id: number, widthTiles: number, heightTiles: number) => {
       const size = tileSize(mapRef.current);
       updateObject(id, (object) => {
-        if (object.type === 'transition') {
+        if (!objectTypeDef(object.type).point) {
           return applyTransitionSize(object, widthTiles, heightTiles, size);
         }
         const width = Math.max(1, Math.round(widthTiles)) * size;

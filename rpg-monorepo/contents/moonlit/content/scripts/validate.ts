@@ -118,6 +118,9 @@ function checkMapObjects(content: RpgContentPack): ContentIssue[] {
   const dialogueIds = new Set(Object.keys(content.dialogues));
   const itemIds = new Set(Object.keys(content.items));
   const miniGameIds = new Set(Object.keys(content.miniGames ?? {}));
+  const encounterIds = new Set(Object.keys(content.encounters));
+  const cutsceneIds = new Set(Object.keys(content.cutscenes ?? {}));
+  const weatherIds = new Set(Object.keys(content.rules.weather?.weathers ?? {}));
   const spawnsByMap = new Map<string, Set<string>>();
   const maps = new Map<string, { layers?: { type?: string; objects?: TiledObjectLike[] }[] }>();
 
@@ -224,6 +227,68 @@ function checkMapObjects(content: RpgContentPack): ContentIssue[] {
               objectName,
               `hideFlag 未在内容包中出现：${hideFlag}`,
             );
+          }
+        } else if (object.type === 'gather' || object.type === 'breakable') {
+          const itemId = propertyValue(object, 'itemId');
+          const label = object.type === 'gather' ? '采集点' : '可破坏物';
+          if (!itemId) {
+            add('error', 'map.resource.item', mapId, objectName, `${label}未设置 itemId`);
+          } else if (!itemIds.has(itemId)) {
+            add('error', 'map.resource.item', mapId, objectName, `${label}物品不存在：${itemId}`);
+          }
+          const weather = propertyValue(object, 'requiresWeather').trim();
+          if (weather) {
+            for (const weatherId of weather.split(',').map((entry) => entry.trim()).filter(Boolean)) {
+              if (!weatherIds.has(weatherId)) {
+                add('warning', 'map.weather', mapId, objectName, `${label}限定天气不存在：${weatherId}`);
+              }
+            }
+          }
+        } else if (object.type === 'waystone') {
+          const weather = propertyValue(object, 'requiresWeather').trim();
+          if (weather) {
+            for (const weatherId of weather.split(',').map((entry) => entry.trim()).filter(Boolean)) {
+              if (!weatherIds.has(weatherId)) {
+                add('warning', 'map.weather', mapId, objectName, `传送石限定天气不存在：${weatherId}`);
+              }
+            }
+          }
+        } else if (object.type === 'secret') {
+          const itemId = propertyValue(object, 'itemId').trim();
+          if (itemId && !itemIds.has(itemId)) {
+            add('error', 'map.secret.item', mapId, objectName, `隐藏之处奖励物品不存在：${itemId}`);
+          }
+        } else if (object.type === 'field_enemy') {
+          const encounterId = propertyValue(object, 'encounterId').trim();
+          if (!encounterId) {
+            add('error', 'map.enemy.encounter', mapId, objectName, '明雷敌人未设置 encounterId');
+          } else if (!encounterIds.has(encounterId)) {
+            add('error', 'map.enemy.encounter', mapId, objectName, `明雷敌人遭遇不存在：${encounterId}`);
+          }
+          const weather = propertyValue(object, 'requiresWeather').trim();
+          if (weather) {
+            for (const weatherId of weather.split(',').map((entry) => entry.trim()).filter(Boolean)) {
+              if (!weatherIds.has(weatherId)) {
+                add('warning', 'map.weather', mapId, objectName, `明雷敌人限定天气不存在：${weatherId}`);
+              }
+            }
+          }
+        } else if (object.type === 'area_trigger') {
+          const cutsceneId = propertyValue(object, 'cutsceneId').trim();
+          const encounterId = propertyValue(object, 'encounterId').trim();
+          if (cutsceneId && !cutsceneIds.has(cutsceneId)) {
+            add('error', 'map.area.cutscene', mapId, objectName, `区域事件演出不存在：${cutsceneId}`);
+          }
+          if (encounterId && !encounterIds.has(encounterId)) {
+            add('error', 'map.area.encounter', mapId, objectName, `区域事件遭遇不存在：${encounterId}`);
+          }
+          const weather = propertyValue(object, 'requiresWeather').trim();
+          if (weather) {
+            for (const weatherId of weather.split(',').map((entry) => entry.trim()).filter(Boolean)) {
+              if (!weatherIds.has(weatherId)) {
+                add('warning', 'map.weather', mapId, objectName, `区域事件限定天气不存在：${weatherId}`);
+              }
+            }
           }
         } else if (object.type === 'transition') {
           const targetMap = propertyValue(object, 'targetMap');

@@ -11,7 +11,7 @@
   "tilewidth": 32,
   "tileheight": 32,
   "nextlayerid": 5,
-  "nextobjectid": 11,
+  "nextobjectid": 14,
   "layers": [
     {
       "id": 1,
@@ -3324,6 +3324,153 @@
               "name": "solid",
               "type": "bool",
               "value": true
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "name": "gather_lake_flower",
+          "type": "gather",
+          "x": 624,
+          "y": 592,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "湖畔月光草"
+            },
+            {
+              "name": "itemId",
+              "type": "string",
+              "value": "forest-herb"
+            },
+            {
+              "name": "count",
+              "type": "int",
+              "value": 1
+            },
+            {
+              "name": "respawnMinutes",
+              "type": "int",
+              "value": 360
+            },
+            {
+              "name": "requiresWeather",
+              "type": "string",
+              "value": "rain,fog"
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "world-objects"
+            },
+            {
+              "name": "frame",
+              "type": "string",
+              "value": "lake_flower"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": false
+            }
+          ],
+          "point": true
+        },
+        {
+          "id": 12,
+          "name": "waystone_lake",
+          "type": "waystone",
+          "x": 816,
+          "y": 496,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "星落湖传送石"
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "world-objects"
+            },
+            {
+              "name": "frame",
+              "type": "string",
+              "value": "waystone"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": false
+            }
+          ],
+          "point": true
+        },
+        {
+          "id": 13,
+          "name": "enemy_lake_wraith_a",
+          "type": "field_enemy",
+          "x": 816,
+          "y": 400,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "湖畔怨灵"
+            },
+            {
+              "name": "encounterId",
+              "type": "string",
+              "value": "lake_wraiths"
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "enemy:wraith"
+            },
+            {
+              "name": "sightRadius",
+              "type": "int",
+              "value": 5
+            },
+            {
+              "name": "chaseRadius",
+              "type": "int",
+              "value": 7
+            },
+            {
+              "name": "stepMs",
+              "type": "int",
+              "value": 250
+            },
+            {
+              "name": "respawnMinutes",
+              "type": "int",
+              "value": 120
+            },
+            {
+              "name": "wanderRadius",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "pauseMs",
+              "type": "int",
+              "value": 1000
             }
           ]
         }

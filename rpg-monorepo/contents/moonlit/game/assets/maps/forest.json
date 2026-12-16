@@ -5317,6 +5317,232 @@
               "value": "古树藤蔓封锁了道路，必须先击败森林守护者。"
             }
           ]
+        },
+        {
+          "id": 13,
+          "name": "gather_forest_mushroom",
+          "type": "gather",
+          "x": 336,
+          "y": 496,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "雨后蘑菇"
+            },
+            {
+              "name": "itemId",
+              "type": "string",
+              "value": "forest-herb"
+            },
+            {
+              "name": "count",
+              "type": "int",
+              "value": 1
+            },
+            {
+              "name": "respawnMinutes",
+              "type": "int",
+              "value": 480
+            },
+            {
+              "name": "requiresWeather",
+              "type": "string",
+              "value": "rain,fog"
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "world-objects"
+            },
+            {
+              "name": "frame",
+              "type": "string",
+              "value": "mushroom"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": false
+            }
+          ],
+          "point": true
+        },
+        {
+          "id": 14,
+          "name": "secret_forest_cache",
+          "type": "secret",
+          "x": 1136,
+          "y": 816,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "树洞密藏"
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "value": "在古树根部发现了一个被藤蔓遮住的小洞。"
+            },
+            {
+              "name": "flag",
+              "type": "string",
+              "value": "forest_secret_cache_found"
+            },
+            {
+              "name": "itemId",
+              "type": "string",
+              "value": "ether"
+            },
+            {
+              "name": "count",
+              "type": "int",
+              "value": 1
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "world-objects"
+            },
+            {
+              "name": "frame",
+              "type": "string",
+              "value": "secret"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": false
+            }
+          ],
+          "point": true
+        },
+        {
+          "id": 15,
+          "name": "enemy_forest_wolf_a",
+          "type": "field_enemy",
+          "x": 400,
+          "y": 720,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "森林狼"
+            },
+            {
+              "name": "encounterId",
+              "type": "string",
+              "value": "forest_wolves"
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "enemy:wolf"
+            },
+            {
+              "name": "sightRadius",
+              "type": "int",
+              "value": 4
+            },
+            {
+              "name": "chaseRadius",
+              "type": "int",
+              "value": 6
+            },
+            {
+              "name": "stepMs",
+              "type": "int",
+              "value": 240
+            },
+            {
+              "name": "respawnMinutes",
+              "type": "int",
+              "value": 90
+            },
+            {
+              "name": "wanderRadius",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "pauseMs",
+              "type": "int",
+              "value": 800
+            }
+          ]
+        },
+        {
+          "id": 16,
+          "name": "enemy_forest_spider_a",
+          "type": "field_enemy",
+          "x": 1136,
+          "y": 752,
+          "width": 0,
+          "height": 0,
+          "point": true,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "林间蜘蛛"
+            },
+            {
+              "name": "encounterId",
+              "type": "string",
+              "value": "forest_spiders"
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "enemy:spider"
+            },
+            {
+              "name": "sightRadius",
+              "type": "int",
+              "value": 4
+            },
+            {
+              "name": "chaseRadius",
+              "type": "int",
+              "value": 6
+            },
+            {
+              "name": "stepMs",
+              "type": "int",
+              "value": 260
+            },
+            {
+              "name": "respawnMinutes",
+              "type": "int",
+              "value": 90
+            },
+            {
+              "name": "wanderRadius",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "pauseMs",
+              "type": "int",
+              "value": 1000
+            }
+          ]
         }
       ],
       "opacity": 1,
@@ -5327,7 +5553,7 @@
     }
   ],
   "nextlayerid": 5,
-  "nextobjectid": 13,
+  "nextobjectid": 17,
   "orientation": "orthogonal",
   "renderorder": "right-down",
   "tiledversion": "1.10.2",

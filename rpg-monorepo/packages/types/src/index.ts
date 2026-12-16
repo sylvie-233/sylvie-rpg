@@ -770,6 +770,15 @@ export interface InventoryStack {
 
 export type PlayerFacing = Direction;
 
+export interface WorldObjectState {
+  /** 最近一次使用/击败时的游戏内绝对分钟（day * 1440 + minuteOfDay） */
+  usedAtMinute?: number;
+  /** 可再次交互的绝对分钟；缺省表示无冷却 */
+  respawnAtMinute?: number;
+  /** 累计交互次数 */
+  usedCount?: number;
+}
+
 export interface GameState {
   version: number;
   party: PartyMemberState[];
@@ -806,6 +815,10 @@ export interface GameState {
   puzzles?: Record<string, PuzzleState>;
   /** 伙伴状态；旧存档缺省为空 */
   companions?: CompanionState;
+  /** 世界对象动态状态（采集/可破坏冷却、明雷敌人刷新等）；旧存档缺省为空 */
+  worldObjects?: Record<string, WorldObjectState>;
+  /** 已到访地图记录：mapId -> true；旧存档缺省为空 */
+  visitedMaps?: Record<string, boolean>;
   playtime: number;
   settings: Settings;
   createdAt: number;
@@ -908,6 +921,8 @@ export interface BattleModifiers {
   elementDamage?: Partial<Record<Element, number>>;
   /** 命中率修正（-0.2 ~ 0.2） */
   accuracyModifier?: number;
+  /** 野外先手：party 玩家先制，enemy 敌方偷袭；仅作用于第一回合行动顺序 */
+  ambush?: 'party' | 'enemy';
 }
 
 export interface WeatherDef {
@@ -1528,7 +1543,50 @@ export type InteractionTarget =
   | { kind: 'sign'; objectId: string; text: string }
   | { kind: 'savepoint'; objectId: string }
   | { kind: 'spring'; objectId: string }
-  | { kind: 'minigame'; objectId: string; minigameId: string; name?: string };
+  | { kind: 'minigame'; objectId: string; minigameId: string; name?: string }
+  | {
+      kind: 'gather';
+      objectId: string;
+      name?: string;
+      itemId: string;
+      count: number;
+      respawnMinutes?: number;
+      requiresFlag?: string;
+      requiresWeather?: string[];
+    }
+  | {
+      kind: 'breakable';
+      objectId: string;
+      name?: string;
+      itemId: string;
+      count: number;
+      respawnMinutes?: number;
+      requiresFlag?: string;
+      requiresWeather?: string[];
+    }
+  | { kind: 'waystone'; objectId: string; name?: string; requiresFlag?: string }
+  | {
+      kind: 'secret';
+      objectId: string;
+      name?: string;
+      text?: string;
+      flag?: string;
+      itemId?: string;
+      count?: number;
+      requiresFlag?: string;
+      requiresWeather?: string[];
+    }
+  | {
+      kind: 'areaTrigger';
+      objectId: string;
+      once?: boolean;
+      requiresFlag?: string;
+      requiresWeather?: string[];
+      flag?: string;
+      cutsceneId?: string;
+      encounterId?: string;
+      text?: string;
+    };
 
 /** React UI 依赖的唯一控制器契约；由 @sylvie/game 的 RpgBridge 实现 */
 export interface GameController {

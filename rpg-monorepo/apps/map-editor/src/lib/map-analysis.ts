@@ -30,6 +30,10 @@ const INTERACTION_TYPES = new Set([
   'sign',
   'savepoint',
   'spring',
+  'gather',
+  'breakable',
+  'waystone',
+  'secret',
 ]);
 const INTERACTION_LABELS: Record<string, string> = {
   npc: 'NPC',
@@ -37,6 +41,10 @@ const INTERACTION_LABELS: Record<string, string> = {
   sign: '告示牌',
   savepoint: '存档点',
   spring: '回复之泉',
+  gather: '采集点',
+  breakable: '可破坏物',
+  waystone: '传送石',
+  secret: '隐藏之处',
 };
 
 function propertyValue(object: TiledObject, name: string): unknown {

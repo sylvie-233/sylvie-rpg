@@ -12,6 +12,7 @@ import type { RpgBridge } from '../bridge';
 import {
   createGameEntitySprite,
   parseGameWorldObjects,
+  type GameAreaPayload,
   type GameWorldPayload,
 } from '../world-adapter';
 
@@ -230,10 +231,28 @@ export class WorldScene extends Phaser.Scene {
         const clock = this.bridge.getState().clock;
         return clock.hour * 60 + clock.minute;
       },
+      getWeatherId: () => this.bridge.getState().weather?.id || undefined,
+      isEntityActive: (entity) => this.bridge.isEntityActive(entity.id),
+      onAreaTrigger: (entity) => {
+        const payload = entity.payload as GameAreaPayload | undefined;
+        if (payload?.area) {
+          this.bridge.triggerArea({ kind: 'areaTrigger', ...payload.area });
+        }
+      },
+      onFieldBattle: (entity, ambush) => {
+        const hostile = entity.hostile;
+        if (!hostile) return;
+        this.bridge.startFieldEncounter(
+          hostile.objectId,
+          hostile.encounterId,
+          ambush,
+          hostile.respawnMinutes,
+        );
+      },
       onPosition: (x, y, facing) => this.bridge.updatePosition(x, y, facing),
       onInteract: (entity: WorldEntity) => {
         const payload = entity.payload as GameWorldPayload | undefined;
-        if (payload) {
+        if (payload?.interaction) {
           this.bridge.interact(payload.interaction);
         }
       },
@@ -269,6 +288,7 @@ export class WorldScene extends Phaser.Scene {
       inputBindings: this.bridge.getInputBindings(),
       walkDuration: 150,
       encounterGraceSteps: 2,
+      fieldAggroGraceMs: 1600,
       fadeDuration: 180,
       backgroundColor: 0x0d0f18,
       parseObjects: parseGameWorldObjects,

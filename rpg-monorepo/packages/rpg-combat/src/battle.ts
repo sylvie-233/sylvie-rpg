@@ -235,6 +235,11 @@ export class TurnBattle {
         `遭遇了 ${enemies.map((enemy) => enemy.name).join('、')}！`,
       'system',
     );
+    if (this.modifiers.ambush === 'party') {
+      this.log('先制攻击！我方抢得首回合先手。', 'system');
+    } else if (this.modifiers.ambush === 'enemy') {
+      this.log('遭到偷袭！敌方抢得首回合先手。', 'system');
+    }
     if (!this.battle.actorId) {
       this.finishDefeat();
     }
@@ -780,6 +785,8 @@ export class TurnBattle {
       speed: number;
     }
 
+    const ambushBonus = (side: BattleCombatant['side']): number =>
+      this.battle.round === 1 && this.modifiers.ambush === side ? 1000 : 0;
     const actions: OrderedAction[] = [];
     for (const member of this.battle.party) {
       if (!member.alive || member.guest) {
@@ -792,7 +799,7 @@ export class TurnBattle {
       actions.push({
         actor: member,
         action,
-        speed: this.combatantStats(member).speed + this.rng() * 4,
+        speed: this.combatantStats(member).speed + this.rng() * 4 + ambushBonus('party'),
       });
     }
     for (const guest of this.battle.party) {
@@ -806,7 +813,7 @@ export class TurnBattle {
       actions.push({
         actor: guest,
         action: this.guestAction(guest),
-        speed: this.combatantStats(guest).speed + this.rng() * 4,
+        speed: this.combatantStats(guest).speed + this.rng() * 4 + ambushBonus('party'),
       });
     }
     for (const enemy of this.battle.enemies) {
@@ -816,7 +823,7 @@ export class TurnBattle {
       actions.push({
         actor: enemy,
         action: this.chooseEnemyAction(enemy),
-        speed: this.combatantStats(enemy).speed + this.rng() * 4,
+        speed: this.combatantStats(enemy).speed + this.rng() * 4 + ambushBonus('enemy'),
       });
     }
     actions.sort((a, b) => b.speed - a.speed);

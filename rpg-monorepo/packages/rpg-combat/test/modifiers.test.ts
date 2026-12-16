@@ -114,3 +114,40 @@ describe('战斗环境修正', () => {
     expect(other.amount).toBe(base.amount);
   });
 });
+
+describe('野外先手/偷袭', () => {
+  it('首回合先手修正行动顺序，第二回合恢复正常速度', () => {
+    const fastHero: BattlePartyMember = {
+      ...hero,
+      stats: { ...BASE, speed: 200 },
+    };
+    const slowEnemy: EnemyDef = {
+      ...ENEMY,
+      stats: { ...BASE, maxHp: 5000, attack: 1, speed: 1 },
+      actions: [],
+    };
+    const build = (ambush?: 'party' | 'enemy') =>
+      new TurnBattle({
+        encounter: { ...encounter, enemies: ['dummy'] },
+        party: [fastHero],
+        seed: 3,
+        content: {
+          getSkill: (id) => (id === THUNDER.id ? THUNDER : undefined),
+          getItem: () => undefined,
+          getEnemy: (id) => (id === slowEnemy.id ? slowEnemy : undefined),
+        },
+        hooks,
+        modifiers: ambush ? { ambush } : {},
+      });
+    const normal = build();
+    const enemyAmbush = build('enemy');
+    const normalEvents = normal.choose({ type: 'skill', skillId: THUNDER.id, targetIndex: 0 });
+    const ambushEvents = enemyAmbush.choose({ type: 'skill', skillId: THUNDER.id, targetIndex: 0 });
+    const normalActors = normalEvents.filter((event) => event.type === 'attack').map((event) => event.actorId);
+    const ambushActors = ambushEvents.filter((event) => event.type === 'attack').map((event) => event.actorId);
+    expect(normalActors[0]).toBe('hero');
+    expect(ambushActors[0]).toBe('enemy-1-dummy');
+    expect(enemyAmbush.getView().log.some((entry) => entry.text.includes('偷袭'))).toBe(true);
+    expect(build('party').getView().log.some((entry) => entry.text.includes('先制'))).toBe(true);
+  });
+});

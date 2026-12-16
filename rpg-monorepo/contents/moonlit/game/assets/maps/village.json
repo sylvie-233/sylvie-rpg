@@ -4228,6 +4228,138 @@
               "value": true
             }
           ]
+        },
+        {
+          "id": 22,
+          "name": "waystone_village",
+          "type": "waystone",
+          "x": 656,
+          "y": 624,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "风见村传送石"
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "world-objects"
+            },
+            {
+              "name": "frame",
+              "type": "string",
+              "value": "waystone"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": false
+            }
+          ],
+          "point": true
+        },
+        {
+          "id": 23,
+          "name": "gather_village_herb",
+          "type": "gather",
+          "x": 144,
+          "y": 752,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "村边药草"
+            },
+            {
+              "name": "itemId",
+              "type": "string",
+              "value": "herb"
+            },
+            {
+              "name": "count",
+              "type": "int",
+              "value": 1
+            },
+            {
+              "name": "respawnMinutes",
+              "type": "int",
+              "value": 360
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "world-objects"
+            },
+            {
+              "name": "frame",
+              "type": "string",
+              "value": "herb"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": false
+            }
+          ],
+          "point": true
+        },
+        {
+          "id": 24,
+          "name": "breakable_village_crate",
+          "type": "breakable",
+          "x": 816,
+          "y": 624,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "name",
+              "type": "string",
+              "value": "旧木箱"
+            },
+            {
+              "name": "itemId",
+              "type": "string",
+              "value": "potion"
+            },
+            {
+              "name": "count",
+              "type": "int",
+              "value": 1
+            },
+            {
+              "name": "respawnMinutes",
+              "type": "int",
+              "value": 720
+            },
+            {
+              "name": "sprite",
+              "type": "string",
+              "value": "world-objects"
+            },
+            {
+              "name": "frame",
+              "type": "string",
+              "value": "crate"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            }
+          ],
+          "point": true
         }
       ],
       "opacity": 1,
@@ -4238,7 +4370,7 @@
     }
   ],
   "nextlayerid": 5,
-  "nextobjectid": 22,
+  "nextobjectid": 25,
   "orientation": "orthogonal",
   "renderorder": "right-down",
   "tiledversion": "1.10.2",

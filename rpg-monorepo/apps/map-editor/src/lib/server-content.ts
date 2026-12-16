@@ -424,6 +424,14 @@ async function buildMapReferences(
     maps: [...mapById.values()].sort((left, right) => left.id.localeCompare(right.id)),
     flags: [...flags].sort(),
     miniGames: content.miniGames,
+    weathers: Object.entries(pack.rules.weather?.weathers ?? {}).map(([id, def]) => ({
+      id,
+      name: def.name ?? id,
+    })),
+    cutscenes: Object.entries(pack.cutscenes ?? {}).map(([id, def]) => ({
+      id,
+      name: def.title ?? id,
+    })),
     enemies: content.enemies,
     characters: content.characters,
     sprites: catalog.sprites,

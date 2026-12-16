@@ -704,6 +704,35 @@ export class RpgBridge implements GameController {
     this.rebuild();
   }
 
+  /** 区域触发回调（无确认按钮音效） */
+  triggerArea(target: InteractionTarget): void {
+    this.engine.interact(target);
+    this.rebuild();
+  }
+
+  /** 查询世界对象当前是否处于可交互状态（采集冷却/明雷刷新的控制器钩子） */
+  isEntityActive(objectId: string): boolean {
+    return this.engine.isWorldObjectAvailable(objectId);
+  }
+
+  /** 明雷敌人接触战斗：ambush 决定首回合先手/偷袭 */
+  startFieldEncounter(
+    objectId: string,
+    encounterId: string,
+    ambush: 'party' | 'enemy' | undefined,
+    respawnMinutes: number,
+  ): boolean {
+    const started = this.engine.startFieldEncounter(objectId, encounterId, {
+      ambush,
+      respawnMinutes,
+    });
+    if (started) {
+      this.playSfx('encounter');
+      this.rebuild();
+    }
+    return started;
+  }
+
   showMessage(speaker: string, text: string): void {
     this.engine.showMessage(speaker, text);
     this.rebuild();

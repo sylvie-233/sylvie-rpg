@@ -4,6 +4,7 @@ import { InputBindings } from '@sylvie/rpg-input';
 import {
   findGridPath,
   findRandomWalkableNear,
+  hasLineOfSight,
   isWithinActiveHours,
 } from '@sylvie/rpg-world';
 import type { ActiveHoursRange, GridPoint } from '@sylvie/rpg-world';
@@ -44,6 +45,8 @@ export interface WorldTransition {
   targetMap: string;
   targetSpawn: string;
   requiresFlag?: string;
+  /** 仅在旗帜为 true 后此传送区域才生效（用于隐藏通路） */
+  revealFlag?: string;
   blockedText?: string;
 }
 
@@ -61,6 +64,19 @@ export interface WorldEntityMovement {
 }
 
 /** 地图实体：传送门带 transition，其余实体通过 payload 交给游戏解释 */
+export interface WorldHostileConfig {
+  objectId: string;
+  encounterId: string;
+  /** 视野半径（切比雪夫距离，格） */
+  sightRadius: number;
+  /** 追击半径（格）；超过后返回出生点 */
+  chaseRadius: number;
+  /** 追击/返回每格移动耗时 */
+  stepMs: number;
+  /** 击败后的刷新分钟数 */
+  respawnMinutes: number;
+}
+
 export interface WorldEntity {
   id: string;
   tileX: number;
@@ -73,6 +89,14 @@ export interface WorldEntity {
   visiblePhases?: DayPhase[];
   /** 仅在指定营业/出现时间窗口内可见；空/缺省表示全天 */
   activeHours?: ActiveHoursRange[];
+  /** 满足旗帜后才显现（与 hideFlag 相反） */
+  revealFlag?: string;
+  /** 仅在这些天气 id 中可见/可交互；空/缺省表示不限天气 */
+  requiresWeather?: string[];
+  /** 区域触发对象：玩家进入矩形区域时回调，不作为普通可交互物 */
+  areaTrigger?: boolean;
+  /** 明雷敌人配置：视野/追击/击败刷新，不参与普通交互 */
+  hostile?: WorldHostileConfig;
   /** 可移动 NPC/实体行为；缺省为固定站位 */
   movement?: WorldEntityMovement;
   payload?: unknown;
@@ -99,8 +123,14 @@ export interface GridWorldHooks {
   getDayPhase?(): DayPhase;
   /** 当前当天分钟数（0–1439）；用于 NPC/商店营业时间 */
   getMinuteOfDay?(): number;
+  /** 当前天气 id；用于 requiresWeather 条件对象 */
+  getWeatherId?(): string | undefined;
   /** 返回 false 时暂时隐藏对象（如采集冷却/明雷重生等待）；缺省始终活跃 */
   isEntityActive?(entity: WorldEntity): boolean;
+  /** 玩家进入区域触发对象时回调（由会话检查旗标/天气/一次性） */
+  onAreaTrigger?(entity: WorldEntity): void;
+  /** 明雷敌人接触玩家时触发战斗；ambush 为 party（玩家先制）/ enemy（敌方偷袭） */
+  onFieldBattle?(entity: WorldEntity, ambush: 'party' | 'enemy'): void;
   onPosition(x: number, y: number, facing: Direction): void;
   onInteract(entity: WorldEntity): void;
   onMenu(): void;
@@ -138,6 +168,8 @@ export interface GridWorldConfig {
   };
   /** 可注入按键绑定；缺省使用 @sylvie/rpg-input 的默认 RPG 绑定 */
   inputBindings?: InputBindings;
+  /** 战斗返回地图后明雷敌人的短暂仇恨冷却（毫秒，默认 1600） */
+  fieldAggroGraceMs?: number;
   parseObjects: (objects: RawWorldObject[]) => ParsedWorld;
   createEntitySprite?: (
     scene: Phaser.Scene,
@@ -169,6 +201,9 @@ interface EntityRuntime {
   pauseUntil: number;
   origin: GridPoint;
   rngState: number;
+  hostileMode: 'idle' | 'chase' | 'return';
+  hostileLastPlayerX: number | null;
+  hostileLastPlayerY: number | null;
 }
 
 interface ActiveTransition {
@@ -178,6 +213,15 @@ interface ActiveTransition {
   width: number;
   height: number;
   transition: WorldTransition;
+}
+
+interface ActiveAreaTrigger {
+  entity: WorldEntity;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  inside: boolean;
 }
 
 const DEFAULT_DIRECTION_ROWS: Record<Direction, number> = {
@@ -232,11 +276,13 @@ export class GridWorldController {
   private lastMode = 'explore';
   private inputLockUntil = 0;
   private mapKey = '';
+  private aggroGraceUntil = 0;
 
   private readonly blocked = new Set<string>();
   private readonly reservedKeys = new Set<string>();
   private readonly interactables = new Map<string, WorldEntity>();
   private readonly transitions: ActiveTransition[] = [];
+  private readonly areaTriggers: ActiveAreaTrigger[] = [];
   private readonly spawns = new Map<string, WorldSpawn>();
   private readonly entityRuntimes: EntityRuntime[] = [];
   private pointerHandler: ((pointer: Phaser.Input.Pointer) => void) | null = null;
@@ -265,12 +311,15 @@ export class GridWorldController {
     this.reservedKeys.clear();
     this.interactables.clear();
     this.transitions.length = 0;
+    this.areaTriggers.length = 0;
     this.spawns.clear();
     this.entityRuntimes.length = 0;
     this.moving = false;
     this.transitioning = false;
     this.steps = 0;
     this.mapKey = entry.mapKey;
+    this.aggroGraceUntil =
+      this.scene.time.now + Math.max(0, this.config.fieldAggroGraceMs ?? 1600);
 
     this.map = this.scene.make.tilemap({ key: entry.mapKey });
     const tileset = this.map.addTilesetImage(
@@ -335,6 +384,7 @@ export class GridWorldController {
       this.refreshEntityVisibility(now);
       if (!this.transitioning) {
         this.updateEntityMovement(now);
+        this.checkAreaTriggers();
       }
     }
     if (mode !== 'explore') {
@@ -452,6 +502,17 @@ export class GridWorldController {
         });
         continue;
       }
+      if (entity.areaTrigger) {
+        this.areaTriggers.push({
+          entity,
+          x: entity.tileX,
+          y: entity.tileY,
+          width,
+          height,
+          inside: false,
+        });
+        continue;
+      }
 
       const key = tileKey(entity.tileX, entity.tileY);
       const sprite = this.createEntitySprite(entity);
@@ -473,6 +534,9 @@ export class GridWorldController {
         pauseUntil: this.scene.time.now + this.initialPauseFor(entity),
         origin: { x: entity.tileX, y: entity.tileY },
         rngState: this.seedFor(entity),
+        hostileMode: 'idle',
+        hostileLastPlayerX: null,
+        hostileLastPlayerY: null,
       };
       const visible = this.computeEntityVisible(entity);
       runtime.visible = visible;
@@ -536,6 +600,17 @@ export class GridWorldController {
     if (entity.hideFlag && this.hooks.hasFlag(entity.hideFlag)) {
       return false;
     }
+    if (entity.revealFlag && !this.hooks.hasFlag(entity.revealFlag)) {
+      return false;
+    }
+    if (entity.requiresWeather && entity.requiresWeather.length > 0) {
+      if (this.hooks.getWeatherId) {
+        const weatherId = this.hooks.getWeatherId();
+        if (!weatherId || !entity.requiresWeather.includes(weatherId)) {
+          return false;
+        }
+      }
+    }
     const phase = this.hooks.getDayPhase?.();
     if (
       entity.visiblePhases &&
@@ -561,7 +636,9 @@ export class GridWorldController {
     if (runtime.registered === registered) return;
     runtime.key = tileKey(runtime.tileX, runtime.tileY);
     if (registered) {
-      this.interactables.set(runtime.key, runtime.entity);
+      if (!runtime.entity.hostile) {
+        this.interactables.set(runtime.key, runtime.entity);
+      }
       if (runtime.entity.solid) {
         this.blocked.add(runtime.key);
       }
@@ -620,7 +697,11 @@ export class GridWorldController {
 
   private updateEntityMovement(now: number): void {
     for (const runtime of this.entityRuntimes) {
+      if (this.hooks.getMode() !== 'explore') return;
       if (runtime.removed || !runtime.visible || runtime.busyMoving) continue;
+      if (runtime.entity.hostile && this.updateHostileAI(runtime, now)) {
+        continue;
+      }
       if (!runtime.entity.movement) continue;
       if (now < runtime.pauseUntil) continue;
       if (runtime.path.length > 0) {
@@ -676,6 +757,157 @@ export class GridWorldController {
     }
   }
 
+  private findHostileAt(tileX: number, tileY: number): EntityRuntime | null {
+    for (const runtime of this.entityRuntimes) {
+      if (!runtime.entity.hostile || runtime.removed || !runtime.visible) continue;
+      if (runtime.busyMoving) continue;
+      if (runtime.tileX === tileX && runtime.tileY === tileY) return runtime;
+    }
+    return null;
+  }
+
+  private hasTerrainLineOfSight(
+    fromX: number,
+    fromY: number,
+    toX: number,
+    toY: number,
+  ): boolean {
+    return hasLineOfSight(
+      this.map.width,
+      this.map.height,
+      { x: fromX, y: fromY },
+      { x: toX, y: toY },
+      {
+        blocked: (x, y) =>
+          this.collisionLayer.getTileAt(x, y)?.properties?.collides === true,
+      },
+    );
+  }
+
+  private triggerHostileBattle(runtime: EntityRuntime, ambush: 'party' | 'enemy'): void {
+    const hostile = runtime.entity.hostile;
+    if (!hostile) return;
+    runtime.path = [];
+    runtime.pauseUntil = this.scene.time.now + 3000;
+    runtime.hostileMode = 'idle';
+    runtime.hostileLastPlayerX = null;
+    runtime.hostileLastPlayerY = null;
+    this.hooks.onFieldBattle?.(runtime.entity, ambush);
+  }
+
+  /**
+   * 明雷敌人 AI：发现玩家（半径 + 视线）→ A* 追击 → 接触触发偷袭；
+   * 玩家离开追击半径或丢失目标后返回出生点。返回 true 表示本帧已接管移动逻辑。
+   */
+  private updateHostileAI(runtime: EntityRuntime, now: number): boolean {
+    const hostile = runtime.entity.hostile;
+    if (!hostile) return false;
+    if (now < this.aggroGraceUntil) return true;
+    const px = this.playerTileX;
+    const py = this.playerTileY;
+    const distance = Math.max(Math.abs(runtime.tileX - px), Math.abs(runtime.tileY - py));
+    const sameTile = runtime.tileX === px && runtime.tileY === py;
+
+    if (runtime.hostileMode === 'chase') {
+      if (sameTile) {
+        this.triggerHostileBattle(runtime, 'enemy');
+        return true;
+      }
+      if (distance > hostile.chaseRadius + 1) {
+        runtime.hostileMode = 'return';
+        runtime.path = [];
+        runtime.pauseUntil = now + 150;
+        return true;
+      }
+      const playerMoved =
+        runtime.hostileLastPlayerX !== px || runtime.hostileLastPlayerY !== py;
+      if (runtime.path.length === 0 || playerMoved) {
+        const path = this.findPathForRuntime(runtime, { x: px, y: py }, false);
+        if (!path) {
+          runtime.hostileMode = 'return';
+          runtime.path = [];
+          runtime.pauseUntil = now + 300;
+          return true;
+        }
+        if (path.length === 0) {
+          this.triggerHostileBattle(runtime, 'enemy');
+          return true;
+        }
+        runtime.path = path;
+        runtime.hostileLastPlayerX = px;
+        runtime.hostileLastPlayerY = py;
+      }
+      const next = runtime.path[0];
+      if (next && next.x === px && next.y === py) {
+        this.triggerHostileBattle(runtime, 'enemy');
+        return true;
+      }
+      if (runtime.path.length > 0 && now >= runtime.pauseUntil) {
+        this.startNextRuntimeStep(runtime, now);
+      }
+      return true;
+    }
+
+    if (runtime.hostileMode === 'return') {
+      const atHome = runtime.tileX === runtime.origin.x && runtime.tileY === runtime.origin.y;
+      if (atHome) {
+        runtime.hostileMode = 'idle';
+        runtime.path = [];
+        runtime.pauseUntil = now + 600;
+        return true;
+      }
+      if (runtime.path.length === 0) {
+        if (now < runtime.pauseUntil) return true;
+        const path = this.findPathForRuntime(runtime, runtime.origin, true);
+        if (!path || path.length === 0) {
+          runtime.hostileMode = 'idle';
+          runtime.pauseUntil = now + 800;
+          return true;
+        }
+        runtime.path = path;
+      }
+      if (now >= runtime.pauseUntil) {
+        this.startNextRuntimeStep(runtime, now);
+      }
+      return true;
+    }
+
+    // idle：检测视野；发现后立即进入追击
+    const inSight =
+      distance <= hostile.sightRadius &&
+      (distance <= 1 ||
+        this.hasTerrainLineOfSight(runtime.tileX, runtime.tileY, px, py));
+    if (inSight) {
+      runtime.hostileMode = 'chase';
+      runtime.path = [];
+      runtime.pauseUntil = 0;
+      runtime.hostileLastPlayerX = px;
+      runtime.hostileLastPlayerY = py;
+      if (sameTile) {
+        this.triggerHostileBattle(runtime, 'enemy');
+        return true;
+      }
+      const path = this.findPathForRuntime(runtime, { x: px, y: py }, false);
+      if (!path) {
+        runtime.hostileMode = 'return';
+        return true;
+      }
+      if (path.length === 0) {
+        this.triggerHostileBattle(runtime, 'enemy');
+        return true;
+      }
+      runtime.path = path;
+      const next = runtime.path[0];
+      if (next && next.x === px && next.y === py) {
+        this.triggerHostileBattle(runtime, 'enemy');
+        return true;
+      }
+      this.startNextRuntimeStep(runtime, now);
+      return true;
+    }
+    return false;
+  }
+
   private isBlockedForRuntime(
     runtime: EntityRuntime,
     x: number,
@@ -724,7 +956,15 @@ export class GridWorldController {
       return;
     }
     const movement = runtime.entity.movement;
-    const duration = Math.max(60, Math.round(movement?.stepMs ?? 220));
+    const hostile = runtime.entity.hostile;
+    const duration = Math.max(
+      60,
+      Math.round(
+        hostile && runtime.hostileMode !== 'idle'
+          ? hostile.stepMs
+          : (movement?.stepMs ?? 220),
+      ),
+    );
     runtime.busyMoving = true;
     this.reservedKeys.add(targetKey);
     const finish = (): void => {
@@ -745,10 +985,32 @@ export class GridWorldController {
         runtime.patrolIndex = (runtime.patrolIndex + 1) % movement.patrol!.length;
       }
       if (runtime.path.length === 0) {
-        const pause =
-          movement?.pauseMs ?? (movement?.kind === 'wander' ? 1200 : 600);
-        runtime.pauseUntil = this.scene.time.now + pause;
-        this.socializeRuntime(runtime, this.scene.time.now);
+        const now = this.scene.time.now;
+        if (hostile) {
+          if (runtime.hostileMode === 'chase') {
+            runtime.pauseUntil = now + 30;
+            runtime.hostileLastPlayerX = null;
+            runtime.hostileLastPlayerY = null;
+          } else if (runtime.hostileMode === 'return') {
+            if (
+              runtime.tileX === runtime.origin.x &&
+              runtime.tileY === runtime.origin.y
+            ) {
+              runtime.hostileMode = 'idle';
+              runtime.pauseUntil = now + 600;
+            } else {
+              runtime.pauseUntil = now + 30;
+            }
+          } else {
+            runtime.pauseUntil =
+              now + (movement?.pauseMs ?? (movement?.kind === 'wander' ? 1200 : 600));
+          }
+        } else {
+          const pause =
+            movement?.pauseMs ?? (movement?.kind === 'wander' ? 1200 : 600);
+          runtime.pauseUntil = now + pause;
+          this.socializeRuntime(runtime, now);
+        }
       }
     };
     const sprite = runtime.sprite;
@@ -879,6 +1141,11 @@ export class GridWorldController {
     const delta = DELTAS[direction];
     const targetX = this.playerTileX + delta.x;
     const targetY = this.playerTileY + delta.y;
+    const hostile = this.findHostileAt(targetX, targetY);
+    if (hostile) {
+      this.triggerHostileBattle(hostile, 'party');
+      return;
+    }
     if (!this.canWalk(targetX, targetY)) {
       return;
     }
@@ -934,6 +1201,9 @@ export class GridWorldController {
         continue;
       }
       const { transition } = zone;
+      if (transition.revealFlag && !this.hooks.hasFlag(transition.revealFlag)) {
+        continue;
+      }
       if (transition.requiresFlag && !this.hooks.hasFlag(transition.requiresFlag)) {
         this.hooks.onBlocked(transition.blockedText ?? '道路被封锁了。');
         return true;
@@ -987,6 +1257,28 @@ export class GridWorldController {
         this.offsetY + front.y * this.tileSize - 9,
       )
       .setVisible(true);
+  }
+
+  private checkAreaTriggers(): void {
+    if (!this.hooks.onAreaTrigger || this.areaTriggers.length === 0) return;
+    for (const trigger of this.areaTriggers) {
+      const inside =
+        this.playerTileX >= trigger.x &&
+        this.playerTileY >= trigger.y &&
+        this.playerTileX < trigger.x + trigger.width &&
+        this.playerTileY < trigger.y + trigger.height;
+      if (!inside) {
+        trigger.inside = false;
+        continue;
+      }
+      if (trigger.inside) continue;
+      trigger.inside = true;
+      if (!this.computeEntityVisible(trigger.entity)) continue;
+      this.hooks.onAreaTrigger(trigger.entity);
+      if (this.hooks.getMode() !== 'explore') {
+        break;
+      }
+    }
   }
 
   private consumeActionKeys(): void {

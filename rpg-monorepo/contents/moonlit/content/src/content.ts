@@ -66,7 +66,7 @@ export const MOONLIT_CONTENT: RpgContentPack = {
     maxParty: 3,
     maxReserve: 2,
     maxLevel: 30,
-    saveVersion: 2,
+    saveVersion: 3,
     expCurve: { base: 24, exponent: 1.55, maxLevel: 30 },
     mainQuestId: 'main_moon',
     display: { width: 960, height: 540, tileSize: 32 },
