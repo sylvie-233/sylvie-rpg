@@ -1,3 +1,5 @@
+import { isValidActiveHours, isValidPatrolRoute } from '@sylvie/rpg-world';
+
 import {
   analyzeMapReachability,
   validateMapReachability,
@@ -139,6 +141,42 @@ const NPC_FIELDS: ObjectFieldDef[] = [
     label: '出现时段',
     kind: 'select',
     options: npcScheduleOptions(),
+  },
+  {
+    key: 'activeHours',
+    label: '营业/出现时间',
+    kind: 'text',
+    placeholder: '08:00-20:00（留空全天）',
+  },
+  {
+    key: 'patrol',
+    label: '巡逻路点',
+    kind: 'text',
+    placeholder: '10,12;18,12;18,18',
+  },
+  {
+    key: 'wanderRadius',
+    label: '游荡半径（格）',
+    kind: 'number',
+    min: 0,
+    max: 20,
+    step: 1,
+  },
+  {
+    key: 'stepMs',
+    label: '移动耗时 ms',
+    kind: 'number',
+    min: 60,
+    max: 2000,
+    step: 10,
+  },
+  {
+    key: 'pauseMs',
+    label: '停留耗时 ms',
+    kind: 'number',
+    min: 0,
+    max: 10000,
+    step: 100,
   },
   {
     key: 'animation',
@@ -1746,6 +1784,28 @@ export function validateMapContent(
       const schedule = getObjectString(object, 'schedule');
       if (schedule && !isValidNpcSchedule(schedule)) {
         add('warning', `NPC 日程无法识别：${schedule}`);
+      }
+      const activeHours = getObjectString(object, 'activeHours');
+      if (activeHours && !isValidActiveHours(activeHours)) {
+        add('error', `NPC 营业/出现时间格式无效：${activeHours}（示例 08:00-20:00）`);
+      }
+      const patrol = getObjectString(object, 'patrol');
+      if (patrol && !isValidPatrolRoute(patrol)) {
+        add('error', `NPC 巡逻路线格式无效：${patrol}（示例 10,12;18,12;18,18）`);
+      } else if (patrol) {
+        for (const token of patrol.split(/[;|]/)) {
+          const parts = token.trim().split(',');
+          const rawX = Number(parts[0]?.trim());
+          const rawY = Number(parts[1]?.trim());
+          if (!Number.isFinite(rawX) || !Number.isFinite(rawY)) continue;
+          if (rawX < 0 || rawY < 0 || rawX >= map.width || rawY >= map.height) {
+            add('warning', `NPC 巡逻路点越界：${token.trim()}`);
+          }
+        }
+      }
+      const wanderRadius = getObjectNumber(object, 'wanderRadius', 0);
+      if (wanderRadius < 0 || wanderRadius > 20) {
+        add('warning', 'NPC 游荡半径应在 0–20 格之间');
       }
     } else if (object.type === 'chest') {
       const itemId = getObjectString(object, 'itemId');

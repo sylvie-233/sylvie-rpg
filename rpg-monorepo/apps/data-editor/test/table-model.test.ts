@@ -731,6 +731,23 @@ describe('校验补强与当前表自引用', () => {
     expect(missing.some((issue) => issue.includes('不存在的物品：ghost-item'))).toBe(true);
   });
 
+  it('商店营业时间保留并校验格式', () => {
+    const normalized = normalizeEntries('shops', {
+      shop1: { id: ' shop1 ', name: ' 商店 ', hours: ' 08:00-20:00 ', itemIds: ['herb'] },
+      shop2: { id: 'shop2', name: '全天店', hours: '  ', itemIds: ['herb'] },
+    });
+    expect(normalized.shop1?.hours).toBe('08:00-20:00');
+    expect(normalized.shop2?.hours).toBeUndefined();
+    const validIssues = validateEntries('shops', normalized.shops, references);
+    expect(validIssues).toEqual([]);
+    const invalidIssues = validateEntries(
+      'shops',
+      { shop1: { id: 'shop1', name: '坏时间', hours: '25:00-20:00', items: [] } },
+      references,
+    );
+    expect(invalidIssues.some((issue) => issue.includes('营业时间格式无效'))).toBe(true);
+  });
+
   it('validateTables 以当前三张表为准，删除仍被引用的条目会报错', () => {
     const issues = validateTables(
       {

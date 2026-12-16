@@ -5,17 +5,48 @@
     "restock": "daily",
     "stockGroup": "village_market",
     "items": [
-      { "itemId": "herb", "stock": 20 },
-      { "itemId": "potion", "stock": 10 },
-      { "itemId": "ether", "stock": 8 },
-      { "itemId": "antidote", "stock": 10 },
-      { "itemId": "phoenix", "stock": 3 },
-      { "itemId": "bomb", "stock": 5 },
-      { "itemId": "cloth-robe", "stock": 5 },
-      { "itemId": "leather-armor", "stock": 5 },
-      { "itemId": "wooden-sword", "stock": 5 },
-      { "itemId": "oak-staff", "stock": 5 }
-    ]
+      {
+        "itemId": "herb",
+        "stock": 20
+      },
+      {
+        "itemId": "potion",
+        "stock": 10
+      },
+      {
+        "itemId": "ether",
+        "stock": 8
+      },
+      {
+        "itemId": "antidote",
+        "stock": 10
+      },
+      {
+        "itemId": "phoenix",
+        "stock": 3
+      },
+      {
+        "itemId": "bomb",
+        "stock": 5
+      },
+      {
+        "itemId": "cloth-robe",
+        "stock": 5
+      },
+      {
+        "itemId": "leather-armor",
+        "stock": 5
+      },
+      {
+        "itemId": "wooden-sword",
+        "stock": 5
+      },
+      {
+        "itemId": "oak-staff",
+        "stock": 5
+      }
+    ],
+    "hours": "08:00-20:00"
   },
   "village_market_stall": {
     "id": "village_market_stall",
@@ -24,17 +55,48 @@
     "stockGroup": "village_market",
     "buyMultiplier": 1.05,
     "items": [
-      { "itemId": "herb", "stock": 20 },
-      { "itemId": "potion", "stock": 10 },
-      { "itemId": "ether", "stock": 8 },
-      { "itemId": "antidote", "stock": 10 },
-      { "itemId": "phoenix", "stock": 3 },
-      { "itemId": "bomb", "stock": 5 },
-      { "itemId": "cloth-robe", "stock": 5 },
-      { "itemId": "leather-armor", "stock": 5 },
-      { "itemId": "wooden-sword", "stock": 5 },
-      { "itemId": "oak-staff", "stock": 5 }
-    ]
+      {
+        "itemId": "herb",
+        "stock": 20
+      },
+      {
+        "itemId": "potion",
+        "stock": 10
+      },
+      {
+        "itemId": "ether",
+        "stock": 8
+      },
+      {
+        "itemId": "antidote",
+        "stock": 10
+      },
+      {
+        "itemId": "phoenix",
+        "stock": 3
+      },
+      {
+        "itemId": "bomb",
+        "stock": 5
+      },
+      {
+        "itemId": "cloth-robe",
+        "stock": 5
+      },
+      {
+        "itemId": "leather-armor",
+        "stock": 5
+      },
+      {
+        "itemId": "wooden-sword",
+        "stock": 5
+      },
+      {
+        "itemId": "oak-staff",
+        "stock": 5
+      }
+    ],
+    "hours": "08:00-18:00"
   },
   "blacksmith_shop": {
     "id": "blacksmith_shop",
@@ -42,25 +104,63 @@
     "buyMultiplier": 1.1,
     "sellMultiplier": 0.5,
     "items": [
-      { "itemId": "iron-sword", "stock": 5 },
-      { "itemId": "silver-sword", "stock": 3 },
-      { "itemId": "knight-lance", "stock": 3 },
-      { "itemId": "iron-armor", "stock": 5 },
-      { "itemId": "knight-plate", "stock": 3 },
-      { "itemId": "power-ring" },
-      { "itemId": "guard-ring" },
-      { "itemId": "speed-boots" }
-    ]
+      {
+        "itemId": "iron-sword",
+        "stock": 5
+      },
+      {
+        "itemId": "silver-sword",
+        "stock": 3
+      },
+      {
+        "itemId": "knight-lance",
+        "stock": 3
+      },
+      {
+        "itemId": "iron-armor",
+        "stock": 5
+      },
+      {
+        "itemId": "knight-plate",
+        "stock": 3
+      },
+      {
+        "itemId": "power-ring"
+      },
+      {
+        "itemId": "guard-ring"
+      },
+      {
+        "itemId": "speed-boots"
+      }
+    ],
+    "hours": "08:00-19:00"
   },
   "traveler_shop": {
     "id": "traveler_shop",
     "name": "旅行者的珍藏",
     "currencyItemId": "silver-coin",
     "items": [
-      { "itemId": "flame-blade", "price": 8, "stock": 1 },
-      { "itemId": "moon-robe", "price": 6, "stock": 1 },
-      { "itemId": "crystal-staff", "price": 8, "stock": 1 },
-      { "itemId": "elixir", "price": 2, "stock": 3 }
+      {
+        "itemId": "flame-blade",
+        "price": 8,
+        "stock": 1
+      },
+      {
+        "itemId": "moon-robe",
+        "price": 6,
+        "stock": 1
+      },
+      {
+        "itemId": "crystal-staff",
+        "price": 8,
+        "stock": 1
+      },
+      {
+        "itemId": "elixir",
+        "price": 2,
+        "stock": 3
+      }
     ]
   }
 }

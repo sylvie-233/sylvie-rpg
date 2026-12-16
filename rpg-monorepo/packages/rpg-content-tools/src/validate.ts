@@ -13,6 +13,8 @@ import type {
   Stats,
 } from '@sylvie/types';
 
+import { isValidActiveHours } from '@sylvie/rpg-world';
+
 import { buildContentReferences } from './references';
 
 export type ContentIssueSeverity = 'error' | 'warning';
@@ -840,6 +842,13 @@ export function validateContentPack(
     }
     if (shop.currencyItemId && !hasItem(shop.currencyItemId)) {
       error('shop.currency', `shops.${key}.currencyItemId`, `货币物品不存在：${shop.currencyItemId}`);
+    }
+    if (shop.hours !== undefined && !isValidActiveHours(shop.hours)) {
+      error(
+        'shop.hours',
+        `shops.${key}.hours`,
+        `营业时间格式无效：${shop.hours}（示例 08:00-20:00）`,
+      );
     }
   }
 

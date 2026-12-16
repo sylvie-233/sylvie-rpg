@@ -621,6 +621,50 @@ describe('地图数据工具', () => {
     ).toEqual([]);
   });
 
+  it('NPC 巡逻路线与营业时间字段参与校验', () => {
+    const references: MapEditorReferences = {
+      dialogues: [{ id: 'villager', name: 'villager' }],
+      items: [],
+      encounters: [],
+      maps: [],
+      flags: [],
+      enemies: [],
+      characters: [],
+      sprites: ['villager'],
+    };
+    const map = createTestMap();
+    createObject(map, 'spawn', 0, 0);
+    const npc = createObject(map, 'npc', 1, 1)!;
+    setObjectProperty(npc, 'dialogue', 'villager');
+    setObjectProperty(npc, 'sprite', 'villager');
+    setObjectProperty(npc, 'patrol', '2,2;4,2');
+    setObjectProperty(npc, 'activeHours', '08:00-20:00');
+    setObjectProperty(npc, 'wanderRadius', 2);
+    expect(
+      validateMapContent(map, references).filter((issue) => issue.severity === 'error'),
+    ).toEqual([]);
+
+    setObjectProperty(npc, 'patrol', '2,2;bad');
+    setObjectProperty(npc, 'activeHours', '25:00-20:00');
+    setObjectProperty(npc, 'wanderRadius', 30);
+    const issues = validateMapContent(map, references);
+    expect(
+      issues.some((issue) => issue.severity === 'error' && issue.message.includes('巡逻路线格式无效')),
+    ).toBe(true);
+    expect(
+      issues.some((issue) => issue.severity === 'error' && issue.message.includes('营业/出现时间格式无效')),
+    ).toBe(true);
+    expect(issues.some((issue) => issue.message.includes('游荡半径'))).toBe(true);
+
+    setObjectProperty(npc, 'patrol', '2,2;99,2');
+    setObjectProperty(npc, 'activeHours', '08:00-12:00,13:00-20:00');
+    const outOfBounds = validateMapContent(map, references);
+    expect(outOfBounds.some((issue) => issue.message.includes('巡逻路点越界'))).toBe(true);
+    expect(
+      outOfBounds.filter((issue) => issue.severity === 'error'),
+    ).toEqual([]);
+  });
+
   it('版本指纹可组合与解析，非法格式返回 null', () => {
     const token = combineVersions('abc123', 'def456');
     expect(splitVersions(token)).toEqual({

@@ -1,6 +1,12 @@
 import Phaser from 'phaser';
 
 import { InputBindings } from '@sylvie/rpg-input';
+import {
+  findGridPath,
+  findRandomWalkableNear,
+  isWithinActiveHours,
+} from '@sylvie/rpg-world';
+import type { ActiveHoursRange, GridPoint } from '@sylvie/rpg-world';
 import type { DayPhase, Direction } from '@sylvie/types';
 
 import {
@@ -41,6 +47,19 @@ export interface WorldTransition {
   blockedText?: string;
 }
 
+export interface WorldEntityMovement {
+  /** patrol 沿路点循环巡逻；wander 在出生点半径内随机游荡 */
+  kind: 'patrol' | 'wander';
+  /** patrol 路点（绝对格坐标） */
+  patrol?: GridPoint[];
+  /** wander 半径（曼哈顿距离，默认 2） */
+  radius?: number;
+  /** 每格移动耗时（毫秒，默认 220） */
+  stepMs?: number;
+  /** 到达/驻足停留时间（毫秒） */
+  pauseMs?: number;
+}
+
 /** 地图实体：传送门带 transition，其余实体通过 payload 交给游戏解释 */
 export interface WorldEntity {
   id: string;
@@ -52,6 +71,10 @@ export interface WorldEntity {
   hideFlag?: string;
   /** 仅在指定昼夜阶段出现；缺省始终可见 */
   visiblePhases?: DayPhase[];
+  /** 仅在指定营业/出现时间窗口内可见；空/缺省表示全天 */
+  activeHours?: ActiveHoursRange[];
+  /** 可移动 NPC/实体行为；缺省为固定站位 */
+  movement?: WorldEntityMovement;
   payload?: unknown;
   transition?: WorldTransition;
   /** 通用贴图描述；未提供 createEntitySprite 时由框架默认工厂创建 */
@@ -72,8 +95,12 @@ export interface GridWorldEntry {
 export interface GridWorldHooks {
   getMode(): string;
   hasFlag(flag: string): boolean;
-  /** 当前昼夜阶段；未提供时忽略日程 */
+  /** 当前昼夜阶段；未提供时忽略昼夜日程 */
   getDayPhase?(): DayPhase;
+  /** 当前当天分钟数（0–1439）；用于 NPC/商店营业时间 */
+  getMinuteOfDay?(): number;
+  /** 返回 false 时暂时隐藏对象（如采集冷却/明雷重生等待）；缺省始终活跃 */
+  isEntityActive?(entity: WorldEntity): boolean;
   onPosition(x: number, y: number, facing: Direction): void;
   onInteract(entity: WorldEntity): void;
   onMenu(): void;
@@ -120,20 +147,28 @@ export interface GridWorldConfig {
   ) => Phaser.GameObjects.GameObject | null;
 }
 
-interface NpcBinding {
-  sprite: Phaser.GameObjects.GameObject;
-  hideFlag: string;
-  tileKey: string;
-  removed: boolean;
+interface SpriteTransformable extends Phaser.GameObjects.GameObject {
+  setVisible?(value: boolean): unknown;
+  setPosition?(x: number, y: number): unknown;
+  setDepth?(value: number): unknown;
+  setFlipX?(value: boolean): unknown;
 }
 
-interface ScheduleBinding {
+interface EntityRuntime {
   entity: WorldEntity;
-  sprite: Phaser.GameObjects.GameObject & {
-    setVisible(value: boolean): Phaser.GameObjects.GameObject;
-  };
-  tileKey: string;
+  sprite: SpriteTransformable | null;
+  tileX: number;
+  tileY: number;
+  key: string;
+  registered: boolean;
   visible: boolean;
+  removed: boolean;
+  busyMoving: boolean;
+  path: GridPoint[];
+  patrolIndex: number;
+  pauseUntil: number;
+  origin: GridPoint;
+  rngState: number;
 }
 
 interface ActiveTransition {
@@ -199,11 +234,11 @@ export class GridWorldController {
   private mapKey = '';
 
   private readonly blocked = new Set<string>();
+  private readonly reservedKeys = new Set<string>();
   private readonly interactables = new Map<string, WorldEntity>();
   private readonly transitions: ActiveTransition[] = [];
   private readonly spawns = new Map<string, WorldSpawn>();
-  private readonly bindings: NpcBinding[] = [];
-  private readonly scheduleBindings: ScheduleBinding[] = [];
+  private readonly entityRuntimes: EntityRuntime[] = [];
   private pointerHandler: ((pointer: Phaser.Input.Pointer) => void) | null = null;
 
   constructor(
@@ -227,11 +262,11 @@ export class GridWorldController {
 
   create(entry: GridWorldEntry): void {
     this.blocked.clear();
+    this.reservedKeys.clear();
     this.interactables.clear();
     this.transitions.length = 0;
     this.spawns.clear();
-    this.bindings.length = 0;
-    this.scheduleBindings.length = 0;
+    this.entityRuntimes.length = 0;
     this.moving = false;
     this.transitioning = false;
     this.steps = 0;
@@ -296,8 +331,11 @@ export class GridWorldController {
   update(): void {
     const mode = this.hooks.getMode();
     if (mode === 'explore') {
-      this.refreshHiddenEntities();
-      this.refreshScheduleEntities();
+      const now = this.scene.time.now;
+      this.refreshEntityVisibility(now);
+      if (!this.transitioning) {
+        this.updateEntityMovement(now);
+      }
     }
     if (mode !== 'explore') {
       this.lastMode = mode;
@@ -363,8 +401,8 @@ export class GridWorldController {
       this.scene.input.off(Phaser.Input.Events.POINTER_DOWN, this.pointerHandler);
       this.pointerHandler = null;
     }
-    this.bindings.length = 0;
-    this.scheduleBindings.length = 0;
+    this.entityRuntimes.length = 0;
+    this.reservedKeys.clear();
     this.blocked.clear();
     this.interactables.clear();
     this.transitions.length = 0;
@@ -416,45 +454,339 @@ export class GridWorldController {
       }
 
       const key = tileKey(entity.tileX, entity.tileY);
-      const phase = this.hooks.getDayPhase?.();
-      const schedule = entity.visiblePhases;
-      const phaseVisible =
-        !schedule ||
-        schedule.length === 0 ||
-        !phase ||
-        schedule.includes(phase);
-      if (phaseVisible) {
-        if (entity.solid) {
-          this.blocked.add(key);
-        }
-        this.interactables.set(key, entity);
+      const sprite = this.createEntitySprite(entity);
+      if (sprite) {
+        sprite.setDepth?.(100 + this.tileToWorldY(entity.tileY));
       }
-
-      const createSprite = this.config.createEntitySprite ?? createWorldEntitySprite;
-      const sprite = createSprite(
-        this.scene,
+      const runtime: EntityRuntime = {
         entity,
-        this.offsetX + entity.tileX * this.tileSize + this.tileSize / 2,
-        this.offsetY + entity.tileY * this.tileSize + this.tileSize / 2,
+        sprite,
+        tileX: entity.tileX,
+        tileY: entity.tileY,
+        key,
+        registered: false,
+        visible: false,
+        removed: false,
+        busyMoving: false,
+        path: [],
+        patrolIndex: 0,
+        pauseUntil: this.scene.time.now + this.initialPauseFor(entity),
+        origin: { x: entity.tileX, y: entity.tileY },
+        rngState: this.seedFor(entity),
+      };
+      const visible = this.computeEntityVisible(entity);
+      runtime.visible = visible;
+      if (sprite) {
+        (sprite as SpriteTransformable).setVisible?.(visible);
+      }
+      this.registerRuntime(runtime, visible);
+      this.entityRuntimes.push(runtime);
+    }
+  }
+
+  private createEntitySprite(entity: WorldEntity): SpriteTransformable | null {
+    const createSprite = this.config.createEntitySprite ?? createWorldEntitySprite;
+    return createSprite(
+      this.scene,
+      entity,
+      this.offsetX + entity.tileX * this.tileSize + this.tileSize / 2,
+      this.offsetY + entity.tileY * this.tileSize + this.tileSize / 2,
+    ) as SpriteTransformable | null;
+  }
+
+  private seedFor(entity: WorldEntity): number {
+    let hash = 2166136261;
+    const seedText = `${this.mapKey}:${entity.id}`;
+    for (let index = 0; index < seedText.length; index += 1) {
+      hash ^= seedText.charCodeAt(index);
+      hash = Math.imul(hash, 16777619);
+    }
+    return hash >>> 0 || 1;
+  }
+
+  private nextRandom(runtime: EntityRuntime): number {
+    // xorshift32，纯确定性，不依赖 Math.random
+    let state = runtime.rngState || 1;
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    runtime.rngState = state >>> 0;
+    return runtime.rngState / 0x100000000;
+  }
+
+  private initialPauseFor(entity: WorldEntity): number {
+    if (!entity.movement) return 0;
+    // 错开同时移动的实体，避免所有 NPC 在同一帧起步
+    let offset = 0;
+    for (let index = 0; index < entity.id.length; index += 1) {
+      offset += entity.id.charCodeAt(index);
+    }
+    return entity.movement.kind === 'wander' ? 300 + (offset % 600) : offset % 400;
+  }
+
+  private tileToWorldX(tileX: number): number {
+    return this.offsetX + tileX * this.tileSize + this.tileSize / 2;
+  }
+
+  private tileToWorldY(tileY: number): number {
+    return this.offsetY + tileY * this.tileSize + this.tileSize / 2;
+  }
+
+  private computeEntityVisible(entity: WorldEntity): boolean {
+    if (entity.hideFlag && this.hooks.hasFlag(entity.hideFlag)) {
+      return false;
+    }
+    const phase = this.hooks.getDayPhase?.();
+    if (
+      entity.visiblePhases &&
+      entity.visiblePhases.length > 0 &&
+      phase &&
+      !entity.visiblePhases.includes(phase)
+    ) {
+      return false;
+    }
+    if (entity.activeHours && entity.activeHours.length > 0) {
+      const minute = this.hooks.getMinuteOfDay?.();
+      if (minute !== undefined && !isWithinActiveHours(entity.activeHours, minute)) {
+        return false;
+      }
+    }
+    if (this.hooks.isEntityActive && !this.hooks.isEntityActive(entity)) {
+      return false;
+    }
+    return true;
+  }
+
+  private registerRuntime(runtime: EntityRuntime, registered: boolean): void {
+    if (runtime.registered === registered) return;
+    runtime.key = tileKey(runtime.tileX, runtime.tileY);
+    if (registered) {
+      this.interactables.set(runtime.key, runtime.entity);
+      if (runtime.entity.solid) {
+        this.blocked.add(runtime.key);
+      }
+    } else {
+      if (this.interactables.get(runtime.key) === runtime.entity) {
+        this.interactables.delete(runtime.key);
+      }
+      if (runtime.entity.solid) {
+        this.blocked.delete(runtime.key);
+      }
+    }
+    runtime.registered = registered;
+  }
+
+  private moveRuntimeToTile(runtime: EntityRuntime, tileX: number, tileY: number): void {
+    if (runtime.registered) {
+      this.registerRuntime(runtime, false);
+    }
+    runtime.tileX = tileX;
+    runtime.tileY = tileY;
+    runtime.key = tileKey(tileX, tileY);
+    if (runtime.visible && !runtime.removed) {
+      this.registerRuntime(runtime, true);
+    }
+    if (runtime.sprite?.setDepth) {
+      runtime.sprite.setDepth(100 + this.tileToWorldY(tileY));
+    }
+  }
+
+  private refreshEntityVisibility(now: number): void {
+    for (const runtime of this.entityRuntimes) {
+      if (runtime.removed) continue;
+      const entity = runtime.entity;
+      if (entity.hideFlag && this.hooks.hasFlag(entity.hideFlag)) {
+        runtime.removed = true;
+        runtime.visible = false;
+        runtime.path = [];
+        this.registerRuntime(runtime, false);
+        runtime.sprite?.destroy();
+        runtime.sprite = null;
+        continue;
+      }
+      // 移动中的实体保持当前可见状态，完成一步后再刷新
+      if (runtime.busyMoving) continue;
+      const visible = this.computeEntityVisible(entity);
+      if (visible === runtime.visible) continue;
+      runtime.visible = visible;
+      runtime.sprite?.setVisible?.(visible);
+      this.registerRuntime(runtime, visible);
+      if (!visible) {
+        runtime.path = [];
+        runtime.pauseUntil = Math.max(runtime.pauseUntil, now + 300);
+      }
+    }
+  }
+
+  private updateEntityMovement(now: number): void {
+    for (const runtime of this.entityRuntimes) {
+      if (runtime.removed || !runtime.visible || runtime.busyMoving) continue;
+      if (!runtime.entity.movement) continue;
+      if (now < runtime.pauseUntil) continue;
+      if (runtime.path.length > 0) {
+        this.startNextRuntimeStep(runtime, now);
+        continue;
+      }
+      const movement = runtime.entity.movement;
+      if (movement.kind === 'patrol') {
+        const route = movement.patrol ?? [];
+        if (route.length === 0) {
+          runtime.pauseUntil = now + 1500;
+          continue;
+        }
+        const target = route[runtime.patrolIndex % route.length]!;
+        if (target.x === runtime.tileX && target.y === runtime.tileY) {
+          runtime.patrolIndex = (runtime.patrolIndex + 1) % route.length;
+          runtime.pauseUntil = now + (movement.pauseMs ?? 600);
+          this.socializeRuntime(runtime, now);
+          continue;
+        }
+        const path = this.findPathForRuntime(runtime, target, true);
+        if (!path || path.length === 0) {
+          runtime.patrolIndex = (runtime.patrolIndex + 1) % route.length;
+          runtime.pauseUntil = now + 1000;
+          continue;
+        }
+        runtime.path = path;
+        this.startNextRuntimeStep(runtime, now);
+        continue;
+      }
+      const radius = Math.max(1, Math.floor(movement.radius ?? 2));
+      const target = findRandomWalkableNear(
+        this.map.width,
+        this.map.height,
+        runtime.origin,
+        radius,
+        () => this.nextRandom(runtime),
+        {
+          blocked: (x, y) => this.isBlockedForRuntime(runtime, x, y, true),
+        },
       );
-      if (sprite && entity.hideFlag) {
-        this.bindings.push({
-          sprite,
-          hideFlag: entity.hideFlag,
-          tileKey: key,
-          removed: false,
-        });
+      if (!target) {
+        runtime.pauseUntil = now + 1000;
+        continue;
       }
-      if (sprite && schedule && schedule.length > 0 && !entity.hideFlag) {
-        const scheduleSprite = sprite as ScheduleBinding['sprite'];
-        scheduleSprite.setVisible(phaseVisible);
-        this.scheduleBindings.push({
-          entity,
-          sprite: scheduleSprite,
-          tileKey: key,
-          visible: phaseVisible,
-        });
+      const path = this.findPathForRuntime(runtime, target, true);
+      if (!path || path.length === 0) {
+        runtime.pauseUntil = now + 800;
+        continue;
       }
+      runtime.path = path;
+      this.startNextRuntimeStep(runtime, now);
+    }
+  }
+
+  private isBlockedForRuntime(
+    runtime: EntityRuntime,
+    x: number,
+    y: number,
+    avoidPlayer: boolean,
+  ): boolean {
+    if (x < 0 || y < 0 || x >= this.map.width || y >= this.map.height) return true;
+    if (x === runtime.tileX && y === runtime.tileY) return false;
+    if (avoidPlayer && x === this.playerTileX && y === this.playerTileY) return true;
+    const tile = this.collisionLayer.getTileAt(x, y);
+    if (tile?.properties?.collides) return true;
+    const key = tileKey(x, y);
+    if (this.reservedKeys.has(key)) return true;
+    if (this.blocked.has(key)) return true;
+    return false;
+  }
+
+  private findPathForRuntime(
+    runtime: EntityRuntime,
+    target: GridPoint,
+    avoidPlayer: boolean,
+  ): GridPoint[] | null {
+    return findGridPath(
+      this.map.width,
+      this.map.height,
+      { x: runtime.tileX, y: runtime.tileY },
+      target,
+      {
+        blocked: (x, y) => this.isBlockedForRuntime(runtime, x, y, avoidPlayer),
+        maxNodes: this.map.width * this.map.height,
+      },
+    );
+  }
+
+  private startNextRuntimeStep(runtime: EntityRuntime, now: number): void {
+    const next = runtime.path[0];
+    if (!next) return;
+    if (next.x === this.playerTileX && next.y === this.playerTileY) {
+      runtime.path = [];
+      runtime.pauseUntil = now + 400;
+      return;
+    }
+    const targetKey = tileKey(next.x, next.y);
+    if (this.reservedKeys.has(targetKey)) {
+      runtime.pauseUntil = now + 180;
+      return;
+    }
+    const movement = runtime.entity.movement;
+    const duration = Math.max(60, Math.round(movement?.stepMs ?? 220));
+    runtime.busyMoving = true;
+    this.reservedKeys.add(targetKey);
+    const finish = (): void => {
+      this.reservedKeys.delete(targetKey);
+      runtime.busyMoving = false;
+      if (runtime.path[0] === next) {
+        runtime.path.shift();
+      }
+      const prevX = runtime.tileX;
+      const prevY = runtime.tileY;
+      this.moveRuntimeToTile(runtime, next.x, next.y);
+      this.faceRuntime(runtime, next.x - prevX, next.y - prevY);
+      if (
+        movement?.kind === 'patrol' &&
+        runtime.path.length === 0 &&
+        (movement.patrol?.length ?? 0) > 0
+      ) {
+        runtime.patrolIndex = (runtime.patrolIndex + 1) % movement.patrol!.length;
+      }
+      if (runtime.path.length === 0) {
+        const pause =
+          movement?.pauseMs ?? (movement?.kind === 'wander' ? 1200 : 600);
+        runtime.pauseUntil = this.scene.time.now + pause;
+        this.socializeRuntime(runtime, this.scene.time.now);
+      }
+    };
+    const sprite = runtime.sprite;
+    if (sprite?.setPosition && 'x' in sprite && 'y' in sprite) {
+      this.scene.tweens.add({
+        targets: sprite,
+        x: this.tileToWorldX(next.x),
+        y: this.tileToWorldY(next.y),
+        duration,
+        ease: 'Linear',
+        onComplete: finish,
+      });
+    } else {
+      this.scene.time.delayedCall(duration, finish);
+    }
+  }
+
+  private faceRuntime(runtime: EntityRuntime, dx: number, dy: number): void {
+    const sprite = runtime.sprite;
+    if (!sprite) return;
+    if (dx < 0) sprite.setFlipX?.(true);
+    else if (dx > 0) sprite.setFlipX?.(false);
+    void dy;
+  }
+
+  private socializeRuntime(runtime: EntityRuntime, now: number): void {
+    for (const other of this.entityRuntimes) {
+      if (other === runtime || other.removed || !other.visible) continue;
+      const dx = other.tileX - runtime.tileX;
+      const dy = other.tileY - runtime.tileY;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== 1) continue;
+      this.faceRuntime(runtime, dx, dy);
+      if (!other.busyMoving && other.path.length === 0 && other.entity.movement) {
+        this.faceRuntime(other, -dx, -dy);
+        other.pauseUntil = Math.max(other.pauseUntil, now + 700);
+      }
+      runtime.pauseUntil = Math.max(runtime.pauseUntil, now + 900);
+      break;
     }
   }
 
@@ -583,7 +915,8 @@ export class GridWorldController {
     if (tileX < 0 || tileY < 0 || tileX >= this.map.width || tileY >= this.map.height) {
       return false;
     }
-    if (this.blocked.has(tileKey(tileX, tileY))) {
+    const key = tileKey(tileX, tileY);
+    if (this.blocked.has(key) || this.reservedKeys.has(key)) {
       return false;
     }
     const tile = this.collisionLayer.getTileAt(tileX, tileY);
@@ -654,44 +987,6 @@ export class GridWorldController {
         this.offsetY + front.y * this.tileSize - 9,
       )
       .setVisible(true);
-  }
-
-  private refreshHiddenEntities(): void {
-    for (const binding of this.bindings) {
-      if (binding.removed || !this.hooks.hasFlag(binding.hideFlag)) {
-        continue;
-      }
-      binding.sprite.destroy();
-      binding.removed = true;
-      this.blocked.delete(binding.tileKey);
-      this.interactables.delete(binding.tileKey);
-    }
-  }
-
-  private refreshScheduleEntities(): void {
-    const phase = this.hooks.getDayPhase?.();
-    if (!phase) {
-      return;
-    }
-    for (const binding of this.scheduleBindings) {
-      const schedule = binding.entity.visiblePhases;
-      const visible =
-        !schedule || schedule.length === 0 || schedule.includes(phase);
-      if (visible === binding.visible) {
-        continue;
-      }
-      binding.visible = visible;
-      binding.sprite.setVisible(visible);
-      if (visible) {
-        this.interactables.set(binding.tileKey, binding.entity);
-        if (binding.entity.solid) {
-          this.blocked.add(binding.tileKey);
-        }
-      } else {
-        this.interactables.delete(binding.tileKey);
-        this.blocked.delete(binding.tileKey);
-      }
-    }
   }
 
   private consumeActionKeys(): void {

@@ -42,7 +42,8 @@
   "dependencies": {
     "@sylvie/types": "workspace:*",
     "ajv": "^8.20.0",
-    "tsx": "^4.19.2"
+    "tsx": "^4.19.2",
+    "@sylvie/rpg-world": "workspace:*"
   },
   "devDependencies": {
     "@sylvie/eslint-config": "workspace:*",

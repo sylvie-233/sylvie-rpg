@@ -530,6 +530,8 @@ export interface ShopDef {
   currencyItemId?: string;
   /** 共享库存组；同组商店共用库存，缺省按商店 id 独立 */
   stockGroup?: string;
+  /** 营业时间窗口，例如 "08:00-20:00" 或 "08:00-12:00,13:00-18:00"；缺省全天营业 */
+  hours?: string;
 }
 
 export interface CraftingIngredientDef {

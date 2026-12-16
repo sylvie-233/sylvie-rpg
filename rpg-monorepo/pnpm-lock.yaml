@@ -133,6 +133,9 @@ importers:
       '@sylvie/rpg-session':
         specifier: workspace:*
         version: link:../../packages/rpg-session
+      '@sylvie/rpg-world':
+        specifier: workspace:*
+        version: link:../../packages/rpg-world
       '@sylvie/types':
         specifier: workspace:*
         version: link:../../packages/types
@@ -313,6 +316,9 @@ importers:
       '@sylvie/rpg-content-tools':
         specifier: workspace:*
         version: link:../../packages/rpg-content-tools
+      '@sylvie/rpg-world':
+        specifier: workspace:*
+        version: link:../../packages/rpg-world
       '@sylvie/types':
         specifier: workspace:*
         version: link:../../packages/types
@@ -779,6 +785,9 @@ importers:
 
   packages/rpg-content-tools:
     dependencies:
+      '@sylvie/rpg-world':
+        specifier: workspace:*
+        version: link:../rpg-world
       '@sylvie/types':
         specifier: workspace:*
         version: link:../types
@@ -1159,6 +1168,9 @@ importers:
       '@sylvie/rpg-input':
         specifier: workspace:*
         version: link:../rpg-input
+      '@sylvie/rpg-world':
+        specifier: workspace:*
+        version: link:../rpg-world
       '@sylvie/types':
         specifier: workspace:*
         version: link:../types

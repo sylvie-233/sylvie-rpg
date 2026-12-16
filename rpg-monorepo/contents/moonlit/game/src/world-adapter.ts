@@ -1,7 +1,11 @@
 import type Phaser from 'phaser';
 
 import type { InteractionTarget } from '@sylvie/types';
-import { parseNpcSchedule } from '@sylvie/rpg-world';
+import {
+  parseActiveHours,
+  parseNpcSchedule,
+  parsePatrolRoute,
+} from '@sylvie/rpg-world';
 import {
   createWorldEntitySprite,
   getBooleanProperty,
@@ -14,6 +18,7 @@ import type {
   ParsedWorld,
   RawWorldObject,
   WorldEntity,
+  WorldEntityMovement,
 } from '@sylvie/rpg-phaser-world';
 
 /** 《月影物语》地图对象负载：与通用控制器解耦 */
@@ -56,6 +61,24 @@ export function parseGameWorldObjects(objects: RawWorldObject[]): ParsedWorld {
         break;
       case 'npc': {
         const sprite = getStringProperty(object, 'sprite', 'villager');
+        const patrol = parsePatrolRoute(getStringProperty(object, 'patrol'));
+        const wanderRadius = Math.max(0, getNumberProperty(object, 'wanderRadius', 0));
+        const stepMs = Math.max(60, getNumberProperty(object, 'stepMs', 220));
+        const pauseMs = Math.max(0, getNumberProperty(object, 'pauseMs', 600));
+        let movement: WorldEntityMovement | undefined;
+        if (patrol.length > 0) {
+          movement = { kind: 'patrol', patrol, stepMs, pauseMs };
+        } else if (wanderRadius > 0) {
+          movement = {
+            kind: 'wander',
+            radius: Math.min(20, Math.round(wanderRadius)),
+            stepMs,
+            pauseMs,
+          };
+        }
+        const parsedHours = parseActiveHours(getStringProperty(object, 'activeHours'));
+        const activeHours =
+          parsedHours.valid && !parsedHours.always ? parsedHours.ranges : undefined;
         entities.push({
           id: object.name,
           tileX,
@@ -63,6 +86,8 @@ export function parseGameWorldObjects(objects: RawWorldObject[]): ParsedWorld {
           solid: getBooleanProperty(object, 'solid', true),
           hideFlag: getStringProperty(object, 'hideFlag') || undefined,
           visiblePhases: parseNpcSchedule(getStringProperty(object, 'schedule')) ?? undefined,
+          ...(activeHours ? { activeHours } : {}),
+          ...(movement ? { movement } : {}),
           visual: sprite.startsWith('enemy:')
             ? undefined
             : readWorldVisual(object, { textureProperty: 'sprite' }),

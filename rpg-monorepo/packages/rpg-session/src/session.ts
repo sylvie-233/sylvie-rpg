@@ -40,6 +40,8 @@ import {
   advanceGameTime,
   advanceWeatherState,
   createGameTime,
+  describeActiveHours,
+  isActiveHoursOpen,
   createWeatherState,
   normalizeGameTime,
   normalizeTimeConfig,
@@ -1982,6 +1984,16 @@ export class RpgSession {
     const shop = this.content.shops[shopId];
     if (!shop) {
       return;
+    }
+    if (this.state && shop.hours) {
+      const minute = this.state.time.minuteOfDay;
+      if (!isActiveHoursOpen(shop.hours, minute)) {
+        this.notify(
+          `${shop.name}已经打烊了（营业时间 ${describeActiveHours(shop.hours)}）。`,
+          'warning',
+        );
+        return;
+      }
     }
     if (this.state) {
       ensureShopStock(this.content, this.state, shop.id);

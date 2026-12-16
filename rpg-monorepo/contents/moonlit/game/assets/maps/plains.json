@@ -6202,6 +6202,21 @@
               "name": "solid",
               "type": "bool",
               "value": true
+            },
+            {
+              "name": "wanderRadius",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "stepMs",
+              "type": "int",
+              "value": 260
+            },
+            {
+              "name": "pauseMs",
+              "type": "int",
+              "value": 1500
             }
           ]
         },

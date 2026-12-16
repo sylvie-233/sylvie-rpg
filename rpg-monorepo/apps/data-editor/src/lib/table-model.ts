@@ -12,6 +12,7 @@ import type {
   Stats,
   StatusApplicationDef,
 } from '@sylvie/types';
+import { isValidActiveHours } from '@sylvie/rpg-world';
 
 export type TableKind = 'items' | 'skills' | 'enemies' | 'shops' | 'recipes';
 
@@ -237,6 +238,13 @@ export const SHOP_FIELDS: readonly FieldDef[] = [
     min: 0.01,
     step: 0.05,
     hint: '缺省 0.5，必须大于 0',
+  },
+  {
+    key: 'hours',
+    label: '营业时间',
+    type: 'text',
+    optional: true,
+    hint: '例如 08:00-20:00；缺省全天营业；支持逗号分隔多个时段与跨午夜',
   },
   {
     key: 'stockGroup',
@@ -628,7 +636,7 @@ function normalizeShopEntry(id: string, raw: ShopDef): ShopDef {
       delete record[key];
     }
   }
-  for (const key of ['stockGroup', 'currencyItemId'] as const) {
+  for (const key of ['stockGroup', 'currencyItemId', 'hours'] as const) {
     if (!(key in record)) {
       continue;
     }
@@ -1170,6 +1178,13 @@ export function validateEntries(
       }
       if (rawShop.stockGroup !== undefined && typeof rawShop.stockGroup !== 'string') {
         issues.push(`${label} 的共享库存组必须是字符串`);
+      }
+      if (rawShop.hours !== undefined) {
+        if (typeof rawShop.hours !== 'string') {
+          issues.push(`${label} 的营业时间必须是字符串`);
+        } else if (!isValidActiveHours(rawShop.hours)) {
+          issues.push(`${label} 的营业时间格式无效：${rawShop.hours}（示例 08:00-20:00）`);
+        }
       }
       if (rawShop.currencyItemId !== undefined) {
         if (typeof rawShop.currencyItemId !== 'string') {

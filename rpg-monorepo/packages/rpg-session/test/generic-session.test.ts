@@ -740,6 +740,26 @@ describe('通用会话引擎（不依赖月影物语内容）', () => {
     const snapshot = session.buildSnapshot(true, [], false);
     expect(snapshot.ending?.title).toBe(CONTENT.rules.ending?.title);
   });
+
+  it('商店营业时间外拒绝进入并给出提示', () => {
+    const content: RpgContentPack = {
+      ...CONTENT,
+      shops: {
+        shop1: { ...CONTENT.shops.shop1!, hours: '08:00-20:00' },
+      },
+    };
+    const session = new RpgSession(content, { now: () => 1000 });
+    session.newGame();
+    expect(session.getState()?.time.minuteOfDay).toBe(480);
+    session.openShopById('shop1');
+    expect(session.getMode()).toBe('shop');
+    session.closeShop();
+    session.advanceTime(13 * 60); // 21:00
+    session.openShopById('shop1');
+    expect(session.getMode()).toBe('explore');
+    const notification = session.buildSnapshot(true, [], false).notification;
+    expect(notification?.text).toContain('打烊');
+  });
 });
 
 describe('RpgSession 剧情演出', () => {
