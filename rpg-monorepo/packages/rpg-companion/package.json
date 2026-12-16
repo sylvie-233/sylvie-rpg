@@ -1,6 +1,6 @@
 {
   "name": "@sylvie/rpg-companion",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "可复用伙伴/宠物模块：解锁条件、同行选择与全队属性光环",

@@ -1,6 +1,6 @@
 {
   "name": "sylvie-rpg",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "description": "月影物语 · 日系回合制 RPG 桌面游戏（Electron + React + Phaser）",
   "license": "MIT",

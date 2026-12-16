@@ -1,6 +1,6 @@
 {
   "name": "@sylvie/ui",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "月影物语 React 覆盖层：标题、HUD、菜单、对话、战斗、商店与结局",

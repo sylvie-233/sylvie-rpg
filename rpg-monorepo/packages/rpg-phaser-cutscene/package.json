@@ -1,6 +1,6 @@
 {
   "name": "@sylvie/rpg-phaser-cutscene",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "可复用 Phaser 剧情演出导演：镜头运镜、闪白、淡入淡出、等待与自定义命令",

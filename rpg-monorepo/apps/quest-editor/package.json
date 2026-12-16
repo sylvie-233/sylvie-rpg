@@ -1,6 +1,6 @@
 {
   "name": "@sylvie/quest-editor",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "description": "月影任务编辑器（Next.js Web 端：阶段、目标与奖励）",
   "license": "MIT",

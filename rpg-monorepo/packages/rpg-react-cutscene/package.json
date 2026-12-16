@@ -1,6 +1,6 @@
 {
   "name": "@sylvie/rpg-react-cutscene",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "可复用剧情演出 React UI：视频、图片、字幕、淡入淡出、闪光与宿主命令",

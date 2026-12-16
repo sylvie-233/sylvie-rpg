@@ -1,6 +1,6 @@
 {
   "name": "@sylvie/rpg-status",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "可复用状态效果模块：DoT/HoT、属性倍率、行动/技能封锁、解除与场景外结算",

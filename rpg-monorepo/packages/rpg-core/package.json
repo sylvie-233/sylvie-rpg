@@ -1,6 +1,6 @@
 {
   "name": "@sylvie/rpg-core",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "RPG 运行时兼容聚合包：按需依赖 rpg-items / rpg-combat / rpg-narrative 等细粒度模块",

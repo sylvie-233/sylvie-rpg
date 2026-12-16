@@ -1,6 +1,6 @@
 {
   "name": "@sylvie/rpg-combat",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "可复用战斗模块：回合制战斗、状态效果与奖励结算",

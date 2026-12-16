@@ -1,6 +1,6 @@
 {
   "name": "@sylvie/rpg-phaser-world",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Phaser 网格世界：地图移动、碰撞、实体贴图与对象属性",

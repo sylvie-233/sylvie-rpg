@@ -1,6 +1,6 @@
 {
   "name": "@sylvie/rpg-session",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "可复用 RPG 会话引擎：以 RpgContentPack 为输入，驱动探索/对话/任务/战斗/商店/存档/结局",

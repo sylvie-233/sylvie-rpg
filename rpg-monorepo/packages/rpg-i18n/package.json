@@ -1,6 +1,6 @@
 {
   "name": "@sylvie/rpg-i18n",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "可复用文本本地化模块：语言回退、插值、复数、数字/日期格式化与字体映射",

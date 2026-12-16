@@ -1,6 +1,6 @@
 {
   "name": "@sylvie/rpg-audio",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "可复用 RPG 音频：BGM/SFX/音量分组/静音/淡入淡出与程序化音色",

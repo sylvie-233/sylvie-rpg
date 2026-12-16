@@ -1,6 +1,6 @@
 {
   "name": "@sylvie/rpg-world",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "可复用世界模块：游戏时钟、天气与事件总线",

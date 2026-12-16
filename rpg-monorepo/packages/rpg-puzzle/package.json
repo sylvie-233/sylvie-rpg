@@ -1,6 +1,6 @@
 {
   "name": "@sylvie/rpg-puzzle",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "可复用机关解谜模块：符文开关、顺序/组合完成与奖励",

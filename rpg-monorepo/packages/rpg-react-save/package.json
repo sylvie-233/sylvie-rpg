@@ -1,6 +1,6 @@
 {
   "name": "@sylvie/rpg-react-save",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "可复用存档 UI：槽位、摘要、缩略图与读/存/删确认",

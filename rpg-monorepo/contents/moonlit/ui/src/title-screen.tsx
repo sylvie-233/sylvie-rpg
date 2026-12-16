@@ -105,7 +105,7 @@ export function TitleScreen({
       </div>
 
       <footer className="rpg-title-footer">
-        <span>v0.1.0</span>
+        <span>v1.1.0</span>
         <span>{t('脚本生成像素素材 · Electron + Phaser + React')}</span>
       </footer>
 

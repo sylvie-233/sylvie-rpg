@@ -1,6 +1,6 @@
 {
   "name": "@sylvie/sprite-editor",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "description": "月影精灵表编辑器（Next.js Web 端精灵表切分 / 打包 / 动画预览）",
   "license": "MIT",

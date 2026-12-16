@@ -1,6 +1,6 @@
 {
   "name": "@sylvie/rpg-react-dialogue",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "可复用对话 UI：打字机、立绘、选项与键盘操作",

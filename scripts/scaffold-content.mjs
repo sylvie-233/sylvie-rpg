@@ -106,7 +106,7 @@ const gameConfig = {
   appId: `com.sylvie.${name.replace(/-/g, '')}`,
   description: `${displayName} 游戏项目（由 pnpm new:game 生成）`,
   contentPackage: `@sylvie/content-${name}`,
-  version: '0.1.0',
+  version: '1.1.0',
 };
 fs.writeFileSync(
   path.join(targetRoot, 'game.config.json'),

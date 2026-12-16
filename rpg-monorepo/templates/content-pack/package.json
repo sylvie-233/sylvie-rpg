@@ -1,6 +1,6 @@
 {
   "name": "@sylvie/content-__NAME__",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "__DISPLAY_NAME__ 内容包（JSON 数据驱动）",

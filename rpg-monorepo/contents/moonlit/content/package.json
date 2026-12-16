@@ -1,6 +1,6 @@
 {
   "name": "@sylvie/content-moonlit",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "《月影物语》内容包：角色/技能/物品/敌人/遭遇/任务/对话/商店/地图/成就 + 内容包契约实例",

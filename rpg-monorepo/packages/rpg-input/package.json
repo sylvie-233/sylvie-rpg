@@ -1,6 +1,6 @@
 {
   "name": "@sylvie/rpg-input",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "可复用 RPG 输入模块：动作绑定、冲突检测、序列化与手柄映射",

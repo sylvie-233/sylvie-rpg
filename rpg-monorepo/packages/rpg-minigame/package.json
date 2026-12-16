@@ -1,6 +1,6 @@
 {
   "name": "@sylvie/rpg-minigame",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "可复用可拔插小游戏核心：插件契约、注册表与纯状态运行时",
